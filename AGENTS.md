@@ -16,4 +16,5 @@ This repository contains:
 5. **Frontend Technical Guidance:** [`school-dashboard/AGENTS.md`](school-dashboard/AGENTS.md)
 6. **Frontend Design Taste Guidance:** [`docs/development/FRONTEND_DESIGN_TASTE_GUIDANCE.md`](docs/development/FRONTEND_DESIGN_TASTE_GUIDANCE.md)
 7. **Dashboard Design System Architecture:** [`docs/architecture/dashboard-design-system.md`](docs/architecture/dashboard-design-system.md)
+8. **Frontend Architect Workspace Skill:** [`.agents/skills/school-frontend-architect/SKILL.md`](.agents/skills/school-frontend-architect/SKILL.md)
 

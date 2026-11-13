@@ -1,8 +1,8 @@
 # Backend Source Integrity Audit
 
-**Date:** 2026-11-13  
-**Baseline:** `main` at `d3b9f113edf2f967db8893b0bab95d51c65d1f95`  
-**Implementation commit:** `a2b0165d1540b786b2b630b328a2853f7028e657`  
+**Date:** 2026-11-13
+**Baseline:** `main` at `d3b9f113edf2f967db8893b0bab95d51c65d1f95`
+**Implementation commit:** `a2b0165d1540b786b2b630b328a2853f7028e657`
 **Scope:** P0 backend source tracking and clean-checkout reproducibility
 
 ## Root cause

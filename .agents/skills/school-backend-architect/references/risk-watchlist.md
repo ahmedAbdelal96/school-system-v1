@@ -46,9 +46,9 @@ The following probes were reproduced on the `dev` baseline and closed by the upl
 
 | Probe | Verified finding | Regression evidence | Status |
 |---|---|---|---|
-| UPLOADS-AUTHZ | Missing operation-level authorization and ownership checks allowed policy gaps on metadata/content/lifecycle operations | `uploads-access-policy.service.spec.ts`; `uploads-security.integration.spec.ts` wrong-owner, cross-school, wrong-role, and pagination cases | CLOSED — delivery commit pending |
-| UPLOADS-PRIVATE-URL | Static `/uploads/` exposure and raw URL delivery bypassed authorization | `uploads-security.integration.spec.ts` direct legacy URL 404, private public-route denial, and linked public branding 200 | CLOSED — delivery commit pending |
-| UPLOADS-PATH-INPUT | User-controlled metadata/path values lacked centralized containment | `local-storage.provider.spec.ts` traversal/absolute-path cases; provider realpath containment | CLOSED — delivery commit pending |
-| UPLOADS-PAGING | Pagination bounds and boolean query parsing were incomplete | `query-uploads.dto.spec.ts`; HTTP invalid pagination 400 | CLOSED — delivery commit pending |
+| UPLOADS-AUTHZ | Missing operation-level authorization and ownership checks allowed policy gaps on metadata/content/lifecycle operations | `uploads-access-policy.service.spec.ts`; `uploads-security.integration.spec.ts` wrong-owner, cross-school, wrong-role, and pagination cases | CLOSED — `ef57b49` |
+| UPLOADS-PRIVATE-URL | Static `/uploads/` exposure and raw URL delivery bypassed authorization | `uploads-security.integration.spec.ts` direct legacy URL 404, private public-route denial, and linked public branding 200 | CLOSED — `ef57b49` |
+| UPLOADS-PATH-INPUT | User-controlled metadata/path values lacked centralized containment | `local-storage.provider.spec.ts` traversal/absolute-path cases; provider realpath containment | CLOSED — `ef57b49` |
+| UPLOADS-PAGING | Pagination bounds and boolean query parsing were incomplete | `query-uploads.dto.spec.ts`; HTTP invalid pagination 400 | CLOSED — `ef57b49` |
 
 Residual watch: cloud storage adapters must implement the new authenticated `read` contract before activation; no cloud adapter is enabled in this change.

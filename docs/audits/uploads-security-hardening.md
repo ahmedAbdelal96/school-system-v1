@@ -2,7 +2,8 @@
 
 **Business task:** P0 private-file delivery, upload authorization, tenant isolation, path containment, bounded pagination, and affected frontend workflow hardening.
 **Baseline branch/SHA:** `dev` / `fbc3505a79b6e929bdf4999a338b856c32e676ba`
-**Final branch/SHA:** recorded at delivery after verification
+**Implementation commit:** `ef57b49` (`dev`)
+**Delivery evidence commit:** recorded by the final delivery report after this evidence update
 **Scope:** `nestjs-school-api-v1` uploads/storage/auth call sites, complaint/partner attachment association, dashboard consumers, upload permissions/migration, and skill risk watchlist.
 
 ## Implemented contract
@@ -35,4 +36,4 @@
 - The local provider is fail-closed for out-of-root paths; cloud providers must implement the same `read` contract before being enabled.
 - Rollback is forward-compatible at the database layer: the permission migration is additive and existing upload columns remain intact. Reverting application code without restoring the previous static route is intentionally not recommended because it would reopen the P0 exposure.
 
-**Verdict:** VERIFIED — implementation and regression evidence complete; delivery SHA is recorded after commit.
+**Verdict:** VERIFIED — implementation and regression evidence complete in `ef57b49`; the final evidence update is committed separately.

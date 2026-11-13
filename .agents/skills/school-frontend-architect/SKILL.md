@@ -88,6 +88,9 @@ Before writing any markup or hooks, explicitly resolve these 10 product question
    - High-density virtualized tables for large rosters.
 9. **Component Reuse First:** Always inspect `school-dashboard/src/components/ui/` and `src/components/dashboard/`. Never build ad-hoc buttons, custom cards, or duplicate dropdowns.
 10. **Zero Technical Leakage:** No UUIDs, no database strings (`PRISMA_P2002`), no internal table names, no unformatted ISO dates, and no raw English enums (`PENDING_APPROVAL`, `UNPAID`).
+11. **The Real School Staff Test (اختبار موظف المدرسة الحقيقي):**
+    - هل النص المعروض على الشاشة يفهمه مدير المدرسة، وكيل شؤون الطلاب، المعلم، محاسب الخزينة، ومشرف الحافلة كإجراء مدرسي طبيعي معتاد؟
+    - إذا كان اللفظ يبدو مترجماً حرفياً أو متصنعاً من الإنجليزية (مثل: "تقديم الإدخال"، "رسوم التدريس"، "إيصال دفع"، "قسم/كلاس")، **يُرفض فوراً** ويُستبدل بلسان الميدان المدرسي المعتمد في [`references/school-domain-vocabulary.md`](./references/school-domain-vocabulary.md).
 
 ---
 
@@ -122,8 +125,12 @@ Match the exact dials for operational B2B SaaS:
 - **Icons**: Use `@lucide-react` with standard stroke width (`strokeWidth={1.75}`).
 - **Asymmetric Grid Balance**: Prefer 1 primary focal card + 2 supporting indicators over 3 identical monotonous boxes.
 
-### 4. Arabic-First, RTL-Native & Market Vocabulary
-- **Arabic is the Primary Tier-1 Language**: Never write literal dictionary translations. Use authoritative school terms (e.g. `العام الدراسي`, `الفصل الدراسي`, `الشعبة`, `جدول الحصص`, `كشف الدرجات`, `سند قبض`, `حالة القيد`). Reference: [`references/school-domain-vocabulary.md`](./references/school-domain-vocabulary.md).
+### 4. Arabic-First, RTL-Native & Authentic School Field Vocabulary (قاعدة لغة الميدان المدرسي الحقيقية)
+- **العربية هي لغة النظام الأولى والأم، وليست ترجمة لقشرة إنجليزية**:
+  - يُمنع منعاً باتاً استيراد نصوص مترجمة حرفياً من محركات الترجمة أو اختراع ألفاظ مصطنعة ركيكة لا يعرفها العاملون في المدارس.
+  - أي نص يظهر للمستخدم يجب أن يطابق لغة الدفاتر والمخاطبات واللوائح المدرسية الرسمية في مصر، السعودية، والخليج العربي.
+  - الترجمة الحرفية والمصطلحات المبهمة تُعامل كـ **عيب معماري مانع للاعتماد (Blocking Defect)**.
+  - التزم تماماً بالمعجم التربوي والمدرسي المفصل في [`references/school-domain-vocabulary.md`](./references/school-domain-vocabulary.md).
 - **CSS Logical Properties Only**: Always use `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`. Never use `ml-*`, `mr-*`, `left-*`, `right-*`.
 - **Bidirectional Isolation (`<bdi>`)**: Always isolate student codes, national IDs, phone numbers, timestamps, and amounts to prevent mixed-direction punctuation flipping.
 - **Parity**: Maintain 100% Arabic (`ar`) and English (`en`) key parity in `next-intl` message bundles.
@@ -190,7 +197,9 @@ Consult these dedicated documents for detailed rules and implementations:
 ```text
 المنجز: <ملخص تنفيذي لما تم إنجازه بلغة الأعمال والمنتج المدرسي>
 القرارات المعمارية والتصميمية: <القرارات غير البديهية وتبريرها المعماري وفق الدستور والتصميم>
+سلامة لغة الميدان المدرسي: <تأكيد مطابقة النصوص للغة المدارس الحقيقية وخلوها من الترجمات الحرفية والمصطلحات المصطنعة>
 بوابات الجودة المنفذة (Verification Ladder):
+- Real School Staff Arabic Check: PASSED
 - i18n Encoding & Parity: PASSED / NOT RUN
 - Arabic Text & Mojibake Check: PASSED / NOT RUN
 - Navigation Paths: PASSED / NOT RUN

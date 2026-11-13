@@ -1,87 +1,127 @@
-# Smart School System — Arabic-First, RTL & next-intl Engineering Standards
+# Smart School System — معايير العربية الأصيلة والـ RTL وتكامل next-intl
 
-**Authority Reference:** `docs/constitution/SMART_SCHOOL_CONSTITUTION.md` (Article 4) & `docs/development/FRONTEND_DESIGN_TASTE_GUIDANCE.md`
-
----
-
-## 1. The Supreme RTL Law
-
-Arabic is the primary language of the Smart School System. Every screen must be engineered **RTL-first**, not as an English UI flipped via automated mirror hacks.
-
-### Logical CSS Properties Exclusively
-Never use physical directional utility classes (`ml-*`, `mr-*`, `left-*`, `right-*`, `text-left`, `text-right`) for layout. Always use CSS logical utilities:
-
-| Physical (FORBIDDEN) | Logical Utility (MANDATORY) | Intended Meaning |
-|:---|:---|:---|
-| `ml-4` | `ms-4` | Margin Inline Start (Right in RTL, Left in LTR) |
-| `mr-4` | `me-4` | Margin Inline End (Left in RTL, Right in LTR) |
-| `pl-6` | `ps-6` | Padding Inline Start |
-| `pr-6` | `pe-6` | Padding Inline End |
-| `left-0` | `start-0` | Inset Inline Start |
-| `right-0` | `end-0` | Inset Inline End |
-| `text-left` | `text-start` | Aligns toward the start of reading direction |
-| `text-right` | `text-end` | Aligns toward the end of reading direction |
+**المرجعية الدستورية:** `docs/constitution/SMART_SCHOOL_CONSTITUTION.md` (المادة 4)  
+**الهدف:** ضمان أن تكون الواجهة باللغة العربية واجهة مدرسية أصيلة مريحة ومفهومة فوراً لأي موظف أو ولي أمر، دون أي تعريب مشوه أو ترجمات حرفية مستوردة.
 
 ---
 
-## 2. Direction-Aware Icons
+## 1. الدستور اللغوي لمنع المصطلحات المصطنعة والمترجمة
 
-- **Icons that MUST flip in RTL:**  
-  Arrows, navigation chevrons, pagination controls, progress steps (`ChevronLeft`, `ChevronRight`, `ArrowRight`, `ArrowLeft`). Use `rtl:rotate-180` or responsive direction helper.
-- **Icons that MUST NOT flip:**  
-  Clocks, search loupes, calendars, checkmarks, exclamation marks, phone handsets, money notes, camera, NFC badges.
+### القاعدة الأولى: الحديث بلغة المنظومة التعليمية الرسمية
+- في المدارس العربية، توجد أنظمة ولوائح وزارية واضحة ومستقرة منذ عقود. لا داعي لاختراع مصطلحات أجنبية معربة.
+- الكلمات المستوردة المشوهة ممنوعة نهائياً في الواجهات:
+  - ❌ ممنوع: "الداشبورد" ⬅️ ✅ المعتمد: **"لوحة التحكم والمؤشرات"**
+  - ❌ ممنوع: "البروفايل" ⬅️ ✅ المعتمد: **"الملف الشخصي / بيانات الحساب"**
+  - ❌ ممنوع: "اللوكيشن" ⬅️ ✅ المعتمد: **"موقع المحطة / موقع المدرسة"**
+  - ❌ ممنوع: "الأساينمنت / الهوم وورك" ⬅️ ✅ المعتمد: **"الواجب المدرسي"**
+  - ❌ ممنوع: "الكويز" ⬅️ ✅ المعتمد: **"الاختبار القصير"**
+  - ❌ ممنوع: "السيشن" ⬅️ ✅ المعتمد: **"الحصة الدراسية"**
+  - ❌ ممنوع: "التاسك" ⬅️ ✅ المعتمد: **"المهمة الموكلة"**
+  - ❌ ممنوع: "الأكاديميك يير" ⬅️ ✅ المعتمد: **"العام الدراسي"**
+  - ❌ ممنوع: "الجريد / السيكشن" ⬅️ ✅ المعتمد: **"الصف الدراسي / الشعبة"**
+
+### القاعدة الثانية: منع التسريب التقني في نصوص المستخدم (Zero Technical Leakage)
+المستخدم في المدرسة ليس مبرمجاً؛ لا تعرض له تفاصيل قاعدة البيانات أو أخطاء الخادم أبداً:
+- ❌ ممنوع عرض أسماء الحقول وقواعد البيانات: `student_id`, `school_id`, `PrismaClientKnownRequestError`, `UUID`, `boolean`, `null`.
+- ❌ ممنوع عرض الرموز الإنجليزية للحالات (`ENROLLED`, `PENDING_APPROVAL`, `ABSENT_EXCUSED`, `CREDIT_MEMO`).
+- ✅ دائماً يتم تحويل الحالات إلى شارات عربية ذات دلالة عملية:
+  - `ENROLLED` ⬅️ **مقيد ومنتظم**
+  - `PENDING_APPROVAL` ⬅️ **بانتظار اعتماد الإدارة**
+  - `ABSENT_EXCUSED` ⬅️ **غائب بعذر مقبول**
+  - `ABSENT_UNEXCUSED` ⬅️ **غائب بدون عذر**
+  - `PARTIALLY_PAID` ⬅️ **مسدد جزئياً (متبقي قسط)**
+  - `PAID` ⬅️ **مسدد بالكامل**
+
+### القاعدة الثالثة: نبرة التخاطب (Tone of Voice)
+- **مهنية، محترمة، وواضحة:** استخدام صيغة الجمع المهذبة في التوجيه ("يرجى تحديد الفصل الدراسي للمتابعة"، "يمكنك مراجعة حسابات الطالب من هنا").
+- **توجيهية مفيدة عند حدوث خطأ:** لا تكتفِ بالقول "حدث خطأ"، بل وضّح للموظف كيفية الحل:
+  - ❌ "فشل في حفظ البيانات: كود الخطأ 400"
+  - ✅ **"يرجى استكمال البيانات الإلزامية الناقصة: الرقم الأكاديمي وتاريخ ميلاد الطالب مطلوبان."**
 
 ---
 
-## 3. Strict Bidirectional Isolation (`<bdi>`)
+## 2. الهندسة المعمارية لـ next-intl
 
-When numbers, codes, or Latin acronyms appear alongside Arabic text, the browser BiDi algorithm will flip punctuation (e.g., `-` or `()`) unless isolated.
+### تنظيم المفاتيح حسب السياق والميدان المدرسي
+يجب تنظيم ملفات الرسائل (`messages/ar.json` و `messages/en.json`) بشكل مهيكل وواضح:
 
-**Always wrap the following inside `<bdi>`:**
-- Student academic codes (e.g. `<bdi>STD-2026-0891</bdi>`)
-- Phone numbers (e.g. `<bdi>+966 50 123 4567</bdi>`)
-- Monetary amounts with currency (e.g. `<bdi>4,500.00 ر.س</bdi>`)
-- Date stamps and ISO times (e.g. `<bdi>2026/09/15</bdi>`)
-- Grade calculations and ratios (e.g. `<bdi>95 / 100</bdi>`)
-
----
-
-## 4. `next-intl` Message Architecture
-
-Messages live in `school-dashboard/src/i18n/` (or `messages/ar.json` & `messages/en.json`).
-
-### Hierarchy & Key Structure
-Organize keys by domain and feature slice:
 ```json
 {
   "students": {
     "roster": {
-      "title": "سجل قيد الطلاب",
-      "subtitle": "إدارة وتوزيع الطلاب المسجلين بالعام الدراسي الحالي",
-      "addNew": "تسجيل طالب جديد",
-      "emptyState": "لا يوجد طلاب مسجلون بهذا الفصل حالياً"
+      "pageTitle": "قوائم وسجلات الطلاب",
+      "pageSubtitle": "إدارة توزيع الطلاب وقيدهم حسب المراحل والفصول للعام الدراسي الحالي",
+      "searchPlaceholder": "ابحث باسم الطالب، الرقم الأكاديمي، أو رقم الهوية...",
+      "actions": {
+        "admitStudent": "تسجيل وقيد طالب جديد",
+        "exportCallingList": "تصدير كشف المناداة",
+        "transferStudent": "تحويل طالب لشعبة أخرى"
+      },
+      "empty": {
+        "title": "لا يوجد طلاب مسجلون بهذا الفصل حالياً",
+        "description": "يمكنك بدء توزيع الطلاب من شاشة شؤون القبول والتسجيل.",
+        "action": "توزيع طلاب على الفصل"
+      }
     },
     "status": {
-      "enrolled": "مقيد",
-      "applicant": "طلب جديد",
-      "transferred": "منقول",
-      "graduated": "متخرج",
-      "suspended": "موقوف"
+      "enrolled": "مقيد ومنتظم",
+      "applicant": "طلب قيد جديد",
+      "transferred": "محول إلى مدرسة أخرى",
+      "suspended": "موقوف مؤقتاً",
+      "graduated": "متخرج"
     }
   }
 }
 ```
 
-### Zero Technical Enum Leakage
-Never display raw backend enum constants (`PENDING`, `APPROVED`, `PARTIAL_PAID`, `STUDENT_ABSENT`). Map them through translation dictionaries or semantic badge helpers.
+---
+
+## 3. المعايير الهندسية لـ RTL (RTL Layout Standards)
+
+### الخصائص المنطقية حصراً (CSS Logical Properties)
+يُحظر استخدام الكلاسات الاتجاهية الجامدة (`ml-*`, `mr-*`, `left-*`, `right-*`). تُستخدم بدائلها المنطقية:
+
+```tsx
+// ❌ خطأ - سيعكس التصميم بشكل غير صحيح أو يتطلب كتابة كود مخصص لكل لغة
+<div className="ml-4 pl-2 text-left">
+
+// ✅ صحيح - متوافق طبيعياً وتلقائياً مع العربية RTL والإنجليزية LTR
+<div className="ms-4 ps-2 text-start">
+```
+
+### أيقونات الحركة والاتجاه (Directional Icons)
+- أيقونات الأسهم، خطوات التنقل، والرجوع للأمام والخلف يجب أن تنعكس في العربية (`rtl:rotate-180` أو استخدام المكونات الذكية).
+- الأيقونات غير الاتجاهية (ساعة، مكالمة، بحث، صح، إعدادات، تقويم) تبقى كما هي دون عكس.
 
 ---
 
-## 5. Mojibake Prevention & Character Encoding
+## 4. العزل ثنائي الاتجاه الصارم (`<bdi>`)
 
-School names and Arabic student records must never suffer character corruption:
-- Ensure all files are saved in **UTF-8 without BOM**.
-- Periodically run the project encoding scanners:
+عند دمج نصوص عربية مع أرقام أو رموز أجنبية أو تواريخ، يجب عزلها باستخدام `<bdi>` أو المكون الحامي لمنع تشوه الترقيم:
+
+```tsx
+// ✅ منع قلب الأقواس والشرطات في كود الطالب
+<span className="text-text-primary">
+  كود الطالب: <bdi className="font-mono">{student.academicCode}</bdi>
+</span>
+
+// ✅ منع تشوه المبالغ النقدية والعملة
+<span className="font-bold">
+  <bdi>{formatCurrency(invoice.totalAmount, invoice.currencyCode)}</bdi>
+</span>
+
+// ✅ منع تشوه التواريخ والساعات
+<span className="text-text-muted">
+  تاريخ الاستحقاق: <bdi>{formatDate(invoice.dueDate)}</bdi>
+</span>
+```
+
+---
+
+## 5. الحماية من تلف الحروف (Mojibake & Encoding Protection)
+
+- يجب حفظ جميع الملفات بترميز **UTF-8 بدون BOM**.
+- تشغيل أدوات التدقيق للتأكد من عدم تسرب أي نصوص تالفة:
   ```bash
   npm --prefix school-dashboard run check:i18n
   npm --prefix school-dashboard run check:ar-text

@@ -117,12 +117,21 @@ Never write hardcoded hex values (`#1E293B`, `#3B82F6`) inside JSX. Use semantic
   - Danger / Absent / Overdue: `bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800`
   - Info / Draft: `bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800`
 
-### 3. Visual Taste Standards (Anti-Slop Discipline)
+### 3. Visual Taste Standards (Anti-Slop Discipline) & Colored Icon Badges
 Match the exact dials for operational B2B SaaS:
 - `DESIGN_VARIANCE: 4` — Clean, predictable, structured grid layout.
 - `MOTION_INTENSITY: 2` — Fast, non-distracting CSS transitions (150ms–200ms ease-out). No heavy physics/canvas.
 - `VISUAL_DENSITY: 6-7` — Compact yet readable forms, structured DataTables, high-clarity operational density.
-- **Icons**: Use `@lucide-react` with standard stroke width (`strokeWidth={1.75}`).
+- **Tinted Colored Icon Badges (الأيقونات الملونة ذات الحاويات الناعمة)**:
+  - Never use bare, floating monochrome icons without container styling.
+  - Every metric card, KPI, modal header, and list row must use **domain-tinted icon badges** (`w-11 h-11 rounded-xl bg-[domain]-50 text-[domain]-600 border border-[domain]-100`) providing high aesthetic polish and instant cognitive recognition:
+    - 🎓 **Academics & Exams**: `bg-indigo-50 text-indigo-600 border-indigo-100` (`GraduationCap`, `Award`, `BookOpen`)
+    - 👥 **Students & Teachers**: `bg-sky-50 text-sky-600 border-sky-100` (`Users`, `UserCheck`, `UserPlus`)
+    - 💰 **Fees & Cashier**: `bg-emerald-50 text-emerald-600 border-emerald-100` (`Receipt`, `Wallet`, `CreditCard`)
+    - 🚌 **Operations & Transport**: `bg-amber-50 text-amber-600 border-amber-100` (`Bus`, `MapPin`, `Utensils`)
+    - 📢 **Engagement & Alerts**: `bg-rose-50 text-rose-600 border-rose-100` (`Bell`, `Megaphone`, `HeartPulse`)
+  - Icons must use `@lucide-react` with standard stroke width (`strokeWidth={1.75}`).
+  - Full details: [`references/visual-styling-and-colored-icons.md`](./references/visual-styling-and-colored-icons.md).
 - **Asymmetric Grid Balance**: Prefer 1 primary focal card + 2 supporting indicators over 3 identical monotonous boxes.
 
 ### 4. Arabic-First, RTL-Native & Authentic School Field Vocabulary (قاعدة لغة الميدان المدرسي الحقيقية)
@@ -183,6 +192,7 @@ npm --prefix school-dashboard run test:e2e:c5
 
 Consult these dedicated documents for detailed rules and implementations:
 - **Authoritative School Vocabulary:** [`references/school-domain-vocabulary.md`](./references/school-domain-vocabulary.md)
+- **Visual Styling & Colored Icons:** [`references/visual-styling-and-colored-icons.md`](./references/visual-styling-and-colored-icons.md)
 - **7 Canonical Dashboard Widgets:** [`references/dashboard-canonical-widgets.md`](./references/dashboard-canonical-widgets.md)
 - **Feature Package Component Architecture:** [`references/component-architecture.md`](./references/component-architecture.md)
 - **Arabic RTL, Typography & next-intl:** [`references/arabic-rtl-next-intl.md`](./references/arabic-rtl-next-intl.md)

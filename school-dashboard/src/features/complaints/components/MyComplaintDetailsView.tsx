@@ -9,6 +9,8 @@ import { ComplaintStatusBadge } from './ComplaintStatusBadge';
 import { ComplaintCategoryBadge } from './ComplaintCategoryBadge';
 import { ComplaintTimeline } from './ComplaintTimeline';
 import { useMyComplaint } from '../hooks/use-complaints';
+import { openAuthenticatedUpload } from '@/lib/api/uploads-storage';
+import { toast } from 'sonner';
 
 interface MyComplaintDetailsViewProps {
   id: string;
@@ -100,18 +102,24 @@ export function MyComplaintDetailsView({ id }: MyComplaintDetailsViewProps) {
             </h3>
             <div className="grid gap-2 sm:grid-cols-2">
               {complaint.attachments.map((att) => (
-                <a
+                <button
                   key={att.id}
-                  href={att.upload?.url || '#'}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  type="button"
+                  onClick={async () => {
+                    if (!att.upload) return;
+                    try {
+                      await openAuthenticatedUpload(att.upload.id, att.upload.originalName);
+                    } catch (error: any) {
+                      toast.error(error?.response?.data?.message || (isAr ? 'تعذر فتح المرفق' : 'Unable to open attachment'));
+                    }
+                  }}
                   className="flex items-center justify-between p-3 rounded-xl border border-border-light bg-surface-tertiary/40 hover:bg-surface-tertiary transition-colors text-xs text-text-primary"
                 >
                   <span className="truncate font-semibold max-w-[200px]">
                     {att.upload?.originalName || 'Attachment'}
                   </span>
                   <ExternalLink className="h-3.5 w-3.5 text-primary shrink-0" />
-                </a>
+                </button>
               ))}
             </div>
           </div>

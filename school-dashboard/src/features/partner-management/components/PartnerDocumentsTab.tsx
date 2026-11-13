@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Paperclip, Trash2, FileText, ExternalLink, Loader2 } from 'lucide-react';
 import Button from '@/components/ui/button/Button';
 import NativeSelect from '@/components/ui/native-select';
-import { uploadsStorageApi } from '@/lib/api/uploads-storage';
+import { openAuthenticatedUpload, uploadsStorageApi } from '@/lib/api/uploads-storage';
 import { usePartnerDocuments, useAddPartnerDocument, useRemovePartnerDocument } from '../hooks/use-partner-management';
 
 interface PartnerDocumentsTabProps {
@@ -150,15 +150,21 @@ export function PartnerDocumentsTab({ partnerId }: PartnerDocumentsTabProps) {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         {doc.upload?.url && (
-                          <a
-                            href={doc.upload.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!doc.upload) return;
+                              try {
+                                await openAuthenticatedUpload(doc.upload.id, doc.upload.originalName);
+                              } catch (error: any) {
+                                toast.error(error?.response?.data?.message || (isAr ? 'تعذر فتح المستند' : 'Unable to open document'));
+                              }
+                            }}
                             className="inline-flex items-center gap-1 text-primary hover:underline font-semibold"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                             <span>{isAr ? 'عرض' : 'View'}</span>
-                          </a>
+                          </button>
                         )}
                         <button
                           type="button"

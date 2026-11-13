@@ -10,7 +10,6 @@ export interface UploadEntity {
   mimeType: string;
   size: number;
   extension: string;
-  path: string;
   url: string;
   storageProvider: string;
   category: FileCategory;
@@ -19,20 +18,11 @@ export interface UploadEntity {
   relatedEntityId: string | null;
   width: number | null;
   height: number | null;
-  thumbnailPath: string | null;
   thumbnailUrl: string | null;
-  uploadedBy: string;
   uploadedAt: string;
   isDeleted: boolean;
-  deletedAt: string | null;
-  deletedBy: string | null;
   createdAt: string;
   updatedAt: string;
-  uploader?: {
-    id: string;
-    fullName: string;
-    email: string;
-  };
 }
 
 export interface QueryUploadsDto {

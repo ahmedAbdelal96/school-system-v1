@@ -172,7 +172,7 @@ export class SchoolsController {
   async createWithLogo(
     @UploadedFile() logo: Express.Multer.File,
     @Body() createSchoolDto: CreateSchoolDto,
-    @CurrentUser('id') currentUserId: string,
+    @CurrentUser() actor: any,
   ): Promise<SchoolEntity> {
     // Step 1: Create the school first (without logo)
     // If this fails (duplicate name, validation error, etc.), no file is uploaded ✅
@@ -187,11 +187,13 @@ export class SchoolsController {
             category: FileCategory.Logo,
             accessLevel: FileAccessLevel.Public,
             relatedEntity: 'schools',
+            relatedEntityId: school.id,
             generateThumbnail: true,
             compress: true,
           },
-          currentUserId,
+          actor.sub,
           school.id, // Now we have the school ID ✅
+          actor,
         );
 
         // Step 3: Update school with logo URL
@@ -341,17 +343,15 @@ export class SchoolsController {
   async updateSchoolLogo(
     @Param('id') schoolId: string,
     @UploadedFile() logo: Express.Multer.File,
-    @CurrentUser('id') currentUserId: string,
-    @CurrentUser('schoolId') userSchoolId: string,
-    @CurrentUser('roles') roles: string[],
+    @CurrentUser() actor: any,
   ): Promise<SchoolEntity> {
     if (!logo) {
       throw new BadRequestException('Logo file is required');
     }
 
     // check permissions: Super Admin can update any school, School Admin can only update their own school
-    const isSuperadmin = Array.isArray(roles) && roles.includes('Superadmin');
-    if (!isSuperadmin && userSchoolId !== schoolId) {
+    const isSuperadmin = Array.isArray(actor.roles) && actor.roles.includes('Superadmin');
+    if (!isSuperadmin && actor.schoolId !== schoolId) {
       throw new ForbiddenException('You can only update the logo of your own school');
     }
 
@@ -366,11 +366,13 @@ export class SchoolsController {
         category: FileCategory.Logo,
         accessLevel: FileAccessLevel.Public,
         relatedEntity: 'schools',
+        relatedEntityId: schoolId,
         generateThumbnail: true,
         compress: true,
       },
-      currentUserId,
+      actor.sub,
       schoolId,
+      actor,
     );
 
     // Update school with new logo URL
@@ -381,7 +383,7 @@ export class SchoolsController {
     // Delete old logo file if exists
     if (oldLogoUrl) {
       try {
-        await this.uploadsService.deleteFileByUrl(oldLogoUrl);
+        await this.uploadsService.deleteFileByUrl(oldLogoUrl, actor, schoolId);
       } catch (error) {
         console.warn('Failed to delete old logo:', error);
       }

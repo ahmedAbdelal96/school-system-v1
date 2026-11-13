@@ -8,6 +8,29 @@ import type {
 
 const BASE_URL = '/uploads';
 
+export async function openAuthenticatedUpload(id: string, fileName: string, download = false) {
+  const previewWindow = download ? null : window.open('', '_blank', 'noopener,noreferrer');
+  const response = await uploadsStorageApi.downloadFile(id);
+  const objectUrl = URL.createObjectURL(response.data);
+
+  if (download) {
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } else {
+    if (previewWindow) {
+      previewWindow.location.href = objectUrl;
+    } else {
+      window.location.href = objectUrl;
+    }
+  }
+
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
 export const uploadsStorageApi = {
   uploadFile: (payload: UploadFilePayload) => {
     const formData = new FormData();
@@ -34,6 +57,12 @@ export const uploadsStorageApi = {
   getUploads: (params?: QueryUploadsDto) => httpClient.get<UploadListResponse>(BASE_URL, { params }),
 
   getStats: () => httpClient.get<UploadStatsResponse>(`${BASE_URL}/stats/overview`),
+
+  downloadFile: (id: string, thumbnail = false) =>
+    httpClient.get<Blob>(`${BASE_URL}/${id}/content`, {
+      params: thumbnail ? { thumbnail: true } : undefined,
+      responseType: 'blob',
+    }),
 
   deleteUpload: (id: string) => httpClient.delete<{ message: string }>(`${BASE_URL}/${id}`),
 

@@ -17,6 +17,7 @@ import {
   IStorageProvider,
   UploadOptions,
   UploadResult,
+  StorageReadResult,
 } from './interfaces/storage-provider.interface';
 
 @Injectable()
@@ -82,6 +83,10 @@ export class StorageService {
   async delete(filePath: string): Promise<boolean> {
     this.logger.log(`Deleting file: ${filePath}`);
     return await this.provider.delete(filePath);
+  }
+
+  async read(filePath: string): Promise<StorageReadResult> {
+    return await this.provider.read(filePath);
   }
 
   /**

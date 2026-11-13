@@ -105,7 +105,7 @@ export class CreateSchoolDto {
 
   @ApiPropertyOptional({
     description: 'رابط شعار المدرسة (Logo URL)',
-    example: 'http://localhost:8000/uploads/schools/logo/logo-uuid-456.png',
+    example: 'http://localhost:8000/api/v1/uploads/{upload-id}/public',
   })
   @IsOptional()
   @IsString()

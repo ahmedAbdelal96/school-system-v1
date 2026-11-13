@@ -1,23 +1,9 @@
-/**
- * Uploads Service
- *
- * This service handles all business logic for file uploads.
- * It coordinates between storage providers and database operations.
- *
- * Key responsibilities:
- * 1. Validate files before upload
- * 2. Use StorageService to physically store files
- * 3. Save file metadata to database (Prisma)
- * 4. Handle file deletion (soft delete)
- * 5. Retrieve file information
- */
-
 import {
+  BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
-  BadRequestException,
   NotFoundException,
-  ForbiddenException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../database/prisma/prisma.service';
@@ -25,217 +11,171 @@ import { StorageService } from '../storage/storage.service';
 import { UploadFileDto, FileCategory, FileAccessLevel } from './dto/upload-file.dto';
 import { QueryUploadsDto } from './dto/query-uploads.dto';
 import { CountersService } from '../../platform/counters/counters.service';
+import { UploadActor, UploadsAccessPolicyService } from './uploads-access-policy.service';
 import * as path from 'path';
 import { Prisma } from '@prisma/client';
+import { StorageReadResult } from '../storage/interfaces/storage-provider.interface';
+
+type UploadRecord = Prisma.UploadsGetPayload<Record<string, never>>;
 
 @Injectable()
 export class UploadsService {
   private readonly logger = new Logger(UploadsService.name);
-
-  // Maximum file sizes from environment config
   private readonly maxFileSize: number;
   private readonly maxAvatarSize: number;
   private readonly maxDocumentSize: number;
-
-  // Allowed MIME types
   private readonly allowedImageTypes: string[];
   private readonly allowedDocumentTypes: string[];
+  private readonly fileBaseUrl: string;
+  private readonly apiPrefix: string;
 
   constructor(
-    private prisma: PrismaService,
-    private storageService: StorageService,
-    private configService: ConfigService,
-    private countersService: CountersService,
+    private readonly prisma: PrismaService,
+    private readonly storageService: StorageService,
+    private readonly configService: ConfigService,
+    private readonly countersService: CountersService,
+    private readonly accessPolicy: UploadsAccessPolicyService,
   ) {
-    // Load configuration values
-    this.maxFileSize = this.configService.get<number>('MAX_FILE_SIZE', 5242880); // 5MB default
-    this.maxAvatarSize = this.configService.get<number>('MAX_AVATAR_SIZE', 2097152); // 2MB default
-    this.maxDocumentSize = this.configService.get<number>('MAX_DOCUMENT_SIZE', 10485760); // 10MB default
-
-    // Parse allowed MIME types from comma-separated string
+    this.maxFileSize = this.configService.get<number>('MAX_FILE_SIZE', 5242880);
+    this.maxAvatarSize = this.configService.get<number>('MAX_AVATAR_SIZE', 2097152);
+    this.maxDocumentSize = this.configService.get<number>('MAX_DOCUMENT_SIZE', 10485760);
     this.allowedImageTypes = this.configService
       .get<string>('ALLOWED_IMAGE_TYPES', 'image/jpeg,image/png,image/jpg,image/webp')
-      .split(',');
-
+      .split(',')
+      .map((type) => type.trim().toLowerCase());
     this.allowedDocumentTypes = this.configService
       .get<string>(
         'ALLOWED_DOCUMENT_TYPES',
         'application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       )
-      .split(',');
+      .split(',')
+      .map((type) => type.trim().toLowerCase());
+    this.fileBaseUrl = this.configService.get<string>('FILE_BASE_URL', '').replace(/\/$/, '');
+    this.apiPrefix = this.configService
+      .get<string>('API_PREFIX', 'api/v1')
+      .replace(/^\/+|\/+$/g, '');
   }
 
-  /**
-   * Upload a single file
-   * This is the main method that other modules will call
-   */
   async uploadFile(
     file: Express.Multer.File,
     uploadDto: UploadFileDto,
     userId: string,
-    schoolId?: string,
+    schoolId: string | undefined,
+    actor?: UploadActor,
   ) {
-    // Step 1: Validate the file
+    if (!schoolId) throw new ForbiddenException('A valid school context is required');
+    if (actor) this.accessPolicy.assertCanUpload(actor, schoolId);
+
     this.validateFile(file, uploadDto.category);
+    await this.assertRelatedEntity(uploadDto, schoolId);
 
-    // Step 2: Determine the folder structure based on category
-    const folder = this.getFolderPath(uploadDto.category, uploadDto.relatedEntity);
+    if (
+      uploadDto.accessLevel === FileAccessLevel.Public &&
+      !this.accessPolicy.isPublicBranding(uploadDto.category, uploadDto.relatedEntity ?? null)
+    ) {
+      throw new BadRequestException('Only explicitly linked school branding can be public');
+    }
 
-    // Step 3: Upload file to storage (local or cloud)
     const uploadResult = await this.storageService.upload(file, {
-      folder,
+      folder: this.getFolderPath(uploadDto.category, uploadDto.relatedEntity),
       originalName: file.originalname,
       generateThumbnail: uploadDto.generateThumbnail,
       compress: uploadDto.compress,
       isPublic: uploadDto.accessLevel === FileAccessLevel.Public,
     });
 
-    // Step 4: Extract file extension
-    const extension = path.extname(file.originalname).substring(1); // Remove the dot
-
-    // Step 5: Save file metadata to database
-    const upload = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.uploads.create({
-        data: {
-          schoolId: schoolId || null,
-          fileName: uploadResult.fileName,
-          originalName: file.originalname,
-          mimeType: file.mimetype,
-          size: uploadResult.size,
-          extension,
-          path: uploadResult.path,
-          url: uploadResult.url,
-          storageProvider: uploadResult.provider,
-          category: uploadDto.category,
-          accessLevel: uploadDto.accessLevel || FileAccessLevel.Private,
-          relatedEntity: uploadDto.relatedEntity || null,
-          relatedEntityId: uploadDto.relatedEntityId || null,
-          width: uploadResult.width || null,
-          height: uploadResult.height || null,
-          thumbnailPath: uploadResult.thumbnailPath || null,
-          thumbnailUrl: uploadResult.thumbnailUrl || null,
-          uploadedBy: userId,
-          uploadedAt: new Date(),
-        },
-      });
-
-      if (created.schoolId) {
+    try {
+      const upload = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.uploads.create({
+          data: {
+            schoolId,
+            fileName: uploadResult.fileName,
+            originalName: file.originalname,
+            mimeType: file.mimetype,
+            size: uploadResult.size,
+            extension: path.extname(file.originalname).substring(1).toLowerCase(),
+            path: uploadResult.path,
+            url: uploadResult.url,
+            storageProvider: uploadResult.provider,
+            category: uploadDto.category,
+            accessLevel: uploadDto.accessLevel || FileAccessLevel.Private,
+            relatedEntity: uploadDto.relatedEntity || null,
+            relatedEntityId: uploadDto.relatedEntityId || null,
+            width: uploadResult.width || null,
+            height: uploadResult.height || null,
+            thumbnailPath: uploadResult.thumbnailPath || null,
+            thumbnailUrl: uploadResult.thumbnailUrl || null,
+            uploadedBy: userId,
+            uploadedAt: new Date(),
+          },
+        });
         await this.countersService.incrementCounters(
-          created.schoolId,
+          schoolId,
           'uploads',
           { total: 1 },
           'list',
           tx as any,
         );
-      }
+        return created;
+      });
 
-      return created;
-    });
-
-    this.logger.log(`File uploaded and saved to database: ${upload.id}`);
-
-    return upload;
+      this.logger.log(`File uploaded and saved to database: ${upload.id}`);
+      return this.toSafeResponse(upload);
+    } catch (error) {
+      await this.storageService.delete(uploadResult.path).catch((cleanupError) => {
+        this.logger.error(`Failed to clean up upload ${uploadResult.fileName}`, cleanupError.stack);
+      });
+      throw error;
+    }
   }
 
-  /**
-   * Get all uploads with filtering and pagination
-   */
-  async findAll(query: QueryUploadsDto, schoolId?: string) {
-    const { page = 1, limit = 10, includeDeleted, ...filters } = query;
-
-    // Calculate pagination
-    const skip = (page - 1) * limit;
-
-    // Build where clause
-    const where: any = {
+  async findAll(query: QueryUploadsDto, actor: UploadActor, schoolId?: string | null) {
+    const includeDeleted = query.includeDeleted === true;
+    this.accessPolicy.assertCanList(actor, schoolId, includeDeleted);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const where: Prisma.UploadsWhereInput = {
+      schoolId: schoolId as string,
       isDeleted: includeDeleted ? undefined : false,
+      ...(query.category ? { category: query.category } : {}),
+      ...(query.accessLevel ? { accessLevel: query.accessLevel } : {}),
+      ...(query.relatedEntity ? { relatedEntity: query.relatedEntity } : {}),
+      ...(query.relatedEntityId ? { relatedEntityId: query.relatedEntityId } : {}),
+      ...(query.uploadedBy ? { uploadedBy: query.uploadedBy } : {}),
     };
 
-    // Add school filter if provided
-    if (schoolId) {
-      where.schoolId = schoolId;
-    }
-
-    // Add other filters
-    if (filters.category) where.category = filters.category;
-    if (filters.accessLevel) where.accessLevel = filters.accessLevel;
-    if (filters.relatedEntity) where.relatedEntity = filters.relatedEntity;
-    if (filters.relatedEntityId) where.relatedEntityId = filters.relatedEntityId;
-    if (filters.uploadedBy) where.uploadedBy = filters.uploadedBy;
-
-    // Execute query with pagination
+    const skip = (page - 1) * limit;
     const [uploads, total] = await Promise.all([
       this.prisma.uploads.findMany({
         where,
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          uploader: {
-            select: {
-              id: true,
-              fullName: true,
-              email: true,
-            },
-          },
-        },
+        orderBy: [{ uploadedAt: 'desc' }, { id: 'desc' }],
       }),
       this.prisma.uploads.count({ where }),
     ]);
 
     return {
-      data: uploads,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
+      data: uploads.map((upload) => this.toSafeResponse(upload)),
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
     };
   }
 
-  /**
-   * Get uploads stats for dashboard/cards
-   */
-  async getStats(schoolId?: string) {
-    const baseWhere: Prisma.UploadsWhereInput = {
-      ...(schoolId ? { schoolId } : {}),
-    };
-
+  async getStats(actor: UploadActor, schoolId?: string | null) {
+    this.accessPolicy.assertCanList(actor, schoolId, false);
+    const baseWhere: Prisma.UploadsWhereInput = { schoolId: schoolId as string };
     const [total, active, deleted, totalSize, byCategory] = await Promise.all([
-      this.prisma.uploads.count({
-        where: baseWhere,
-      }),
-      this.prisma.uploads.count({
-        where: {
-          ...baseWhere,
-          isDeleted: false,
-        },
-      }),
-      this.prisma.uploads.count({
-        where: {
-          ...baseWhere,
-          isDeleted: true,
-        },
-      }),
+      this.prisma.uploads.count({ where: baseWhere }),
+      this.prisma.uploads.count({ where: { ...baseWhere, isDeleted: false } }),
+      this.prisma.uploads.count({ where: { ...baseWhere, isDeleted: true } }),
       this.prisma.uploads.aggregate({
-        where: {
-          ...baseWhere,
-          isDeleted: false,
-        },
-        _sum: {
-          size: true,
-        },
+        where: { ...baseWhere, isDeleted: false },
+        _sum: { size: true },
       }),
       this.prisma.uploads.groupBy({
         by: ['category'],
-        where: {
-          ...baseWhere,
-          isDeleted: false,
-        },
-        _count: {
-          id: true,
-        },
+        where: { ...baseWhere, isDeleted: false },
+        _count: { id: true },
       }),
     ]);
 
@@ -245,109 +185,119 @@ export class UploadsService {
       deleted,
       totalSize: totalSize._sum.size || 0,
       provider: this.storageService.getProviderName(),
-      byCategory: byCategory.map((item) => ({
-        category: item.category,
-        count: item._count.id,
-      })),
+      byCategory: byCategory.map((item) => ({ category: item.category, count: item._count.id })),
     };
   }
 
-  /**
-   * Get a single upload by ID
-   */
-  async findOne(id: string, schoolId?: string) {
+  async findOne(id: string, actor: UploadActor, schoolId?: string | null) {
     const upload = await this.prisma.uploads.findFirst({
-      where: {
-        id,
-        isDeleted: false,
-        ...(schoolId && { schoolId }),
-      },
-      include: {
-        uploader: {
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-          },
-        },
-      },
+      where: { id, schoolId: schoolId as string, isDeleted: false },
     });
-
-    if (!upload) {
-      throw new NotFoundException(`Upload with ID ${id} not found`);
-    }
-
-    return upload;
+    if (!upload) throw new NotFoundException('Upload not found');
+    await this.accessPolicy.assertCanRead(upload, actor, schoolId);
+    return this.toSafeResponse(upload);
   }
 
-  /**
-   * Delete a file (soft delete)
-   */
-  async remove(id: string, userId: string, schoolId?: string) {
-    // Find the upload
-    const upload = await this.findOne(id, schoolId);
-
-    // Check if user has permission (either owner or admin)
-    // This is a simple check, you can make it more sophisticated
-    if (upload.uploadedBy !== userId) {
-      throw new ForbiddenException('You can only delete your own uploads');
-    }
-
-    // Soft delete in database
-    await this.prisma.$transaction(async (tx) => {
-      await tx.uploads.update({
-        where: { id },
-        data: {
-          isDeleted: true,
-          deletedAt: new Date(),
-          deletedBy: userId,
-        },
-      });
-
-      if (upload.schoolId) {
-        await this.countersService.incrementCounters(
-          upload.schoolId,
-          'uploads',
-          { total: -1 },
-          'list',
-          tx as any,
-        );
-      }
+  async getContent(
+    id: string,
+    actor: UploadActor,
+    schoolId: string | null | undefined,
+    thumbnail = false,
+  ): Promise<StorageReadResult & { mimeType: string; fileName: string }> {
+    const upload = await this.prisma.uploads.findFirst({
+      where: { id, schoolId: schoolId as string, isDeleted: false },
     });
+    if (!upload) throw new NotFoundException('Upload not found');
+    await this.accessPolicy.assertCanRead(upload, actor, schoolId);
+    const filePath = thumbnail ? upload.thumbnailPath : upload.path;
+    if (!filePath) throw new NotFoundException('Upload content not found');
+    const stored = await this.storageService.read(filePath);
+    return {
+      ...stored,
+      mimeType: thumbnail ? 'image/jpeg' : upload.mimeType,
+      fileName: upload.originalName,
+    };
+  }
 
-    // Optionally, delete the physical file
-    // await this.storageService.delete(upload.path);
+  async getPublicContent(
+    id: string,
+    thumbnail = false,
+  ): Promise<StorageReadResult & { mimeType: string; fileName: string }> {
+    const upload = await this.prisma.uploads.findFirst({
+      where: { id, isDeleted: false, accessLevel: FileAccessLevel.Public },
+    });
+    if (!upload) throw new NotFoundException('Upload not found');
+    await this.accessPolicy.assertPublicDelivery(upload);
+    const filePath = thumbnail ? upload.thumbnailPath : upload.path;
+    if (!filePath) throw new NotFoundException('Upload content not found');
+    const stored = await this.storageService.read(filePath);
+    return {
+      ...stored,
+      mimeType: thumbnail ? 'image/jpeg' : upload.mimeType,
+      fileName: upload.originalName,
+    };
+  }
 
+  async remove(id: string, actor: UploadActor, schoolId?: string | null) {
+    const upload = await this.getRawActiveUpload(id, schoolId);
+    await this.accessPolicy.assertCanMutate(upload, actor, 'soft-delete', schoolId);
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.uploads.updateMany({
+        where: { id, schoolId: schoolId as string, isDeleted: false },
+        data: { isDeleted: true, deletedAt: new Date(), deletedBy: actor.sub },
+      });
+      if (result.count !== 1) throw new NotFoundException('Upload not found');
+      await this.countersService.incrementCounters(
+        schoolId as string,
+        'uploads',
+        { total: -1 },
+        'list',
+        tx as any,
+      );
+    });
     this.logger.log(`Upload soft deleted: ${id}`);
-
     return { message: 'Upload deleted successfully' };
   }
 
-  /**
-   * Permanently delete a file (hard delete)
-   * This should be restricted to admins only
-   */
-  async hardDelete(id: string, schoolId?: string) {
-    const upload = await this.prisma.uploads.findUnique({
-      where: { id },
+  async restore(id: string, actor: UploadActor, schoolId?: string | null) {
+    const upload = await this.prisma.uploads.findFirst({
+      where: { id, schoolId: schoolId as string, isDeleted: true },
     });
-
-    if (!upload || (schoolId && upload.schoolId !== schoolId)) {
-      throw new NotFoundException(`Upload with ID ${id} not found`);
+    if (!upload) throw new NotFoundException('Upload not found');
+    await this.accessPolicy.assertCanMutate(upload, actor, 'restore', schoolId);
+    if (!(await this.storageService.fileExists(upload.path))) {
+      throw new NotFoundException('Stored file is no longer available');
     }
 
-    // Delete physical file from storage
-    await this.storageService.delete(upload.path);
-
-    // Delete from database
     await this.prisma.$transaction(async (tx) => {
-      await tx.uploads.delete({
-        where: { id },
+      const result = await tx.uploads.updateMany({
+        where: { id, schoolId: schoolId as string, isDeleted: true },
+        data: { isDeleted: false, deletedAt: null, deletedBy: null },
       });
+      if (result.count !== 1) throw new NotFoundException('Upload not found');
+      await this.countersService.incrementCounters(
+        schoolId as string,
+        'uploads',
+        { total: 1 },
+        'list',
+        tx as any,
+      );
+    });
+    this.logger.log(`Upload restored: ${id} by user: ${actor.sub}`);
+    return { message: 'Upload restored successfully' };
+  }
 
-      if (upload.schoolId && !upload.isDeleted) {
+  async hardDelete(id: string, actor: UploadActor, schoolId?: string | null) {
+    const upload = await this.prisma.uploads.findFirst({
+      where: { id, schoolId: schoolId as string },
+    });
+    if (!upload) throw new NotFoundException('Upload not found');
+    await this.accessPolicy.assertCanMutate(upload, actor, 'hard-delete', schoolId);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.uploads.delete({ where: { id } });
+      if (!upload.isDeleted) {
         await this.countersService.incrementCounters(
-          upload.schoolId,
+          schoolId as string,
           'uploads',
           { total: -1 },
           'list',
@@ -355,216 +305,204 @@ export class UploadsService {
         );
       }
     });
-
+    await this.storageService.delete(upload.path);
     this.logger.log(`Upload permanently deleted: ${id}`);
-
     return { message: 'Upload permanently deleted' };
   }
 
-  /**
-   * Restore a soft-deleted upload
-   */
-  async restore(id: string, userId: string, schoolId?: string) {
-    const upload = await this.prisma.uploads.findFirst({
-      where: {
-        id,
-        ...(schoolId ? { schoolId } : {}),
-      },
-    });
-
-    if (!upload) {
-      throw new NotFoundException(`Upload with ID ${id} not found`);
-    }
-
-    if (!upload.isDeleted) {
-      return { message: 'Upload is already active' };
-    }
-
-    await this.prisma.$transaction(async (tx) => {
-      await tx.uploads.update({
-        where: { id },
-        data: {
-          isDeleted: false,
-          deletedAt: null,
-          deletedBy: null,
-        },
+  async deleteFileByUrl(
+    fileUrl: string,
+    actor?: UploadActor,
+    schoolId?: string | null,
+  ): Promise<void> {
+    if (!fileUrl) return;
+    try {
+      const uploadId = this.extractUploadId(fileUrl);
+      const upload = uploadId
+        ? await this.prisma.uploads.findFirst({ where: { id: uploadId } })
+        : await this.prisma.uploads.findFirst({ where: { url: fileUrl } });
+      if (!upload) return;
+      if (!actor)
+        throw new ForbiddenException('An authenticated actor is required for file cleanup');
+      await this.accessPolicy.assertCanMutate(
+        upload,
+        actor,
+        'soft-delete',
+        schoolId ?? upload.schoolId,
+      );
+      await this.storageService.delete(upload.path);
+      await this.prisma.uploads.updateMany({
+        where: { id: upload.id, isDeleted: false },
+        data: { isDeleted: true, deletedAt: new Date(), deletedBy: actor.sub },
       });
-
-      if (upload.schoolId) {
-        await this.countersService.incrementCounters(
-          upload.schoolId,
-          'uploads',
-          { total: 1 },
-          'list',
-          tx as any,
-        );
-      }
-    });
-
-    this.logger.log(`Upload restored: ${id} by user: ${userId}`);
-
-    return { message: 'Upload restored successfully' };
+    } catch (error) {
+      this.logger.warn(
+        `Upload cleanup skipped: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+    }
   }
 
   /**
-   * Validate file before upload
-   * Checks file size and MIME type
+   * Convert a legacy stored avatar/logo URL into the protected public delivery
+   * route without returning the physical storage path.
    */
+  async resolveLegacyPublicUrl(
+    fileUrl: string | null | undefined,
+    schoolId: string | null | undefined,
+    relatedEntity: 'users' | 'schools',
+    relatedEntityId: string,
+  ): Promise<string | null> {
+    if (!fileUrl || !schoolId) return null;
+
+    const uploadId = this.extractUploadId(fileUrl);
+    const upload = await this.prisma.uploads.findFirst({
+      where: {
+        schoolId,
+        isDeleted: false,
+        accessLevel: FileAccessLevel.Public,
+        relatedEntity,
+        relatedEntityId,
+        ...(uploadId ? { id: uploadId } : { url: fileUrl }),
+      },
+    });
+    if (!upload) return null;
+
+    await this.accessPolicy.assertPublicDelivery(upload);
+    const thumbnail = upload.thumbnailUrl === fileUrl;
+    return this.getDeliveryUrl(upload.id, true, thumbnail);
+  }
+
+  private async getRawActiveUpload(id: string, schoolId?: string | null): Promise<UploadRecord> {
+    const upload = await this.prisma.uploads.findFirst({
+      where: { id, schoolId: schoolId as string, isDeleted: false },
+    });
+    if (!upload) throw new NotFoundException('Upload not found');
+    return upload;
+  }
+
+  private toSafeResponse(upload: UploadRecord) {
+    const isPublic =
+      upload.accessLevel === 'Public' &&
+      this.accessPolicy.isPublicBranding(upload.category, upload.relatedEntity);
+    return {
+      id: upload.id,
+      schoolId: upload.schoolId,
+      fileName: upload.fileName,
+      originalName: upload.originalName,
+      mimeType: upload.mimeType,
+      size: upload.size,
+      extension: upload.extension,
+      url: this.getDeliveryUrl(upload.id, isPublic, false),
+      storageProvider: upload.storageProvider,
+      category: upload.category,
+      accessLevel: upload.accessLevel,
+      relatedEntity: upload.relatedEntity,
+      relatedEntityId: upload.relatedEntityId,
+      width: upload.width,
+      height: upload.height,
+      thumbnailUrl: upload.thumbnailPath ? this.getDeliveryUrl(upload.id, isPublic, true) : null,
+      uploadedAt: upload.uploadedAt,
+      isDeleted: upload.isDeleted,
+      createdAt: upload.createdAt,
+      updatedAt: upload.updatedAt,
+    };
+  }
+
+  private getDeliveryUrl(id: string, isPublic: boolean, thumbnail: boolean): string {
+    const suffix = isPublic ? 'public' : thumbnail ? 'thumbnail' : 'content';
+    const prefix = [this.fileBaseUrl, this.apiPrefix].filter(Boolean).join('/');
+    return `${prefix ? `/${prefix}` : ''}/uploads/${id}/${suffix}`;
+  }
+
+  private extractUploadId(fileUrl: string): string | null {
+    try {
+      const parsed = new URL(fileUrl, 'http://uploads.internal');
+      const match = parsed.pathname.match(
+        /\/uploads\/([0-9a-f-]{36})\/(?:public|content|thumbnail)$/i,
+      );
+      return match?.[1] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async assertRelatedEntity(uploadDto: UploadFileDto, schoolId: string): Promise<void> {
+    if (!uploadDto.relatedEntity && !uploadDto.relatedEntityId) return;
+    if (!uploadDto.relatedEntity || !uploadDto.relatedEntityId) {
+      throw new BadRequestException('Both related entity and related entity id are required');
+    }
+    const model = (this.prisma as any)[uploadDto.relatedEntity];
+    if (!model?.findFirst) throw new BadRequestException('Related entity is not supported');
+    const related = await model.findFirst({
+      where:
+        uploadDto.relatedEntity === 'schools'
+          ? { id: uploadDto.relatedEntityId }
+          : { id: uploadDto.relatedEntityId, schoolId },
+      select: { id: true },
+    });
+    if (
+      !related ||
+      (uploadDto.relatedEntity === 'schools' && uploadDto.relatedEntityId !== schoolId)
+    ) {
+      throw new BadRequestException('Related entity does not belong to the active school');
+    }
+  }
+
   private validateFile(file: Express.Multer.File, category: FileCategory): void {
-    if (!file) {
-      throw new BadRequestException('No file provided');
-    }
-
-    // Check file size based on category
+    if (!file) throw new BadRequestException('No file provided');
     let maxSize = this.maxFileSize;
-
-    if (category === FileCategory.Avatar || category === FileCategory.Logo) {
+    if (category === FileCategory.Avatar || category === FileCategory.Logo)
       maxSize = this.maxAvatarSize;
-    } else if (category === FileCategory.Document) {
-      maxSize = this.maxDocumentSize;
-    }
-
+    if (category === FileCategory.Document) maxSize = this.maxDocumentSize;
     if (file.size > maxSize) {
       throw new BadRequestException(
         `File size exceeds maximum allowed size of ${this.formatBytes(maxSize)}`,
       );
     }
 
-    // Check MIME type
+    const mimeType = file.mimetype.toLowerCase();
     if (
-      category === FileCategory.Avatar ||
-      category === FileCategory.Logo ||
-      category === FileCategory.Image
+      [FileCategory.Avatar, FileCategory.Logo, FileCategory.Image].includes(category) &&
+      !this.allowedImageTypes.includes(mimeType)
     ) {
-      if (!this.allowedImageTypes.includes(file.mimetype)) {
-        throw new BadRequestException(
-          `Invalid file type. Allowed types: ${this.allowedImageTypes.join(', ')}`,
-        );
-      }
-    } else if (category === FileCategory.Document) {
-      if (!this.allowedDocumentTypes.includes(file.mimetype)) {
-        throw new BadRequestException(
-          `Invalid file type. Allowed types: ${this.allowedDocumentTypes.join(', ')}`,
-        );
+      throw new BadRequestException(
+        `Invalid file type. Allowed types: ${this.allowedImageTypes.join(', ')}`,
+      );
+    }
+    if (category === FileCategory.Document && !this.allowedDocumentTypes.includes(mimeType)) {
+      throw new BadRequestException(
+        `Invalid file type. Allowed types: ${this.allowedDocumentTypes.join(', ')}`,
+      );
+    }
+    if (
+      mimeType === 'application/pdf' &&
+      !file.buffer.subarray(0, 5).toString('ascii').startsWith('%PDF-')
+    ) {
+      throw new BadRequestException('File content does not match the declared PDF type');
+    }
+    if (
+      mimeType === 'image/png' &&
+      file.buffer.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a'
+    ) {
+      throw new BadRequestException('File content does not match the declared PNG type');
+    }
+    if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
+      if (file.buffer.subarray(0, 3).toString('hex') !== 'ffd8ff') {
+        throw new BadRequestException('File content does not match the declared JPEG type');
       }
     }
-
-    this.logger.log(`File validated: ${file.originalname} (${this.formatBytes(file.size)})`);
   }
 
-  /**
-   * Determine folder path based on category and entity
-   */
   private getFolderPath(category: FileCategory, relatedEntity?: string): string {
-    // Create organized folder structure
     const baseFolder = category.toLowerCase();
-
-    if (relatedEntity) {
-      return `${relatedEntity}/${baseFolder}`;
-    }
-
-    return baseFolder;
+    return relatedEntity ? `${relatedEntity}/${baseFolder}` : baseFolder;
   }
 
-  /**
-   * Format bytes to human-readable string
-   */
   private formatBytes(bytes: number): string {
     if (bytes === 0) return '0 Bytes';
-
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
-  }
-
-  /**
-   * Delete a file by its URL
-   * This is useful when updating user/school images
-   */
-  async deleteFileByUrl(fileUrl: string): Promise<void> {
-    if (!fileUrl) {
-      return; // Nothing to delete
-    }
-
-    this.logger.log(`Attempting to delete file by URL: ${fileUrl}`);
-
-    try {
-      // Find the upload record by URL
-      const upload = await this.prisma.uploads.findFirst({
-        where: { url: fileUrl },
-      });
-
-      if (upload) {
-        this.logger.log(`Found upload record in database, path: ${upload.path}`);
-        // Delete the file physically from storage using the path from database
-        const deleted = await this.storageService.delete(upload.path);
-
-        if (deleted) {
-          this.logger.log(`✅ Physical file deleted from storage: ${upload.path}`);
-        } else {
-          this.logger.warn(`⚠️ Physical file not found or already deleted: ${upload.path}`);
-        }
-
-        // Always soft delete in database, even if physical file doesn't exist
-        // This prevents orphaned database records
-        await this.prisma.uploads.update({
-          where: { id: upload.id },
-          data: {
-            deletedAt: new Date(),
-            deletedBy: upload.uploadedBy, // Use the original uploader as deleter
-          },
-        });
-        this.logger.log(`✅ Database record marked as deleted: ${fileUrl}`);
-      } else {
-        // File not in database, try to delete directly from URL
-        this.logger.warn(
-          `Upload record not found in database for URL: ${fileUrl}, attempting direct file deletion`,
-        );
-
-        try {
-          // Extract the file path from URL
-          // Example URL: http://localhost:8000/uploads/users/avatar/file.jpg
-          // Convert to path: uploads/users/avatar/file.jpg
-          const urlObj = new URL(fileUrl);
-          const relativePath = urlObj.pathname.replace('/uploads/', '');
-          const filePath = `uploads/${relativePath}`;
-
-          this.logger.log(`Extracted file path: ${filePath}`);
-
-          const deleted = await this.storageService.delete(filePath);
-
-          if (deleted) {
-            this.logger.log(`✅ File deleted directly from path: ${filePath}`);
-          } else {
-            this.logger.warn(`❌ Failed to delete file directly: ${filePath}`);
-          }
-        } catch (urlError) {
-          // If URL parsing fails, try to extract path manually
-          this.logger.warn(`Failed to parse URL, trying manual extraction: ${urlError.message}`);
-
-          // Try to extract path manually
-          // Handle both full URLs and relative paths
-          let filePath = fileUrl;
-          if (fileUrl.includes('/uploads/')) {
-            const parts = fileUrl.split('/uploads/');
-            filePath = `uploads/${parts[1]}`;
-          }
-
-          this.logger.log(`Manual extraction result: ${filePath}`);
-
-          const deleted = await this.storageService.delete(filePath);
-          if (deleted) {
-            this.logger.log(`✅ File deleted using manual extraction: ${filePath}`);
-          } else {
-            this.logger.warn(`❌ Failed to delete file using manual extraction: ${filePath}`);
-          }
-        }
-      }
-    } catch (error) {
-      this.logger.error(`❌ Error deleting file by URL: ${fileUrl}`, error.stack);
-      // Don't throw error to prevent update failure
-    }
+    return `${Math.round((bytes / Math.pow(k, i)) * 100) / 100} ${sizes[i]}`;
   }
 }

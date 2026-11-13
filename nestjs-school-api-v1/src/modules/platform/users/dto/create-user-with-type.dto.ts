@@ -68,7 +68,7 @@ export class CreateUserWithTypeDto {
 
   @ApiPropertyOptional({
     description: 'Avatar URL',
-    example: 'http://localhost:8000/uploads/users/avatar/avatar-123.jpg',
+    example: 'http://localhost:8000/api/v1/uploads/{upload-id}/public',
   })
   @IsOptional()
   @IsString()

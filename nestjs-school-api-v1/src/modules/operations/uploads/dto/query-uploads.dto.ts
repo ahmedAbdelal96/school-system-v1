@@ -5,9 +5,27 @@
  */
 
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
-import { Type } from 'class-transformer';
-import { FileCategory, FileAccessLevel } from './upload-file.dto';
+import {
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { FileCategory, FileAccessLevel, UPLOAD_RELATED_ENTITIES } from './upload-file.dto';
+
+const parseBooleanQuery = ({ value }: { value: unknown }): unknown => {
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return value;
+  if (value.toLowerCase() === 'true') return true;
+  if (value.toLowerCase() === 'false') return false;
+  return value;
+};
 
 export class QueryUploadsDto {
   @ApiPropertyOptional({
@@ -16,6 +34,8 @@ export class QueryUploadsDto {
     default: 1,
   })
   @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @IsOptional()
   page?: number = 1;
 
@@ -25,6 +45,9 @@ export class QueryUploadsDto {
     default: 10,
   })
   @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
   @IsOptional()
   limit?: number = 10;
 
@@ -49,6 +72,7 @@ export class QueryUploadsDto {
     example: 'users',
   })
   @IsString()
+  @IsIn(UPLOAD_RELATED_ENTITIES)
   @IsOptional()
   relatedEntity?: string;
 
@@ -70,7 +94,8 @@ export class QueryUploadsDto {
     description: 'Include deleted files',
     default: false,
   })
-  @Type(() => Boolean)
+  @Transform(parseBooleanQuery)
+  @IsBoolean()
   @IsOptional()
   includeDeleted?: boolean = false;
 }

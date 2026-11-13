@@ -6,7 +6,7 @@
  */
 
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsEnum, IsOptional, IsBoolean, IsUUID } from 'class-validator';
+import { IsString, IsEnum, IsOptional, IsBoolean, IsUUID, IsIn } from 'class-validator';
 
 // Enum for file categories - matches Prisma schema
 export enum FileCategory {
@@ -26,6 +26,16 @@ export enum FileAccessLevel {
   School = 'School',
   Authorized = 'Authorized',
 }
+
+export const UPLOAD_RELATED_ENTITIES = [
+  'users',
+  'schools',
+  'students',
+  'complaints',
+  'absenceRequests',
+  'leaves',
+  'partners',
+] as const;
 
 export class UploadFileDto {
   @ApiProperty({
@@ -50,6 +60,7 @@ export class UploadFileDto {
     example: 'users',
   })
   @IsString()
+  @IsIn(UPLOAD_RELATED_ENTITIES)
   @IsOptional()
   relatedEntity?: string;
 

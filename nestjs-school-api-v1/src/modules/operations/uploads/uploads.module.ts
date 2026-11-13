@@ -11,6 +11,7 @@ import { UploadsService } from './uploads.service';
 import { StorageModule } from '../storage/storage.module';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { CountersModule } from '../../platform/counters/counters.module';
+import { UploadsAccessPolicyService } from './uploads-access-policy.service';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { CountersModule } from '../../platform/counters/counters.module';
     CountersModule,
   ],
   controllers: [UploadsController],
-  providers: [UploadsService],
+  providers: [UploadsService, UploadsAccessPolicyService],
   exports: [UploadsService], // Export so other modules can use upload functionality
 })
 export class UploadsModule {}

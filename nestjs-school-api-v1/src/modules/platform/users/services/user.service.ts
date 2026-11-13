@@ -119,6 +119,27 @@ export class UserService {
           'list',
           tx as any,
         );
+
+        const uploadPermission = await tx.permissions.findUnique({
+          where: { name: 'uploads:upload' },
+          select: { id: true },
+        });
+        if (uploadPermission) {
+          await tx.userPermissions.upsert({
+            where: {
+              userId_permissionId: {
+                userId: created.id,
+                permissionId: uploadPermission.id,
+              },
+            },
+            update: { granted: true },
+            create: {
+              userId: created.id,
+              permissionId: uploadPermission.id,
+              granted: true,
+            },
+          });
+        }
       }
 
       return created;

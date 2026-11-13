@@ -56,6 +56,7 @@
     "hardDeleteSuccess": "File permanently deleted",
     "hardDeleteError": "Failed to hard delete file",
     "restoreSuccess": "File restored successfully",
-    "restoreError": "Failed to restore file"
+    "restoreError": "Failed to restore file",
+    "downloadError": "Failed to open file"
   }
 }

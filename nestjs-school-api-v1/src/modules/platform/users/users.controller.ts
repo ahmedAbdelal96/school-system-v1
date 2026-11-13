@@ -141,11 +141,13 @@ export class UsersController {
             category: FileCategory.Avatar,
             accessLevel: FileAccessLevel.Public,
             relatedEntity: 'users',
+            relatedEntityId: user.id,
             generateThumbnail: true,
             compress: true,
           },
           currentUser.sub,
           user.schoolId ?? undefined,
+          currentUser,
         );
 
         user = await this.userService.update(user.id, { avatar: uploadResult.url });
@@ -248,16 +250,12 @@ export class UsersController {
     },
   })
   @ApiResponse({ status: 200, description: 'Avatar updated' })
-  async updateMyAvatar(
-    @UploadedFile() avatar: Express.Multer.File,
-    @CurrentUser('sub') userId: string,
-    @CurrentUser('schoolId') schoolId: string,
-  ) {
+  async updateMyAvatar(@UploadedFile() avatar: Express.Multer.File, @CurrentUser() actor: any) {
     if (!avatar) {
       throw new BadRequestException('Avatar file is required');
     }
 
-    const currentUser = await this.queryService.findOne(userId);
+    const currentUser = await this.queryService.findOne(actor.sub);
     const oldAvatarUrl = currentUser.avatar;
 
     const uploadResult = await this.uploadsService.uploadFile(
@@ -266,18 +264,20 @@ export class UsersController {
         category: FileCategory.Avatar,
         accessLevel: FileAccessLevel.Public,
         relatedEntity: 'users',
+        relatedEntityId: actor.sub,
         generateThumbnail: true,
         compress: true,
       },
-      userId,
-      schoolId,
+      actor.sub,
+      actor.schoolId,
+      actor,
     );
 
-    const updatedUser = await this.userService.update(userId, { avatar: uploadResult.url });
+    const updatedUser = await this.userService.update(actor.sub, { avatar: uploadResult.url });
 
     if (oldAvatarUrl) {
       try {
-        await this.uploadsService.deleteFileByUrl(oldAvatarUrl);
+        await this.uploadsService.deleteFileByUrl(oldAvatarUrl, actor, actor.schoolId);
       } catch (error) {
         this.logger.error('Failed to delete old avatar:', error);
       }
@@ -300,8 +300,7 @@ export class UsersController {
   async updateUserAvatar(
     @Param('id', ParseUUIDPipe) userId: string,
     @UploadedFile() avatar: Express.Multer.File,
-    @CurrentUser('sub') adminId: string,
-    @CurrentUser('schoolId') adminSchoolId: string,
+    @CurrentUser() actor: any,
   ) {
     if (!avatar) {
       throw new BadRequestException('Avatar file is required');
@@ -309,7 +308,7 @@ export class UsersController {
 
     const targetUser = await this.queryService.findOne(userId);
 
-    if (adminSchoolId && targetUser.schoolId !== adminSchoolId) {
+    if (actor.schoolId && targetUser.schoolId !== actor.schoolId) {
       throw new ForbiddenException('You can only update users in your own school');
     }
 
@@ -321,18 +320,20 @@ export class UsersController {
         category: FileCategory.Avatar,
         accessLevel: FileAccessLevel.Public,
         relatedEntity: 'users',
+        relatedEntityId: targetUser.id,
         generateThumbnail: true,
         compress: true,
       },
-      adminId,
+      actor.sub,
       targetUser.schoolId ?? undefined,
+      actor,
     );
 
     const updatedUser = await this.userService.update(userId, { avatar: uploadResult.url });
 
     if (oldAvatarUrl) {
       try {
-        await this.uploadsService.deleteFileByUrl(oldAvatarUrl);
+        await this.uploadsService.deleteFileByUrl(oldAvatarUrl, actor, targetUser.schoolId);
       } catch (error) {
         this.logger.error('Failed to delete old avatar:', error);
       }

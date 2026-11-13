@@ -43,6 +43,13 @@ const PERMISSIONS = [
   { name: 'UPDATE_USERS', description: 'Update users' },
   { name: 'DELETE_USERS', description: 'Delete users' },
 
+  // Uploads
+  { name: 'uploads:read', description: 'Read authorized upload metadata and content' },
+  { name: 'uploads:upload', description: 'Upload files within the active school scope' },
+  { name: 'uploads:manage', description: 'Manage uploads within the active school scope' },
+  { name: 'uploads:restore', description: 'Restore deleted uploads' },
+  { name: 'uploads:hard-delete', description: 'Permanently delete uploads and storage objects' },
+
   // Students
   { name: 'VIEW_STUDENTS', description: 'View students' },
   { name: 'CREATE_STUDENTS', description: 'Create students' },

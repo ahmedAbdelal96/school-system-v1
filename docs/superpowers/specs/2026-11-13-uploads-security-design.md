@@ -53,7 +53,7 @@ The first implementation will preserve the existing role/permission catalog and 
 ## API and compatibility
 
 - `GET /api/v1/uploads/:id/content` — authenticated delivery; returns bytes only after policy evaluation.
-- `GET /api/v1/uploads/:id/thumbnail` — same policy and lifecycle checks; never inherits public access from a raw thumbnail URL.
+- `GET /api/v1/uploads/:id/content?thumbnail=true` — same policy and lifecycle checks; never inherits public access from a raw thumbnail URL.
 - `GET /api/v1/uploads/:id/public` — anonymous only for explicitly allowed public branding records; otherwise 404/403 without existence leakage.
 - Existing metadata endpoints remain backward compatible in envelope and pagination shape, but responses no longer expose physical `path`, `thumbnailPath`, or unfiltered uploader email. `url`/`thumbnailUrl` become computed delivery URLs.
 - Existing public avatar/logo writers keep their stored URL for compatibility; the read projection converts them to the public route only when their associated entity and access level pass the public policy.

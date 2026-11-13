@@ -3,7 +3,6 @@ import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
-import { join } from 'path';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AppLoggerService } from './logger/logger.service';
@@ -39,14 +38,9 @@ async function bootstrap() {
   app.set('trust proxy', 1);
   logger.log('🔒 Trust proxy enabled');
 
-  // Serve static files from 'uploads' directory
-  // This makes uploaded files accessible via HTTP
-  // Example: http://localhost:8000/uploads/users/avatars/file.jpg
-  const uploadsPath = join(process.cwd(), process.env.UPLOAD_DIR || 'uploads');
-  app.useStaticAssets(uploadsPath, {
-    prefix: '/uploads/', // URL prefix to access files
-  });
-  logger.log(`📁 Serving static files from: ${uploadsPath}`);
+  // Uploads are delivered only through the authenticated UploadsController.
+  // Never mount the runtime storage directory as unrestricted static assets.
+  logger.log('📁 Upload storage is protected by the UploadsController access policy');
 
   // Global Validation Pipe
   app.useGlobalPipes(

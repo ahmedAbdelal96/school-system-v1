@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Download, Eye, Trash2, RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
 import { DataTable } from '@/components/ui/data-table/DataTable';
 import type { ColumnDef } from '@/components/ui/data-table/types';
 import Button from '@/components/ui/button/Button';
@@ -26,6 +27,7 @@ import {
   useUploadsList,
   useUploadsStats,
 } from '@/lib/api/hooks/use-uploads-storage';
+import { openAuthenticatedUpload } from '@/lib/api/uploads-storage';
 
 interface UploadsStoragePageProps {
   locale: string;
@@ -154,6 +156,14 @@ export default function UploadsStoragePage({ locale }: UploadsStoragePageProps) 
 
   const isUploading = uploadMutation.isPending;
   const isActionPending = deleteMutation.isPending || hardDeleteMutation.isPending || restoreMutation.isPending;
+
+  const openUpload = async (upload: UploadEntity, download: boolean) => {
+    try {
+      await openAuthenticatedUpload(upload.id, upload.originalName, download);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || t('messages.downloadError'));
+    }
+  };
 
   const onUpload = async () => {
     if (!selectedFile) return;
@@ -299,7 +309,7 @@ export default function UploadsStoragePage({ locale }: UploadsStoragePageProps) 
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => window.open(row.url, '_blank', 'noopener,noreferrer')}
+                onClick={() => void openUpload(row, false)}
                 title={t('actions.view')}
               >
                 <Eye className="h-4 w-4" />
@@ -307,7 +317,7 @@ export default function UploadsStoragePage({ locale }: UploadsStoragePageProps) 
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => window.open(row.url, '_blank', 'noopener,noreferrer')}
+                onClick={() => void openUpload(row, true)}
                 title={t('actions.download')}
               >
                 <Download className="h-4 w-4" />

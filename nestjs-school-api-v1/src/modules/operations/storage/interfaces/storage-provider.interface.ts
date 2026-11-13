@@ -1,3 +1,5 @@
+import { Readable } from 'stream';
+
 /**
  * Storage Provider Interface
  *
@@ -55,6 +57,11 @@ export interface UploadResult {
   height?: number;
 }
 
+export interface StorageReadResult {
+  stream: Readable;
+  size: number;
+}
+
 /**
  * Abstract interface that all storage providers must implement
  */
@@ -73,6 +80,9 @@ export interface IStorageProvider {
    * @returns True if deletion was successful
    */
   delete(filePath: string): Promise<boolean>;
+
+  /** Open a contained file for authenticated application delivery. */
+  read(filePath: string): Promise<StorageReadResult>;
 
   /**
    * Get a signed URL for private file access (useful for S3/Azure)

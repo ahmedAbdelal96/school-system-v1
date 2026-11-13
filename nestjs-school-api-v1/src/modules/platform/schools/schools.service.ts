@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../logger/logger.service';
 import { CreateSchoolDto, UpdateSchoolDto, QuerySchoolsDto } from './dto';
@@ -9,6 +9,7 @@ import {
 import { SchoolEntity } from './entities/school.entity';
 import { EmailDomainPolicy, Prisma, SchoolStatus } from '@prisma/client';
 import { CountersService } from '../counters/counters.service';
+import { UploadsService } from '../../operations/uploads/uploads.service';
 import {
   assertSchoolCurrencyChangeAllowed,
   assertSupportedCurrencyCode,
@@ -29,6 +30,7 @@ export class SchoolsService {
     private readonly prisma: PrismaService,
     private readonly logger: AppLoggerService,
     private readonly countersService: CountersService,
+    @Optional() private readonly uploadsService?: UploadsService,
   ) {
     this.logger.setContext('SchoolsService');
   }
@@ -173,7 +175,7 @@ export class SchoolsService {
     this.logger.log(`Retrieved ${schools.length} schools (page ${safePage}/${totalPages})`);
 
     return {
-      data: schools.map((school) => new SchoolEntity(school)),
+      data: await Promise.all(schools.map((school) => this.toSafeSchool(school))),
       meta: {
         total,
         page: safePage,
@@ -209,10 +211,22 @@ export class SchoolsService {
       throw new NotFoundException(`School with ID ${id} not found`);
     }
 
-    return new SchoolEntity({
+    return this.toSafeSchool({
       ...school,
       currencyLocked: await isSchoolFinanciallyActivated(this.prisma, id),
     });
+  }
+
+  private async toSafeSchool(school: any): Promise<SchoolEntity> {
+    const logo = this.uploadsService
+      ? await this.uploadsService.resolveLegacyPublicUrl(
+          school.logo,
+          school.id,
+          'schools',
+          school.id,
+        )
+      : school.logo;
+    return new SchoolEntity({ ...school, logo });
   }
 
   /**
@@ -296,10 +310,10 @@ export class SchoolsService {
       });
 
       this.logger.log(`School updated successfully: ${id}`);
-    return new SchoolEntity({
-      ...school,
-      currencyLocked: await isSchoolFinanciallyActivated(this.prisma, id),
-    });
+      return this.toSafeSchool({
+        ...school,
+        currencyLocked: await isSchoolFinanciallyActivated(this.prisma, id),
+      });
     } catch (error) {
       this.logger.error(
         `Failed to update school: ${error instanceof Error ? error.message : 'Unknown error'}`,
@@ -388,7 +402,7 @@ export class SchoolsService {
     });
 
     this.logger.log(`School restored successfully: ${id}`);
-    return new SchoolEntity(restored);
+    return this.toSafeSchool(restored);
   }
 
   /**

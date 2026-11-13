@@ -370,6 +370,10 @@ export class PartnerManagementService {
         createdBy: user.sub,
       },
     });
+    await this.prisma.uploads.updateMany({
+      where: { id: body.uploadId, schoolId, isDeleted: false },
+      data: { relatedEntity: 'partners', relatedEntityId: id, accessLevel: 'Authorized' },
+    });
     await this.history(
       id,
       schoolId,

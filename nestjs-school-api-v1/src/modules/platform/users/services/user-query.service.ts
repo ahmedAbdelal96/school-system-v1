@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, Optional } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
@@ -7,6 +7,7 @@ import { UserRepository, UserWithRelations } from '../repositories/user.reposito
 import { Prisma, UserStatus } from '@prisma/client';
 import { AuthUserContext } from '../../auth/interface/auth-user-context.interface';
 import sanitizeHtml from 'sanitize-html';
+import { UploadsService } from '../../../operations/uploads/uploads.service';
 
 /**
  * ============================================================================
@@ -59,6 +60,7 @@ export class UserQueryService {
     private readonly repository: UserRepository,
     private readonly logger: AppLoggerService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
+    @Optional() private readonly uploadsService?: UploadsService,
   ) {
     this.logger.setContext(UserQueryService.name);
   }
@@ -77,7 +79,7 @@ export class UserQueryService {
     const cached = await this.cacheManager.get<UserWithRelations>(cacheKey);
     if (cached) {
       this.logger.debug(`Cache HIT for user: ${id}`);
-      return cached;
+      return this.toSafeUserWithSafeAvatar(cached);
     }
 
     this.logger.debug(`Cache MISS for user: ${id}`);
@@ -89,9 +91,10 @@ export class UserQueryService {
     }
 
     // Cache result
-    await this.cacheManager.set(cacheKey, this.toSafeUser(user), CACHE_TTL.SINGLE);
+    const safeUser = await this.toSafeUserWithSafeAvatar(user);
+    await this.cacheManager.set(cacheKey, safeUser, CACHE_TTL.SINGLE);
 
-    return this.toSafeUser(user);
+    return safeUser;
   }
 
   /**
@@ -138,7 +141,12 @@ export class UserQueryService {
     const cached = await this.cacheManager.get<any>(cacheKey);
     if (cached) {
       this.logger.debug('Cache HIT for user list');
-      return cached;
+      return {
+        ...cached,
+        data: await Promise.all(
+          (cached.data ?? []).map((u: any) => this.toSafeUserWithSafeAvatar(u)),
+        ),
+      };
     }
 
     // Build where clause
@@ -168,7 +176,7 @@ export class UserQueryService {
     ]);
 
     const result = {
-      data: data.map((u) => this.toSafeUser(u)),
+      data: await Promise.all(data.map((u) => this.toSafeUserWithSafeAvatar(u))),
       meta: {
         total,
         page: safePage,
@@ -208,13 +216,13 @@ export class UserQueryService {
     const cacheKey = `${CACHE_PREFIX.LIST}:role:${roleId}:${schoolId || 'all'}`;
 
     const cached = await this.cacheManager.get<UserWithRelations[]>(cacheKey);
-    if (cached) return cached;
+    if (cached) return Promise.all(cached.map((u) => this.toSafeUserWithSafeAvatar(u)));
 
     const where: Prisma.UsersWhereInput = { roleId };
     if (schoolId) where.schoolId = schoolId;
 
     const users = await this.repository.findMany(where, 0, 1000);
-    const safeUsers = users.map((u) => this.toSafeUser(u));
+    const safeUsers = await Promise.all(users.map((u) => this.toSafeUserWithSafeAvatar(u)));
 
     await this.cacheManager.set(cacheKey, safeUsers, CACHE_TTL.LIST);
 
@@ -236,7 +244,7 @@ export class UserQueryService {
     const cached = await this.cacheManager.get<UserWithRelations[]>(cacheKey);
     if (cached) {
       this.logger.debug('Cache HIT for search');
-      return cached;
+      return Promise.all(cached.map((u) => this.toSafeUserWithSafeAvatar(u)));
     }
 
     const where: Prisma.UsersWhereInput = {
@@ -250,7 +258,7 @@ export class UserQueryService {
     if (schoolId) where.schoolId = schoolId;
 
     const users = await this.repository.findMany(where, 0, safeLimit);
-    const safeUsers = users.map((u) => this.toSafeUser(u));
+    const safeUsers = await Promise.all(users.map((u) => this.toSafeUserWithSafeAvatar(u)));
 
     await this.cacheManager.set(cacheKey, safeUsers, CACHE_TTL.SEARCH);
 
@@ -451,6 +459,19 @@ export class UserQueryService {
       emailVerificationToken,
       ...safeUser
     } = user;
+    return safeUser;
+  }
+
+  private async toSafeUserWithSafeAvatar(user: any): Promise<UserWithRelations> {
+    const safeUser = this.toSafeUser(user);
+    if (this.uploadsService && safeUser.avatar && safeUser.schoolId) {
+      safeUser.avatar = await this.uploadsService.resolveLegacyPublicUrl(
+        safeUser.avatar,
+        safeUser.schoolId,
+        'users',
+        safeUser.id,
+      );
+    }
     return safeUser;
   }
 

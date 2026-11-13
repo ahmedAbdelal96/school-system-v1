@@ -39,7 +39,7 @@ export class UserEntity {
 
   @ApiPropertyOptional({
     description: 'User avatar/image URL',
-    example: 'http://localhost:8000/uploads/users/avatar/avatar-uuid-123.jpg',
+    example: 'http://localhost:8000/api/v1/uploads/{upload-id}/public',
   })
   avatar?: string | null;
 

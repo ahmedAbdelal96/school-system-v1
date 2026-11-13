@@ -51,14 +51,8 @@ export class Upload {
   extension: string;
 
   @ApiProperty({
-    description: 'Full file path',
-    example: '/uploads/users/avatars/avatar-abc123-1634567890.jpg',
-  })
-  path: string;
-
-  @ApiProperty({
-    description: 'Public URL to access file',
-    example: 'http://localhost:8000/uploads/users/avatars/avatar-abc123-1634567890.jpg',
+    description: 'Authorized delivery URL; public branding uses the public delivery route',
+    example: '/api/v1/uploads/123e4567-e89b-12d3-a456-426614174000/content',
   })
   url: string;
 
@@ -102,19 +96,9 @@ export class Upload {
   height: number | null;
 
   @ApiPropertyOptional({
-    description: 'Thumbnail path',
-  })
-  thumbnailPath: string | null;
-
-  @ApiPropertyOptional({
-    description: 'Thumbnail URL',
+    description: 'Authorized thumbnail delivery URL',
   })
   thumbnailUrl: string | null;
-
-  @ApiProperty({
-    description: 'User who uploaded the file',
-  })
-  uploadedBy: string;
 
   @ApiProperty({
     description: 'Upload timestamp',
@@ -130,11 +114,6 @@ export class Upload {
     description: 'Deletion timestamp',
   })
   deletedAt: Date | null;
-
-  @ApiPropertyOptional({
-    description: 'User who deleted the file',
-  })
-  deletedBy: string | null;
 
   @ApiProperty({
     description: 'Creation timestamp',

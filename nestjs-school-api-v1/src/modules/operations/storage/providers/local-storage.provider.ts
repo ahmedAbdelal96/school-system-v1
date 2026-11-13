@@ -7,9 +7,16 @@
  * For production, consider using S3 or cloud storage for better scalability.
  */
 
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotImplementedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs/promises';
+import { createReadStream } from 'fs';
 import * as path from 'path';
 import sharp from 'sharp'; // Import sharp as default export
 import { v4 as uuidv4 } from 'uuid';
@@ -17,6 +24,7 @@ import {
   IStorageProvider,
   UploadOptions,
   UploadResult,
+  StorageReadResult,
 } from '../interfaces/storage-provider.interface';
 
 @Injectable()
@@ -25,6 +33,7 @@ export class LocalStorageProvider implements IStorageProvider {
 
   // Base directory where all uploads are stored
   private readonly uploadDir: string;
+  private readonly uploadRoot: string;
 
   // Base URL for accessing files (e.g., http://localhost:8000)
   private readonly baseUrl: string;
@@ -32,6 +41,7 @@ export class LocalStorageProvider implements IStorageProvider {
   constructor(private configService: ConfigService) {
     // Get upload directory from environment variables
     this.uploadDir = this.configService.get<string>('UPLOAD_DIR', 'uploads');
+    this.uploadRoot = path.resolve(this.uploadDir);
     this.baseUrl = this.configService.get<string>('FILE_BASE_URL', 'http://localhost:8000');
 
     // Create the base upload directory if it doesn't exist
@@ -48,6 +58,7 @@ export class LocalStorageProvider implements IStorageProvider {
 
       // Construct the full folder path
       const folderPath = path.join(this.uploadDir, options.folder);
+      await this.assertContainedPath(folderPath, true);
 
       // Ensure the folder exists
       await this.ensureFolderExists(folderPath);
@@ -56,7 +67,7 @@ export class LocalStorageProvider implements IStorageProvider {
       const filePath = path.join(folderPath, uniqueFileName);
 
       // Full absolute path
-      const absolutePath = path.resolve(filePath);
+      const absolutePath = await this.assertContainedPath(filePath, true);
 
       let processedBuffer = file.buffer;
       let width: number | undefined;
@@ -137,9 +148,10 @@ export class LocalStorageProvider implements IStorageProvider {
    * Delete a file from local storage
    */
   async delete(filePath: string): Promise<boolean> {
+    const absolutePath = await this.assertContainedPath(filePath, false);
+
     try {
       this.logger.log(`🗑️ Attempting to delete file: ${filePath}`);
-      const absolutePath = path.resolve(filePath);
       this.logger.log(`📂 Absolute path: ${absolutePath}`);
 
       // Check if file exists
@@ -159,7 +171,8 @@ export class LocalStorageProvider implements IStorageProvider {
       const thumbnailPath = this.getThumbnailPath(filePath);
       const thumbnailExists = await this.fileExists(thumbnailPath);
       if (thumbnailExists) {
-        await fs.unlink(path.resolve(thumbnailPath));
+        const safeThumbnailPath = await this.assertContainedPath(thumbnailPath, false);
+        await fs.unlink(safeThumbnailPath);
         this.logger.log(`✅ Thumbnail deleted: ${thumbnailPath}`);
       }
 
@@ -171,24 +184,35 @@ export class LocalStorageProvider implements IStorageProvider {
     }
   }
 
+  async read(filePath: string): Promise<StorageReadResult> {
+    const absolutePath = await this.assertContainedPath(filePath, false);
+    const stats = await fs.stat(absolutePath);
+    if (!stats.isFile()) {
+      throw new BadRequestException('Stored path is not a file');
+    }
+
+    return { stream: createReadStream(absolutePath), size: stats.size };
+  }
+
   /**
    * Get a signed URL (not really needed for local storage, just returns the file path)
    * This is here to maintain the interface compatibility with cloud providers
    */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  async getSignedUrl(filePath: string, _expiresIn: number): Promise<string> {
-    // For local storage, we just return the direct URL
-    // In production with S3/Azure, this would generate a temporary signed URL
-    const relativePath = filePath.replace(this.uploadDir, '').replace(/\\/g, '/');
-    return `${this.baseUrl}${relativePath}`;
+  getSignedUrl(_filePath: string, _expiresIn: number): Promise<string> {
+    return Promise.reject(
+      new NotImplementedException(
+        'Local storage does not provide signed URLs; use the authenticated upload delivery endpoint',
+      ),
+    );
   }
 
   /**
    * Check if a file exists on disk
    */
   async fileExists(filePath: string): Promise<boolean> {
+    const absolutePath = await this.assertContainedPath(filePath, false);
     try {
-      const absolutePath = path.resolve(filePath);
       await fs.access(absolutePath);
       return true;
     } catch {
@@ -245,10 +269,11 @@ export class LocalStorageProvider implements IStorageProvider {
    */
   private async ensureUploadDirExists(): Promise<void> {
     try {
-      await fs.access(this.uploadDir);
+      await fs.access(this.uploadRoot);
+      await this.assertContainedPath(this.uploadRoot, false);
     } catch {
-      await fs.mkdir(this.uploadDir, { recursive: true });
-      this.logger.log(`Created upload directory: ${this.uploadDir}`);
+      await fs.mkdir(this.uploadRoot, { recursive: true });
+      this.logger.log(`Created upload directory: ${this.uploadRoot}`);
     }
   }
 
@@ -256,11 +281,60 @@ export class LocalStorageProvider implements IStorageProvider {
    * Ensure a specific folder exists within the upload directory
    */
   private async ensureFolderExists(folderPath: string): Promise<void> {
+    await this.assertContainedPath(folderPath, true);
     try {
       await fs.access(folderPath);
     } catch {
       await fs.mkdir(folderPath, { recursive: true });
       this.logger.log(`Created folder: ${folderPath}`);
+    }
+  }
+
+  private async assertContainedPath(filePath: string, allowMissing: boolean): Promise<string> {
+    if (!filePath || filePath.includes('\0')) {
+      throw new BadRequestException('Invalid storage path');
+    }
+
+    let decodedPath = filePath;
+    try {
+      decodedPath = decodeURIComponent(filePath);
+    } catch {
+      throw new BadRequestException('Invalid storage path');
+    }
+
+    const absolutePath = path.resolve(decodedPath);
+    const relativePath = path.relative(this.uploadRoot, absolutePath);
+    if (
+      relativePath === '..' ||
+      relativePath.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relativePath)
+    ) {
+      throw new BadRequestException('Storage path is outside the configured upload root');
+    }
+
+    let existingPath = absolutePath;
+    while (true) {
+      try {
+        const realExistingPath = await fs.realpath(existingPath);
+        const realRoot = await fs.realpath(this.uploadRoot);
+        const realRelativePath = path.relative(realRoot, realExistingPath);
+        if (
+          realRelativePath === '..' ||
+          realRelativePath.startsWith(`..${path.sep}`) ||
+          path.isAbsolute(realRelativePath)
+        ) {
+          throw new BadRequestException('Storage path resolves outside the configured upload root');
+        }
+        return absolutePath;
+      } catch (error) {
+        if (!allowMissing || (error as NodeJS.ErrnoException).code !== 'ENOENT') {
+          if (error instanceof BadRequestException) throw error;
+          throw error;
+        }
+        const parent = path.dirname(existingPath);
+        if (parent === existingPath) throw new BadRequestException('Invalid storage path');
+        existingPath = parent;
+      }
     }
   }
 }

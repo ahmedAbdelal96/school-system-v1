@@ -134,6 +134,15 @@ export class ComplaintsService {
             addedByUserId: user.sub,
           })),
         });
+      if (attachmentIds.length)
+        await tx.uploads.updateMany({
+          where: { id: { in: attachmentIds }, schoolId, uploadedBy: user.sub, isDeleted: false },
+          data: {
+            relatedEntity: 'complaints',
+            relatedEntityId: created.id,
+            accessLevel: 'Authorized',
+          },
+        });
       return created;
     });
 

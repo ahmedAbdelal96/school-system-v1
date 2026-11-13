@@ -39,3 +39,16 @@ Source integrity itself is repaired in the tracked Git tree. The following are *
 | CI-ROOT | Still no root `.github/workflows/` discovered; no GitHub Actions run associated with delivery SHA | Implement/review root hard-gate workflow on dev; prove actual push/PR run |
 
 Priority: secure file access and record ownership before broad release; do not assume successful build means private files are safe. Keep these findings scoped to future tested fixes, not part of source-tracking task closure.
+
+### Uploads security hardening closure — 2026-11-13
+
+The following probes were reproduced on the `dev` baseline and closed by the uploads hardening implementation. The final commit is recorded in the completion audit and delivery report.
+
+| Probe | Verified finding | Regression evidence | Status |
+|---|---|---|---|
+| UPLOADS-AUTHZ | Missing operation-level authorization and ownership checks allowed policy gaps on metadata/content/lifecycle operations | `uploads-access-policy.service.spec.ts`; `uploads-security.integration.spec.ts` wrong-owner, cross-school, wrong-role, and pagination cases | CLOSED — delivery commit pending |
+| UPLOADS-PRIVATE-URL | Static `/uploads/` exposure and raw URL delivery bypassed authorization | `uploads-security.integration.spec.ts` direct legacy URL 404, private public-route denial, and linked public branding 200 | CLOSED — delivery commit pending |
+| UPLOADS-PATH-INPUT | User-controlled metadata/path values lacked centralized containment | `local-storage.provider.spec.ts` traversal/absolute-path cases; provider realpath containment | CLOSED — delivery commit pending |
+| UPLOADS-PAGING | Pagination bounds and boolean query parsing were incomplete | `query-uploads.dto.spec.ts`; HTTP invalid pagination 400 | CLOSED — delivery commit pending |
+
+Residual watch: cloud storage adapters must implement the new authenticated `read` contract before activation; no cloud adapter is enabled in this change.

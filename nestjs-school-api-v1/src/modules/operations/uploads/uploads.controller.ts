@@ -1,217 +1,190 @@
-/**
- * Uploads Controller
- *
- * Provides REST API endpoints for file upload operations.
- *
- * Endpoints:
- * - POST /uploads - Upload a file
- * - GET /uploads - Get all uploads with filters
- * - GET /uploads/:id - Get specific upload details
- * - DELETE /uploads/:id - Delete an upload (soft delete)
- * - DELETE /uploads/:id/hard - Permanently delete an upload (admin only)
- */
-
 import {
-  Controller,
-  Post,
-  Get,
-  Delete,
-  Patch,
-  Body,
-  Param,
-  Query,
-  UseInterceptors,
-  UploadedFile,
-  ParseUUIDPipe,
   BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
-  ApiTags,
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiOperation,
   ApiResponse,
-  ApiConsumes,
-  ApiBody,
-  ApiBearerAuth,
+  ApiTags,
 } from '@nestjs/swagger';
 import { UploadsService } from './uploads.service';
 import { UploadFileDto } from './dto/upload-file.dto';
 import { QueryUploadsDto } from './dto/query-uploads.dto';
 import { Upload } from './entities/upload.entity';
 import { Auth } from '../../platform/auth/decorators/auth.decorator';
+import { Public } from '../../platform/auth/decorators/public.decorator';
 import { CurrentUser } from '../../platform/auth/decorators/current-user.decorator';
 import { CurrentSchool } from '../../platform/auth/decorators/current-school.decorator';
+import { UploadActor, UPLOAD_PERMISSIONS } from './uploads-access-policy.service';
 
-@ApiTags('Uploads') // Groups endpoints in Swagger documentation
+@ApiTags('Uploads')
 @Controller('uploads')
-@Auth() // Require authentication
-@ApiBearerAuth() // Show auth in Swagger
+@Auth()
+@ApiBearerAuth('JWT-auth')
 export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 
-  /**
-   * Upload a single file
-   *
-   * This endpoint accepts a file and metadata.
-   * The file is validated, stored, and metadata saved to database.
-   */
   @Post()
-  @UseInterceptors(FileInterceptor('file')) // 'file' is the form field name
+  @Auth({
+    permissions: [UPLOAD_PERMISSIONS.upload],
+  })
+  @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({ summary: 'Upload a file' })
-  @ApiConsumes('multipart/form-data') // Tells Swagger this accepts file uploads
+  @ApiConsumes('multipart/form-data')
   @ApiBody({
     description: 'File upload with metadata',
     schema: {
       type: 'object',
       properties: {
-        // The file field
-        file: {
-          type: 'string',
-          format: 'binary',
-          description: 'File to upload',
-        },
-        // Other fields from UploadFileDto
+        file: { type: 'string', format: 'binary' },
         category: {
           type: 'string',
           enum: ['Avatar', 'Logo', 'Document', 'Image', 'Video', 'Audio', 'Other'],
-          description: 'File category',
         },
-        accessLevel: {
-          type: 'string',
-          enum: ['Public', 'Private', 'School', 'Authorized'],
-          description: 'Access level',
-        },
-        relatedEntity: {
-          type: 'string',
-          description: 'Related entity (users, schools, etc.)',
-        },
-        relatedEntityId: {
-          type: 'string',
-          description: 'ID of related entity',
-        },
-        generateThumbnail: {
-          type: 'boolean',
-          description: 'Generate thumbnail for images',
-        },
-        compress: {
-          type: 'boolean',
-          description: 'Compress image files',
-        },
+        accessLevel: { type: 'string', enum: ['Public', 'Private', 'School', 'Authorized'] },
+        relatedEntity: { type: 'string' },
+        relatedEntityId: { type: 'string' },
+        generateThumbnail: { type: 'boolean' },
+        compress: { type: 'boolean' },
       },
       required: ['file', 'category'],
     },
   })
-  @ApiResponse({
-    status: 201,
-    description: 'File uploaded successfully',
-    type: Upload,
-  })
-  @ApiResponse({ status: 400, description: 'Bad request - invalid file or data' })
-  @ApiResponse({ status: 401, description: 'Unauthorized - authentication required' })
+  @ApiResponse({ status: 201, description: 'File uploaded successfully', type: Upload })
   async uploadFile(
     @UploadedFile() file: Express.Multer.File,
+    @Query('schoolId') _targetSchoolId: string | undefined,
     @Body() uploadDto: UploadFileDto,
-    @CurrentUser('id') userId: string, // Get current user ID from JWT
-    @CurrentSchool() schoolId: string, // Get current school ID from JWT
+    @CurrentUser() actor: UploadActor,
+    @CurrentSchool() schoolId: string,
   ) {
-    // Validate that file was provided
-    if (!file) {
-      throw new BadRequestException('No file provided');
-    }
-
-    // Call service to handle upload
-    return await this.uploadsService.uploadFile(file, uploadDto, userId, schoolId);
+    if (!file) throw new BadRequestException('No file provided');
+    return this.uploadsService.uploadFile(file, uploadDto, actor.sub, schoolId, actor);
   }
 
-  /**
-   * Get all uploads with filtering and pagination
-   */
   @Get()
-  @ApiOperation({ summary: 'Get all uploads' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns list of uploads with pagination',
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'],
+    permissions: [UPLOAD_PERMISSIONS.read],
   })
-  async findAll(@Query() query: QueryUploadsDto, @CurrentSchool() schoolId: string) {
-    return await this.uploadsService.findAll(query, schoolId);
+  @ApiOperation({ summary: 'Get authorized uploads with bounded pagination' })
+  @ApiResponse({ status: 200, description: 'Returns authorized uploads with pagination' })
+  async findAll(
+    @Query() query: QueryUploadsDto,
+    @CurrentUser() actor: UploadActor,
+    @CurrentSchool() schoolId: string,
+  ) {
+    return this.uploadsService.findAll(query, actor, schoolId);
   }
 
-  /**
-   * Get uploads stats overview for current school
-   */
   @Get('stats/overview')
-  @ApiOperation({ summary: 'Get uploads stats overview' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns uploads stats overview',
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'],
+    permissions: [UPLOAD_PERMISSIONS.read],
   })
-  async getStats(@CurrentSchool() schoolId: string) {
-    return await this.uploadsService.getStats(schoolId);
+  @ApiOperation({ summary: 'Get uploads statistics for the active school' })
+  async getStats(@CurrentUser() actor: UploadActor, @CurrentSchool() schoolId: string) {
+    return this.uploadsService.getStats(actor, schoolId);
   }
 
-  /**
-   * Get a specific upload by ID
-   */
+  @Get(':id/public')
+  @Public()
+  @ApiOperation({ summary: 'Deliver an explicitly public school branding asset' })
+  async getPublicContent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('thumbnail') thumbnail?: string,
+  ) {
+    const content = await this.uploadsService.getPublicContent(id, thumbnail === 'true');
+    return new StreamableFile(content.stream, {
+      type: content.mimeType,
+      length: content.size,
+      disposition: `inline; filename*=UTF-8''${encodeURIComponent(content.fileName)}`,
+    });
+  }
+
+  @Get(':id/content')
+  @Auth()
+  @ApiOperation({ summary: 'Deliver an authorized upload' })
+  async getContent(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('thumbnail') thumbnail: string | undefined,
+    @CurrentUser() actor: UploadActor,
+    @CurrentSchool() schoolId: string,
+  ) {
+    const content = await this.uploadsService.getContent(id, actor, schoolId, thumbnail === 'true');
+    return new StreamableFile(content.stream, {
+      type: content.mimeType,
+      length: content.size,
+      disposition: `inline; filename*=UTF-8''${encodeURIComponent(content.fileName)}`,
+    });
+  }
+
   @Get(':id')
-  @ApiOperation({ summary: 'Get upload by ID' })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns upload details',
-    type: Upload,
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'],
+    permissions: [UPLOAD_PERMISSIONS.read],
   })
-  @ApiResponse({ status: 404, description: 'Upload not found' })
-  async findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentSchool() schoolId: string) {
-    return await this.uploadsService.findOne(id, schoolId);
+  @ApiOperation({ summary: 'Get authorized upload metadata' })
+  @ApiResponse({ status: 200, description: 'Returns safe upload metadata', type: Upload })
+  async findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: UploadActor,
+    @CurrentSchool() schoolId: string,
+  ) {
+    return this.uploadsService.findOne(id, actor, schoolId);
   }
 
-  /**
-   * Delete an upload (soft delete)
-   * Users can only delete their own uploads
-   */
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete an upload (soft delete)' })
-  @ApiResponse({ status: 200, description: 'Upload deleted successfully' })
-  @ApiResponse({ status: 403, description: 'Forbidden - not your upload' })
-  @ApiResponse({ status: 404, description: 'Upload not found' })
+  @Auth()
+  @ApiOperation({ summary: 'Soft-delete an upload owned by the actor or managed by policy' })
   async remove(
     @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') userId: string,
+    @CurrentUser() actor: UploadActor,
     @CurrentSchool() schoolId: string,
   ) {
-    return await this.uploadsService.remove(id, userId, schoolId);
+    return this.uploadsService.remove(id, actor, schoolId);
   }
 
-  /**
-   * Restore a soft-deleted upload
-   */
   @Patch(':id/restore')
-  @ApiOperation({ summary: 'Restore a soft-deleted upload' })
-  @ApiResponse({ status: 200, description: 'Upload restored successfully' })
-  @ApiResponse({ status: 404, description: 'Upload not found' })
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'],
+    permissions: [UPLOAD_PERMISSIONS.restore],
+  })
+  @ApiOperation({ summary: 'Restore an authorized soft-deleted upload' })
   async restore(
     @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser('id') userId: string,
+    @CurrentUser() actor: UploadActor,
     @CurrentSchool() schoolId: string,
   ) {
-    return await this.uploadsService.restore(id, userId, schoolId);
+    return this.uploadsService.restore(id, actor, schoolId);
   }
 
-  /**
-   * Permanently delete an upload (hard delete)
-   * Only admins can do this
-   */
   @Delete(':id/hard')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'],
+    permissions: [UPLOAD_PERMISSIONS.hardDelete],
   })
-  @ApiOperation({ summary: 'Permanently delete an upload (admin only)' })
-  @ApiResponse({ status: 200, description: 'Upload permanently deleted' })
-  @ApiResponse({ status: 403, description: 'Forbidden - admin only' })
-  @ApiResponse({ status: 404, description: 'Upload not found' })
+  @ApiOperation({ summary: 'Permanently delete an authorized upload' })
   async hardDelete(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: UploadActor,
     @CurrentSchool() schoolId: string,
   ) {
-    return await this.uploadsService.hardDelete(id, schoolId);
+    return this.uploadsService.hardDelete(id, actor, schoolId);
   }
 }

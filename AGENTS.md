@@ -17,4 +17,5 @@ This repository contains:
 6. **Frontend Design Taste Guidance:** [`docs/development/FRONTEND_DESIGN_TASTE_GUIDANCE.md`](docs/development/FRONTEND_DESIGN_TASTE_GUIDANCE.md)
 7. **Dashboard Design System Architecture:** [`docs/architecture/dashboard-design-system.md`](docs/architecture/dashboard-design-system.md)
 8. **Frontend Architect Workspace Skill:** [`.agents/skills/school-frontend-architect/SKILL.md`](.agents/skills/school-frontend-architect/SKILL.md)
-
+9. **Backend Architect Workspace Skill:** [`.agents/skills/school-backend-architect/SKILL.md`](.agents/skills/school-backend-architect/SKILL.md)
+10. **Backend-specific Agent Guidance:** [`nestjs-school-api-v1/AGENTS.md`](nestjs-school-api-v1/AGENTS.md)

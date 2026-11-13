@@ -1,0 +1,25 @@
+/**
+ * Uploads Module
+ *
+ * This module provides file upload functionality.
+ * It imports StorageModule for file storage and uses PrismaService for database operations.
+ */
+
+import { Module } from '@nestjs/common';
+import { UploadsController } from './uploads.controller';
+import { UploadsService } from './uploads.service';
+import { StorageModule } from '../storage/storage.module';
+import { PrismaModule } from '../../../database/prisma/prisma.module';
+import { CountersModule } from '../../platform/counters/counters.module';
+
+@Module({
+  imports: [
+    StorageModule, // For file storage operations
+    PrismaModule, // For Prisma database access
+    CountersModule,
+  ],
+  controllers: [UploadsController],
+  providers: [UploadsService],
+  exports: [UploadsService], // Export so other modules can use upload functionality
+})
+export class UploadsModule {}

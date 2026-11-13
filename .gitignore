@@ -5,7 +5,9 @@
 **/build/
 **/coverage/
 **/logs/
-**/uploads/
+# Runtime upload data only. Keep application source under src/**/uploads/ tracked.
+/uploads/
+/nestjs-school-api-v1/uploads/
 **/.cache/
 **/.temp/
 **/.tmp/

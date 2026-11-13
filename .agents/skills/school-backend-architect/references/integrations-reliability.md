@@ -14,7 +14,8 @@
 - Log metadata only, never provider credentials or raw private payload.
 
 ## Files and child privacy
-- Verify uploads module source exists and fresh clone builds; do not confuse ignored generated upload data with required `src/modules/operations/uploads/` source.
+- Treat application source and runtime upload data as separate classes: never use a broad `**/uploads/` ignore rule that can match `src/**/uploads/`; scope runtime ignores to the actual deployment data roots and audit source paths with `git check-ignore --no-index` plus `git ls-files`.
+- Verify the complete uploads module source exists in the tracked tree and that a fresh clone, using only the tracked lockfile and files, can install dependencies, generate Prisma Client and build. A local `node_modules`, ignored source file or historical report is not reproducibility evidence.
 - `src/main.ts` static `/uploads` serving must not bypass auth for sensitive medical, attendance excuse, parent or finance attachments.
 - Classify public vs private objects. Private download requires authorized streaming/signed short-lived URL; enforce own school and record entitlement on direct download and delete.
 - Validate file size, MIME, magic bytes, safe random names, path traversal, archive/decompression and storage quota. Audit access and deletion without exposing private content.

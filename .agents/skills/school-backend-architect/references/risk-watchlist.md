@@ -15,3 +15,10 @@
 | ACTIONS-GATE | Backend GitHub workflow under nested .github rather than repo root | Confirm real run from root with hard fail gates |
 
 For each verified issue: record owner, severity, reproduction, test, safe fix, commit and regression evidence in engineering task. Once fixed, retain test and mark closed rather than deleting historical context. Do not convert speculation into certainty.
+
+### BUILD-SOURCE investigation record — 2026-11-13
+
+- **Status at baseline:** Confirmed P0 on `main` at `d3b9f113edf2f967db8893b0bab95d51c65d1f95`.
+- **Reproduction:** The root `.gitignore` rule `**/uploads/` matched all six files under `nestjs-school-api-v1/src/modules/operations/uploads/`; `git status --ignored` reported the source directory and `git ls-files` returned no tracked files for it. A clean local clone therefore omitted the directory, and `npm run build` failed with eight `TS2307` missing-module errors from `AppModule`, Users, Schools and Students consumers.
+- **Related reproducibility finding:** The tracked lockfile was out of sync with `package.json`; `npm ci` failed before build with missing/invalid webpack dependency entries. This is part of the same clean-checkout release gate and must be fixed with the package manager, not by relying on local `node_modules`.
+- **Required closure evidence:** Precise runtime-only ignore rules, all six source files tracked, `npm ci`, Prisma generation, typecheck, Nest build and relevant tests from a fresh isolated checkout. Record the resulting commit and residual private-static-file risk separately.

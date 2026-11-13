@@ -8,6 +8,7 @@ Applies to all backend work under `nestjs-school-api-v1/`, including tests, Pris
 4. Preserve explicit actor/permission, school + record ownership, sensitive student data, transaction/financial truth, safe migrations, queue idempotency, bounded pagination and current frontend API compatibility.
 5. Use `../.agents/skills/school-frontend-architect/SKILL.md` when changing frontend components or cross-portal journeys.
 6. Never run destructive data reset/cleanup on shared environments, commit secrets or claim verification without executing it.
-7. Own the task through implementation, negative/concurrency tests as relevant, documentation and an evidence-based report. Never declare the entire module complete solely by the new code/tests.
+7. **Branch policy:** work and push on `dev` / `origin/dev` only; never push `main` without explicit user authorization. Preserve the current local working tree, inspect branch/remote before changes, and report the pushed SHA.
+8. Own the task through implementation, negative/concurrency tests as relevant, documentation and an evidence-based report. Never declare the entire module complete solely by the new code/tests.
 
 This guidance complements, and does not replace, CONST-001.

@@ -1,0 +1,104 @@
+{
+  "title": "تقارير العمليات الأكاديمية",
+  "description": "رؤية جاهزية المدرسة لتغطية الجداول الدراسية، واكتمال التوزيعات، والفجوات التشغيلية.",
+  "actions": {
+    "applyFilters": "تطبيق الفلاتر",
+    "resetFilters": "إعادة تعيين",
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "filters": {
+    "title": "فلاتر النظرة العامة",
+    "description": "استخدم فلاتر النطاق الأكاديمي والنافذة الزمنية لتقييم الجاهزية التشغيلية.",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "academicYear": "العام الدراسي",
+    "allAcademicYears": "جميع الأعوام الدراسية",
+    "term": "الفصل الدراسي",
+    "allTerms": "جميع الفصول الدراسية",
+    "gradeLevel": "المرحلة الدراسية",
+    "allGradeLevels": "جميع المراحل الدراسية",
+    "class": "الفصل",
+    "allClasses": "جميع الفصول",
+    "subject": "المادة الدراسية",
+    "allSubjects": "جميع المواد",
+    "teacher": "المعلم",
+    "allTeachers": "جميع المعلمين",
+    "status": "حالة الجدول",
+    "allStatuses": "جميع الحالات",
+    "timeGrain": "المستوى الزمني",
+    "sortBy": "ترتيب الفجوات"
+  },
+  "statuses": {
+    "active": "نشط",
+    "draft": "مسودة",
+    "inactive": "غير نشط"
+  },
+  "timeGrain": {
+    "day": "يومي",
+    "week": "أسبوعي",
+    "month": "شهري"
+  },
+  "sort": {
+    "severity": "مستوى الخطورة",
+    "gapType": "نوع الفجوة",
+    "entityName": "العنصر",
+    "gradeLevelName": "المرحلة الدراسية"
+  },
+  "kpis": {
+    "totalClasses": "إجمالي الفصول",
+    "timetableCoverageRate": "تغطية الجداول الدراسية",
+    "classSubjectCompletenessRate": "اكتمال ربط فصول المواد",
+    "readinessScore": "درجة الجاهزية التشغيلية"
+  },
+  "summary": {
+    "title": "ملخص الجاهزية",
+    "description": "مؤشرات الجاهزية التشغيلية للإعداد الأكاديمي.",
+    "classesWithoutTimetable": "فصول بدون جدول دراسي",
+    "classesWithoutSubjectMap": "فصول بدون توزيع مواد",
+    "subjectsWithoutTeacherAllocation": "مواد بدون تعيين معلمين",
+    "totalOperationalGaps": "إجمالي الفجوات التشغيلية"
+  },
+  "trend": {
+    "title": "اتجاه الإعداد الأكاديمي",
+    "description": "حركة إنشاء الحصص الجدولية وتعيينات التوزيع الأكاديمي.",
+    "timetableSlotsCreated": "حصص الجدول المنشأة: {count}",
+    "classSubjectLinksCreated": "روابط الفصل والمادة: {count}",
+    "teacherSubjectLinksCreated": "روابط المعلم والمادة: {count}"
+  },
+  "breakdown": {
+    "title": "التوزيع التشغيلي",
+    "description": "لقطات الجاهزية حسب الفصل والمادة الدراسية.",
+    "byClass": "حسب الفصل",
+    "bySubject": "حسب المادة"
+  },
+  "table": {
+    "title": "قائمة الفجوات التشغيلية",
+    "description": "قائمة مقسمة لصفحات بالفجوات التشغيلية غير المحلولة لاتخاذ إجراء.",
+    "gapType": "نوع الفجوة",
+    "severity": "مستوى الخطورة",
+    "entity": "العنصر",
+    "gradeLevel": "المرحلة الدراسية",
+    "message": "ملاحظة تشغيلية",
+    "pagination": "صفحة {page} من {totalPages} ({total} سجل)"
+  },
+  "severity": {
+    "warning": "تحذير",
+    "critical": "حرج"
+  },
+  "gapTypes": {
+    "CLASS_WITHOUT_SUBJECTS": "فصل بدون مواد دراسية",
+    "CLASS_WITHOUT_TIMETABLE": "فصل بدون جدول دراسي",
+    "SUBJECT_WITHOUT_TEACHER_ALLOCATION": "مادة بدون تعيين معلم"
+  },
+  "states": {
+    "errorTitle": "تعذر تحميل تقرير العمليات الأكاديمية",
+    "errorMessage": "يرجى مراجعة الفلاتر المحددة وإعادة المحاولة.",
+    "loadingTrend": "جاري تحميل الاتجاه التشغيلي...",
+    "loadingBreakdown": "جاري تحميل التوزيع التشغيلي...",
+    "loadingDetails": "جاري تحميل سجلات الفجوات التشغيلية...",
+    "noTrendData": "لا توجد بيانات اتجاهات للفلاتر المحددة.",
+    "noBreakdownData": "لا توجد بيانات توزيع تشغيلي للفلاتر المحددة.",
+    "emptyDetails": "لا توجد فجوات تشغيلية للفلاتر المحددة."
+  }
+}

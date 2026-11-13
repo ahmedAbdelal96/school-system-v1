@@ -1,0 +1,84 @@
+{
+  "page": {
+    "title": "Timetables",
+    "description": "View and manage timetables for classes and teachers",
+    "heading": "Timetables",
+    "classTimetables": "Class Timetables",
+    "teacherTimetables": "Teacher Timetables",
+    "newTimetable": "Add New Timetable"
+  },
+  "grid": {
+    "days": {
+      "Monday": "Monday",
+      "Tuesday": "Tuesday",
+      "Wednesday": "Wednesday",
+      "Thursday": "Thursday",
+      "Friday": "Friday",
+      "Saturday": "Saturday",
+      "Sunday": "Sunday"
+    },
+    "noData": "No scheduled periods for this day",
+    "period": "Period",
+    "room": "Room",
+    "teacher": "Teacher",
+    "subject": "Subject",
+    "class": "Class"
+  },
+  "form": {
+    "title": "Add New Period",
+    "editTitle": "Edit Period",
+    "dayOfWeek": "Day of Week",
+    "academicYear": "Academic Year",
+    "term": "Educational Term",
+    "startTime": "Start Time",
+    "endTime": "End Time",
+    "subject": "Subject",
+    "teacher": "Teacher",
+    "class": "Class",
+    "location": "Location/Room",
+    "periodNumber": "Period Number",
+    "submit": "Save",
+    "cancel": "Cancel",
+    "loading": "Saving...",
+    "placeholders": {
+      "selectDay": "Select Day",
+      "selectAcademicYear": "Select Academic Year",
+      "selectTerm": "Select Educational Term",
+      "selectSubject": "Select Subject",
+      "selectTeacher": "Select Teacher",
+      "selectClass": "Select Class",
+      "enterLocation": "e.g. Room 101"
+    },
+    "validation": {
+      "schoolRequired": "School is required",
+      "classRequired": "Please select a class",
+      "subjectRequired": "Please select a subject",
+      "dayRequired": "Please select a day",
+      "startTimeRequired": "Start time is required",
+      "endTimeRequired": "End time is required",
+      "timeRangeError": "End time must be after start time"
+    }
+  },
+  "filters": {
+    "selectClass": "Select a class to view timetable",
+    "selectTeacher": "Select a teacher to view timetable",
+    "academicYear": "Academic Year",
+    "term": "Educational Term"
+  },
+  "messages": {
+    "createSuccess": "Period added successfully",
+    "createError": "Error adding period",
+    "updateSuccess": "Period updated successfully",
+    "updateError": "Error updating period",
+    "deleteSuccess": "Period deleted successfully",
+    "deleteError": "Error deleting period",
+    "bulkCreateSuccess": "{count} periods added successfully",
+    "conflictFound": "A conflict was found at this time"
+  },
+  "status": {
+    "active": "Active",
+    "cancelled": "Cancelled",
+    "substituted": "Substituted",
+    "rescheduled": "Rescheduled"
+  }
+}

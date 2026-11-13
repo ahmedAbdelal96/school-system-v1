@@ -1,0 +1,73 @@
+{
+  "title": "Rate Limits",
+  "description": "Manage request throttling policies and monitor current usage.",
+  "kpis": {
+    "totalActive": "Active Policies",
+    "exceededLastHour": "Exceeded (1h)",
+    "userLimits": "User Limits",
+    "endpointLimits": "Endpoint Limits"
+  },
+  "filters": {
+    "searchPlaceholder": "Search by key or description",
+    "type": "Type",
+    "allTypes": "All Types",
+    "status": "Status",
+    "allStatuses": "All Statuses"
+  },
+  "table": {
+    "key": "Key",
+    "type": "Type",
+    "limit": "Limit",
+    "window": "Window",
+    "usage": "Usage",
+    "resetAt": "Reset At",
+    "status": "Status",
+    "emptyTitle": "No rate limits found",
+    "emptyDescription": "Create a policy to start controlling traffic."
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "actions": {
+    "create": "Create Policy",
+    "edit": "Edit",
+    "delete": "Delete",
+    "status": "Status",
+    "save": "Save",
+    "saving": "Saving...",
+    "cancel": "Cancel"
+  },
+  "form": {
+    "createTitle": "Create Rate Limit Policy",
+    "editTitle": "Edit Rate Limit Policy",
+    "description": "Define key, limit and window according to your operation needs.",
+    "type": "Type",
+    "key": "Key",
+    "keyPlaceholder": "example: user:uuid or ip:127.0.0.1",
+    "limit": "Limit",
+    "window": "Window",
+    "schoolId": "School ID (optional)",
+    "schoolIdPlaceholder": "UUID",
+    "descriptionField": "Description (optional)",
+    "descriptionPlaceholder": "Policy note"
+  },
+  "statusDialog": {
+    "title": "Rate Limit Status",
+    "loading": "Loading status...",
+    "notFound": "Status not found",
+    "current": "Current",
+    "limit": "Limit",
+    "remaining": "Remaining",
+    "resetIn": "Reset in",
+    "exceeded": "Exceeded",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "messages": {
+    "createSuccess": "Rate limit policy created",
+    "updateSuccess": "Rate limit policy updated",
+    "deleteSuccess": "Rate limit policy deleted",
+    "error": "Operation failed"
+  }
+}

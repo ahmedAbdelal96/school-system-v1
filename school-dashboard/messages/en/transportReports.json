@@ -1,0 +1,146 @@
+{
+  "title": "Transport Reports",
+  "description": "School-level transport operations overview for route utilization, assignments, punctuality, and active issues.",
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "filters": {
+    "title": "Overview Filters",
+    "description": "Adjust date window and transport dimensions before loading report insights.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "route": "Route",
+    "allRoutes": "All routes",
+    "bus": "Bus",
+    "allBuses": "All buses",
+    "status": "Status",
+    "allStatuses": "All statuses",
+    "timeGrain": "Trend grain",
+    "sortBy": "Issue sort"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "maintenance": "Maintenance"
+  },
+  "timeGrain": {
+    "day": "Daily",
+    "week": "Weekly",
+    "month": "Monthly"
+  },
+  "sort": {
+    "severity": "Severity",
+    "issueType": "Issue type",
+    "entityName": "Entity",
+    "metricValue": "Metric value"
+  },
+  "kpis": {
+    "totalRoutes": "Total Routes",
+    "assignmentCoverageRate": "Assignment Coverage",
+    "capacityUtilizationRate": "Capacity Utilization",
+    "punctualityRate": "Punctuality"
+  },
+  "summary": {
+    "title": "Operations Summary",
+    "description": "Operational readiness indicators for school transport operations.",
+    "routesWithoutBus": "Routes Without Bus",
+    "studentsWithoutTransport": "Students Without Transport",
+    "lateCheckIns": "Late Check-ins",
+    "unresolvedOperationalIssues": "Open Operational Issues"
+  },
+  "trend": {
+    "title": "Punctuality Trend",
+    "description": "Daily/weekly/monthly trend for check-ins and punctuality.",
+    "checkIns": "Check-ins: {count}",
+    "onTimeCheckIns": "On-time: {count}",
+    "lateCheckIns": "Late: {count}",
+    "punctualityRate": "Punctuality: {value}"
+  },
+  "breakdown": {
+    "title": "Route / Bus Breakdown",
+    "description": "Operational health by route and bus.",
+    "byRoute": "By Route",
+    "byBus": "By Bus"
+  },
+  "table": {
+    "title": "Actionable Issue List",
+    "description": "Paged list of transport operational issues requiring action.",
+    "issueType": "Issue Type",
+    "severity": "Severity",
+    "entity": "Entity",
+    "metric": "Metric",
+    "message": "Operational Note",
+    "pagination": "Page {page} of {totalPages} ({total} rows)"
+  },
+  "phase2": {
+    "actionQueue": {
+      "title": "Dispatcher/Admin Action Queue",
+      "description": "Prioritized operational transport items that need immediate action."
+    },
+    "reliability": {
+      "title": "Route Reliability Follow-up",
+      "description": "Route punctuality reliability and repeated late-performance monitoring.",
+      "checkIns": "Check-ins: {count}",
+      "lateRate": "Late rate: {value}"
+    },
+    "capacity": {
+      "title": "Capacity Stress",
+      "description": "Routes near or above bus capacity limits."
+    },
+    "missing": {
+      "title": "Missing Assignment Follow-up",
+      "description": "Unassigned students and transport assignment gaps."
+    },
+    "incidents": {
+      "title": "Incident/Punctuality Drilldown",
+      "description": "Operational late-rate incident rows by route.",
+      "lateRate": "Late rate: {value}",
+      "checkIns": "Check-ins: {count}"
+    },
+    "detail": {
+      "title": "Operational Detail View",
+      "description": "Route-scoped operational detail with related issue rows.",
+      "selectRoute": "Select a route from reliability list to load detail.",
+      "utilization": "Utilization: {value}",
+      "punctuality": "Punctuality: {value}"
+    },
+    "states": {
+      "loadingActionQueue": "Loading action queue...",
+      "loadingReliability": "Loading route reliability...",
+      "loadingCapacity": "Loading capacity stress...",
+      "loadingMissing": "Loading missing assignments...",
+      "loadingIncidents": "Loading punctuality incidents...",
+      "loadingDetail": "Loading operational detail...",
+      "emptyActionQueue": "No action queue rows found.",
+      "emptyReliability": "No route reliability rows found.",
+      "emptyCapacity": "No capacity stress rows found.",
+      "emptyMissing": "No missing assignment rows found.",
+      "emptyIncidents": "No punctuality incident rows found.",
+      "emptyDetail": "No detail rows found for selected route."
+    }
+  },
+  "severity": {
+    "warning": "Warning",
+    "critical": "Critical"
+  },
+  "issueTypes": {
+    "ROUTE_WITHOUT_BUS": "Route Without Bus",
+    "BUS_WITHOUT_DRIVER": "Bus Without Driver",
+    "ROUTE_OVER_CAPACITY": "Route Over Capacity",
+    "HIGH_LATE_RATE": "High Late Rate",
+    "UNASSIGNED_STUDENTS": "Unassigned Students"
+  },
+  "states": {
+    "errorTitle": "Unable to load transport overview report",
+    "errorMessage": "Please review selected filters and try again.",
+    "loadingTrend": "Loading transport trend...",
+    "loadingBreakdown": "Loading route and bus breakdown...",
+    "loadingDetails": "Loading issue rows...",
+    "noTrendData": "No trend data available for selected filters.",
+    "noBreakdownData": "No breakdown data available for selected filters.",
+    "emptyDetails": "No operational transport issues found for selected filters."
+  }
+}

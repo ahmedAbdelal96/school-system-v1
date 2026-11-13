@@ -1,0 +1,89 @@
+{
+  "title": "الإعلانات",
+  "description": "إدارة الإعلانات والتنبيهات المدرسية",
+  "actions": {
+    "actions": "الإجراءات",
+    "create": "إضافة إعلان",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "view": "عرض التفاصيل",
+    "pin": "تثبيت",
+    "unpin": "إلغاء التثبيت",
+    "archive": "أرشفة",
+    "restore": "استعادة",
+    "publish": "نشر",
+    "search": "بحث",
+    "cancel": "إلغاء"
+  },
+  "fields": {
+    "title": "العنوان",
+    "titleAr": "العنوان بالعربية",
+    "content": "المحتوى",
+    "contentAr": "المحتوى بالعربية",
+    "summary": "ملخص",
+    "type": "النوع",
+    "priority": "الأهمية",
+    "status": "الحالة",
+    "audience": "الجمهور المستهدف",
+    "publishAt": "تاريخ النشر",
+    "expireAt": "تاريخ الانتهاء",
+    "attachments": "المرفقات",
+    "author": "الكاتب",
+    "createdAt": "تاريخ الإنشاء",
+    "views": "المشاهدات"
+  },
+  "filters": {
+    "search": "بحث في الإعلانات...",
+    "type": "كل الأنواع",
+    "priority": "كل الأولويات",
+    "status": "كل الحالات"
+  },
+  "tabs": {
+    "all": "الكل",
+    "published": "منشور",
+    "drafts": "مسودات",
+    "archived": "مؤرشف"
+  },
+  "messages": {
+    "created": "تم إنشاء الإعلان بنجاح",
+    "updated": "تم تحديث الإعلان بنجاح",
+    "deleted": "تم حذف الإعلان بنجاح",
+    "archived": "تم أرشفة الإعلان",
+    "restored": "تم استعادة الإعلان",
+    "pinned": "تم تثبيت الإعلان في المقدمة",
+    "unpinned": "تم إلغاء تثبيت الإعلان",
+    "confirmDelete": "هل أنت متأكد من رغبتك في حذف هذا الإعلان؟"
+  },
+  "validation": {
+    "titleRequired": "العنوان مطلوب",
+    "contentRequired": "المحتوى مطلوب",
+    "typeRequired": "يرجى اختيار النوع",
+    "priorityRequired": "يرجى اختيار الأهمية"
+  },
+  "errors": {
+    "createFailed": "فشل إنشاء الإعلان",
+    "updateFailed": "فشل تحديث الإعلان",
+    "deleteFailed": "فشل حذف الإعلان",
+    "loadFailed": "فشل تحميل الإعلانات"
+  },
+  "enums": {
+    "type": {
+      "General": "عام",
+      "Academic": "أكاديمي",
+      "Administrative": "إداري",
+      "Emergency": "طوارئ",
+      "Event": "فعالية"
+    },
+    "priority": {
+      "Low": "منخفضة",
+      "Medium": "متوسطة",
+      "High": "عالية",
+      "Urgent": "عاجلة"
+    },
+    "status": {
+      "Draft": "مسودة",
+      "Published": "منشور",
+      "Archived": "مؤرشف"
+    }
+  }
+}

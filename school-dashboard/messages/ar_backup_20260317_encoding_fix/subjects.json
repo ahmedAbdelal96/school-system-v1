@@ -1,0 +1,73 @@
+{
+  "page": {
+    "title": "المواد الدراسية",
+    "description": "إدارة المواد الدراسية والمناهج",
+    "createTitle": "إضافة مادة",
+    "editTitle": "تعديل مادة"
+  },
+  "table": {
+    "name": "اسم المادة",
+    "code": "الكود",
+    "description": "الوصف",
+    "status": "الحالة",
+    "actions": "الإجراءات",
+    "search": "ابحث عن المواد...",
+    "emptyTitle": "لا توجد مواد دراسية",
+    "emptyDescription": "ابدأ بإضافة مادة جديدة للمنهج الدراسي."
+  },
+  "filters": {
+    "active": "المواد النشطة",
+    "deleted": "المواد المحذوفة",
+    "all": "كل المواد"
+  },
+  "form": {
+    "basicInfo": "المعلومات الأساسية",
+    "name": "اسم المادة (إنجليزي)",
+    "namePlaceholder": "مثال: Mathematics",
+    "nameAr": "اسم المادة (عربي)",
+    "nameArPlaceholder": "مثال: الرياضيات",
+    "code": "كود المادة",
+    "codePlaceholder": "مثال: MATH101",
+    "description": "الوصف",
+    "descriptionPlaceholder": "وصف اختياري لمحتوى المادة"
+  },
+  "actions": {
+    "add": "إضافة مادة",
+    "create": "إنشاء مادة",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "restore": "استعادة",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "saving": "جاري الحفظ..."
+  },
+  "messages": {
+    "createSuccess": "تم إنشاء المادة بنجاح",
+    "createError": "فشل إنشاء المادة",
+    "updateSuccess": "تم تحديث المادة بنجاح",
+    "updateError": "فشل تحديث المادة",
+    "deleteSuccess": "تم حذف المادة بنجاح",
+    "deleteError": "فشل حذف المادة",
+    "restoreSuccess": "تم استعادة المادة بنجاح",
+    "restoreError": "فشل استعادة المادة",
+    "confirmDelete": "هل أنت متأكد من حذف هذه المادة؟"
+  },
+  "validation": {
+    "schoolIdRequired": "معرف المدرسة مطلوب",
+    "nameRequired": "اسم المادة مطلوب",
+    "nameMin": "الاسم يجب أن يكون حرفين على الأقل",
+    "nameMax": "الاسم يجب أن يكون أقل من 100 حرف",
+    "codeRequired": "كود المادة مطلوب",
+    "codeMin": "الكود يجب أن يكون حرفين على الأقل",
+    "codeMax": "الكود يجب أن يكون أقل من 50 حرف"
+  },
+  "errors": {
+    "codeExists": "كود المادة موجود بالفعل",
+    "nameExists": "اسم المادة موجود بالفعل",
+    "cannotDeleteInUse": "لا يمكن حذف المادة لأنها قيد الاستخدام"
+  },
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط"
+  }
+}

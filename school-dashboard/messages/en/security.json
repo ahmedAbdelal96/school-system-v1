@@ -1,0 +1,44 @@
+{
+  "title": "Security Center",
+  "description": "Monitor login risk, account lockouts, and active security posture.",
+  "kpis": {
+    "failedLogins24h": "Failed Logins (24h)",
+    "failedLogins1h": "Failed Logins (1h)",
+    "lockedUsers": "Locked Users",
+    "twoFactorUsers": "2FA Enabled Users",
+    "activeSessions": "Active Sessions",
+    "uniqueIps24h": "Unique Failed IPs (24h)"
+  },
+  "failedLogins": {
+    "title": "Failed Login Attempts",
+    "searchPlaceholder": "Search email, IP, or reason",
+    "emptyTitle": "No failed login attempts",
+    "emptyDescription": "No suspicious login activity for the current filters.",
+    "table": {
+      "attemptedAt": "Attempted At",
+      "email": "Email",
+      "ipAddress": "IP Address",
+      "reason": "Failure Reason"
+    }
+  },
+  "lockedUsers": {
+    "title": "Locked Accounts",
+    "searchPlaceholder": "Search locked users",
+    "emptyTitle": "No locked users",
+    "emptyDescription": "All user accounts are currently accessible.",
+    "locked": "Locked",
+    "actions": {
+      "unlock": "Unlock"
+    },
+    "table": {
+      "user": "User",
+      "failedAttempts": "Failed Attempts",
+      "lastLogin": "Last Login",
+      "status": "Status"
+    }
+  },
+  "messages": {
+    "unlockSuccess": "User account unlocked successfully",
+    "error": "Security operation failed"
+  }
+}

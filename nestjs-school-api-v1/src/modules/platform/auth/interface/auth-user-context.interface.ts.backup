@@ -1,0 +1,16 @@
+// auth-user-context.interface.ts
+/**
+ * AuthUserContext
+ * This interface represents the decoded JWT payload
+ * attached to request.user by JwtStrategy
+ */
+
+export interface AuthUserContext {
+  sub: string; // userId
+  schoolId: string | null; // null = Superadmin / ITSupport
+  roles: string[]; // Authorization roles
+  personas: string[]; // All user personas
+  activePersona: string; // Current working persona
+  permissions?: string[]; // Flattened permissions
+  tokenVersion: number;
+}

@@ -1,0 +1,117 @@
+{
+  "page": {
+    "title": "الحضور والغياب",
+    "description": "تتبع وإدارة سجلات حضور الطلاب عبر جميع المواقع"
+  },
+  "kpis": {
+    "total": "إجمالي السجلات",
+    "present": "حاضر",
+    "absent": "غائب",
+    "late": "متأخر"
+  },
+  "fields": {
+    "student": "الطالب",
+    "status": "الحالة",
+    "eventType": "نوع الحدث",
+    "location": "الموقع",
+    "locationType": "نوع الموقع",
+    "locationName": "اسم الموقع",
+    "method": "طريقة التسجيل",
+    "timestamp": "التاريخ والوقت",
+    "sessionId": "معرف الجلسة"
+  },
+  "status": {
+    "present": "حاضر",
+    "absent": "غائب",
+    "late": "متأخر"
+  },
+  "eventType": {
+    "checkin": "تسجيل دخول",
+    "checkout": "تسجيل خروج"
+  },
+  "locationType": {
+    "bus": "الحافلة",
+    "schoolgate": "بوابة المدرسة",
+    "building": "المبنى",
+    "class": "الفصل الدراسي",
+    "cafeteria": "الكافتيريا",
+    "library": "المكتبة",
+    "playground": "الملعب",
+    "other": "أخرى"
+  },
+  "method": {
+    "nfc": "NFC",
+    "qr": "رمز QR",
+    "manual": "يدوي",
+    "biometric": "بيومتري"
+  },
+  "actions": {
+    "recordAttendance": "تسجيل الحضور",
+    "filter": "الفلاتر",
+    "viewDetails": "عرض التفاصيل",
+    "backToList": "العودة للحضور"
+  },
+  "filters": {
+    "title": "تصفية السجلات",
+    "clearAll": "مسح الفلاتر",
+    "status": "الحالة",
+    "eventType": "نوع الحدث",
+    "locationType": "الموقع",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "allStatuses": "جميع الحالات",
+    "allEventTypes": "جميع أنواع الأحداث",
+    "allLocations": "جميع المواقع"
+  },
+  "form": {
+    "title": "تسجيل الحضور",
+    "subtitle": "تسجيل حضور طالب يدويًا",
+    "studentSection": "معلومات الطالب",
+    "studentSectionDesc": "اختر الطالب لتسجيل حضوره",
+    "locationSection": "تفاصيل الموقع",
+    "locationSectionDesc": "حدد اختياريًا موقع تسجيل الحضور",
+    "selectStudent": "اختر طالبًا...",
+    "searchStudent": "ابحث بالاسم...",
+    "noStudentFound": "لم يتم العثور على طلاب",
+    "selectLocation": "اختر نوع الموقع",
+    "locationNamePlaceholder": "مثال: قاعة 101، الحافلة أ",
+    "timestampHint": "اتركه فارغًا لاستخدام الوقت الحالي"
+  },
+  "details": {
+    "title": "سجل الحضور",
+    "id": "معرف السجل",
+    "sessionId": "معرف الجلسة",
+    "createdAt": "وقت التسجيل"
+  },
+  "table": {
+    "empty": "لا توجد سجلات حضور",
+    "emptyDescription": "لا توجد سجلات تطابق الفلاتر الحالية. حاول تعديل الفلاتر أو تسجيل حضور جديد."
+  },
+  "messages": {
+    "checkInSuccess": "تم تسجيل الحضور بنجاح",
+    "checkInError": "فشل تسجيل الحضور",
+    "updateSuccess": "تم تحديث الحضور بنجاح",
+    "updateError": "فشل تحديث الحضور",
+    "deleteSuccess": "تم حذف سجل الحضور",
+    "deleteError": "فشل حذف السجل",
+    "restoreSuccess": "تم استعادة سجل الحضور",
+    "restoreError": "فشل استعادة السجل",
+    "confirmDelete": "هل أنت متأكد من حذف سجل الحضور هذا؟",
+    "notFound": "سجل الحضور غير موجود",
+    "schoolIdMissing": "تعذر تحديد مدرستك. يرجى إعادة التحميل والمحاولة مرة أخرى."
+  },
+  "common": {
+    "actions": "الإجراءات",
+    "delete": "حذف",
+    "deleting": "جارٍ الحذف...",
+    "cancel": "إلغاء",
+    "saving": "جارٍ الحفظ...",
+    "loading": "جارٍ التحميل...",
+    "optional": "اختياري"
+  },
+  "validation": {
+    "studentRequired": "يرجى اختيار طالب",
+    "studentIdInvalid": "معرف الطالب غير صالح",
+    "locationNameMax": "يجب ألا يتجاوز اسم الموقع 200 حرف"
+  }
+}

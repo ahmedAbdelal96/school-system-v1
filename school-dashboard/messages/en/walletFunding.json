@@ -1,0 +1,106 @@
+{
+  "breadcrumb": {
+    "parentDashboard": "Parent Dashboard"
+  },
+  "overview": {
+    "title": "Student Wallet",
+    "description": "View the child wallet balance, recent activity, and start a secure top-up."
+  },
+  "topUp": {
+    "title": "Top Up Wallet",
+    "description": "Create a wallet funding request and continue to Paymob checkout."
+  },
+  "history": {
+    "title": "Top-up History",
+    "recentTitle": "Recent Top-up Requests",
+    "description": "Track pending, completed, failed, and expired wallet funding requests.",
+    "child": "Child",
+    "amount": "Amount",
+    "status": "Status",
+    "provider": "Provider",
+    "createdAt": "Created At",
+    "confirmedAt": "Confirmed At",
+    "failedAt": "Failed At",
+    "emptyTitle": "No top-up history yet",
+    "emptyDescription": "Wallet funding requests will appear here after the first top-up."
+  },
+  "balance": {
+    "title": "Wallet Balance",
+    "childFallback": "Selected child",
+    "current": "Current balance",
+    "transactions": "Transactions"
+  },
+  "paymentStatus": {
+    "title": "Top-up Status",
+    "description": "Review the current payment state and continue to payment if needed.",
+    "summaryTitle": "Payment Summary",
+    "student": "Child",
+    "createdAt": "Created at",
+    "confirmedAt": "Confirmed at",
+    "failedAt": "Failed at"
+  },
+  "payment": {
+    "title": "Paymob Checkout",
+    "subtitle": "Use the checkout link to complete payment with the provider.",
+    "intentId": "Intent ID",
+    "amount": "Amount",
+    "provider": "Provider",
+    "status": "Status",
+    "checkoutReady": "Checkout link is ready"
+  },
+  "form": {
+    "title": "New Top-up Request",
+    "subtitle": "Choose the amount you want to add to the student's wallet.",
+    "amountLabel": "Top-up amount",
+    "amountPlaceholder": "Enter amount",
+    "currencyLabel": "Currency",
+    "currencyHint": "Wallet funding uses the school's configured currency.",
+    "idempotencyNote": "A unique request key is created automatically for this attempt."
+  },
+  "currency": {
+    "egp": "Egyptian Pound (EGP)"
+  },
+  "status": {
+    "pending": "Pending",
+    "awaitingPayment": "Awaiting Payment",
+    "paymentPending": "Payment Pending",
+    "paid": "Paid",
+    "confirmed": "Confirmed",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "expired": "Expired"
+  },
+  "states": {
+    "loading": "Loading..."
+  },
+  "actions": {
+    "topUp": "Top Up",
+    "viewHistory": "View History",
+    "createIntent": "Create Request",
+    "continuePayment": "Continue to Payment",
+    "viewStatus": "View Status",
+    "retryPayment": "Retry Payment"
+  },
+  "messages": {
+    "intentCreated": "Top-up request created successfully.",
+    "paymentCreated": "Checkout link created successfully.",
+    "checkoutSuccess": "Payment flow started successfully."
+  },
+  "validation": {
+    "amountRequired": "Top-up amount is required.",
+    "amountInvalid": "Enter a valid amount.",
+    "amountPositive": "Top-up amount must be greater than zero.",
+    "amountMin": "Top-up amount must be at least 0.01."
+  },
+  "errors": {
+    "generic": "Unable to load wallet funding data.",
+    "childNotLinked": "This child is not linked to your parent account.",
+    "walletNotFound": "Wallet not found for this child.",
+    "invalidAmount": "The entered amount is not valid.",
+    "paymobMissing": "Paymob configuration is missing.",
+    "paymentCreateFailed": "Could not create a payment checkout.",
+    "pendingPaymentExists": "A payment checkout already exists for this request.",
+    "intentNotFound": "Top-up request not found.",
+    "forbidden": "You are not allowed to access this request."
+  }
+}

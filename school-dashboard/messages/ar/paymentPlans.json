@@ -1,0 +1,50 @@
+{
+  "title": "خطط السداد",
+  "subtitle": "إعداد خيارات السداد المعتمدة للمدرسة حسب العام والنطاق الأكاديمي.",
+  "breadcrumb": { "dashboard": "لوحة التحكم" },
+  "common": { "select": "اختر", "loading": "جاري التحميل..." },
+  "fields": {
+    "academicYear": "العام الدراسي",
+    "scope": "النطاق الأكاديمي",
+    "name": "اسم الخطة",
+    "nameAr": "الاسم بالعربية",
+    "namePlaceholder": "مثال: خيارات سداد المصروفات",
+    "grade": "المرحلة/الصف",
+    "class": "الفصل",
+    "optionCode": "الكود",
+    "optionName": "اسم الخيار",
+    "optionType": "نوع السداد",
+    "installmentCount": "عدد الأقساط"
+  },
+  "scope": { "school": "كل المدرسة", "grade": "صف دراسي", "class": "فصل" },
+  "create": {
+    "title": "إنشاء خطة سداد",
+    "description": "احفظها كمسودة أولًا، راجع المواعيد، ثم فعّلها لتوليد الفواتير."
+  },
+  "options": {
+    "title": "خيارات السداد",
+    "description": "السداد الكامل لا ينشئ أقساطًا وهمية، وكل خيار تقسيط يحتاج مواعيد واضحة.",
+    "addInstallments": "إضافة خيار تقسيط",
+    "full": "سداد كامل",
+    "installments": "أقساط",
+    "installmentDate": "موعد القسط {number}",
+    "installmentCount": "{count} أقساط"
+  },
+  "actions": { "saveDraft": "حفظ المسودة", "activate": "تفعيل", "archive": "أرشفة" },
+  "status": { "draft": "مسودة", "active": "نشطة", "archived": "مؤرشفة" },
+  "list": {
+    "title": "الخطط المحفوظة",
+    "description": "الخطط النشطة فقط تُستخدم عند إنشاء فواتير جديدة.",
+    "selectYear": "اختر عامًا دراسيًا لعرض خططه.",
+    "empty": "لا توجد خطط سداد معدة لهذا العام."
+  },
+  "messages": { "title": "تم", "saved": "تم حفظ مسودة خطة السداد.", "activated": "تم تفعيل خطة السداد.", "archived": "تمت أرشفة خطة السداد." },
+  "errors": {
+    "title": "تعذر الحفظ",
+    "requiredPolicyFields": "اختر العام الدراسي واكتب اسم الخطة.",
+    "requiredGrade": "اختر الصف لهذه الخطة.",
+    "requiredClass": "اختر الصف والفصل لهذه الخطة.",
+    "saveFailed": "تعذر حفظ خطة السداد.",
+    "statusFailed": "تعذر تغيير حالة خطة السداد."
+  }
+}

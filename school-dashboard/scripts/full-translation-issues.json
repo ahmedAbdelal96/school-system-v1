@@ -1,0 +1,146 @@
+[
+  {
+    "file": "attendance.json",
+    "count": 1,
+    "issues": [
+      {
+        "key": "method.nfc",
+        "ar": "NFC",
+        "en": "NFC",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "cafeteria.json",
+    "count": 1,
+    "issues": [
+      {
+        "key": "checkout.deviceUidPlaceholder",
+        "ar": "cafeteria-pos-01",
+        "en": "cafeteria-pos-01",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "financeReports.json",
+    "count": 3,
+    "issues": [
+      {
+        "key": "agingTrend.days1To30",
+        "ar": "1-30: {value}",
+        "en": "1-30: {value}",
+        "reason": "ENGLISH_IN_ARABIC"
+      },
+      {
+        "key": "agingTrend.days31To60",
+        "ar": "31-60: {value}",
+        "en": "31-60: {value}",
+        "reason": "ENGLISH_IN_ARABIC"
+      },
+      {
+        "key": "agingTrend.days61To90",
+        "ar": "61-90: {value}",
+        "en": "61-90: {value}",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "financeSurfaces.json",
+    "count": 1,
+    "issues": [
+      {
+        "key": "digitalCheckout.applePay",
+        "ar": "Apple Pay",
+        "en": "Apple Pay",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "library.json",
+    "count": 2,
+    "issues": [
+      {
+        "key": "columns.isbn",
+        "ar": "ISBN",
+        "en": "ISBN",
+        "reason": "ENGLISH_IN_ARABIC"
+      },
+      {
+        "key": "workspace.books.sort.isbn",
+        "ar": "ISBN",
+        "en": "ISBN",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "navigation.json",
+    "count": 1,
+    "issues": [
+      {
+        "key": "management.nfc",
+        "ar": "NFC",
+        "en": "NFC",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "nfc.json",
+    "count": 2,
+    "issues": [
+      {
+        "key": "form.tagUidPlaceholder",
+        "ar": "CARD-2026-0001",
+        "en": "CARD-2026-0001",
+        "reason": "ENGLISH_IN_ARABIC"
+      },
+      {
+        "key": "form.newTagUidPlaceholder",
+        "ar": "CARD-2026-0002",
+        "en": "CARD-2026-0002",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "notifications.json",
+    "count": 1,
+    "issues": [
+      {
+        "key": "template.variablesPlaceholder",
+        "ar": "studentName, subjectName, grade",
+        "en": "studentName, subjectName, grade",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "rateLimits.json",
+    "count": 1,
+    "issues": [
+      {
+        "key": "form.schoolIdPlaceholder",
+        "ar": "UUID",
+        "en": "UUID",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  },
+  {
+    "file": "subjectMaterials.json",
+    "count": 1,
+    "issues": [
+      {
+        "key": "types.PDF",
+        "ar": "PDF",
+        "en": "PDF",
+        "reason": "ENGLISH_IN_ARABIC"
+      }
+    ]
+  }
+]

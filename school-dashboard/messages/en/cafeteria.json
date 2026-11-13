@@ -1,0 +1,113 @@
+{
+  "page": {
+    "title": "Cafeteria POS",
+    "description": "Sell cafeteria items and complete NFC wallet checkout from the POS terminal."
+  },
+  "breadcrumb": {
+    "admin": "Admin",
+    "cafeteriaPos": "Cafeteria POS"
+  },
+  "items": {
+    "title": "Active Items",
+    "description": "Browse active cafeteria items and add them to the cart.",
+    "empty": "No cafeteria items found",
+    "emptyDescription": "Try a different search or wait for the cafeteria catalog to be published.",
+    "price": "Price",
+    "stock": "Stock",
+    "stockUnknown": "—",
+    "selectedCount": "In cart: {count}"
+  },
+  "filters": {
+    "search": "Search",
+    "searchPlaceholder": "Search by item name or Arabic name"
+  },
+  "cart": {
+    "title": "Cart",
+    "description": "Build the order on screen. The backend will validate the final amount.",
+    "empty": "Cart is empty",
+    "emptyDescription": "Add cafeteria items to start a new purchase.",
+    "itemsCount": "{count} items",
+    "subtotal": "Subtotal",
+    "backendNote": "Final total is calculated and verified by the backend.",
+    "lineTotal": "Line total"
+  },
+  "checkout": {
+    "title": "NFC Checkout",
+    "description": "Enter the POS terminal credentials, tap the student card, and complete payment.",
+    "itemsCount": "{count} items ready",
+    "estimatedSubtotal": "Estimated subtotal",
+    "backendTotalNote": "The backend recalculates the final total from the selected items.",
+    "eventId": "NFC Event ID",
+    "eventIdPlaceholder": "Paste the NFC scan event ID",
+    "deviceUid": "Device UID",
+    "deviceUidPlaceholder": "cafeteria-pos-01",
+    "deviceSecret": "Device Secret",
+    "deviceSecretPlaceholder": "Enter the POS device secret",
+    "deviceHint": "The device must be registered as CAFETERIA_POS and belong to this school.",
+    "submit": "Complete checkout",
+    "processing": "Processing checkout..."
+  },
+  "result": {
+    "title": "Checkout successful",
+    "description": "The order was paid from the student wallet and created successfully.",
+    "orderId": "Order ID",
+    "studentId": "Student ID",
+    "total": "Total",
+    "walletTransactionId": "Wallet transaction",
+    "sourceEventId": "NFC event",
+    "paidAt": "Paid at",
+    "items": "Order items",
+    "quantity": "Quantity",
+    "unit": "unit",
+    "newOrder": "Start new order"
+  },
+  "itemStatus": {
+    "available": "Available",
+    "unavailable": "Unavailable"
+  },
+  "orderStatus": {
+    "pending": "Pending",
+    "completed": "Completed",
+    "canceled": "Canceled",
+    "refunded": "Refunded",
+    "failed": "Failed"
+  },
+  "actions": {
+    "addToCart": "Add to cart",
+    "clearCart": "Clear cart",
+    "startNewOrder": "Start new order",
+    "unavailable": "Unavailable",
+    "clearSearch": "Clear search"
+  },
+  "messages": {
+    "checkoutSuccess": "Checkout completed successfully",
+    "checkoutError": "Checkout failed"
+  },
+  "errors": {
+    "loadItems": "Failed to load cafeteria items",
+    "generic": "Checkout could not be completed. Please try again.",
+    "invalidDeviceSecret": "Invalid POS device secret.",
+    "inactiveDevice": "This POS device is inactive.",
+    "wrongSchool": "This device does not belong to the current school.",
+    "deviceMismatch": "The NFC event was captured by a different device.",
+    "invalidNfcEvent": "The NFC event is invalid or could not be resolved.",
+    "studentRestricted": "This student is restricted from purchasing one or more items.",
+    "inactiveItem": "One of the selected items is unavailable.",
+    "itemNotFound": "One or more selected items were not found.",
+    "walletMissing": "Student wallet was not found.",
+    "walletFrozen": "Student wallet is frozen.",
+    "insufficientBalance": "Insufficient wallet balance.",
+    "duplicateCheckout": "This checkout was already processed.",
+    "emptyCart": "Add at least one item to the cart."
+  },
+  "validation": {
+    "eventIdRequired": "NFC event ID is required",
+    "eventIdInvalid": "Please enter a valid NFC event ID",
+    "deviceUidRequired": "Device UID is required",
+    "deviceUidMin": "Device UID must be at least 2 characters",
+    "deviceUidMax": "Device UID must be 100 characters or less",
+    "deviceSecretRequired": "Device secret is required",
+    "deviceSecretMax": "Device secret must be 255 characters or less",
+    "idempotencyKeyMax": "Idempotency key must be 120 characters or less"
+  }
+}

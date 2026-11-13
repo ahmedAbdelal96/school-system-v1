@@ -1,0 +1,182 @@
+{
+  "admin": {
+    "library": "Library",
+    "booksTitle": "Books Catalog",
+    "borrowingsTitle": "Borrowings & Circulation"
+  },
+  "student": {
+    "title": "Library",
+    "browse": "Browse Books",
+    "myBorrowings": "My Borrowings"
+  },
+  "form": {
+    "createTitle": "Add Book",
+    "editTitle": "Edit Book",
+    "borrowTitle": "Register Borrowing",
+    "renewTitle": "Renew Borrowing",
+    "renewHint": "Add up to {max} days. This book has been renewed {current} time(s).",
+    "additionalDays": "Additional Days (1–30)",
+    "sections": {
+      "bookInfo": "Book Information"
+    },
+    "fields": {
+      "title": "Title (English)",
+      "titleAr": "Title (Arabic)",
+      "author": "Author (English)",
+      "authorAr": "Author (Arabic)",
+      "isbn": "ISBN",
+      "available": "Available for borrowing",
+      "bookId": "Book ID",
+      "studentId": "Student ID (optional)",
+      "borrowDate": "Borrow Date",
+      "returnDate": "Expected Return Date"
+    },
+    "placeholders": {
+      "title": "e.g. The Great Gatsby",
+      "titleAr": "مثال: الأيام",
+      "author": "e.g. F. Scott Fitzgerald",
+      "authorAr": "مثال: طه حسين",
+      "isbn": "e.g. 978-3-16-148410-0",
+      "bookId": "Book UUID",
+      "studentId": "Student UUID (leave empty for self)"
+    },
+    "hints": {
+      "isbn": "Must be unique per school",
+      "studentId": "Leave empty if the current user is borrowing"
+    },
+    "submit": "Save Book",
+    "update": "Update Book",
+    "cancel": "Cancel",
+    "saving": "Saving..."
+  },
+  "columns": {
+    "book": "Book",
+    "author": "Author",
+    "isbn": "ISBN",
+    "borrowCount": "Borrows",
+    "availability": "Availability",
+    "student": "Student",
+    "status": "Status",
+    "dates": "Dates",
+    "fine": "Fine",
+    "actions": "Actions",
+    "borrowed": "Borrowed",
+    "due": "Due",
+    "returned": "Returned"
+  },
+  "filters": {
+    "searchBooks": "Search books by title, author, ISBN...",
+    "searchBorrowings": "Search by student/book name, email, phone, ISBN, or ID...",
+    "filters": "Filters",
+    "all": "All",
+    "availability": "Availability",
+    "allAvailability": "All",
+    "author": "Author",
+    "authorPlaceholder": "Filter by author...",
+    "sortOrder": "Sort",
+    "newest": "Newest First",
+    "oldest": "Oldest First",
+    "clear": "Clear Filters"
+  },
+  "kpi": {
+    "totalBooks": "Total Books",
+    "available": "Available",
+    "borrowed": "Borrowed",
+    "overdue": "Overdue"
+  },
+  "availability": {
+    "available": "Available",
+    "borrowed": "Checked Out"
+  },
+  "status": {
+    "borrowed": "Borrowed",
+    "returned": "Returned",
+    "overdue": "Overdue"
+  },
+  "actions": {
+    "addBook": "Add Book",
+    "edit": "Edit",
+    "delete": "Delete",
+    "markAvailable": "Mark Available",
+    "markUnavailable": "Mark Unavailable",
+    "borrowBook": "Register Borrow",
+    "confirmBorrow": "Confirm Borrow",
+    "return": "Return",
+    "renew": "Renew",
+    "syncOverdue": "Sync Overdue"
+  },
+  "empty": {
+    "noBooks": "No books found",
+    "noBorrowings": "No borrowing records found"
+  },
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "errors": {
+    "notFound": "Book not found",
+    "loadFailed": "Failed to load data",
+    "saveFailed": "Failed to save",
+    "deleteFailed": "Failed to delete",
+    "borrowFailed": "Failed to register borrowing",
+    "returnFailed": "Failed to process return",
+    "renewFailed": "Failed to renew",
+    "syncFailed": "Failed to sync overdue"
+  },
+  "success": {
+    "bookCreated": "Book added successfully",
+    "bookUpdated": "Book updated successfully",
+    "bookDeleted": "Book deleted successfully",
+    "statusUpdated": "Availability updated",
+    "borrowed": "Book borrowed successfully",
+    "returned": "Book returned successfully",
+    "renewed": "Borrowing renewed successfully",
+    "syncOverdue": "{count} record(s) marked as overdue"
+  },
+  "confirm": {
+    "deleteBookTitle": "Delete Book",
+    "deleteBook": "Are you sure you want to delete this book? It cannot be deleted if it has active borrowings.",
+    "returnTitle": "Return Book",
+    "return": "Confirm that this book has been returned?"
+  },
+  "validation": {
+    "titleRequired": "Title is required",
+    "isbnRequired": "ISBN is required",
+    "bookIdInvalid": "Book ID must be a valid UUID",
+    "studentIdInvalid": "Student ID must be a valid UUID"
+  },
+  "breadcrumb": {
+    "dashboard": "Dashboard"
+  },
+  "workspace": {
+    "sortBy": "Sort By",
+    "order": "Order",
+    "asc": "Ascending",
+    "desc": "Descending",
+    "reset": "Reset",
+    "books": {
+      "isbnPlaceholder": "Filter by ISBN...",
+      "sort": {
+        "title": "Title",
+        "author": "Author",
+        "isbn": "ISBN",
+        "availability": "Availability",
+        "createdAt": "Created Date",
+        "updatedAt": "Updated Date"
+      }
+    },
+    "borrowings": {
+      "studentId": "Student ID",
+      "studentIdPlaceholder": "Filter by student UUID...",
+      "bookId": "Book ID",
+      "bookIdPlaceholder": "Filter by book UUID...",
+      "sort": {
+        "borrowDate": "Borrow Date",
+        "expectedReturnDate": "Expected Return Date",
+        "returnDate": "Return Date",
+        "renewCount": "Renew Count",
+        "createdAt": "Created Date"
+      }
+    }
+  }
+}

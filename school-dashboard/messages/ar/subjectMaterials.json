@@ -1,0 +1,185 @@
+{
+  "types": {
+    "PDF": "PDF",
+    "Video": "فيديو",
+    "Image": "صورة",
+    "Document": "مستند",
+    "Link": "رابط"
+  },
+  "admin": {
+    "title": "المواد التعليمية",
+    "description": "إدارة المواد التعليمية التي رفعها المعلمون",
+    "kpi": {
+      "total": "إجمالي المواد",
+      "visible": "مرئية",
+      "hidden": "مخفية",
+      "totalViews": "إجمالي المشاهدات",
+      "totalDownloads": "إجمالي التنزيلات"
+    }
+  },
+  "teacher": {
+    "title": "موادي التعليمية",
+    "description": "إدارة المواد التعليمية التي قمت برفعها",
+    "addMaterial": "إضافة مادة",
+    "noMaterials": "لا توجد مواد بعد",
+    "noMaterialsHint": "ابدأ برفع أول مادة تعليمية"
+  },
+  "student": {
+    "title": "المواد التعليمية",
+    "description": "تصفّح وتنزيل المواد التي شاركها معلموك",
+    "noMaterials": "لا توجد مواد",
+    "noMaterialsHint": "جرّب تغيير الفلاتر أو تحقق لاحقاً",
+    "download": "تنزيل",
+    "openLink": "فتح الرابط",
+    "noFile": "لا يوجد ملف",
+    "showing": "عرض {count} من {total} مادة"
+  },
+  "form": {
+    "createTitle": "إضافة مادة",
+    "editTitle": "تعديل المادة",
+    "sections": {
+      "ids": "الارتباط",
+      "content": "المحتوى",
+      "file": "الملف والإعدادات"
+    },
+    "fields": {
+      "subjectId": "المادة الدراسية",
+      "teacherId": "المعلم",
+      "title": "العنوان (إنجليزي)",
+      "titleAr": "العنوان (عربي)",
+      "description": "الوصف",
+      "materialType": "نوع المادة",
+      "isVisible": "مرئية للطلاب",
+      "fileUrl": "رابط الملف",
+      "externalUrl": "الرابط الخارجي"
+    },
+    "placeholders": {
+      "subjectId": "أدخل معرّف المادة",
+      "teacherId": "أدخل معرّف المعلم",
+      "title": "مثال: ملاحظات الفصل الثالث",
+      "titleAr": "مثال: ملاحظات الفصل الثالث",
+      "description": "وصف مختصر لهذه المادة",
+      "fileUrl": "https://...",
+      "externalUrl": "https://..."
+    },
+    "hints": {
+      "externalUrl": "مطلوب لنوع الرابط",
+      "fileUrl": "رابط مباشر للملف المرفوع"
+    },
+    "submit": "حفظ المادة",
+    "update": "تحديث المادة",
+    "cancel": "إلغاء",
+    "fileHint": "حدد نوع المادة وأدخل روابط الملف/الرابط حسب النوع",
+    "type": "نوع المادة",
+    "externalUrl": "الرابط الخارجي",
+    "fileUrl": "رابط الملف",
+    "fileUrlHint": "يفضل أن يكون رابطًا مباشرًا للملف",
+    "create": "إنشاء المادة",
+    "fileUrlPlaceholder": "المثال: https://example.com/material.pdf",
+    "ids": "الارتباط",
+    "idsHint": "حدد المادة والمعلم لربط المادة التعليمية",
+    "subjectId": "المادة الدراسية",
+    "teacherId": "المعلم",
+    "subjectIdPlaceholder": "أدخل معرّف المادة",
+    "teacherIdPlaceholder": "أدخل معرّف المعلم",
+    "content": "المحتوى",
+    "contentHint": "أدخل بيانات المحتوى الأساسية للمادة",
+    "title": "العنوان (إنجليزي)",
+    "titleAr": "العنوان (عربي)",
+    "description": "الوصف",
+    "titlePlaceholder": "مثال: ملاحظات الفصل الثالث",
+    "titleArPlaceholder": "مثال: ملاحظات الفصل الثالث",
+    "descriptionPlaceholder": "وصف مختصر لهذه المادة",
+    "file": "الملف والإعدادات",
+    "visibleToStudents": "مرئية للطلاب",
+    "externalUrlPlaceholder": "https://...",
+    "saving": "جاري الحفظ...",
+    "externalUrlHint": "مطلوب عند اختيار نوع الرابط"
+  },
+  "filters": {
+    "search": "البحث في المواد...",
+    "allTypes": "جميع الأنواع",
+    "visible": "مرئية",
+    "hidden": "مخفية",
+    "allVisibility": "الكل",
+    "sortBy": "ترتيب حسب",
+    "newest": "الأحدث أولاً",
+    "oldest": "الأقدم أولاً",
+    "mostViewed": "الأكثر مشاهدة",
+    "mostDownloaded": "الأكثر تنزيلاً",
+    "newestFirst": "الأحدث أولاً",
+    "oldestFirst": "الأقدم أولاً",
+    "titleAZ": "العنوان (أ - ي)"
+  },
+  "columns": {
+    "material": "المادة",
+    "type": "النوع",
+    "subject": "المادة الدراسية",
+    "teacher": "المعلم",
+    "stats": "المشاهدات / التنزيلات",
+    "visibility": "الظهور",
+    "actions": "الإجراءات"
+  },
+  "actions": {
+    "edit": "تعديل",
+    "delete": "حذف",
+    "toggleVisible": "إظهار",
+    "toggleHidden": "إخفاء",
+    "view": "عرض"
+  },
+  "visibility": {
+    "visible": "مرئية",
+    "hidden": "مخفية"
+  },
+  "pagination": {
+    "previous": "السابق",
+    "next": "التالي",
+    "pageOf": "صفحة {page} من {total}"
+  },
+  "errors": {
+    "notFound": "المادة غير موجودة",
+    "loadFailed": "فشل تحميل المواد",
+    "saveFailed": "فشل حفظ المادة"
+  },
+  "success": {
+    "created": "تم إنشاء المادة بنجاح",
+    "updated": "تم تحديث المادة بنجاح",
+    "deleted": "تم حذف المادة بنجاح",
+    "visibilityToggled": "تم تحديث الظهور"
+  },
+  "confirm": {
+    "delete": "هل أنت متأكد من حذف هذه المادة؟ لا يمكن التراجع عن هذا الإجراء.",
+    "deleteTitle": "حذف المادة"
+  },
+  "breadcrumb": {
+    "dashboard": "لوحة التحكم",
+    "academics": "الشؤون الأكاديمية"
+  },
+  "list": {
+    "title": "المواد التعليمية",
+    "subtitle": "إدارة وتنظيم المواد التعليمية",
+    "addNew": "إضافة مادة جديدة",
+    "empty": "لا توجد مواد للعرض"
+  },
+  "kpis": {
+    "total": "إجمالي المواد",
+    "visible": "المرئية",
+    "hidden": "المخفية",
+    "totalViews": "إجمالي المشاهدات",
+    "totalDownloads": "إجمالي التنزيلات"
+  },
+  "visible": "مرئية",
+  "hidden": "مخفية",
+  "validation": {
+    "subjectIdInvalid": "معرف المادة غير صحيح",
+    "subjectRequired": "معرف المادة مطلوب",
+    "teacherIdInvalid": "معرف المعلم غير صحيح",
+    "teacherRequired": "معرف المعلم مطلوب",
+    "titleRequired": "عنوان المادة مطلوب",
+    "titleMax": "عنوان المادة يجب ألا يتجاوز 255 حرفًا",
+    "typeRequired": "نوع المادة مطلوب",
+    "urlInvalid": "الرابط غير صحيح",
+    "urlRequired": "الرابط الخارجي مطلوب عند اختيار نوع رابط",
+    "fileOrUrlRequired": "يجب توفير رابط ملف أو رابط خارجي"
+  }
+}

@@ -1,0 +1,248 @@
+import { DashboardService } from './dashboard.service';
+import { RoleType } from '@prisma/client';
+
+describe('DashboardService', () => {
+  let service: DashboardService;
+
+  const userQueryServiceMock = {
+    countByRole: jest.fn(),
+  } as any;
+
+  const prismaMock = {
+    schools: {
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    schoolSettings: {
+      findUnique: jest.fn(),
+    },
+    academicYears: {
+      findFirst: jest.fn(),
+    },
+    students: {
+      count: jest.fn(),
+      findMany: jest.fn(),
+    },
+    teachers: {
+      count: jest.fn(),
+      findMany: jest.fn(),
+    },
+    parents: {
+      findMany: jest.fn(),
+    },
+    classes: {
+      count: jest.fn(),
+      findMany: jest.fn(),
+    },
+    grades: {
+      aggregate: jest.fn(),
+      count: jest.fn(),
+    },
+    feeInvoices: {
+      findMany: jest.fn(),
+    },
+    feeDayCloseSnapshots: {
+      findFirst: jest.fn(),
+    },
+    academicCalendar: {
+      findMany: jest.fn(),
+    },
+    $queryRawUnsafe: jest.fn(),
+  } as any;
+
+  const cacheManagerMock = {
+    get: jest.fn(),
+    set: jest.fn(),
+    del: jest.fn(),
+  } as any;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prismaMock.schoolSettings.findUnique.mockResolvedValue({ currency: 'SAR' });
+    service = new DashboardService(userQueryServiceMock, prismaMock, cacheManagerMock);
+  });
+
+  describe('getSummary', () => {
+    it('returns total student and teacher counts', async () => {
+      userQueryServiceMock.countByRole
+        .mockResolvedValueOnce(1250)
+        .mockResolvedValueOnce(85);
+
+      const user = { id: 'u1', schoolId: 'school-1', roles: ['Admin'] } as any;
+      const res = await service.getSummary(user);
+
+      expect(res.totalStudents).toBe(1250);
+      expect(res.totalTeachers).toBe(85);
+    });
+  });
+
+  describe('getExecutiveDashboard', () => {
+    it('aggregates complete executive decision cockpit data accurately', async () => {
+      cacheManagerMock.get.mockResolvedValue(null);
+
+      // School info
+      prismaMock.schools.findUnique.mockResolvedValue({
+        id: 'school-1',
+        name: 'Rowad Academy',
+        nameAr: 'أكاديمية الرواد',
+      });
+
+      // Active Academic Year
+      prismaMock.academicYears.findFirst.mockResolvedValue({
+        id: 'year-1',
+        name: '2025-2026',
+        nameAr: '2025-2026',
+        academicTerms: [
+          {
+            id: 't-1',
+            name: 'Fall Term',
+            nameAr: 'الفصل الأول',
+            startDate: new Date('2026-09-01'),
+            endDate: new Date('2026-12-31'),
+          },
+        ],
+      });
+
+      // Student counts: active 1200, month new 20, pending placement 5, inactive 10
+      prismaMock.students.count
+        .mockResolvedValueOnce(1200)
+        .mockResolvedValueOnce(20)
+        .mockResolvedValueOnce(5)
+        .mockResolvedValueOnce(10);
+
+      // Database query raw mock
+      prismaMock.$queryRawUnsafe.mockImplementation((query: string) => {
+        if (query.includes('FROM "attendance"') || query.includes('FROM attendance')) {
+          return Promise.resolve([
+            { status: 'Present', count: BigInt(900) },
+            { status: 'Late', count: BigInt(50) },
+            { status: 'Absent', count: BigInt(30) },
+            { status: 'Excused', count: BigInt(20) },
+          ]);
+        }
+        if (query.includes('FROM "gradeLevels"') || query.includes('FROM gradeLevels')) {
+          return Promise.resolve([
+            { grade_id: 'g-10', grade_name: 'Grade 10', avg_score: 88.5, student_count: BigInt(120) },
+          ]);
+        }
+        if (query.includes('overdue_30_to_60')) {
+          return Promise.resolve([
+            {
+              total_billed: 1000000,
+              total_collected: 900000,
+              total_outstanding: 100000,
+              overdue_under_30: 0,
+              overdue_30_to_60: 100000,
+              overdue_over_60: 0,
+            },
+          ]);
+        }
+        if (query.includes('DATE_TRUNC(\'month\'')) {
+          return Promise.resolve([
+            {
+              month_name: 'Sep',
+              month_order: new Date('2026-09-01'),
+              billed: 1000000,
+              collected: 900000,
+            },
+          ]);
+        }
+        return Promise.resolve([]);
+      });
+
+      // Grades aggregate & counts
+      prismaMock.grades.aggregate.mockResolvedValue({
+        _avg: { score: 86.4 },
+        _count: { _all: 500 },
+      });
+      prismaMock.grades.count
+        .mockResolvedValueOnce(480) // score >= 50
+        .mockResolvedValueOnce(120) // score >= 90
+        .mockResolvedValueOnce(15)  // score < 60
+        .mockResolvedValueOnce(200) // score 80-89
+        .mockResolvedValueOnce(145); // score 65-79
+
+      prismaMock.feeDayCloseSnapshots.findFirst.mockResolvedValue({ status: 'RECONCILED' });
+
+      // Telematics
+      prismaMock.classes.count.mockResolvedValue(40);
+      prismaMock.teachers.count.mockResolvedValue(80);
+      prismaMock.academicCalendar.findMany.mockResolvedValue([
+        {
+          id: 'cal-1',
+          title: 'Midterm Exams',
+          titleAr: 'اختبارات منتصف الفصل',
+          eventType: 'Exam',
+          startDate: new Date('2026-10-15'),
+        },
+      ]);
+
+      const user = { id: 'u1', schoolId: 'school-1', roles: ['Admin', 'Principal'] } as any;
+      const res = await service.getExecutiveDashboard(user);
+
+      expect(res.schoolHeader.schoolName).toBe('Rowad Academy');
+      expect(res.kpis.students.totalActive).toBe(1200);
+      expect(res.kpis.attendance.todayAttendanceRate).toBe(95.0); // (950 / 1000) * 100
+      expect(res.kpis.academic.averageGrade).toBe(86.4);
+      expect(res.kpis.finance.totalBilled).toBe(1000000);
+      expect(res.kpis.finance.totalCollected).toBe(900000);
+      expect(res.kpis.finance.isMasked).toBe(false);
+      expect(res.financialIntelligence.overdueAging.between30And60Days).toBe(100000);
+      expect(res.academicIntelligence.byGradeLevel.length).toBe(1);
+      expect(res.operationalTelemetry.totalClasses).toBe(40);
+      expect(res.riskCenterAlerts.length).toBeGreaterThan(0);
+    });
+
+    it('masks financial fields for teacher persona', async () => {
+      cacheManagerMock.get.mockResolvedValue(null);
+
+      prismaMock.schools.findUnique.mockResolvedValue({ id: 'school-1', name: 'Rowad' });
+      prismaMock.academicYears.findFirst.mockResolvedValue({ name: '2025-2026', academicTerms: [] });
+      prismaMock.students.count.mockResolvedValue(100);
+      prismaMock.$queryRawUnsafe.mockResolvedValue([]);
+      prismaMock.grades.aggregate.mockResolvedValue({ _avg: { score: null }, _count: { _all: 0 } });
+      prismaMock.grades.count.mockResolvedValue(0);
+      prismaMock.feeInvoices.findMany.mockResolvedValue([
+        { totalAmount: 500000, paidAmount: 400000, balanceAmount: 100000, dueDate: new Date(), createdAt: new Date() },
+      ]);
+      prismaMock.feeDayCloseSnapshots.findFirst.mockResolvedValue(null);
+      prismaMock.classes.count.mockResolvedValue(10);
+      prismaMock.teachers.count.mockResolvedValue(10);
+      prismaMock.academicCalendar.findMany.mockResolvedValue([]);
+
+      const teacherUser = { id: 't1', schoolId: 'school-1', roles: ['Teacher'] } as any;
+      const res = await service.getExecutiveDashboard(teacherUser);
+
+      expect(res.kpis.finance.isMasked).toBe(true);
+      expect(res.kpis.finance.totalBilled).toBe(0);
+      expect(res.kpis.finance.totalCollected).toBe(0);
+      expect(res.financialIntelligence.billedVsCollectedMonthly.length).toBe(0);
+    });
+  });
+
+  describe('searchOmnibox', () => {
+    it('returns empty lists for short queries', async () => {
+      const user = { id: 'u1', schoolId: 'school-1' } as any;
+      const res = await service.searchOmnibox('a', user);
+      expect(res.students.length).toBe(0);
+      expect(res.teachers.length).toBe(0);
+    });
+
+    it('searches students, teachers, parents, classes, and invoices in parallel', async () => {
+      prismaMock.students.findMany.mockResolvedValue([
+        { id: 's1', users: { fullName: 'Omar Khalid' }, gradeLevels: { name: 'Grade 1' }, classes: { name: '1-A' } },
+      ]);
+      prismaMock.teachers.findMany.mockResolvedValue([]);
+      prismaMock.parents.findMany.mockResolvedValue([]);
+      prismaMock.classes.findMany.mockResolvedValue([]);
+      prismaMock.feeInvoices.findMany.mockResolvedValue([]);
+
+      const user = { id: 'u1', schoolId: 'school-1' } as any;
+      const res = await service.searchOmnibox('Omar', user);
+
+      expect(res.students.length).toBe(1);
+      expect(res.students[0].title).toBe('Omar Khalid');
+      expect(res.students[0].category).toBe('students');
+    });
+  });
+});

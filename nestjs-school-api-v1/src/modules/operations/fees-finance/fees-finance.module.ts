@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { PrismaModule } from '../../../database/prisma/prisma.module';
+import { LoggerModule } from '../../../logger/logger.module';
+import { LedgerModule } from '../ledger/ledger.module';
+import { FeesFinanceController } from './fees-finance.controller';
+import { FeesFinanceService } from './fees-finance.service';
+import { SiblingPolicyService } from './services/sibling-policy.service';
+import { DigitalTuitionCheckoutService } from './services/digital-tuition-checkout.service';
+import { PaymentPlanService } from './services/payment-plan.service';
+
+@Module({
+  imports: [PrismaModule, LoggerModule, LedgerModule],
+  controllers: [FeesFinanceController],
+  providers: [
+    FeesFinanceService,
+    SiblingPolicyService,
+    DigitalTuitionCheckoutService,
+    PaymentPlanService,
+  ],
+  exports: [
+    FeesFinanceService,
+    SiblingPolicyService,
+    DigitalTuitionCheckoutService,
+    PaymentPlanService,
+  ],
+})
+export class FeesFinanceModule {}

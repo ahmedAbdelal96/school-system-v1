@@ -1,0 +1,92 @@
+{
+  "page": {
+    "title": "Classes Management",
+    "description": "View and manage all classes in the school",
+    "detailsTitle": "Class Details"
+  },
+  "table": {
+    "name": "Class Name",
+    "nameAr": "Arabic Name",
+    "gradeLevel": "Grade Level",
+    "students": "Students",
+    "capacity": "Capacity",
+    "status": "Status",
+    "filterByGrade": "Filter by Grade",
+    "allGradeLevels": "All Grade Levels",
+    "emptyTitle": "No classes found",
+    "emptyDescription": "Get started by adding a new class to the system."
+  },
+  "actions": {
+    "addNew": "Add New Class",
+    "edit": "Edit",
+    "view": "View Details",
+    "delete": "Delete",
+    "restore": "Restore",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving..."
+  },
+  "form": {
+    "createTitle": "Add New Class",
+    "editTitle": "Edit Class",
+    "basicInfo": "Basic Information",
+    "createDescription": "Add a new class to the school.",
+    "editDescription": "Update class information.",
+    "name": "Class Name (English)",
+    "namePlaceholder": "e.g., Class 1-A",
+    "nameAr": "Class Name (Arabic)",
+    "nameArPlaceholder": "e.g., الصف 1-أ",
+    "gradeLevel": "Grade Level",
+    "gradeLevelPlaceholder": "Select grade level",
+    "capacitySettings": "Capacity Settings",
+    "maxStudents": "Maximum Students",
+    "maxStudentsPlaceholder": "35",
+    "minStudents": "Minimum Students",
+    "minStudentsPlaceholder": "10",
+    "optional": "Optional"
+  },
+  "details": {
+    "overview": "Overview",
+    "students": "Students",
+    "capacity": "Capacity",
+    "currentStudents": "Current Students",
+    "availableSlots": "Available Slots",
+    "isFull": "Class Full",
+    "meetsMinimum": "Meets Minimum",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "messages": {
+    "createSuccess": "Class created successfully",
+    "createError": "Failed to create class",
+    "updateSuccess": "Class updated successfully",
+    "updateError": "Failed to update class",
+    "deleteSuccess": "Class deleted successfully",
+    "deleteError": "Failed to delete class",
+    "restoreSuccess": "Class restored successfully",
+    "restoreError": "Failed to restore class",
+    "confirmDelete": "Are you sure you want to delete this class? This action cannot be undone."
+  },
+  "validation": {
+    "nameMin": "Class name must be at least 2 characters",
+    "nameMax": "Class name is too long (maximum 100 characters)",
+    "schoolIdInvalid": "Invalid school ID",
+    "gradeLevelIdInvalid": "Please select a grade level",
+    "maxStudentsInt": "Maximum students must be an integer",
+    "maxStudentsMin": "Maximum students must be at least 1",
+    "minStudentsInt": "Minimum students must be an integer",
+    "minStudentsMin": "Minimum students cannot be negative",
+    "minMaxStudentsInvalid": "Minimum students must be less than or equal to maximum students"
+  },
+  "errors": {
+    "nameExists": "Class name already exists in this school",
+    "gradeLevelNotFound": "Grade level not found",
+    "capacityExceeded": "Class capacity exceeded"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "full": "Full",
+    "available": "Available"
+  }
+}

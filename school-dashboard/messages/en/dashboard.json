@@ -1,0 +1,190 @@
+{
+  "welcome": "Welcome back, {name}",
+  "schoolOverview": "Executive Decision Cockpit",
+  "executiveSubtitle": "Real-time institutional performance, financial health, and operational intelligence",
+  "stats": {
+    "students": "Active Students",
+    "teachers": "Faculty Teachers",
+    "classes": "Class Sections",
+    "users": "Total Accounts",
+    "todayAttendance": "Campus Attendance",
+    "academicAvg": "Academic Average",
+    "tuitionCollected": "Tuition Collected",
+    "newAdmissions": "New Admissions",
+    "absences": "Absences Today",
+    "passingRate": "Passing Rate",
+    "collectionRate": "Collection Rate",
+    "pendingPlacements": "Pending Placements",
+    "overdueTuition": "Overdue Tuition"
+  },
+  "executive": {
+    "title": "Executive Decision Cockpit",
+    "header": {
+      "academicYear": "Academic Year",
+      "term": "Current Term",
+      "today": "Today",
+      "criticalAlerts": "Critical Alerts",
+      "allSystemsNominal": "All Operations Nominal"
+    },
+    "actions": {
+      "newAdmission": "Enroll Student",
+      "issueInvoice": "Issue Invoice",
+      "newAnnouncement": "Broadcast Notice",
+      "academicCalendar": "Calendar & Milestones",
+      "quickNav": "Quick Access"
+    },
+    "financial": {
+      "title": "Financial Intelligence & Revenue Velocity",
+      "subtitle": "Tuition billing, collections, and overdue aging breakdown",
+      "totalBilled": "Total Invoiced",
+      "collected": "Collected Revenue",
+      "outstanding": "Outstanding Balance",
+      "overdueAging": "Overdue Aging Buckets",
+      "under30Days": "< 30 Days",
+      "between30And60": "30 - 60 Days",
+      "over60Days": "> 60 Days",
+      "collectionVelocity": "Collection Velocity",
+      "dayClose": "Day-Close Reconciliation",
+      "reconciled": "Reconciled & Balanced",
+      "pending": "Reconciliation Pending",
+      "discrepancy": "Discrepancy Detected",
+      "viewLedger": "Open General Ledger",
+      "maskedNotice": "Financial metrics masked for non-finance role"
+    },
+    "academic": {
+      "title": "Academic & Learning Intelligence",
+      "subtitle": "Grade-level performance ranking and assessment distribution curve",
+      "gradeLevelRanking": "Performance by Grade Level",
+      "gradeDistribution": "Grade Distribution Curve",
+      "excellent": "Distinction (≥ 90%)",
+      "veryGood": "Very Good (80 - 89%)",
+      "good": "Good (65 - 79%)",
+      "needsSupport": "Intervention Needed (< 65%)",
+      "average": "Average",
+      "students": "Students",
+      "viewGradebook": "Open Gradebook Matrix"
+    },
+    "operations": {
+      "title": "Operational Telematics & Campus Movement",
+      "subtitle": "Faculty workload, class capacity, and upcoming institution milestones",
+      "classUtilization": "Section Capacity",
+      "avgClassSize": "Avg Class Size",
+      "teacherRatio": "Student-to-Teacher Ratio",
+      "activeClasses": "Active Sections",
+      "faculty": "Teaching Faculty",
+      "upcomingMilestones": "Upcoming Institution Milestones"
+    },
+    "risks": {
+      "title": "Executive Risk & Action Center",
+      "subtitle": "Real-time decision stream for critical alerts and operational blockers",
+      "noRisks": "Zero critical risks detected across school operations",
+      "critical": "Critical",
+      "warning": "Warning",
+      "info": "Notice",
+      "resolve": "Resolve Issue",
+      "complete": "Complete",
+      "assign": "Assign",
+      "escalate": "Escalate",
+      "overdue": "Overdue",
+      "allItems": "All Items",
+      "criticalTab": "Critical",
+      "warningsTab": "Warnings",
+      "opportunitiesTab": "Opportunities",
+      "viewOpportunity": "View Opportunity",
+      "statusNew": "New",
+      "statusAssigned": "Assigned",
+      "statusInProgress": "In Progress",
+      "statusCompleted": "Completed",
+      "statusEscalated": "Escalated",
+      "outcomeSuccess": "Success",
+      "outcomePartialSuccess": "Partial Success",
+      "outcomeFailed": "Failed",
+      "outcomeNoImpact": "No Impact",
+      "outcomeEscalated": "Escalated",
+      "effectiveness": "Effectiveness",
+      "successProbability": "Success Probability",
+      "historicalOutcome": "Historical Outcome"
+    },
+    "brief": {
+      "campusHealth": "Campus Health",
+      "critical": "Critical",
+      "warnings": "Warnings",
+      "opportunities": "Opportunities",
+      "financialStatus": "Financial Status",
+      "academicPosture": "Academic Posture",
+      "campusAttendance": "Campus Attendance",
+      "familyAndCohort": "Family & Cohort"
+    },
+    "management": {
+      "title": "Management Intelligence",
+      "subtitle": "Permission-aware operational indicators from current school records",
+      "noData": "No management indicators are available.",
+      "status": {
+        "healthy": "Healthy",
+        "attention": "Attention",
+        "critical": "Critical",
+        "unavailable": "Unavailable",
+        "partial": "Partial",
+        "restricted": "Restricted",
+        "not_configured": "Not configured"
+      },
+      "indicators": {
+        "complaints": "Complaints",
+        "staff_operations": "Staff operations",
+        "partners": "Partners",
+        "complaints_open": "Open complaints",
+        "complaints_oldest_open_age": "Oldest open complaint",
+        "complaints_recent_activity": "Recent complaint activity",
+        "complaints_sla_policy": "Complaint SLA policy",
+        "staff_timetable_coverage": "Staff timetable coverage",
+        "staff_pending_requests": "Pending staff requests",
+        "partner_settlements_pending_approval": "Partner settlements pending approval",
+        "partner_settlements_approved_unpaid": "Approved unpaid settlements",
+        "partner_settlements_paid_30d": "Settlements paid in 30 days",
+        "health_finance_overdue_60d": "Finance overdue snapshot",
+        "health_attendance_today": "Attendance today",
+        "health_academic_risk_students": "Students needing academic support"
+      }
+    },
+    "errors": {
+      "calendarUnavailable": "The academic calendar is temporarily unavailable.",
+      "dashboardUnavailable": "The dashboard is temporarily unavailable",
+      "dashboardUnavailableDescription": "Dashboard metrics could not be loaded. No stale or fallback values are shown.",
+      "retry": "Try again"
+    }
+  },
+  "calendar": {
+    "title": "Academic Calendar",
+    "upcomingEvents": "Upcoming Events",
+    "noEvents": "No upcoming events scheduled",
+    "addEvent": "Add Event",
+    "types": {
+      "Holiday": "Holiday",
+      "Exam": "Exam",
+      "Event": "Event",
+      "Activity": "Activity",
+      "Meeting": "Meeting"
+    }
+  },
+  "governance": {
+    "title": "Operational Governance & Audit Ledger",
+    "subtitle": "Immutable chronological trace of all operational decisions, approvals, and escalations",
+    "slaCompliance": "SLA Compliance",
+    "auditTrail": "Audit Trail",
+    "decisionContext": "Decision Context",
+    "allEvents": "All Events",
+    "finance": "Finance",
+    "students": "Students",
+    "complaints": "Complaints",
+    "operations": "Operations",
+    "diff": "Diff",
+    "reason": "Reason",
+    "actor": "Recorded by"
+  },
+  "page": {
+    "title": "Executive Dashboard",
+    "description": "School operations overview, decision cockpit, and key actions",
+    "heading": "Executive Dashboard",
+    "subheading": "Track school health, performance trends, and critical operational priorities"
+  }
+}

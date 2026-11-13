@@ -1,0 +1,82 @@
+import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ForbiddenException } from '@nestjs/common';
+import { Auth, CurrentSchool } from '../../platform/auth/decorators';
+import {
+  AdminListWalletGatewayTransactionsQueryDto,
+  AdminListWalletTopUpIntentsQueryDto,
+  AdminListWalletWebhookLogsQueryDto,
+} from './dto';
+import {
+  WalletFundingGatewayTransactionPageEntity,
+  WalletFundingReconciliationSummaryEntity,
+  WalletFundingTopUpIntentPageEntity,
+  WalletFundingWebhookLogPageEntity,
+  WalletTopUpIntentEntity,
+} from './entities';
+import { WalletFundingService } from './wallet-funding.service';
+
+@ApiTags('Wallet Funding Admin')
+@ApiBearerAuth()
+@Controller('wallet-funding/admin')
+@Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'], requireSchoolAccess: true })
+export class WalletFundingAdminController {
+  constructor(private readonly walletFundingService: WalletFundingService) {}
+
+  @Get('top-up-intents')
+  @ApiOperation({ summary: 'List wallet top-up intents for the current school' })
+  @ApiResponse({ status: 200, type: WalletFundingTopUpIntentPageEntity })
+  listTopUpIntents(
+    @Query() query: AdminListWalletTopUpIntentsQueryDto,
+    @CurrentSchool() schoolId?: string | null,
+  ): Promise<WalletFundingTopUpIntentPageEntity> {
+    return this.walletFundingService.adminListTopUpIntents(this.requireSchoolId(schoolId), query);
+  }
+
+  @Get('top-up-intents/:id')
+  @ApiOperation({ summary: 'Get a wallet top-up intent by id for the current school' })
+  @ApiResponse({ status: 200, type: WalletTopUpIntentEntity })
+  getTopUpIntent(
+    @Param('id', ParseUUIDPipe) intentId: string,
+    @CurrentSchool() schoolId?: string | null,
+  ): Promise<WalletTopUpIntentEntity> {
+    return this.walletFundingService.adminGetTopUpIntent(this.requireSchoolId(schoolId), intentId);
+  }
+
+  @Get('gateway-transactions')
+  @ApiOperation({ summary: 'List wallet gateway transactions for the current school' })
+  @ApiResponse({ status: 200, type: WalletFundingGatewayTransactionPageEntity })
+  listGatewayTransactions(
+    @Query() query: AdminListWalletGatewayTransactionsQueryDto,
+    @CurrentSchool() schoolId?: string | null,
+  ): Promise<WalletFundingGatewayTransactionPageEntity> {
+    return this.walletFundingService.adminListGatewayTransactions(this.requireSchoolId(schoolId), query);
+  }
+
+  @Get('webhook-logs')
+  @ApiOperation({ summary: 'List wallet funding webhook logs for the current school' })
+  @ApiResponse({ status: 200, type: WalletFundingWebhookLogPageEntity })
+  listWebhookLogs(
+    @Query() query: AdminListWalletWebhookLogsQueryDto,
+    @CurrentSchool() schoolId?: string | null,
+  ): Promise<WalletFundingWebhookLogPageEntity> {
+    return this.walletFundingService.adminListWebhookLogs(this.requireSchoolId(schoolId), query);
+  }
+
+  @Get('reconciliation-summary')
+  @ApiOperation({ summary: 'Get wallet funding reconciliation summary for the current school' })
+  @ApiResponse({ status: 200, type: WalletFundingReconciliationSummaryEntity })
+  getReconciliationSummary(
+    @CurrentSchool() schoolId?: string | null,
+  ): Promise<WalletFundingReconciliationSummaryEntity> {
+    return this.walletFundingService.getAdminReconciliationSummary(this.requireSchoolId(schoolId));
+  }
+
+  private requireSchoolId(schoolId?: string | null): string {
+    if (!schoolId) {
+      throw new ForbiddenException('School context is required');
+    }
+
+    return schoolId;
+  }
+}

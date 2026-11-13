@@ -1,0 +1,182 @@
+{
+  "admin": {
+    "library": "المكتبة",
+    "booksTitle": "فهرس الكتب",
+    "borrowingsTitle": "الاستعارات والتداول"
+  },
+  "student": {
+    "title": "المكتبة",
+    "browse": "تصفح الكتب",
+    "myBorrowings": "استعاراتي"
+  },
+  "form": {
+    "createTitle": "إضافة كتاب",
+    "editTitle": "تعديل الكتاب",
+    "borrowTitle": "تسجيل استعارة",
+    "renewTitle": "تجديد الاستعارة",
+    "renewHint": "أضف حتى {max} يوم. تم تجديد هذا الكتاب {current} مرة.",
+    "additionalDays": "أيام إضافية (1–30)",
+    "sections": {
+      "bookInfo": "معلومات الكتاب"
+    },
+    "fields": {
+      "title": "العنوان (إنجليزي)",
+      "titleAr": "العنوان (عربي)",
+      "author": "المؤلف (إنجليزي)",
+      "authorAr": "المؤلف (عربي)",
+      "isbn": "الرقم الدولي ISBN",
+      "available": "متاح للاستعارة",
+      "bookId": "معرّف الكتاب",
+      "studentId": "معرّف الطالب (اختياري)",
+      "borrowDate": "تاريخ الاستعارة",
+      "returnDate": "تاريخ الإعادة المتوقع"
+    },
+    "placeholders": {
+      "title": "مثال: The Great Gatsby",
+      "titleAr": "مثال: الأيام",
+      "author": "مثال: F. Scott Fitzgerald",
+      "authorAr": "مثال: طه حسين",
+      "isbn": "مثال: 978-3-16-148410-0",
+      "bookId": "UUID الكتاب",
+      "studentId": "UUID الطالب (اتركه فارغاً إذا كان المستخدم الحالي)"
+    },
+    "hints": {
+      "isbn": "يجب أن يكون فريداً داخل المدرسة",
+      "studentId": "اتركه فارغاً إذا كان المستخدم الحالي هو من يستعير"
+    },
+    "submit": "حفظ الكتاب",
+    "update": "تحديث الكتاب",
+    "cancel": "إلغاء",
+    "saving": "جارٍ الحفظ..."
+  },
+  "columns": {
+    "book": "الكتاب",
+    "author": "المؤلف",
+    "isbn": "ISBN",
+    "borrowCount": "الاستعارات",
+    "availability": "الإتاحة",
+    "student": "الطالب",
+    "status": "الحالة",
+    "dates": "التواريخ",
+    "fine": "الغرامة",
+    "actions": "الإجراءات",
+    "borrowed": "تاريخ الاستعارة",
+    "due": "موعد الإعادة",
+    "returned": "تاريخ الإعادة"
+  },
+  "filters": {
+    "searchBooks": "البحث بالعنوان أو المؤلف أو ISBN...",
+    "searchBorrowings": "البحث بالعنوان أو المؤلف أو ISBN...",
+    "filters": "فلاتر",
+    "all": "الكل",
+    "availability": "الإتاحة",
+    "allAvailability": "الكل",
+    "author": "المؤلف",
+    "authorPlaceholder": "تصفية حسب المؤلف...",
+    "sortOrder": "الترتيب",
+    "newest": "الأحدث أولاً",
+    "oldest": "الأقدم أولاً",
+    "clear": "مسح الفلاتر"
+  },
+  "kpi": {
+    "totalBooks": "إجمالي الكتب",
+    "available": "متاحة",
+    "borrowed": "مستعارة",
+    "overdue": "متأخرة"
+  },
+  "availability": {
+    "available": "متاح",
+    "borrowed": "مستعار"
+  },
+  "status": {
+    "borrowed": "مستعار",
+    "returned": "مُعاد",
+    "overdue": "متأخر"
+  },
+  "actions": {
+    "addBook": "إضافة كتاب",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "markAvailable": "تعيين كمتاح",
+    "markUnavailable": "تعيين كغير متاح",
+    "borrowBook": "تسجيل استعارة",
+    "confirmBorrow": "تأكيد الاستعارة",
+    "return": "إعادة",
+    "renew": "تجديد",
+    "syncOverdue": "مزامنة المتأخرات"
+  },
+  "empty": {
+    "noBooks": "لا توجد كتب",
+    "noBorrowings": "لا توجد سجلات استعارة"
+  },
+  "pagination": {
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "errors": {
+    "notFound": "الكتاب غير موجود",
+    "loadFailed": "فشل تحميل البيانات",
+    "saveFailed": "فشل الحفظ",
+    "deleteFailed": "فشل الحذف",
+    "borrowFailed": "فشل تسجيل الاستعارة",
+    "returnFailed": "فشل معالجة الإعادة",
+    "renewFailed": "فشل التجديد",
+    "syncFailed": "فشل مزامنة المتأخرات"
+  },
+  "success": {
+    "bookCreated": "تم إضافة الكتاب بنجاح",
+    "bookUpdated": "تم تحديث الكتاب بنجاح",
+    "bookDeleted": "تم حذف الكتاب بنجاح",
+    "statusUpdated": "تم تحديث الإتاحة",
+    "borrowed": "تم تسجيل الاستعارة بنجاح",
+    "returned": "تم إعادة الكتاب بنجاح",
+    "renewed": "تم تجديد الاستعارة بنجاح",
+    "syncOverdue": "تم تحديث {count} سجل كمتأخر"
+  },
+  "confirm": {
+    "deleteBookTitle": "حذف الكتاب",
+    "deleteBook": "هل أنت متأكد من حذف هذا الكتاب؟ لا يمكن حذفه إذا كانت هناك استعارات نشطة.",
+    "returnTitle": "إعادة الكتاب",
+    "return": "تأكيد استلام الكتاب المُعاد؟"
+  },
+  "validation": {
+    "titleRequired": "العنوان مطلوب",
+    "isbnRequired": "رقم ISBN مطلوب",
+    "bookIdInvalid": "معرّف الكتاب يجب أن يكون UUID صحيح",
+    "studentIdInvalid": "معرّف الطالب يجب أن يكون UUID صحيح"
+  },
+  "breadcrumb": {
+    "dashboard": "لوحة التحكم"
+  },
+  "workspace": {
+    "sortBy": "الترتيب بحسب",
+    "order": "الاتجاه",
+    "asc": "تصاعدي",
+    "desc": "تنازلي",
+    "reset": "إعادة ضبط",
+    "books": {
+      "isbnPlaceholder": "مثال: 978-3-16-148410-0",
+      "sort": {
+        "title": "الكتاب",
+        "author": "المؤلف",
+        "isbn": "ISBN",
+        "availability": "الإتاحة",
+        "createdAt": "تاريخ الإنشاء",
+        "updatedAt": "تاريخ الإنشاء"
+      }
+    },
+    "borrowings": {
+      "studentId": "معرّف الطالب (اختياري)",
+      "studentIdPlaceholder": "UUID الطالب (اتركه فارغاً إذا كان المستخدم الحالي)",
+      "bookId": "معرّف الكتاب",
+      "bookIdPlaceholder": "UUID الكتاب",
+      "sort": {
+        "borrowDate": "تاريخ الاستعارة",
+        "expectedReturnDate": "تاريخ الإعادة المتوقع",
+        "returnDate": "تاريخ الإعادة",
+        "renewCount": "تجديد",
+        "createdAt": "تاريخ الإنشاء"
+      }
+    }
+  }
+}

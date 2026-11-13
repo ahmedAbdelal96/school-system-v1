@@ -1,0 +1,88 @@
+{
+  "title": "إدارة الفعاليات",
+  "fields": {
+    "title": "العنوان",
+    "titleAr": "العنوان (بالعربية)",
+    "description": "الوصف",
+    "descriptionAr": "الوصف (بالعربية)",
+    "summary": "ملخص",
+    "type": "نوع الفعالية",
+    "status": "الحالة",
+    "priority": "الأولوية",
+    "startDate": "تاريخ البدء",
+    "endDate": "تاريخ الانتهاء",
+    "startTime": "وقت البدء",
+    "endTime": "وقت الانتهاء",
+    "location": "الموقع",
+    "venue": "المكان",
+    "address": "العنوان",
+    "maxAttendees": "الحد الأقصى للحضور",
+    "rsvpDeadline": "آخر موعد للتسجيل",
+    "attachments": "المرفقات"
+  },
+  "actions": {
+    "actions": "الإجراءات",
+    "create": "إنشاء فعالية",
+    "edit": "تعديل الفعالية",
+    "delete": "حذف",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "view": "عرض التفاصيل",
+    "rsvp": "تسجيل الحضور",
+    "join": "سأحضر",
+    "decline": "اعتذار",
+    "maybe": "ربما"
+  },
+  "filters": {
+    "search": "ابحث في الفعاليات...",
+    "type": "كل الأنواع",
+    "status": "كل الحالات"
+  },
+  "enums": {
+    "type": {
+      "SchoolEvent": "فعالية مدرسية",
+      "Sports": "رياضية",
+      "Cultural": "ثقافية",
+      "Educational": "تعليمية",
+      "ParentMeeting": "اجتماع أولياء الأمور",
+      "Exam": "اختبار",
+      "Holiday": "عطلة"
+    },
+    "status": {
+      "Planned": "مخطط لها",
+      "Confirmed": "مؤكدة",
+      "Cancelled": "ملغاة",
+      "Completed": "مكتملة"
+    },
+    "priority": {
+      "Low": "منخفضة",
+      "Medium": "متوسطة",
+      "High": "عالية",
+      "Urgent": "عاجلة"
+    }
+  },
+  "messages": {
+    "createDescription": "أنشئ فعالية جديدة وحدد الجدول الزمني والجمهور وإعدادات الظهور.",
+    "created": "تم إنشاء الفعالية بنجاح",
+    "updated": "تم تحديث الفعالية بنجاح",
+    "deleted": "تم حذف الفعالية بنجاح",
+    "rsvpSaved": "تم تسجيل ردكم بنجاح",
+    "confirmDelete": "هل أنت متأكد من رغبتك في حذف هذه الفعالية؟"
+  },
+  "validation": {
+    "titleRequired": "العنوان مطلوب",
+    "descriptionRequired": "الوصف مطلوب",
+    "typeRequired": "نوع الفعالية مطلوب",
+    "startDateRequired": "تاريخ البدء مطلوب",
+    "endDateRequired": "تاريخ الانتهاء مطلوب",
+    "endAfterStart": "يجب أن يكون تاريخ/وقت النهاية بعد تاريخ/وقت البداية",
+    "rsvpBeforeStart": "يجب أن يكون آخر موعد للتسجيل قبل تاريخ بدء الفعالية",
+    "startInFuture": "يجب أن يكون تاريخ/وقت البداية في المستقبل"
+  },
+  "sections": {
+    "basicInfo": "المعلومات الأساسية",
+    "schedule": "الموعد والمكان",
+    "audience": "الجمهور المستهدف",
+    "settings": "الإعدادات والتسجيل"
+  }
+}

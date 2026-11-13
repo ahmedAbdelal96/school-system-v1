@@ -1,0 +1,69 @@
+{
+  "page": {
+    "title": "تخصصات المعلمين",
+    "description": "إدارة التخصصات والمؤهلات العلمية للمعلمين",
+    "createTitle": "إضافة تخصص",
+    "editTitle": "تعديل التخصص"
+  },
+  "table": {
+    "teacherName": "المعلم",
+    "subjectName": "المادة",
+    "qualification": "المؤهل",
+    "experience": "الخبرة",
+    "status": "الحالة",
+    "actions": "الإجراءات",
+    "emptyTitle": "لا توجد تخصصات",
+    "emptyDescription": "قم بتعيين التخصصات للمعلمين لتحديد مجالات خبرتهم."
+  },
+  "form": {
+    "basicInfo": "تفاصيل التخصص",
+    "teacher": "المعلم",
+    "teacherPlaceholder": "اختر المعلم",
+    "subject": "المادة",
+    "subjectPlaceholder": "اختر المادة",
+    "qualification": "المؤهل العلمي",
+    "qualificationPlaceholder": "مثال: ماجستير في الرياضيات",
+    "experience": "سنوات الخبرة",
+    "experiencePlaceholder": "مثال: 5",
+    "notes": "ملاحظات",
+    "notesPlaceholder": "ملاحظات إضافية حول هذا التخصص...",
+    "isActive": "حالة التنشيط"
+  },
+  "actions": {
+    "add": "إضافة تخصص",
+    "create": "إضافة",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "restore": "استعادة",
+    "cancel": "إلغاء",
+    "save": "حفظ التغييرات",
+    "saving": "جاري الحفظ..."
+  },
+  "messages": {
+    "createSuccess": "تم إضافة التخصص بنجاح",
+    "createError": "فشل إضافة التخصص",
+    "updateSuccess": "تم تحديث التخصص بنجاح",
+    "updateError": "فشل تحديث التخصص",
+    "deleteSuccess": "تم حذف التخصص بنجاح",
+    "deleteError": "فشل حذف التخصص",
+    "restoreSuccess": "تم استعادة التخصص بنجاح",
+    "restoreError": "فشل استعادة التخصص",
+    "confirmDelete": "هل أنت متأكد من حذف هذا التخصص؟"
+  },
+  "validation": {
+    "schoolIdRequired": "معرف المدرسة مطلوب",
+    "teacherRequired": "المعلم مطلوب",
+    "subjectRequired": "المادة مطلوبة",
+    "qualificationMax": "المؤهل يجب أن يكون أقل من 50 حرف",
+    "experienceMin": "الخبرة يجب أن تكون 0 أو أكثر",
+    "experienceMax": "الخبرة يجب أن تكون 50 سنة أو أقل"
+  },
+  "errors": {
+    "assignmentExists": "هذا المعلم معين بالفعل لهذه المادة"
+  },
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "deleted": "محذوف"
+  }
+}

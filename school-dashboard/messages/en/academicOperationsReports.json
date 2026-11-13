@@ -1,0 +1,104 @@
+{
+  "title": "Academic Operations Reports",
+  "description": "School-level readiness view for timetable coverage, allocation completeness, and operational gaps.",
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "filters": {
+    "title": "Overview Filters",
+    "description": "Use academic scope and date window filters to evaluate operational readiness.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "academicYear": "Academic Year",
+    "allAcademicYears": "All academic years",
+    "term": "Term",
+    "allTerms": "All terms",
+    "gradeLevel": "Grade Level",
+    "allGradeLevels": "All grade levels",
+    "class": "Class",
+    "allClasses": "All classes",
+    "subject": "Subject",
+    "allSubjects": "All subjects",
+    "teacher": "Teacher",
+    "allTeachers": "All teachers",
+    "status": "Timetable Status",
+    "allStatuses": "All statuses",
+    "timeGrain": "Trend grain",
+    "sortBy": "Gap sort"
+  },
+  "statuses": {
+    "active": "Active",
+    "draft": "Draft",
+    "inactive": "Inactive"
+  },
+  "timeGrain": {
+    "day": "Daily",
+    "week": "Weekly",
+    "month": "Monthly"
+  },
+  "sort": {
+    "severity": "Severity",
+    "gapType": "Gap type",
+    "entityName": "Entity",
+    "gradeLevelName": "Grade level"
+  },
+  "kpis": {
+    "totalClasses": "Total Classes",
+    "timetableCoverageRate": "Timetable Coverage",
+    "classSubjectCompletenessRate": "Class-Subject Completeness",
+    "readinessScore": "Readiness Score"
+  },
+  "summary": {
+    "title": "Readiness Summary",
+    "description": "Operational readiness indicators for academic setup.",
+    "classesWithoutTimetable": "Classes Without Timetable",
+    "classesWithoutSubjectMap": "Classes Without Subject Map",
+    "subjectsWithoutTeacherAllocation": "Subjects Without Teacher Allocation",
+    "totalOperationalGaps": "Total Operational Gaps"
+  },
+  "trend": {
+    "title": "Setup Trend",
+    "description": "Creation trend for timetable slots and allocation mappings.",
+    "timetableSlotsCreated": "Timetable slots: {count}",
+    "classSubjectLinksCreated": "Class-subject links: {count}",
+    "teacherSubjectLinksCreated": "Teacher-subject links: {count}"
+  },
+  "breakdown": {
+    "title": "Operational Breakdown",
+    "description": "Readiness snapshots by class and subject.",
+    "byClass": "By Class",
+    "bySubject": "By Subject"
+  },
+  "table": {
+    "title": "Operational Gap List",
+    "description": "Paged list of unresolved readiness gaps to act on.",
+    "gapType": "Gap Type",
+    "severity": "Severity",
+    "entity": "Entity",
+    "gradeLevel": "Grade Level",
+    "message": "Operational Note",
+    "pagination": "Page {page} of {totalPages} ({total} rows)"
+  },
+  "severity": {
+    "warning": "Warning",
+    "critical": "Critical"
+  },
+  "gapTypes": {
+    "CLASS_WITHOUT_SUBJECTS": "Class Without Subjects",
+    "CLASS_WITHOUT_TIMETABLE": "Class Without Timetable",
+    "SUBJECT_WITHOUT_TEACHER_ALLOCATION": "Subject Without Teacher Allocation"
+  },
+  "states": {
+    "errorTitle": "Unable to load academic operations report",
+    "errorMessage": "Please review selected filters and try again.",
+    "loadingTrend": "Loading operational trend...",
+    "loadingBreakdown": "Loading operational breakdown...",
+    "loadingDetails": "Loading operational gap rows...",
+    "noTrendData": "No trend data available for selected filters.",
+    "noBreakdownData": "No breakdown data available for selected filters.",
+    "emptyDetails": "No operational gaps found for selected filters."
+  }
+}

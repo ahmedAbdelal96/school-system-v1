@@ -1,0 +1,242 @@
+{
+  "title": "الرسوم والمالية",
+  "subtitle": "النطاق المالي الأساسي لإدارة هياكل الرسوم والفواتير والمدفوعات والتسويات وكشف حساب الطالب.",
+  "breadcrumb": {
+    "dashboard": "لوحة التحكم"
+  },
+  "workspace": {
+    "tabs": {
+      "overview": "نظرة عامة / مساحة العمل",
+      "payments": "المدفوعات",
+      "adjustments": "التسويات والتصحيحات",
+      "installments": "عمليات الأقساط",
+      "dayClose": "إغلاق اليوم والاستثناءات",
+      "ledger": "كشف الحساب والخط الزمني"
+      ,"accounting": "إعداد المحاسبة",
+      "paymentPlans": "إعداد السداد"
+    },
+    "highRiskHint": "تم عزل الإجراءات عالية الخطورة في هذه المساحة. راجع السياق جيدًا قبل التأكيد."
+  },
+  "alerts": {
+    "successTitle": "تم بنجاح"
+  },
+  "common": {
+    "all": "الكل",
+    "optional": "اختياري",
+    "select": "اختر"
+  },
+  "kpis": {
+    "totalCurrentPage": "إجمالي الصفحة الحالية",
+    "openPartial": "مفتوحة / جزئية",
+    "overdue": "متأخرة",
+    "paid": "مدفوعة"
+  },
+  "actions": {
+    "createStructure": "إنشاء هيكل رسوم",
+    "generateInvoices": "توليد الفواتير",
+    "postPayment": "تسجيل دفعة",
+    "createAdjustment": "إنشاء تسوية"
+  },
+  "structures": {
+    "title": "هياكل الرسوم",
+    "scope": "النطاق",
+    "scopeSchool": "المدرسة",
+    "scopeGrade": "المرحلة",
+    "scopeClass": "الفصل",
+    "feeType": "نوع الرسوم",
+    "titleField": "العنوان",
+    "amount": "المبلغ",
+    "installments": "عدد الأقساط",
+    "academicYearId": "معرّف العام الدراسي",
+    "gradeLevelId": "معرّف المرحلة",
+    "classId": "معرّف الفصل"
+  },
+  "invoices": {
+    "generateTitle": "توليد الفواتير",
+    "listTitle": "الفواتير",
+    "detailsTitle": "تفاصيل الفاتورة",
+    "structureId": "الهيكل",
+    "paymentOption": "خيار السداد",
+    "noPaymentPlan": "لا توجد خطة سداد نشطة",
+    "scheduledDueDateHint": "يتبع تاريخ الاستحقاق آخر تاريخ في جدول الأقساط المحدد.",
+    "classId": "معرّف الفصل",
+    "gradeLevelId": "معرّف المرحلة",
+    "status": "الحالة",
+    "statusOpen": "مفتوحة",
+    "statusPartial": "جزئية",
+    "statusPaid": "مدفوعة",
+    "statusOverdue": "متأخرة",
+    "rows": "عدد الصفوف",
+    "searchPlaceholder": "ابحث برقم الفاتورة أو اسم الطالب أو معرف الطالب",
+    "invoice": "الفاتورة",
+    "student": "الطالب",
+    "total": "الإجمالي",
+    "paid": "المدفوع",
+    "balance": "المتبقي",
+    "detailsSummary": "الإجمالي: {total} | المدفوع: {paid} | المتبقي: {balance}"
+  },
+  "payments": {
+    "title": "تسجيل الدفعات",
+    "invoiceId": "الفاتورة",
+    "studentId": "معرّف الطالب",
+    "amount": "المبلغ",
+    "method": "طريقة الدفع",
+    "referenceNo": "رقم العملية/الإيصال",
+    "note": "ملاحظة",
+    "methods": {
+      "cash": "نقدًا",
+      "card": "بطاقة",
+      "online": "أونلاين",
+      "bankTransfer": "تحويل بنكي"
+    }
+  },
+  "adjustments": {
+    "title": "التسويات الأساسية",
+    "invoiceId": "الفاتورة",
+    "studentId": "معرّف الطالب",
+    "type": "النوع",
+    "amount": "المبلغ",
+    "reason": "السبب",
+    "types": {
+      "credit": "دائن",
+      "debit": "مدين"
+    }
+  },
+  "ledger": {
+    "title": "كشف حساب الطالب",
+    "studentId": "معرّف الطالب",
+    "balance": "الرصيد",
+    "date": "التاريخ",
+    "type": "النوع",
+    "direction": "الاتجاه",
+    "amount": "المبلغ",
+    "balanceAfter": "الرصيد بعد العملية",
+    "reference": "المرجع"
+  },
+  "slice2": {
+    "invoiceLifecycleTitle": "إجراءات دورة حياة الفاتورة",
+    "installmentManagementTitle": "إدارة الأقساط",
+    "operationsTitle": "عمليات المتأخرات وإغلاق اليوم",
+    "receiptTitle": "استرجاع الإيصال",
+    "paymentId": "معرّف الدفعة",
+    "waiveAmount": "قيمة الإعفاء",
+    "reason": "السبب",
+    "lifecycleState": "حالة دورة الحياة",
+    "stateNormal": "طبيعية",
+    "stateLocked": "مقفلة",
+    "stateVoided": "ملغاة",
+    "regenerateTitle": "إعادة توليد الأقساط غير المسددة",
+    "moveDueTitle": "تعديل تاريخ استحقاق القسط",
+    "splitTitle": "تقسيم قسط غير مسدد",
+    "mergeTitle": "دمج أقساط غير مسددة",
+    "installmentsCount": "عدد الأقساط",
+    "intervalDays": "الفاصل بالأيام",
+    "installmentId": "معرّف القسط",
+    "splitAmount": "مبلغ التقسيم",
+    "installmentIdsCsv": "معرّفات الأقساط (مفصولة بفواصل)",
+    "daysOverdueMin": "الحد الأدنى لأيام التأخير",
+    "remindersTitle": "مرشحو التذكير",
+    "dayCloseTitle": "ملخص إغلاق اليوم",
+    "netMovement": "صافي الحركة",
+    "actions": {
+      "lock": "قفل",
+      "unlock": "فتح القفل",
+      "cancel": "إلغاء/إبطال",
+      "reopen": "إعادة فتح",
+      "waive": "إعفاء الرصيد",
+      "regenerate": "إعادة توليد",
+      "moveDue": "تعديل تاريخ الاستحقاق",
+      "split": "تقسيم",
+      "merge": "دمج",
+      "recalculateOverdue": "إعادة احتساب المتأخرات"
+    },
+    "confirm": {
+      "lock": "تأكيد قفل الفاتورة؟",
+      "unlock": "تأكيد فتح قفل الفاتورة؟",
+      "cancel": "تأكيد إلغاء/إبطال الفاتورة؟",
+      "reopen": "تأكيد إعادة فتح الفاتورة؟",
+      "waive": "تأكيد إجراء إعفاء الرصيد؟",
+      "regenerate": "تأكيد إعادة توليد الأقساط غير المسددة؟",
+      "moveDue": "تأكيد تعديل تاريخ الاستحقاق؟",
+      "split": "تأكيد تقسيم القسط؟",
+      "merge": "تأكيد دمج الأقساط؟",
+      "postPayment": "تأكيد تسجيل الدفعة؟",
+      "adjustment": "تأكيد إنشاء التسوية؟"
+    }
+  },
+  "slice3": {
+    "correctiveActionsTitle": "عمليات التصحيح",
+    "reverseTitle": "عكس/استرجاع الدفعة",
+    "reallocateTitle": "تصحيح توزيع الدفعة",
+    "exceptionsTitle": "قائمة الاستثناءات المالية",
+    "timelineTitle": "الخط الزمني لإجراءات الفاتورة",
+    "paymentId": "معرّف الدفعة",
+    "reverseAmount": "قيمة العكس",
+    "allocationsCsv": "توزيعات CSV (installmentId:amount, ...)",
+    "reason": "السبب",
+    "cashierUserId": "معرّف الكاشير (اختياري)",
+    "reversalsTotal": "إجمالي العمليات المعكوسة",
+    "emptyExceptions": "لا توجد استثناءات مالية.",
+    "emptyTimeline": "لا توجد أحداث للفاتورة المحددة.",
+    "actions": {
+      "reverse": "عكس الدفعة",
+      "reallocate": "تصحيح التوزيع",
+      "closeDay": "إغلاق اليوم"
+    },
+    "confirm": {
+      "reverse": "تأكيد عكس/استرجاع الدفعة؟",
+      "reallocate": "تأكيد تصحيح توزيع الدفعة؟",
+      "closeDay": "تأكيد إجراء إغلاق اليوم الصارم؟"
+    }
+  },
+  "success": {
+    "invoiceLocked": "تم قفل الفاتورة",
+    "invoiceUnlocked": "تم فتح قفل الفاتورة",
+    "invoiceCanceled": "تم إلغاء الفاتورة",
+    "invoiceReopened": "تمت إعادة فتح الفاتورة",
+    "balanceWaived": "تم إعفاء الرصيد",
+    "waiveDefaultReason": "إعفاء الرصيد المتبقي",
+    "correctionDefaultReason": "تصحيح",
+    "allocationCorrectionDefaultReason": "تصحيح التوزيع"
+  },
+  "states": {
+    "loadingTitle": "جارٍ تحميل البيانات المالية",
+    "loadingMessage": "يرجى الانتظار أثناء جلب بيانات المالية.",
+    "errorTitle": "تعذر إتمام العملية المالية",
+    "empty": "لا توجد سجلات مطابقة.",
+    "emptyInvoices": "لا توجد فواتير للمرشحات الحالية.",
+    "emptyLedger": "لا توجد حركات في كشف الحساب للطالب المحدد."
+  },
+  "siblingPolicy": {
+    "tabTitle": "سياسة الإخوة",
+    "title": "محرك سياسات وخصومات الإخوة التلقائي",
+    "subtitle": "تهيئة نسب خصومات المصروفات حسب ترتيب الأبناء في الأسرة، ومحاكاة الخصومات قبل إصدار الفواتير، وتطبيق تسويات الخصم آلياً.",
+    "enabled": "تفعيل سياسة خصومات الإخوة",
+    "rankingBasis": "معيار ترتيب الأبناء",
+    "rankingAge": "حسب العمر (الأكبر سناً = الابن الأول)",
+    "rankingAdmission": "حسب تاريخ القبول (الأسبق تسجيلاً = الابن الأول)",
+    "applicableFeeTypes": "أنواع الرسوم المؤهلة للخصم (مفصولة بفواصل)",
+    "tiersTitle": "شرائح ونسب الخصم حسب ترتيب الابن",
+    "rank": "الترتيب",
+    "rankN": "الابن رقم #{rank}",
+    "discountPercent": "نسبة الخصم %",
+    "maxDiscountAmount": "الحد الأقصى لمبلغ الخصم (اختياري)",
+    "addTier": "إضافة شريحة",
+    "removeTier": "حذف الشريحة",
+    "savePolicy": "حفظ السياسة",
+    "saveSuccess": "تم حفظ سياسة خصومات الإخوة بنجاح",
+    "previewButton": "محاكاة ومعاينة خصومات الإخوة",
+    "previewTitle": "محاكاة خصومات الإخوة لمجموعة الطلاب",
+    "previewSubtitle": "معاينة تقديرية لحسابات خصومات الإخوة قبل إصدار الفواتير الفعلية",
+    "totalStudents": "إجمالي الطلاب",
+    "eligibleFamilies": "الأسر المؤهلة للخصم",
+    "totalGross": "المصروفات الإجمالية",
+    "totalDiscount": "إجمالي الخصم",
+    "totalNet": "المبلغ الصافي",
+    "applyDuringGeneration": "تطبيق خصومات الإخوة آلياً",
+    "applyDuringGenerationHint": "يقوم النظام آلياً باحتساب ترتيب الأبناء في الأسرة وإنشاء تسويات ائتمانية على حساب الخصومات.",
+    "family": "الأسرة / ولي الأمر",
+    "rankBadge": "الابن #{rank}",
+    "noDiscountsFound": "لم يتم رصد أسر متعددة الأبناء مؤهلة للخصم في هذه المجموعة."
+  }
+}

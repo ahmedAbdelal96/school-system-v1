@@ -1,0 +1,69 @@
+{
+  "page": {
+    "title": "Teacher Specializations",
+    "description": "Manage subject specializations and qualifications for teachers",
+    "createTitle": "Add Specialization",
+    "editTitle": "Edit Specialization"
+  },
+  "table": {
+    "teacherName": "Teacher",
+    "subjectName": "Subject",
+    "qualification": "Qualification",
+    "experience": "Experience",
+    "status": "Status",
+    "actions": "Actions",
+    "emptyTitle": "No specializations found",
+    "emptyDescription": "Assign subjects to teachers to define their expertise."
+  },
+  "form": {
+    "basicInfo": "Specialization Details",
+    "teacher": "Teacher",
+    "teacherPlaceholder": "Select a teacher",
+    "subject": "Subject",
+    "subjectPlaceholder": "Select a subject",
+    "qualification": "Qualification Level",
+    "qualificationPlaceholder": "e.g. Master's in Mathematics",
+    "experience": "Years of Experience",
+    "experiencePlaceholder": "e.g. 5",
+    "notes": "Notes",
+    "notesPlaceholder": "Additional notes about this specialization...",
+    "isActive": "Active Status"
+  },
+  "actions": {
+    "add": "Add Specialization",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "restore": "Restore",
+    "cancel": "Cancel",
+    "save": "Save Changes",
+    "saving": "Saving..."
+  },
+  "messages": {
+    "createSuccess": "Specialization added successfully",
+    "createError": "Failed to add specialization",
+    "updateSuccess": "Specialization updated successfully",
+    "updateError": "Failed to update specialization",
+    "deleteSuccess": "Specialization deleted successfully",
+    "deleteError": "Failed to delete specialization",
+    "restoreSuccess": "Specialization restored successfully",
+    "restoreError": "Failed to restore specialization",
+    "confirmDelete": "Are you sure you want to delete this specialization?"
+  },
+  "validation": {
+    "schoolIdRequired": "School ID is required",
+    "teacherRequired": "Teacher is required",
+    "subjectRequired": "Subject is required",
+    "qualificationMax": "Qualification must be less than 50 characters",
+    "experienceMin": "Experience must be 0 or greater",
+    "experienceMax": "Experience must be 50 years or less"
+  },
+  "errors": {
+    "assignmentExists": "This teacher is already assigned to this subject"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "deleted": "Deleted"
+  }
+}

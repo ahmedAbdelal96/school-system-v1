@@ -1,0 +1,60 @@
+{
+  "navigation": {
+    "roles": "الأدوار",
+    "allRoles": "كل الأدوار",
+    "createRole": "إضافة دور"
+  },
+  "fields": {
+    "name": "اسم الدور",
+    "description": "الوصف",
+    "isSystem": "دور نظام",
+    "status": "الحالة",
+    "createdAt": "تاريخ الإنشاء"
+  },
+  "status": {
+    "active": "نشط",
+    "deleted": "محذوف"
+  },
+  "labels": {
+    "system": "نظام",
+    "custom": "مخصص"
+  },
+  "sections": {
+    "roleInfo": "معلومات الدور",
+    "roleInfoDesc": "اسم الدور والوصف والنوع"
+  },
+  "kpis": {
+    "total": "إجمالي الأدوار",
+    "system": "أدوار النظام",
+    "custom": "أدوار مخصصة",
+    "deleted": "محذوفة"
+  },
+  "actions": {
+    "editRole": "تعديل الدور"
+  },
+  "messages": {
+    "created": "تم إنشاء الدور بنجاح",
+    "updated": "تم تحديث الدور بنجاح",
+    "deleted": "تم حذف الدور بنجاح",
+    "notFound": "الدور غير موجود",
+    "cannotDeleteSystem": "لا يمكن حذف أدوار النظام",
+    "error": "حدث خطأ ما"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "nameTaken": "يوجد دور بهذا الاسم بالفعل"
+  },
+  "common": {
+    "actions": "الإجراءات",
+    "loading": "جاري التحميل...",
+    "saving": "جاري الحفظ...",
+    "creating": "جاري الإنشاء...",
+    "deleting": "جاري الحذف...",
+    "save": "حفظ",
+    "create": "إنشاء",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "cancel": "إلغاء",
+    "confirmDelete": "هل أنت متأكد من حذف هذا الدور؟"
+  }
+}

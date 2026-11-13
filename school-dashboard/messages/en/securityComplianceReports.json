@@ -1,0 +1,127 @@
+{
+    "title":  "Security \u0026 Compliance Reports",
+    "description":  "School-level security and compliance overview for failed logins, locked users, suspicious access, and audit activity.",
+    "actions":  {
+                    "applyFilters":  "Apply Filters",
+                    "resetFilters":  "Reset",
+                    "previous":  "Previous",
+                    "next":  "Next"
+                },
+    "filters":  {
+                    "title":  "Overview Filters",
+                    "description":  "Adjust date window and sort options before loading security/compliance insights.",
+                    "dateFrom":  "From",
+                    "dateTo":  "To",
+                    "timeGrain":  "Trend grain",
+                    "sortBy":  "Sort by",
+                    "sortOrder":  "Sort order"
+                },
+    "timeGrain":  {
+                      "day":  "Daily",
+                      "week":  "Weekly",
+                      "month":  "Monthly"
+                  },
+    "sort":  {
+                 "createdAt":  "Created date",
+                 "severity":  "Severity",
+                 "category":  "Category",
+                 "itemType":  "Item type",
+                 "asc":  "Ascending",
+                 "desc":  "Descending"
+             },
+    "kpis":  {
+                 "failedLoginCount":  "Failed Login Attempts",
+                 "lockedUsersCount":  "Locked Users",
+                 "suspiciousIpCount":  "Suspicious IPs",
+                 "criticalAuditCount":  "Critical Audit Events"
+             },
+    "summary":  {
+                    "title":  "Security Operations Summary",
+                    "description":  "Snapshot of account hardening state and suspicious activity indicators.",
+                    "failedLoginUniqueUsers":  "Unique Accounts in Failed Logins",
+                    "failedLoginUniqueIps":  "Unique Failed Login IPs",
+                    "auditActivityCount":  "Audit Activity Count",
+                    "criticalAuditCount":  "Critical Audit Count"
+                },
+    "trend":  {
+                  "title":  "Security Trend",
+                  "description":  "Trend for failed logins, locked users, suspicious events, and audit volume.",
+                  "failedLogins":  "Failed logins: {count}",
+                  "lockedUsers":  "Locked users: {count}",
+                  "suspiciousEvents":  "Suspicious events: {count}",
+                  "auditActivities":  "Audit activities: {count}"
+              },
+    "breakdown":  {
+                      "title":  "Compliance Breakdown",
+                      "description":  "Audit activity distribution by action, entity, and severity.",
+                      "byAction":  "By Action",
+                      "byEntity":  "By Entity",
+                      "bySeverity":  "By Severity"
+                  },
+    "table":  {
+                  "title":  "Actionable Security Details",
+                  "description":  "Paged list of failed logins, locks, suspicious IPs, and high-severity audit events.",
+                  "itemType":  "Item Type",
+                  "level":  "Level",
+                  "actor":  "Actor",
+                  "category":  "Category",
+                  "sourceIp":  "Source IP",
+                  "reason":  "Reason",
+                  "pagination":  "Page {page} of {totalPages} ({total} rows)",
+                  "titleColumn":  "Title"
+              },
+    "itemTypes":  {
+                      "failed_login":  "Failed Login",
+                      "locked_user":  "Locked User",
+                      "suspicious_ip":  "Suspicious IP",
+                      "audit_activity":  "Audit Activity"
+                  },
+    "levels":  {
+                   "info":  "Info",
+                   "warning":  "Warning",
+                   "critical":  "Critical"
+               },
+    "states":  {
+                   "errorTitle":  "Unable to load security/compliance overview report",
+                   "errorMessage":  "Please review selected filters and try again.",
+                   "loadingTrend":  "Loading security trend...",
+                   "loadingBreakdown":  "Loading compliance breakdown...",
+                   "loadingDetails":  "Loading detail rows...",
+                   "noTrendData":  "No trend data available for selected filters.",
+                   "noBreakdownData":  "No breakdown data available for selected filters.",
+                   "emptyDetails":  "No actionable security rows found for selected filters."
+               },
+    "phase2":  {
+                   "actionQueueTitle":  "Alert Triage Queue",
+                   "actionQueueDescription":  "Prioritized queue for security/compliance follow-up actions.",
+                   "loadingActionQueue":  "Loading triage queue...",
+                   "emptyActionQueue":  "No triage items for selected filters.",
+                   "actorInvestigationTitle":  "Actor Investigation Drilldown",
+                   "actorInvestigationDescription":  "Investigate repeated security events by actor.",
+                   "loadingActorInvestigations":  "Loading actor investigations...",
+                   "emptyActorInvestigations":  "No actor investigations found.",
+                   "ipInvestigationTitle":  "IP Investigation Drilldown",
+                   "ipInvestigationDescription":  "Investigate repeated security events by source IP.",
+                   "loadingIpInvestigations":  "Loading IP investigations...",
+                   "emptyIpInvestigations":  "No IP investigations found.",
+                   "policyRecurrenceTitle":  "Policy Violation Recurrence",
+                   "loadingPolicyRecurrence":  "Loading recurrence list...",
+                   "emptyPolicyRecurrence":  "No recurring policy violations found.",
+                   "suspiciousActorsTitle":  "Suspicious Actor Follow-up",
+                   "loadingSuspiciousActors":  "Loading suspicious actors...",
+                   "emptySuspiciousActors":  "No suspicious actors found.",
+                   "suspiciousIpsTitle":  "Suspicious IP Follow-up",
+                   "loadingSuspiciousIps":  "Loading suspicious IPs...",
+                   "emptySuspiciousIps":  "No suspicious IPs found.",
+                   "detailTitle":  "Operational Detail View",
+                   "loadingDetail":  "Loading operational detail...",
+                   "emptyDetail":  "No detail rows for selected actor/IP.",
+                   "actor":  "Actor",
+                   "sourceIp":  "Source IP",
+                   "failedLogins":  "Failed Logins",
+                   "lockedEvents":  "Locked Events",
+                   "suspiciousEvents":  "Suspicious Events",
+                   "auditEvents":  "Audit Events",
+                   "highestLevel":  "Highest Level"
+               }
+}

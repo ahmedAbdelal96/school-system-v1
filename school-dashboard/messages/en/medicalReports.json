@@ -1,0 +1,158 @@
+{
+  "title": "Medical Reports",
+  "description": "School-level medical operations overview for incidents, chronic conditions, health flags, and follow-up workload.",
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "filters": {
+    "title": "Overview Filters",
+    "description": "Adjust date window and scope filters before loading report insights.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "gradeLevel": "Grade Level",
+    "allGradeLevels": "All grade levels",
+    "class": "Class",
+    "allClasses": "All classes",
+    "conditionType": "Condition Type",
+    "allConditionTypes": "All condition types",
+    "timeGrain": "Trend grain",
+    "sortBy": "Sort by",
+    "sortOrder": "Sort order"
+  },
+  "timeGrain": {
+    "day": "Daily",
+    "week": "Weekly",
+    "month": "Monthly"
+  },
+  "sort": {
+    "date": "Date",
+    "alertLevel": "Alert level",
+    "visitsInWindow": "Visits in window",
+    "conditionType": "Condition type",
+    "asc": "Ascending",
+    "desc": "Descending"
+  },
+  "kpis": {
+    "totalRecords": "Total Records",
+    "incidentCount": "Incident Records",
+    "activeAlertCount": "Active Alerts",
+    "healthOfficeLoadRate": "Health Office Load"
+  },
+  "summary": {
+    "title": "Medical Operations Summary",
+    "description": "Snapshot of incidents, active health flags, recurring visits, and school health workload.",
+    "chronicConditionCount": "Chronic Condition Records",
+    "medicationFlagCount": "Medication/Flag Records",
+    "recurringVisitorCount": "Recurring Visitors",
+    "studentsWithVisits": "Students With Visits"
+  },
+  "trend": {
+    "title": "Medical Activity Trend",
+    "description": "Daily/weekly/monthly movement of records, incidents, and active alerts.",
+    "totalRecords": "Records: {count}",
+    "incidentCount": "Incidents: {count}",
+    "activeAlerts": "Active alerts: {count}"
+  },
+  "breakdown": {
+    "title": "Medical Breakdown",
+    "description": "Distribution by grade, class, and condition type.",
+    "byGrade": "By Grade",
+    "byClass": "By Class",
+    "byConditionType": "By Condition Type"
+  },
+  "table": {
+    "title": "Actionable Alerts / Recent Incidents",
+    "description": "Paged actionable list for active alerts and recurring/recent incident records.",
+    "date": "Date",
+    "student": "Student",
+    "grade": "Grade",
+    "class": "Class",
+    "conditionType": "Condition",
+    "alertLevel": "Alert",
+    "visits": "Visits",
+    "diagnosis": "Diagnosis",
+    "pagination": "Page {page} of {totalPages} ({total} rows)"
+  },
+  "phase2": {
+    "actionQueue": {
+      "title": "Action Queue",
+      "description": "Nurse/admin actionable records prioritized by urgency.",
+      "totalItems": "Total action items",
+      "criticalItems": "Critical items",
+      "riskScore": "Risk score: {value}"
+    },
+    "highRisk": {
+      "title": "High-Risk Students",
+      "description": "Students requiring immediate medical monitoring and follow-up.",
+      "incidents": "Incidents: {count}",
+      "chronic": "Chronic: {count}",
+      "medication": "Medication: {count}",
+      "levels": {
+        "high": "High",
+        "medium": "Medium"
+      }
+    },
+    "followUp": {
+      "title": "Medication/Chronic Follow-up",
+      "description": "Operational follow-up list for chronic and medication records.",
+      "chronicRecords": "Chronic: {count}",
+      "medicationRecords": "Medication: {count}"
+    },
+    "recurring": {
+      "title": "Recurring Incidents",
+      "description": "Students with recurring incident patterns in the selected period.",
+      "incidentCount": "Incidents: {count}",
+      "criticalIncidents": "Critical: {count}"
+    },
+    "severityTrend": {
+      "title": "Severity Trend",
+      "description": "Info/warning/critical alert movement across the selected window.",
+      "infoCount": "Info: {count}",
+      "warningCount": "Warning: {count}",
+      "criticalCount": "Critical: {count}"
+    },
+    "studentDetail": {
+      "title": "Operational Student Detail",
+      "description": "Role-scoped detail rows for selected high-risk student.",
+      "selectStudent": "Select a student from the high-risk list to load details."
+    },
+    "states": {
+      "loadingActionQueue": "Loading action queue...",
+      "loadingHighRisk": "Loading high-risk students...",
+      "loadingFollowUp": "Loading follow-up list...",
+      "loadingRecurring": "Loading recurring incidents...",
+      "loadingSeverityTrend": "Loading severity trend...",
+      "loadingStudentDetail": "Loading student detail...",
+      "emptyActionQueue": "No actionable rows found.",
+      "emptyHighRisk": "No high-risk students found.",
+      "emptyFollowUp": "No follow-up rows found.",
+      "emptyRecurring": "No recurring incidents found.",
+      "emptySeverityTrend": "No severity trend data found.",
+      "emptyStudentDetail": "No student detail rows found."
+    }
+  },
+  "conditionTypes": {
+    "incident": "Incident",
+    "chronic": "Chronic",
+    "medication": "Medication",
+    "general": "General"
+  },
+  "alertLevels": {
+    "info": "Info",
+    "warning": "Warning",
+    "critical": "Critical"
+  },
+  "states": {
+    "errorTitle": "Unable to load medical overview report",
+    "errorMessage": "Please review selected filters and try again.",
+    "loadingTrend": "Loading medical trend...",
+    "loadingBreakdown": "Loading medical breakdown...",
+    "loadingDetails": "Loading detail rows...",
+    "noTrendData": "No trend data available for selected filters.",
+    "noBreakdownData": "No breakdown data available for selected filters.",
+    "emptyDetails": "No actionable medical rows found for selected filters."
+  }
+}

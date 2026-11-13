@@ -1,0 +1,20 @@
+'use client';
+
+import { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useStaffRequestMutations, useStaffRequests } from '../hooks/use-operational-requests';
+import { RequestStatusBadge } from './RequestStatusBadge';
+
+export function StaffRequestsView() {
+  const t = useTranslations('operationalRequests');
+  const isAr = useLocale() === 'ar';
+  const { data, isLoading, isError, refetch } = useStaffRequests();
+  const mutations = useStaffRequestMutations();
+  const [type, setType] = useState<'LEAVE' | 'GENERAL_REQUEST'>('LEAVE');
+  const [startDate, setStartDate] = useState(''); const [endDate, setEndDate] = useState(''); const [reason, setReason] = useState(''); const [details, setDetails] = useState(''); const [message, setMessage] = useState('');
+  const submit = async () => { if (!startDate || !endDate || !reason.trim()) { setMessage(t('form.required')); return; } try { await mutations.create.mutateAsync({ requestType: type, startDate, endDate, reason, details: details || undefined }); setReason(''); setDetails(''); setStartDate(''); setEndDate(''); setMessage(t('form.success')); } catch { setMessage(t('form.failed')); } };
+  return <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6" dir={isAr ? 'rtl' : 'ltr'}><div><p className="text-sm text-text-secondary">{t('staff.eyebrow')}</p><h1 className="text-2xl font-bold">{t('staff.title')}</h1><p className="mt-1 text-sm text-text-secondary">{t('staff.subtitle')}</p></div><div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]"><Card><CardHeader><CardTitle>{t('staff.newRequest')}</CardTitle></CardHeader><CardContent className="space-y-4"><select value={type} onChange={(e) => setType(e.target.value as typeof type)} className="h-11 w-full rounded-xl border border-border-light bg-surface-primary px-3 text-sm"><option value="LEAVE">{t('staff.leave')}</option><option value="GENERAL_REQUEST">{t('staff.general')}</option></select><div className="grid gap-3 sm:grid-cols-2"><label className="text-sm font-medium">{t('fields.fromDate')}<DatePicker value={startDate} onChange={setStartDate} /></label><label className="text-sm font-medium">{t('fields.toDate')}<DatePicker value={endDate} onChange={setEndDate} minDate={startDate || undefined} /></label></div><label className="block text-sm font-medium">{t('fields.reason')}<textarea value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 min-h-24 w-full rounded-xl border border-border-light p-3 text-sm" /></label><label className="block text-sm font-medium">{t('fields.details')}<textarea value={details} onChange={(e) => setDetails(e.target.value)} className="mt-1 min-h-20 w-full rounded-xl border border-border-light p-3 text-sm" /></label>{message && <p role="status" className="text-sm">{message}</p>}<Button className="w-full" isLoading={mutations.create.isPending} onClick={submit}>{t('actions.submit')}</Button></CardContent></Card><Card><CardHeader><CardTitle>{t('staff.history')}</CardTitle></CardHeader><CardContent>{isLoading ? <p>{t('loading')}</p> : isError ? <div className="space-y-2 text-sm"><p>{t('loadFailed')}</p><Button size="sm" variant="outline" onClick={() => refetch()}>{t('actions.retry')}</Button></div> : !data?.data.length ? <p className="text-sm text-text-secondary">{t('staff.empty')}</p> : <div className="space-y-3">{data.data.map((request) => <div key={request.id} className="rounded-xl border border-border-light p-4"><div className="flex items-center justify-between gap-2"><p className="font-semibold">{request.kind === 'STAFF_LEAVE' ? t('staff.leave') : t('staff.general')}</p><RequestStatusBadge status={request.status} label={t(`status.${request.status}`)} /></div><p className="text-sm text-text-secondary">{request.fromDate} → {request.toDate}</p><p className="mt-2 text-sm">{request.reason}</p></div>)}</div>}</CardContent></Card></div></div>;
+}

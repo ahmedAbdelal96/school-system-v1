@@ -1,0 +1,1998 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+model absence_requests {
+  id          String        @id @map("_id") @db.Uuid
+  schoolId    String        @db.Uuid
+  studentId   String        @db.Uuid
+  parentId    String        @db.Uuid
+  type        AbsenceType
+  fromDate    DateTime      @db.Date
+  toDate      DateTime?     @db.Date
+  reason      String
+  status      RequestStatus @default(Pending)
+  reviewedBy  String?       @db.Uuid
+  reviewedAt  DateTime?     @db.Timestamp(6)
+  reviewNotes String?
+  createdAt   DateTime      @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime      @db.Timestamp(6)
+  parents     parents       @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  users       users?        @relation(fields: [reviewedBy], references: [id])
+  schools     schools       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  students    students      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt(sort: Desc)], map: "idx_absence_status")
+  @@index([studentId, fromDate(sort: Desc)], map: "idx_absence_student_date")
+}
+
+model academicYears {
+  id                   String                 @id @map("_id") @db.Uuid
+  schoolId             String?                @db.Uuid
+  name                 String                 @db.VarChar(50)
+  nameAr               String?                @default("") @db.VarChar(50)
+  startDate            DateTime               @db.Date
+  endDate              DateTime               @db.Date
+  status               String?                @default("active") @db.VarChar(20)
+  createdAt            DateTime?              @default(now()) @db.Timestamp(6)
+  updatedAt            DateTime?              @default(now()) @db.Timestamp(6)
+  schools              schools?               @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academic_calendar    academic_calendar[]
+  exams                exams[]
+  grades               grades[]
+  studentAcademicYears studentAcademicYears[]
+  studentSubjects      studentSubjects[]
+  timetables           timetables[]
+
+  @@index([schoolId, status], map: "idx_academic_years_school_status")
+}
+
+model academic_calendar {
+  id             String            @id @map("_id") @db.Uuid
+  schoolId       String            @db.Uuid
+  academicYearId String?           @db.Uuid
+  eventType      CalendarEventType
+  title          String            @db.VarChar(255)
+  titleAr        String?           @default("") @db.VarChar(255)
+  description    String?
+  startDate      DateTime          @db.Date
+  endDate        DateTime?         @db.Date
+  isRecurring    Boolean           @default(false)
+  recurringRule  String?           @db.VarChar(255)
+  color          String?           @db.VarChar(50)
+  createdAt      DateTime          @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime          @db.Timestamp(6)
+  academicYears  academicYears?    @relation(fields: [academicYearId], references: [id])
+  schools        schools           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, startDate], map: "idx_calendar_school_date")
+  @@index([eventType, startDate], map: "idx_calendar_type_date")
+}
+
+model activities {
+  id                    String                  @id @map("_id") @db.Uuid
+  schoolId              String                  @db.Uuid
+  name                  String                  @db.VarChar(255)
+  nameAr                String?                 @default("") @db.VarChar(255)
+  description           String?
+  category              String?                 @db.VarChar(100)
+  location              String?                 @db.VarChar(255)
+  startDate             DateTime?               @db.Date
+  endDate               DateTime?               @db.Date
+  maxParticipants       Int?                    @default(30)
+  currentParticipants   Int                     @default(0)
+  status                ActivityStatus          @default(Active)
+  createdAt             DateTime                @default(now()) @db.Timestamp(6)
+  updatedAt             DateTime                @db.Timestamp(6)
+  schools               schools                 @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  activityAttendance    activityAttendance[]
+  activityFeedback      activityFeedback[]
+  activityRegistrations activityRegistrations[]
+  activitySupervisors   activitySupervisors[]
+
+  @@index([startDate, endDate], map: "idx_activities_date")
+  @@index([schoolId, status], map: "idx_activities_school_status")
+}
+
+model activityAttendance {
+  id         String            @id @map("_id") @db.Uuid
+  activityId String?           @db.Uuid
+  schoolId   String?           @db.Uuid
+  studentId  String?           @db.Uuid
+  date       DateTime          @db.Date
+  status     AttendanceStatus?
+  createdAt  DateTime?         @default(now()) @db.Timestamp(6)
+  updatedAt  DateTime?         @default(now()) @db.Timestamp(6)
+  activities activities?       @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools    schools?          @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students   students?         @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([activityId, date], map: "idx_activity_attendance_activity_date")
+}
+
+model activityFeedback {
+  id          String      @id @map("_id") @db.Uuid
+  activityId  String?     @db.Uuid
+  schoolId    String?     @db.Uuid
+  studentId   String?     @db.Uuid
+  submittedBy String?     @db.Uuid
+  feedback    String?
+  rating      Int?
+  submittedAt DateTime?   @default(now()) @db.Timestamp(6)
+  createdAt   DateTime?   @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime?   @default(now()) @db.Timestamp(6)
+  activities  activities? @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools     schools?    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students    students?   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users       users?      @relation(fields: [submittedBy], references: [id], onUpdate: NoAction)
+
+  @@index([activityId], map: "idx_activity_feedback_activity")
+}
+
+model activityRegistrations {
+  id           String      @id @map("_id") @db.Uuid
+  activityId   String?     @db.Uuid
+  schoolId     String?     @db.Uuid
+  studentId    String?     @db.Uuid
+  registeredAt DateTime?   @default(now()) @db.Timestamp(6)
+  status       String?     @default("registered") @db.VarChar(20)
+  createdAt    DateTime?   @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime?   @default(now()) @db.Timestamp(6)
+  activities   activities? @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools      schools?    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students     students?   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([activityId, studentId], map: "unique_student_activity")
+  @@index([studentId], map: "idx_activity_registrations_student")
+}
+
+model activitySupervisors {
+  id         String      @id @map("_id") @db.Uuid
+  activityId String?     @db.Uuid
+  schoolId   String?     @db.Uuid
+  teacherId  String?     @db.Uuid
+  role       String?     @default("supervisor") @db.VarChar(50)
+  createdAt  DateTime?   @default(now()) @db.Timestamp(6)
+  updatedAt  DateTime?   @default(now()) @db.Timestamp(6)
+  activities activities? @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools    schools?    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users      users?      @relation(fields: [teacherId], references: [id], onUpdate: NoAction)
+
+  @@index([activityId], map: "idx_activity_supervisors_activity")
+}
+
+model announcements {
+  id        String    @id @map("_id") @db.Uuid
+  schoolId  String?   @db.Uuid
+  title     String    @db.VarChar(255)
+  titleAr   String?   @default("") @db.VarChar(255)
+  content   String
+  audience  String?   @db.VarChar(50)
+  date      DateTime? @default(now()) @db.Timestamp(6)
+  createdAt DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt DateTime? @default(now()) @db.Timestamp(6)
+  schools   schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, date(sort: Desc)], map: "idx_announcements_school_date")
+}
+
+model app_usage_logs {
+  id         String   @id @map("_id") @db.Uuid
+  schoolId   String   @db.Uuid
+  userId     String   @db.Uuid
+  screen     String   @db.VarChar(255)
+  action     String   @db.VarChar(255)
+  metadata   Json?
+  deviceInfo Json?
+  sessionId  String?  @db.VarChar(255)
+  ipAddress  String?  @db.VarChar(50)
+  createdAt  DateTime @default(now()) @db.Timestamp(6)
+  schools    schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  users      users    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, screen, createdAt], map: "idx_usage_school_screen")
+  @@index([userId, createdAt(sort: Desc)], map: "idx_usage_user_time")
+}
+
+model attendance {
+  id        String            @id @map("_id") @db.Uuid
+  schoolId  String?           @db.Uuid
+  studentId String?           @db.Uuid
+  deviceId  String?           @db.Uuid
+  timestamp DateTime?         @default(now()) @db.Timestamp(6)
+  status    AttendanceStatus?
+  createdAt DateTime?         @default(now()) @db.Timestamp(6)
+  updatedAt DateTime?         @default(now()) @db.Timestamp(6)
+  devices   devices?          @relation(fields: [deviceId], references: [id], onUpdate: NoAction)
+  schools   schools?          @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students  students?         @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, studentId, timestamp], map: "idx_attendance_daily")
+  @@index([timestamp(sort: Desc)], map: "idx_attendance_date_range")
+  @@index([deviceId], map: "idx_attendance_device")
+}
+
+model auditLogs {
+  id           Int       @id @default(autoincrement())
+  userId       String?   @db.Uuid
+  action       String    @db.VarChar(100)
+  category     String    @db.VarChar(50)
+  resourceType String?   @db.VarChar(100)
+  resourceId   String?   @db.VarChar(100)
+  ipAddress    String?   @db.VarChar(45)
+  userAgent    String?
+  details      Json?
+  severity     String?   @default("info") @db.VarChar(20)
+  createdAt    DateTime? @default(now()) @db.Timestamp(6)
+  users        users?    @relation(fields: [userId], references: [id], onUpdate: NoAction)
+
+  @@index([action], map: "idx_audit_action")
+  @@index([category, createdAt(sort: Desc)], map: "idx_audit_category_date")
+  @@index([severity, createdAt(sort: Desc)], map: "idx_audit_severity")
+  @@index([userId, createdAt(sort: Desc)], map: "idx_audit_user_date")
+}
+
+model borrowRecords {
+  id           String        @id @map("_id") @db.Uuid
+  studentId    String?       @db.Uuid
+  schoolId     String?       @db.Uuid
+  bookId       String?       @db.Uuid
+  borrowDate   DateTime?     @default(now()) @db.Timestamp(6)
+  returnDate   DateTime?     @db.Timestamp(6)
+  status       String?       @db.VarChar(20)
+  createdAt    DateTime?     @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime?     @default(now()) @db.Timestamp(6)
+  libraryBooks libraryBooks? @relation(fields: [bookId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools      schools?      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students     students?     @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([bookId], map: "idx_borrow_records_book")
+  @@index([status, borrowDate], map: "idx_borrow_records_status_date")
+  @@index([studentId], map: "idx_borrow_records_student")
+}
+
+model busRoutes {
+  id               String             @id @map("_id") @db.Uuid
+  schoolId         String?            @db.Uuid
+  name             String             @db.VarChar(100)
+  nameAr           String?            @default("") @db.VarChar(100)
+  busId            String?            @db.Uuid
+  description      String?
+  createdAt        DateTime?          @default(now()) @db.Timestamp(6)
+  updatedAt        DateTime?          @default(now()) @db.Timestamp(6)
+  buses            buses?             @relation(fields: [busId], references: [id], onUpdate: NoAction)
+  schools          schools?           @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentBusRoutes studentBusRoutes[]
+
+  @@index([schoolId, busId], map: "idx_bus_routes_school_bus")
+}
+
+model buses {
+  id          String      @id @map("_id") @db.Uuid
+  schoolId    String?     @db.Uuid
+  busNumber   String      @db.VarChar(20)
+  busDriverId String?     @db.Uuid
+  capacity    Int?
+  createdAt   DateTime?   @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime?   @default(now()) @db.Timestamp(6)
+  busRoutes   busRoutes[]
+  users       users?      @relation(fields: [busDriverId], references: [id], onUpdate: NoAction)
+  schools     schools?    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, busNumber], map: "idx_buses_school_number")
+}
+
+model cafeteriaItems {
+  id                   String                 @id @map("_id") @db.Uuid
+  schoolId             String                 @db.Uuid
+  name                 String                 @db.VarChar(100)
+  nameAr               String?                @default("") @db.VarChar(100)
+  price                Decimal                @db.Decimal(10, 2)
+  currency             String                 @default("SAR") @db.VarChar(3)
+  category             String?                @db.VarChar(50)
+  stock                Int?                   @default(0)
+  status               CafeteriaStatus        @default(Available)
+  imageUrl             String?
+  createdAt            DateTime               @default(now()) @db.Timestamp(6)
+  updatedAt            DateTime               @db.Timestamp(6)
+  schools              schools                @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  cafeteriaOrderItems  cafeteriaOrderItems[]
+  student_restrictions student_restrictions[]
+
+  @@index([category], map: "idx_cafeteria_items_category")
+  @@index([schoolId, status], map: "idx_cafeteria_items_school_status")
+}
+
+model cafeteriaOrderItems {
+  id              String           @id @map("_id") @db.Uuid
+  schoolId        String?          @db.Uuid
+  orderId         String?          @db.Uuid
+  itemId          String?          @db.Uuid
+  quantity        Int?             @default(1)
+  price           Decimal?         @db.Decimal(10, 2)
+  createdAt       DateTime?        @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime?        @default(now()) @db.Timestamp(6)
+  cafeteriaItems  cafeteriaItems?  @relation(fields: [itemId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  cafeteriaOrders cafeteriaOrders? @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools         schools?         @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([orderId], map: "idx_cafeteria_order_items_order")
+}
+
+model cafeteriaOrders {
+  id                  String                @id @map("_id") @db.Uuid
+  schoolId            String?               @db.Uuid
+  studentId           String?               @db.Uuid
+  totalPrice          Decimal?              @db.Decimal(10, 2)
+  status              OrderStatus?
+  createdAt           DateTime?             @default(now()) @db.Timestamp(6)
+  updatedAt           DateTime?             @default(now()) @db.Timestamp(6)
+  cafeteriaOrderItems cafeteriaOrderItems[]
+  schools             schools?              @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students            students?             @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([status], map: "idx_cafeteria_orders_status")
+  @@index([studentId], map: "idx_cafeteria_orders_student")
+}
+
+model chat_members {
+  id          String    @id @map("_id") @db.Uuid
+  chatId      String    @db.Uuid
+  userId      String    @db.Uuid
+  schoolId    String    @db.Uuid
+  isAdmin     Boolean   @default(false)
+  isMuted     Boolean   @default(false)
+  joinedAt    DateTime  @default(now()) @db.Timestamp(6)
+  leftAt      DateTime? @db.Timestamp(6)
+  lastReadAt  DateTime? @db.Timestamp(6)
+  unreadCount Int       @default(0)
+  chats       chats     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  schools     schools   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  users       users     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, userId], map: "unique_chat_member")
+  @@index([chatId, leftAt], map: "idx_member_chat_active")
+  @@index([userId, leftAt], map: "idx_member_user_active")
+}
+
+model chat_messages {
+  id                  String          @id @map("_id") @db.Uuid
+  chatId              String          @db.Uuid
+  senderId            String          @db.Uuid
+  schoolId            String          @db.Uuid
+  messageType         String          @default("text") @db.VarChar(50)
+  content             String?
+  mediaUrl            String?         @db.VarChar(500)
+  mediaType           String?         @db.VarChar(50)
+  mediaSize           Int?
+  status              MessageStatus   @default(Sent)
+  isEdited            Boolean         @default(false)
+  editedAt            DateTime?       @db.Timestamp(6)
+  replyToId           String?         @db.Uuid
+  readBy              Json?
+  deliveredTo         Json?
+  createdAt           DateTime        @default(now()) @db.Timestamp(6)
+  updatedAt           DateTime        @db.Timestamp(6)
+  chats               chats           @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  chat_messages       chat_messages?  @relation("chat_messagesTochat_messages", fields: [replyToId], references: [id])
+  other_chat_messages chat_messages[] @relation("chat_messagesTochat_messages")
+  schools             schools         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  users               users           @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([chatId, createdAt(sort: Desc)], map: "idx_msg_chat_time")
+  @@index([senderId, createdAt(sort: Desc)], map: "idx_msg_sender_time")
+}
+
+model chats {
+  id            String          @id @map("_id") @db.Uuid
+  schoolId      String          @db.Uuid
+  type          ChatType        @default(Individual)
+  name          String?         @db.VarChar(255)
+  nameAr        String?         @default("") @db.VarChar(255)
+  description   String?
+  avatarUrl     String?         @db.VarChar(500)
+  createdBy     String          @db.Uuid
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime        @db.Timestamp(6)
+  chat_members  chat_members[]
+  chat_messages chat_messages[]
+  users         users           @relation(fields: [createdBy], references: [id])
+  schools       schools         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, isActive], map: "idx_chat_school_active")
+}
+
+model classAttendance {
+  id          String            @id @map("_id") @db.Uuid
+  timetableId String?           @db.Uuid
+  studentId   String?           @db.Uuid
+  date        DateTime          @db.Date
+  status      AttendanceStatus?
+  createdAt   DateTime?         @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime?         @default(now()) @db.Timestamp(6)
+  students    students?         @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  timetables  timetables?       @relation(fields: [timetableId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([timetableId, studentId, date], map: "unique_student_class_attendance")
+  @@index([studentId, date], map: "idx_class_attendance_student_date")
+  @@index([timetableId, date], map: "idx_class_attendance_timetable_date")
+}
+
+model classSubjects {
+  id        String   @id @map("_id") @db.Uuid
+  classId   String   @db.Uuid
+  schoolId  String   @db.Uuid
+  subjectId String   @db.Uuid
+  teacherId String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @db.Timestamp(6)
+  classes   classes  @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools   schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjects  subjects @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users     users    @relation(fields: [teacherId], references: [id], onUpdate: NoAction)
+
+  @@unique([classId, subjectId], map: "unique_class_subject")
+  @@index([classId], map: "idx_class_subjects_class")
+  @@index([teacherId], map: "idx_class_subjects_teacher")
+}
+
+model classes {
+  id                   String                 @id @map("_id") @db.Uuid
+  schoolId             String                 @db.Uuid
+  name                 String                 @db.VarChar(100)
+  nameAr               String?                @default("") @db.VarChar(100)
+  gradeLevelId         String                 @db.Uuid
+  maxStudents          Int?                   @default(35)
+  minStudents          Int?                   @default(10)
+  isDeleted            Boolean                @default(false)
+  deletedAt            DateTime?              @db.Timestamp(6)
+  deletedBy            String?                @db.Uuid
+  createdAt            DateTime               @default(now()) @db.Timestamp(6)
+  updatedAt            DateTime               @db.Timestamp(6)
+  classSubjects        classSubjects[]
+  gradeLevels          gradeLevels            @relation(fields: [gradeLevelId], references: [id], onUpdate: NoAction)
+  schools              schools                @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  exams                exams[]
+  grades               grades[]
+  homework             homework[]
+  studentAcademicYears studentAcademicYears[]
+  students             students[]
+  timetables           timetables[]
+
+  @@unique([name, schoolId], map: "unique_class_name_school")
+  @@index([schoolId, isDeleted], map: "idx_classes_active")
+  @@index([schoolId, gradeLevelId], map: "idx_classes_school_grade")
+}
+
+model complaint_box {
+  id            String          @id @map("_id") @db.Uuid
+  schoolId      String          @db.Uuid
+  studentId     String          @db.Uuid
+  type          ComplaintType
+  subject       String          @db.VarChar(255)
+  description   String
+  status        ComplaintStatus @default(Pending)
+  isAnonymous   Boolean         @default(false)
+  attachmentUrl String?         @db.VarChar(500)
+  response      String?
+  respondedBy   String?         @db.Uuid
+  respondedAt   DateTime?       @db.Timestamp(6)
+  createdAt     DateTime        @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime        @db.Timestamp(6)
+  users         users?          @relation(fields: [respondedBy], references: [id])
+  schools       schools         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  students      students        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([status, type], map: "idx_complaint_status_type")
+  @@index([studentId, status, createdAt(sort: Desc)], map: "idx_complaint_student")
+}
+
+model curriculumFeedback {
+  id          String    @id @map("_id") @db.Uuid
+  schoolId    String?   @db.Uuid
+  subjectId   String?   @db.Uuid
+  submittedBy String?   @db.Uuid
+  feedback    String?
+  rating      Int?
+  createdAt   DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @db.Timestamp(6)
+  schools     schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjects    subjects? @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users       users?    @relation(fields: [submittedBy], references: [id], onUpdate: NoAction)
+
+  @@index([schoolId, subjectId], map: "idx_curriculum_feedback_school_subject")
+}
+
+model devices {
+  id                    String                  @id @map("_id") @db.Uuid
+  schoolId              String?                 @db.Uuid
+  deviceUid             String                  @unique @db.VarChar(100)
+  locationType          DeviceLocationType?
+  locationId            String?                 @db.Uuid
+  status                String?                 @default("active") @db.VarChar(20)
+  lastOnline            DateTime?               @db.Timestamp(6)
+  createdAt             DateTime?               @default(now()) @db.Timestamp(6)
+  updatedAt             DateTime?               @default(now()) @db.Timestamp(6)
+  attendance            attendance[]
+  schools               schools?                @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  nfc_device_activation nfc_device_activation[]
+
+  @@index([schoolId, locationType], map: "idx_devices_school_type")
+}
+
+model events {
+  id          String    @id @map("_id") @db.Uuid
+  schoolId    String?   @db.Uuid
+  title       String    @db.VarChar(255)
+  titleAr     String?   @default("") @db.VarChar(255)
+  description String?
+  startTime   DateTime? @db.Timestamp(6)
+  endTime     DateTime? @db.Timestamp(6)
+  audience    String?   @db.VarChar(50)
+  createdAt   DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @db.Timestamp(6)
+  schools     schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, startTime], map: "idx_events_school_start")
+}
+
+model exams {
+  id             String         @id @map("_id") @db.Uuid
+  schoolId       String?        @db.Uuid
+  subjectId      String?        @db.Uuid
+  classId        String?        @db.Uuid
+  academicYearId String?        @db.Uuid
+  examDate       DateTime?      @db.Timestamp(6)
+  duration       Int?
+  totalMarks     Decimal?       @db.Decimal(5, 2)
+  passingMarks   Decimal?       @db.Decimal(5, 2)
+  instructions   String?
+  createdAt      DateTime?      @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime?      @db.Timestamp(6)
+  description    String?
+  descriptionAr  String?
+  examType       String?        @db.VarChar(50)
+  gradingScaleId String?        @db.Uuid
+  instructionsAr String?
+  teacherId      String?        @db.Uuid
+  title          String         @db.VarChar(200)
+  titleAr        String?        @db.VarChar(200)
+  usersId        String?        @db.Uuid
+  academicYears  academicYears? @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classes        classes?       @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  gradingScales  gradingScales? @relation(fields: [gradingScaleId], references: [id], onUpdate: NoAction)
+  schools        schools?       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjects       subjects?      @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teachers       teachers?      @relation(fields: [teacherId], references: [id], onUpdate: NoAction)
+  users          users?         @relation(fields: [usersId], references: [id])
+  grades         grades[]
+
+  @@index([classId, examDate], map: "idx_exam_class_date")
+  @@index([subjectId, examDate], map: "idx_exam_subject_date")
+  @@index([teacherId, examDate], map: "idx_exam_teacher_date")
+}
+
+model failedLogins {
+  id            Int       @id @default(autoincrement())
+  email         String?   @db.VarChar(255)
+  ipAddress     String?   @db.VarChar(45)
+  userAgent     String?
+  failureReason String?   @db.VarChar(100)
+  attemptedAt   DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([email, attemptedAt(sort: Desc)], map: "idx_failed_email_date")
+  @@index([ipAddress, attemptedAt(sort: Desc)], map: "idx_failed_ip_date")
+  @@index([failureReason], map: "idx_failed_reason")
+}
+
+model gradeLevels {
+  id           String     @id @map("_id") @db.Uuid
+  schoolId     String     @db.Uuid
+  name         String     @db.VarChar(100)
+  nameAr       String?    @default("") @db.VarChar(100)
+  code         String     @db.VarChar(20)
+  description  String?
+  displayOrder Int        @default(0)
+  isDeleted    Boolean    @default(false)
+  deletedAt    DateTime?  @db.Timestamp(6)
+  deletedBy    String?    @db.Uuid
+  createdAt    DateTime   @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime   @db.Timestamp(6)
+  stage        StageType  @default(Primary)
+  classes      classes[]
+  schools      schools    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students     students[]
+
+  @@unique([schoolId, code], map: "idx_grade_levels_school_code")
+  @@index([schoolId, isDeleted], map: "idx_grade_levels_active")
+  @@index([schoolId, displayOrder], map: "idx_grade_levels_order")
+}
+
+model grades {
+  id             String         @id @map("_id") @db.Uuid
+  schoolId       String?        @db.Uuid
+  studentId      String?        @db.Uuid
+  subjectId      String?        @db.Uuid
+  academicYearId String?        @db.Uuid
+  teacherId      String?        @db.Uuid
+  score          Decimal?       @db.Decimal(5, 2)
+  gradeLabel     String?        @db.VarChar(20)
+  remarks        String?
+  createdAt      DateTime?      @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime?      @db.Timestamp(6)
+  gradingScaleId String?        @db.Uuid
+  examId         String?        @db.Uuid
+  gpaValue       Decimal?       @db.Decimal(3, 2)
+  gradeLabelAr   String?        @db.VarChar(20)
+  remarksAr      String?
+  classId        String?        @db.Uuid
+  gradeType      String?        @db.VarChar(50)
+  gradeTypeAr    String?        @db.VarChar(50)
+  maxScore       Decimal?       @default(100) @db.Decimal(5, 2)
+  academicYears  academicYears? @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classes        classes?       @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  exams          exams?         @relation(fields: [examId], references: [id], onUpdate: NoAction)
+  gradingScales  gradingScales? @relation(fields: [gradingScaleId], references: [id], onUpdate: NoAction)
+  schools        schools?       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students       students?      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjects       subjects?      @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teachers       teachers?      @relation(fields: [teacherId], references: [id], onUpdate: NoAction)
+
+  @@unique([studentId, subjectId, academicYearId, gradeType], map: "unique_student_subject_grade")
+  @@index([classId], map: "idx_grades_class")
+  @@index([examId], map: "idx_grades_exam")
+  @@index([studentId, academicYearId], map: "idx_grades_student_year")
+  @@index([subjectId, teacherId], map: "idx_grades_subject_teacher")
+}
+
+model gradingScaleItems {
+  id             String         @id @map("_id") @db.Uuid
+  gradingScaleId String?        @db.Uuid
+  schoolId       String?        @db.Uuid
+  minScore       Decimal        @db.Decimal(5, 2)
+  maxScore       Decimal        @db.Decimal(5, 2)
+  createdAt      DateTime?      @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime?      @db.Timestamp(6)
+  description    String?        @db.VarChar(200)
+  descriptionAr  String?        @db.VarChar(200)
+  gpaValue       Decimal?       @db.Decimal(3, 2)
+  grade          String         @db.VarChar(20)
+  gradeAr        String?        @db.VarChar(20)
+  order          Int?           @default(0)
+  passingGrade   Boolean        @default(true)
+  gradingScales  gradingScales? @relation(fields: [gradingScaleId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools        schools?       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([gradingScaleId, order], map: "idx_grading_scale_items_scale_order")
+}
+
+model gradingScales {
+  id                String              @id @map("_id") @db.Uuid
+  schoolId          String?             @db.Uuid
+  name              String              @db.VarChar(100)
+  nameAr            String?             @db.VarChar(100)
+  description       String?
+  createdAt         DateTime?           @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime?           @db.Timestamp(6)
+  descriptionAr     String?
+  isDefault         Boolean             @default(false)
+  exams             exams[]
+  grades            grades[]
+  gradingScaleItems gradingScaleItems[]
+  schools           schools?            @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, isDefault], map: "idx_grading_scales_school_default")
+}
+
+model homework {
+  id                   String                 @id @map("_id") @db.Uuid
+  schoolId             String                 @db.Uuid
+  subjectId            String                 @db.Uuid
+  classId              String                 @db.Uuid
+  teacherId            String                 @db.Uuid
+  title                String                 @db.VarChar(255)
+  titleAr              String?                @default("") @db.VarChar(255)
+  description          String
+  attachmentUrl        String?                @db.VarChar(500)
+  dueDate              DateTime               @db.Timestamp(6)
+  totalMarks           Decimal?               @db.Decimal(10, 2)
+  createdAt            DateTime               @default(now()) @db.Timestamp(6)
+  updatedAt            DateTime               @db.Timestamp(6)
+  classes              classes                @relation(fields: [classId], references: [id], onDelete: Cascade)
+  schools              schools                @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  subjects             subjects               @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teachers             teachers               @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  homework_submissions homework_submissions[]
+
+  @@index([classId, dueDate], map: "idx_homework_class_due")
+  @@index([teacherId, dueDate], map: "idx_homework_teacher_due")
+}
+
+model homework_submissions {
+  id            String    @id @map("_id") @db.Uuid
+  schoolId      String    @db.Uuid
+  homeworkId    String    @db.Uuid
+  studentId     String    @db.Uuid
+  submissionUrl String?   @db.VarChar(500)
+  submittedText String?
+  submittedAt   DateTime  @default(now()) @db.Timestamp(6)
+  marksObtained Decimal?  @db.Decimal(10, 2)
+  feedback      String?
+  gradedBy      String?   @db.Uuid
+  gradedAt      DateTime? @db.Timestamp(6)
+  isLate        Boolean   @default(false)
+  createdAt     DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime  @db.Timestamp(6)
+  users         users?    @relation(fields: [gradedBy], references: [id])
+  homework      homework  @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  schools       schools   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  students      students  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([homeworkId, studentId], map: "unique_homework_student")
+  @@index([studentId, submittedAt(sort: Desc)], map: "idx_submission_student")
+}
+
+model leaves {
+  id        String       @id @map("_id") @db.Uuid
+  schoolId  String?      @db.Uuid
+  userId    String?      @db.Uuid
+  startDate DateTime     @db.Date
+  endDate   DateTime     @db.Date
+  leaveType String?      @db.VarChar(50)
+  status    LeaveStatus? @default(Pending)
+  reason    String?
+  createdAt DateTime?    @default(now()) @db.Timestamp(6)
+  updatedAt DateTime?    @default(now()) @db.Timestamp(6)
+  schools   schools?     @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users     users?       @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([startDate, endDate, status], map: "idx_leaves_date_status")
+  @@index([schoolId, userId], map: "idx_leaves_school_user")
+}
+
+model libraryBooks {
+  id            String          @id @map("_id") @db.Uuid
+  schoolId      String?         @db.Uuid
+  title         String          @db.VarChar(255)
+  titleAr       String?         @default("") @db.VarChar(255)
+  author        String?         @db.VarChar(100)
+  authorAr      String?         @default("") @db.VarChar(100)
+  isbn          String          @unique @db.VarChar(50)
+  available     Boolean?        @default(true)
+  createdAt     DateTime?       @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime?       @default(now()) @db.Timestamp(6)
+  borrowRecords borrowRecords[]
+  schools       schools?        @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([author], map: "idx_library_books_author")
+  @@index([title], map: "idx_library_books_title")
+}
+
+model loginHistory {
+  id            String    @id
+  sessionId     String    @unique
+  email         String?   @db.VarChar(255)
+  userId        String    @db.Uuid
+  ipAddress     String?   @db.VarChar(45)
+  deviceInfo    String?
+  userAgent     String?
+  status        String
+  loginAt       DateTime  @default(now()) @db.Timestamp(6)
+  logoutAt      DateTime? @db.Timestamp(6)
+  failureReason String?   @db.VarChar(255)
+  createdAt     DateTime  @default(now()) @db.Timestamp(6)
+  users         users     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email, createdAt(sort: Desc)], map: "idx_login_history_email_date")
+  @@index([ipAddress, createdAt(sort: Desc)], map: "idx_login_history_ip_date")
+  @@index([failureReason], map: "idx_login_history_reason")
+}
+
+model media_files {
+  id            String   @id @map("_id") @db.Uuid
+  schoolId      String   @db.Uuid
+  uploadedBy    String   @db.Uuid
+  fileName      String   @db.VarChar(255)
+  fileType      FileType
+  fileSize      Int
+  mimeType      String   @db.VarChar(100)
+  storagePath   String   @db.VarChar(500)
+  thumbnail     String?  @db.VarChar(500)
+  isPublic      Boolean  @default(false)
+  downloadCount Int      @default(0)
+  createdAt     DateTime @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime @db.Timestamp(6)
+  schools       schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  users         users    @relation(fields: [uploadedBy], references: [id])
+
+  @@index([schoolId, fileType], map: "idx_media_school_type")
+  @@index([uploadedBy], map: "idx_media_uploader")
+}
+
+model medicalRecords {
+  id           String    @id @map("_id") @db.Uuid
+  studentId    String?   @db.Uuid
+  schoolId     String?   @db.Uuid
+  diagnosis    String
+  treatment    String?
+  doctorName   String?   @db.VarChar(100)
+  doctorNameAr String?   @default("") @db.VarChar(100)
+  date         DateTime? @default(now()) @db.Date
+  createdAt    DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime? @default(now()) @db.Timestamp(6)
+  schools      schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students     students? @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([studentId, date(sort: Desc)], map: "idx_medical_records_student_date")
+}
+
+model messages {
+  id                               String    @id @map("_id") @db.Uuid
+  senderId                         String?   @db.Uuid
+  schoolId                         String?   @db.Uuid
+  receiverId                       String?   @db.Uuid
+  subject                          String    @db.VarChar(255)
+  content                          String
+  sentAt                           DateTime? @default(now()) @db.Timestamp(6)
+  createdAt                        DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt                        DateTime? @default(now()) @db.Timestamp(6)
+  users_messages_receiverIdTousers users?    @relation("messages_receiverIdTousers", fields: [receiverId], references: [id], onUpdate: NoAction)
+  schools                          schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_messages_senderIdTousers   users?    @relation("messages_senderIdTousers", fields: [senderId], references: [id], onUpdate: NoAction)
+
+  @@index([schoolId, sentAt(sort: Desc)], map: "idx_messages_school_sent")
+  @@index([senderId, receiverId], map: "idx_messages_sender_receiver")
+}
+
+model nfcTags {
+  id        String    @id @map("_id") @db.Uuid
+  schoolId  String?   @db.Uuid
+  studentId String?   @db.Uuid
+  tagUid    String    @unique @db.VarChar(100)
+  status    String?   @default("active") @db.VarChar(20)
+  issuedAt  DateTime? @default(now()) @db.Timestamp(6)
+  createdAt DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt DateTime? @default(now()) @db.Timestamp(6)
+  schools   schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students  students? @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([studentId], map: "idx_nfc_tags_student")
+}
+
+model nfc_device_activation {
+  id            String    @id @map("_id") @db.Uuid
+  schoolId      String    @db.Uuid
+  deviceId      String    @db.Uuid
+  activatedBy   String    @db.Uuid
+  activatedAt   DateTime  @default(now()) @db.Timestamp(6)
+  deactivatedAt DateTime? @db.Timestamp(6)
+  isActive      Boolean   @default(true)
+  location      String?   @db.VarChar(255)
+  notes         String?
+  users         users     @relation(fields: [activatedBy], references: [id])
+  devices       devices   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  schools       schools   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, isActive], map: "idx_device_activation")
+}
+
+model notification_templates {
+  id        String           @id @map("_id") @db.Uuid
+  schoolId  String?          @db.Uuid
+  type      NotificationType
+  titleEn   String           @db.VarChar(255)
+  titleAr   String           @db.VarChar(255)
+  bodyEn    String
+  bodyAr    String
+  variables String[]
+  isActive  Boolean          @default(true)
+  createdAt DateTime         @default(now()) @db.Timestamp(6)
+  updatedAt DateTime         @db.Timestamp(6)
+  schools   schools?         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, type, isActive], map: "idx_template_school_type")
+}
+
+model offer_redemptions {
+  id             String         @id @map("_id") @db.Uuid
+  schoolId       String         @db.Uuid
+  offerId        String         @db.Uuid
+  studentId      String         @db.Uuid
+  redeemedAt     DateTime       @default(now()) @db.Timestamp(6)
+  notes          String?
+  partner_offers partner_offers @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  schools        schools        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  students       students       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([offerId, redeemedAt(sort: Desc)], map: "idx_redemption_offer")
+  @@index([studentId, redeemedAt(sort: Desc)], map: "idx_redemption_student")
+}
+
+model onlinePayments {
+  id             String          @id @map("_id") @db.Uuid
+  schoolId       String?         @db.Uuid
+  walletId       String?         @db.Uuid
+  feeId          String?         @db.Uuid
+  provider       String?         @db.VarChar(50)
+  amount         Decimal?        @db.Decimal(10, 2)
+  status         PaymentStatus?
+  referenceId    String?         @db.VarChar(100)
+  createdAt      DateTime?       @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime?       @default(now()) @db.Timestamp(6)
+  studentFees    studentFees?    @relation(fields: [feeId], references: [id], onUpdate: NoAction)
+  schools        schools?        @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentWallets studentWallets? @relation(fields: [walletId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, status], map: "idx_online_payments_status")
+  @@index([walletId], map: "idx_online_payments_wallet")
+}
+
+model parentStudents {
+  id           String    @id @map("_id") @db.Uuid
+  parentId     String?   @db.Uuid
+  studentId    String?   @db.Uuid
+  schoolId     String?   @db.Uuid
+  relationship String?   @db.VarChar(50)
+  createdAt    DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime? @default(now()) @db.Timestamp(6)
+  users        users?    @relation(fields: [parentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools      schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students     students? @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([parentId, studentId], map: "unique_parent_student")
+  @@index([parentId], map: "idx_parent_students_parent")
+  @@index([studentId], map: "idx_parent_students_student")
+}
+
+model parents {
+  id               String             @id @map("_id") @db.Uuid
+  userId           String             @db.Uuid
+  schoolId         String             @db.Uuid
+  relationship     String?            @db.VarChar(50)
+  isDeleted        Boolean            @default(false)
+  deletedAt        DateTime?          @db.Timestamp(6)
+  deletedBy        String?            @db.Uuid
+  createdAt        DateTime           @default(now()) @db.Timestamp(6)
+  updatedAt        DateTime           @db.Timestamp(6)
+  absence_requests absence_requests[]
+  schools          schools            @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users            users              @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, schoolId], map: "unique_parent_user_school")
+  @@index([userId, schoolId], map: "idx_parents_user_school")
+}
+
+model partner_offers {
+  id                 String              @id @map("_id") @db.Uuid
+  schoolId           String              @db.Uuid
+  partnerId          String              @db.Uuid
+  title              String              @db.VarChar(255)
+  titleAr            String?             @default("") @db.VarChar(255)
+  description        String
+  discountPercent    Decimal?            @db.Decimal(5, 2)
+  discountAmount     Decimal?            @db.Decimal(10, 2)
+  imageUrl           String?             @db.VarChar(500)
+  termsConditions    String?
+  validFrom          DateTime            @db.Date
+  validUntil         DateTime            @db.Date
+  maxRedemptions     Int?
+  currentRedemptions Int                 @default(0)
+  isActive           Boolean             @default(true)
+  createdAt          DateTime            @default(now()) @db.Timestamp(6)
+  updatedAt          DateTime            @db.Timestamp(6)
+  offer_redemptions  offer_redemptions[]
+  partners           partners            @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  schools            schools             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([partnerId, isActive, validUntil(sort: Desc)], map: "idx_offer_partner")
+  @@index([schoolId, isActive, validUntil(sort: Desc)], map: "idx_offer_school")
+}
+
+model partners {
+  id                String           @id @map("_id") @db.Uuid
+  schoolId          String           @db.Uuid
+  userId            String           @db.Uuid
+  businessName      String           @db.VarChar(255)
+  businessType      String           @db.VarChar(100)
+  description       String?
+  logoUrl           String?          @db.VarChar(500)
+  contactEmail      String?          @db.VarChar(255)
+  contactPhone      String?          @db.VarChar(50)
+  address           String?
+  status            PartnerStatus    @default(Active)
+  commissionRate    Decimal?         @db.Decimal(5, 2)
+  contractStartDate DateTime?        @db.Date
+  contractEndDate   DateTime?        @db.Date
+  createdAt         DateTime         @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime         @db.Timestamp(6)
+  partner_offers    partner_offers[]
+  schools           schools          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  users             users            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status], map: "idx_partner_school_status")
+}
+
+model permissions {
+  id              String            @id @map("_id") @db.Uuid
+  name            String            @unique @db.VarChar(100)
+  nameAr          String?           @default("") @db.VarChar(100)
+  description     String?
+  createdAt       DateTime?         @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime?         @default(now()) @db.Timestamp(6)
+  userPermissions userPermissions[]
+}
+
+model rate_limits {
+  id           String        @id @map("_id") @db.Uuid
+  identifier   String        @db.VarChar(100)
+  endpoint     String        @db.VarChar(100)
+  attempts     Int           @default(1)
+  windowStart  DateTime      @db.Timestamp(6)
+  blockedUntil DateTime?     @db.Timestamp(6)
+  createdAt    DateTime      @default(now()) @db.Timestamp(6)
+  type         RateLimitType
+  key          String        @unique @db.VarChar(255)
+  limit        Int           @default(100)
+  window       String        @default("1m") @db.VarChar(20)
+  current      Int?          @default(0)
+  resetAt      DateTime      @default(now()) @db.Timestamp(6)
+  description  String?       @db.VarChar(500)
+  schoolId     String?       @db.Uuid
+  isActive     Boolean?      @default(true)
+  isDeleted    Boolean?      @default(false)
+  updatedAt    DateTime?     @default(now()) @db.Timestamp(6)
+  schools      schools?      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([key, isActive, isDeleted], map: "idx_rate_limits_key_active")
+  @@index([resetAt, isActive, isDeleted], map: "idx_rate_limits_reset_active")
+  @@index([schoolId, isActive, isDeleted], map: "idx_rate_limits_school_active")
+  @@index([type, isActive, isDeleted], map: "idx_rate_limits_type_active")
+}
+
+model refreshTokens {
+  id         String    @id @map("_id") @db.Uuid
+  userId     String    @db.Uuid
+  token      String    @unique
+  deviceInfo String?
+  ipAddress  String?   @db.Inet
+  expiresAt  DateTime  @db.Timestamp(6)
+  createdAt  DateTime? @default(now()) @db.Timestamp(6)
+  users      users     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([token], map: "idx_refresh_tokens_token")
+  @@index([userId, expiresAt], map: "idx_refresh_tokens_user_expires")
+}
+
+model roles {
+  id          String    @id @map("_id") @db.Uuid
+  name        RoleType  @unique
+  description String?
+  isSystem    Boolean?  @default(false)
+  isDeleted   Boolean?  @default(false)
+  createdAt   DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime? @default(now()) @db.Timestamp(6)
+  users       users[]
+
+  @@index([isDeleted], map: "idx_roles_active")
+  @@index([name], map: "idx_roles_name")
+}
+
+model salaries {
+  id            String         @id @map("_id") @db.Uuid
+  schoolId      String?        @db.Uuid
+  userId        String?        @db.Uuid
+  amount        Decimal        @db.Decimal(10, 2)
+  paymentDate   DateTime       @db.Date
+  paymentMethod PaymentMethod?
+  remarks       String?
+  createdAt     DateTime?      @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime?      @default(now()) @db.Timestamp(6)
+  schools       schools?       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users         users?         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([paymentDate], map: "idx_salaries_date")
+  @@index([schoolId, userId], map: "idx_salaries_school_user")
+}
+
+model schoolModules {
+  id           String    @id @map("_id") @db.Uuid
+  schoolId     String?   @db.Uuid
+  moduleName   String?   @db.VarChar(50)
+  moduleNameAr String?   @default("") @db.VarChar(50)
+  enabled      Boolean?  @default(true)
+  enabledAt    DateTime? @default(now()) @db.Timestamp(6)
+  disabledAt   DateTime? @db.Timestamp(6)
+  createdAt    DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime? @default(now()) @db.Timestamp(6)
+  schools      schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, moduleName], map: "unique_school_module")
+  @@index([schoolId], map: "idx_SchoolModule_school")
+}
+
+model school_settings {
+  id                String   @id @map("_id") @db.Uuid
+  schoolId          String   @unique @db.Uuid
+  academicYearStart Int      @default(9)
+  weekStartDay      String   @default("Sunday") @db.VarChar(20)
+  timezone          String   @default("Asia/Riyadh") @db.VarChar(50)
+  locale            String   @default("ar-SA") @db.VarChar(10)
+  currency          String   @default("SAR") @db.VarChar(3)
+  dateFormat        String   @default("DD/MM/YYYY") @db.VarChar(20)
+  timeFormat        String   @default("hh:mm A") @db.VarChar(20)
+  enableAttendance  Boolean  @default(true)
+  enableCafeteria   Boolean  @default(true)
+  enableLibrary     Boolean  @default(true)
+  enableTransport   Boolean  @default(false)
+  enableActivities  Boolean  @default(true)
+  enableChat        Boolean  @default(true)
+  enableHomework    Boolean  @default(true)
+  enableExams       Boolean  @default(true)
+  createdAt         DateTime @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime @db.Timestamp(6)
+  schools           schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model schools {
+  id                     String                   @id @map("_id") @db.Uuid
+  name                   String                   @db.VarChar(255)
+  nameAr                 String?                  @default("") @db.VarChar(255)
+  status                 SchoolStatus             @default(Active)
+  type                   SchoolType?
+  address                String?
+  phone                  String?                  @db.VarChar(20)
+  countryCode            String?                  @db.VarChar(5)
+  email                  String?                  @db.VarChar(100)
+  website                String?                  @db.VarChar(255)
+  logo                   String?                  @db.VarChar(500)
+  currency               String                   @default("SAR") @db.VarChar(3)
+  isDeleted              Boolean                  @default(false)
+  deletedAt              DateTime?                @db.Timestamp(6)
+  deletedBy              String?                  @db.Uuid
+  createdAt              DateTime                 @default(now()) @db.Timestamp(6)
+  updatedAt              DateTime                 @db.Timestamp(6)
+  absence_requests       absence_requests[]
+  academicYears          academicYears[]
+  academic_calendar      academic_calendar[]
+  activities             activities[]
+  activityAttendance     activityAttendance[]
+  activityFeedback       activityFeedback[]
+  activityRegistrations  activityRegistrations[]
+  activitySupervisors    activitySupervisors[]
+  announcements          announcements[]
+  app_usage_logs         app_usage_logs[]
+  attendance             attendance[]
+  borrowRecords          borrowRecords[]
+  busRoutes              busRoutes[]
+  buses                  buses[]
+  cafeteriaItems         cafeteriaItems[]
+  cafeteriaOrderItems    cafeteriaOrderItems[]
+  cafeteriaOrders        cafeteriaOrders[]
+  chat_members           chat_members[]
+  chat_messages          chat_messages[]
+  chats                  chats[]
+  classSubjects          classSubjects[]
+  classes                classes[]
+  complaint_box          complaint_box[]
+  curriculumFeedback     curriculumFeedback[]
+  devices                devices[]
+  events                 events[]
+  exams                  exams[]
+  gradeLevels            gradeLevels[]
+  grades                 grades[]
+  gradingScaleItems      gradingScaleItems[]
+  gradingScales          gradingScales[]
+  homework               homework[]
+  homework_submissions   homework_submissions[]
+  leaves                 leaves[]
+  libraryBooks           libraryBooks[]
+  media_files            media_files[]
+  medicalRecords         medicalRecords[]
+  messages               messages[]
+  nfcTags                nfcTags[]
+  nfc_device_activation  nfc_device_activation[]
+  notification_templates notification_templates[]
+  offer_redemptions      offer_redemptions[]
+  onlinePayments         onlinePayments[]
+  parentStudents         parentStudents[]
+  parents                parents[]
+  partner_offers         partner_offers[]
+  partners               partners[]
+  rate_limits            rate_limits[]
+  salaries               salaries[]
+  schoolModules          schoolModules[]
+  school_settings        school_settings?
+  staff                  staff[]
+  studentAcademicYears   studentAcademicYears[]
+  studentBusRoutes       studentBusRoutes[]
+  studentFees            studentFees[]
+  studentSubjects        studentSubjects[]
+  studentWallets         studentWallets[]
+  student_restrictions   student_restrictions[]
+  students               students[]
+  subject_materials      subject_materials[]
+  subjects               subjects[]
+  teacherEvaluations     teacherEvaluations[]
+  teacher_notes          teacher_notes[]
+  teacher_subjects       teacher_subjects[]
+  teachers               teachers[]
+  timetables             timetables[]
+  uploads                uploads[]
+  user_notifications     user_notifications[]
+  users                  users[]
+  walletTransactions     walletTransactions[]
+
+  @@unique([name, type], map: "idx_schools_name_type")
+  @@index([status, isDeleted], map: "idx_schools_active")
+}
+
+model staff {
+  id        String    @id @map("_id") @db.Uuid
+  userId    String    @db.Uuid
+  schoolId  String    @db.Uuid
+  position  String?   @db.VarChar(100)
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime? @db.Timestamp(6)
+  deletedBy String?   @db.Uuid
+  createdAt DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt DateTime  @db.Timestamp(6)
+  schools   schools   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users     users     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, schoolId], map: "unique_staff_user_school")
+  @@index([userId, schoolId], map: "idx_staff_user_school")
+}
+
+model studentAcademicYears {
+  id             String         @id @map("_id") @db.Uuid
+  studentId      String?        @db.Uuid
+  schoolId       String?        @db.Uuid
+  academicYearId String?        @db.Uuid
+  classId        String?        @db.Uuid
+  enrolledAt     DateTime?      @default(now()) @db.Timestamp(6)
+  status         StudentStatus? @default(Active)
+  createdAt      DateTime?      @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime?      @default(now()) @db.Timestamp(6)
+  academicYears  academicYears? @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classes        classes?       @relation(fields: [classId], references: [id], onUpdate: NoAction)
+  schools        schools?       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students       students?      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([studentId, academicYearId], map: "unique_student_year")
+  @@index([studentId, academicYearId], map: "idx_student_academic_years_student_year")
+}
+
+model studentBusRoutes {
+  id         String     @id @map("_id") @db.Uuid
+  schoolId   String?    @db.Uuid
+  studentId  String?    @db.Uuid
+  busRouteId String?    @db.Uuid
+  createdAt  DateTime?  @default(now()) @db.Timestamp(6)
+  updatedAt  DateTime?  @default(now()) @db.Timestamp(6)
+  busRoutes  busRoutes? @relation(fields: [busRouteId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools    schools?   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students   students?  @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([studentId, busRouteId], map: "unique_student_bus_route")
+  @@index([schoolId, studentId], map: "idx_student_bus_routes_school_student")
+}
+
+model studentFees {
+  id             String           @id @map("_id") @db.Uuid
+  studentId      String           @db.Uuid
+  schoolId       String           @db.Uuid
+  feeType        String           @db.VarChar(100)
+  description    String?
+  paidBy         String?          @db.Uuid
+  amount         Decimal          @db.Decimal(10, 2)
+  currency       String           @default("SAR") @db.VarChar(3)
+  dueDate        DateTime         @db.Date
+  status         String           @default("unpaid") @db.VarChar(20)
+  createdAt      DateTime         @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime         @db.Timestamp(6)
+  onlinePayments onlinePayments[]
+  users          users?           @relation(fields: [paidBy], references: [id], onUpdate: NoAction)
+  schools        schools          @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students       students         @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, status, dueDate], map: "idx_student_fees_school_status")
+  @@index([status], map: "idx_student_fees_status")
+  @@index([studentId, dueDate], map: "idx_student_fees_student_due")
+}
+
+model studentSubjects {
+  id             String         @id @map("_id") @db.Uuid
+  studentId      String?        @db.Uuid
+  schoolId       String?        @db.Uuid
+  academicYearId String?        @db.Uuid
+  subjectId      String?        @db.Uuid
+  grade          Decimal?       @db.Decimal(5, 2)
+  createdAt      DateTime?      @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime?      @default(now()) @db.Timestamp(6)
+  academicYears  academicYears? @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools        schools?       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students       students?      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjects       subjects?      @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, studentId, academicYearId], map: "idx_student_subjects_lookup")
+  @@index([subjectId], map: "idx_student_subjects_subject")
+}
+
+model studentWallets {
+  id                 String               @id @map("_id") @db.Uuid
+  schoolId           String?              @db.Uuid
+  studentId          String?              @unique(map: "idx_student_wallets_student") @db.Uuid
+  balance            Decimal?             @default(0) @db.Decimal(10, 2)
+  createdAt          DateTime?            @default(now()) @db.Timestamp(6)
+  updatedAt          DateTime?            @default(now()) @db.Timestamp(6)
+  onlinePayments     onlinePayments[]
+  schools            schools?             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students           students?            @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  walletTransactions walletTransactions[]
+}
+
+model student_restrictions {
+  id              String              @id @map("_id") @db.Uuid
+  schoolId        String              @db.Uuid
+  studentId       String              @db.Uuid
+  itemId          String              @db.Uuid
+  restrictionType ItemRestrictionType
+  reason          String?
+  createdBy       String              @db.Uuid
+  createdAt       DateTime            @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime            @db.Timestamp(6)
+  users           users               @relation(fields: [createdBy], references: [id])
+  cafeteriaItems  cafeteriaItems      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  schools         schools             @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  students        students            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, itemId], map: "unique_student_item_restriction")
+  @@index([studentId, restrictionType], map: "idx_restriction_student_type")
+}
+
+model students {
+  id                    String                  @id @map("_id") @db.Uuid
+  schoolId              String                  @db.Uuid
+  userId                String                  @unique @db.Uuid
+  gradeLevelId          String                  @db.Uuid
+  classId               String?                 @db.Uuid
+  status                StudentStatus           @default(Active)
+  isDeleted             Boolean                 @default(false)
+  deletedAt             DateTime?               @db.Timestamp(6)
+  deletedBy             String?                 @db.Uuid
+  createdAt             DateTime                @default(now()) @db.Timestamp(6)
+  updatedAt             DateTime                @db.Timestamp(6)
+  absence_requests      absence_requests[]
+  activityAttendance    activityAttendance[]
+  activityFeedback      activityFeedback[]
+  activityRegistrations activityRegistrations[]
+  attendance            attendance[]
+  borrowRecords         borrowRecords[]
+  cafeteriaOrders       cafeteriaOrders[]
+  classAttendance       classAttendance[]
+  complaint_box         complaint_box[]
+  grades                grades[]
+  homework_submissions  homework_submissions[]
+  medicalRecords        medicalRecords[]
+  nfcTags               nfcTags[]
+  offer_redemptions     offer_redemptions[]
+  parentStudents        parentStudents[]
+  studentAcademicYears  studentAcademicYears[]
+  studentBusRoutes      studentBusRoutes[]
+  studentFees           studentFees[]
+  studentSubjects       studentSubjects[]
+  studentWallets        studentWallets?
+  student_restrictions  student_restrictions[]
+  classes               classes?                @relation(fields: [classId], references: [id], onUpdate: NoAction)
+  gradeLevels           gradeLevels             @relation(fields: [gradeLevelId], references: [id], onUpdate: NoAction)
+  schools               schools                 @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users                 users                   @relation(fields: [userId], references: [id], onUpdate: NoAction)
+  teacher_notes         teacher_notes[]
+
+  @@index([schoolId, classId], map: "idx_students_school_class")
+  @@index([status], map: "idx_students_status")
+  @@index([userId], map: "idx_students_user")
+}
+
+model subject_materials {
+  id            String       @id @map("_id") @db.Uuid
+  schoolId      String       @db.Uuid
+  subjectId     String       @db.Uuid
+  teacherId     String       @db.Uuid
+  title         String       @db.VarChar(255)
+  titleAr       String?      @default("") @db.VarChar(255)
+  description   String?
+  materialType  MaterialType
+  fileUrl       String?      @db.VarChar(500)
+  externalUrl   String?      @db.VarChar(500)
+  fileSize      Int?
+  viewCount     Int          @default(0)
+  downloadCount Int          @default(0)
+  isVisible     Boolean      @default(true)
+  uploadedAt    DateTime     @default(now()) @db.Timestamp(6)
+  createdAt     DateTime     @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime     @db.Timestamp(6)
+  schools       schools      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  subjects      subjects     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  teachers      teachers     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([subjectId, isVisible, uploadedAt(sort: Desc)], map: "idx_material_subject")
+  @@index([teacherId], map: "idx_material_teacher")
+}
+
+model subjects {
+  id                 String               @id @map("_id") @db.Uuid
+  schoolId           String               @db.Uuid
+  name               String               @db.VarChar(100)
+  nameAr             String?              @default("") @db.VarChar(100)
+  code               String               @db.VarChar(50)
+  description        String?
+  isDeleted          Boolean              @default(false)
+  deletedAt          DateTime?            @db.Timestamp(6)
+  deletedBy          String?              @db.Uuid
+  createdAt          DateTime             @default(now()) @db.Timestamp(6)
+  updatedAt          DateTime             @db.Timestamp(6)
+  classSubjects      classSubjects[]
+  curriculumFeedback curriculumFeedback[]
+  exams              exams[]
+  grades             grades[]
+  homework           homework[]
+  studentSubjects    studentSubjects[]
+  subject_materials  subject_materials[]
+  schools            schools              @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teacher_subjects   teacher_subjects[]
+  timetables         timetables[]
+
+  @@unique([schoolId, code], map: "unique_subject_school_code")
+  @@index([schoolId, name], map: "idx_subjects_school_name")
+}
+
+model teacherEvaluations {
+  id                                          String    @id @map("_id") @db.Uuid
+  schoolId                                    String?   @db.Uuid
+  teacherId                                   String?   @db.Uuid
+  submittedBy                                 String?   @db.Uuid
+  evaluationDate                              DateTime  @db.Date
+  rating                                      Int?
+  comments                                    String?
+  createdAt                                   DateTime? @default(now()) @db.Timestamp(6)
+  updatedAt                                   DateTime? @default(now()) @db.Timestamp(6)
+  schools                                     schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_teacherEvaluations_submittedByTousers users?    @relation("teacherEvaluations_submittedByTousers", fields: [submittedBy], references: [id], onUpdate: NoAction)
+  users_teacherEvaluations_teacherIdTousers   users?    @relation("teacherEvaluations_teacherIdTousers", fields: [teacherId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([evaluationDate(sort: Desc)], map: "idx_teacher_evaluations_date")
+  @@index([schoolId, teacherId], map: "idx_teacher_evaluations_school_teacher")
+}
+
+model teacher_notes {
+  id        String   @id @map("_id") @db.Uuid
+  schoolId  String   @db.Uuid
+  studentId String   @db.Uuid
+  teacherId String   @db.Uuid
+  note      String
+  isPrivate Boolean  @default(true)
+  date      DateTime @default(now()) @db.Date
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @db.Timestamp(6)
+  schools   schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  students  students @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  teachers  teachers @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, date(sort: Desc)], map: "idx_note_student_date")
+  @@index([teacherId, date(sort: Desc)], map: "idx_note_teacher_date")
+}
+
+model teacher_subjects {
+  id                 String    @id @map("_id") @db.Uuid
+  teacherId          String    @db.Uuid
+  subjectId          String    @db.Uuid
+  schoolId           String    @db.Uuid
+  qualificationLevel String?   @db.VarChar(50)
+  yearsOfExperience  Int?      @default(0)
+  notes              String?
+  isActive           Boolean   @default(true)
+  isDeleted          Boolean   @default(false)
+  deletedAt          DateTime? @db.Timestamp(6)
+  deletedBy          String?   @db.Uuid
+  createdAt          DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt          DateTime  @db.Timestamp(6)
+  schools            schools   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjects           subjects  @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users              users     @relation(fields: [teacherId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([teacherId, subjectId, schoolId], map: "unique_teacher_subject_school")
+  @@index([isActive, isDeleted], map: "idx_teacher_subjects_status")
+  @@index([subjectId, schoolId], map: "idx_teacher_subjects_subject_school")
+  @@index([teacherId, schoolId], map: "idx_teacher_subjects_teacher_school")
+}
+
+model teachers {
+  id                String              @id @map("_id") @db.Uuid
+  userId            String              @db.Uuid
+  schoolId          String              @db.Uuid
+  isDeleted         Boolean             @default(false)
+  deletedAt         DateTime?           @db.Timestamp(6)
+  deletedBy         String?             @db.Uuid
+  createdAt         DateTime            @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime            @db.Timestamp(6)
+  exams             exams[]
+  grades            grades[]
+  homework          homework[]
+  subject_materials subject_materials[]
+  teacher_notes     teacher_notes[]
+  schools           schools             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users             users               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, schoolId], map: "unique_teacher_user_school")
+  @@index([userId, schoolId], map: "idx_teachers_user_school")
+}
+
+model timetables {
+  id              String            @id @map("_id") @db.Uuid
+  schoolId        String?           @db.Uuid
+  academicYearId  String?           @db.Uuid
+  classId         String?           @db.Uuid
+  subjectId       String?           @db.Uuid
+  teacherId       String?           @db.Uuid
+  dayOfWeek       String?           @db.VarChar(10)
+  startTime       DateTime          @db.Time(6)
+  endTime         DateTime          @db.Time(6)
+  location        String?           @db.VarChar(100)
+  createdAt       DateTime?         @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime?         @default(now()) @db.Timestamp(6)
+  classAttendance classAttendance[]
+  academicYears   academicYears?    @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classes         classes?          @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  schools         schools?          @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjects        subjects?         @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           users?            @relation(fields: [teacherId], references: [id], onUpdate: NoAction)
+
+  @@index([classId, dayOfWeek], map: "idx_timetables_class_day")
+  @@index([teacherId, dayOfWeek], map: "idx_timetables_teacher_day")
+}
+
+model uploads {
+  id                              String          @id @map("_id") @db.Uuid
+  schoolId                        String?         @db.Uuid
+  fileName                        String          @db.VarChar(255)
+  originalName                    String          @db.VarChar(255)
+  mimeType                        String          @db.VarChar(100)
+  size                            Int
+  extension                       String          @db.VarChar(20)
+  path                            String          @db.VarChar(500)
+  url                             String          @db.VarChar(500)
+  storageProvider                 String          @default("local") @db.VarChar(50)
+  category                        FileCategory    @default(Other)
+  accessLevel                     FileAccessLevel @default(Private)
+  relatedEntity                   String?         @db.VarChar(50)
+  relatedEntityId                 String?         @db.Uuid
+  width                           Int?
+  height                          Int?
+  thumbnailPath                   String?         @db.VarChar(500)
+  thumbnailUrl                    String?         @db.VarChar(500)
+  uploadedBy                      String          @db.Uuid
+  uploadedAt                      DateTime        @default(now()) @db.Timestamp(6)
+  isDeleted                       Boolean         @default(false)
+  deletedAt                       DateTime?       @db.Timestamp(6)
+  deletedBy                       String?         @db.Uuid
+  createdAt                       DateTime        @default(now()) @db.Timestamp(6)
+  updatedAt                       DateTime        @db.Timestamp(6)
+  users_uploads_deletedByTousers  users?          @relation("uploads_deletedByTousers", fields: [deletedBy], references: [id])
+  schools                         schools?        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  users_uploads_uploadedByTousers users           @relation("uploads_uploadedByTousers", fields: [uploadedBy], references: [id])
+
+  @@index([category, accessLevel], map: "idx_uploads_access")
+  @@index([relatedEntity, relatedEntityId], map: "idx_uploads_related_entity")
+  @@index([schoolId, category, isDeleted], map: "idx_uploads_school_category")
+  @@index([uploadedBy, uploadedAt], map: "idx_uploads_uploader")
+}
+
+model userPermissions {
+  id           String       @id @map("_id") @db.Uuid
+  userId       String?      @db.Uuid
+  permissionId String?      @db.Uuid
+  granted      Boolean?     @default(true)
+  createdAt    DateTime?    @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime?    @default(now()) @db.Timestamp(6)
+  permissions  permissions? @relation(fields: [permissionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users        users?       @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, permissionId], map: "unique_user_permission")
+  @@index([userId], map: "idx_user_permissions_user")
+}
+
+model user_notifications {
+  id               String               @id @map("_id") @db.Uuid
+  schoolId         String               @db.Uuid
+  userId           String               @db.Uuid
+  type             NotificationType
+  priority         NotificationPriority @default(Medium)
+  title            String               @db.VarChar(255)
+  titleAr          String?              @default("") @db.VarChar(255)
+  body             String
+  data             Json?
+  isRead           Boolean              @default(false)
+  readAt           DateTime?            @db.Timestamp(6)
+  isSent           Boolean              @default(false)
+  sentAt           DateTime?            @db.Timestamp(6)
+  scheduledFor     DateTime?            @db.Timestamp(6)
+  expiresAt        DateTime?            @db.Timestamp(6)
+  actionUrl        String?              @db.VarChar(500)
+  imageUrl         String?              @db.VarChar(500)
+  sendPushEnabled  Boolean              @default(true)
+  sendEmailEnabled Boolean              @default(false)
+  sendSmsEnabled   Boolean              @default(false)
+  createdAt        DateTime             @default(now()) @db.Timestamp(6)
+  updatedAt        DateTime             @db.Timestamp(6)
+  schools          schools              @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  users            users                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([scheduledFor], map: "idx_notif_scheduled")
+  @@index([schoolId, type, createdAt(sort: Desc)], map: "idx_school_notif_type")
+  @@index([userId, isRead, createdAt(sort: Desc)], map: "idx_user_notif_read")
+}
+
+model users {
+  id                                                       String                  @id @map("_id") @db.Uuid
+  schoolId                                                 String?                 @db.Uuid
+  fullName                                                 String                  @db.VarChar(255)
+  nameAr                                                   String?                 @default("") @db.VarChar(255)
+  email                                                    String?                 @unique @db.VarChar(100)
+  phone                                                    String?                 @db.VarChar(20)
+  avatar                                                   String?                 @db.VarChar(500)
+  roleId                                                   String?                 @db.Uuid
+  passwordHash                                             String
+  status                                                   UserStatus?             @default(Active)
+  lastLogin                                                DateTime?               @db.Timestamp(6)
+  tokenVersion                                             Int                     @default(0)
+  failedAttempts                                           Int?                    @default(0)
+  twoFactorEnabled                                         Boolean                 @default(false)
+  twoFactorSecret                                          String?
+  backupCodes                                              String[]
+  emailVerified                                            Boolean?                @default(false)
+  emailVerifiedAt                                          DateTime?               @db.Timestamp(6)
+  phoneVerified                                            Boolean?                @default(false)
+  phoneVerifiedAt                                          DateTime?               @db.Timestamp(6)
+  lockedUntil                                              DateTime?               @db.Timestamp(6)
+  lastFailedLogin                                          DateTime?               @db.Timestamp(6)
+  isDeleted                                                Boolean?                @default(false)
+  createdBy                                                String?                 @db.Uuid
+  updatedBy                                                String?                 @db.Uuid
+  createdAt                                                DateTime?               @default(now()) @db.Timestamp(6)
+  updatedAt                                                DateTime?               @default(now()) @db.Timestamp(6)
+  absence_requests                                         absence_requests[]
+  activityFeedback                                         activityFeedback[]
+  activitySupervisors                                      activitySupervisors[]
+  app_usage_logs                                           app_usage_logs[]
+  auditLogs                                                auditLogs[]
+  buses                                                    buses[]
+  chat_members                                             chat_members[]
+  chat_messages                                            chat_messages[]
+  chats                                                    chats[]
+  classSubjects                                            classSubjects[]
+  complaint_box                                            complaint_box[]
+  curriculumFeedback                                       curriculumFeedback[]
+  exams                                                    exams[]
+  homework_submissions                                     homework_submissions[]
+  leaves                                                   leaves[]
+  loginHistory                                             loginHistory[]
+  media_files                                              media_files[]
+  messages_messages_receiverIdTousers                      messages[]              @relation("messages_receiverIdTousers")
+  messages_messages_senderIdTousers                        messages[]              @relation("messages_senderIdTousers")
+  nfc_device_activation                                    nfc_device_activation[]
+  parentStudents                                           parentStudents[]
+  parents                                                  parents[]
+  partners                                                 partners[]
+  refreshTokens                                            refreshTokens[]
+  salaries                                                 salaries[]
+  staff                                                    staff[]
+  studentFees                                              studentFees[]
+  student_restrictions                                     student_restrictions[]
+  students                                                 students?
+  teacherEvaluations_teacherEvaluations_submittedByTousers teacherEvaluations[]    @relation("teacherEvaluations_submittedByTousers")
+  teacherEvaluations_teacherEvaluations_teacherIdTousers   teacherEvaluations[]    @relation("teacherEvaluations_teacherIdTousers")
+  teacher_subjects                                         teacher_subjects[]
+  teachers                                                 teachers[]
+  timetables                                               timetables[]
+  uploads_uploads_deletedByTousers                         uploads[]               @relation("uploads_deletedByTousers")
+  uploads_uploads_uploadedByTousers                        uploads[]               @relation("uploads_uploadedByTousers")
+  userPermissions                                          userPermissions[]
+  user_notifications                                       user_notifications[]
+  users_users_createdByTousers                             users?                  @relation("users_createdByTousers", fields: [createdBy], references: [id], onUpdate: NoAction)
+  other_users_users_createdByTousers                       users[]                 @relation("users_createdByTousers")
+  roles                                                    roles?                  @relation(fields: [roleId], references: [id], onUpdate: NoAction)
+  schools                                                  schools?                @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_users_updatedByTousers                             users?                  @relation("users_updatedByTousers", fields: [updatedBy], references: [id], onUpdate: NoAction)
+  other_users_users_updatedByTousers                       users[]                 @relation("users_updatedByTousers")
+  verificationTokens                                       verificationTokens[]
+
+  @@index([email], map: "idx_users_email")
+  @@index([fullName], map: "idx_users_fullName")
+  @@index([schoolId, roleId], map: "idx_users_school_role")
+  @@index([status, isDeleted], map: "idx_users_status_deleted")
+}
+
+model verificationTokens {
+  id        Int       @id @default(autoincrement())
+  userId    String    @db.Uuid
+  token     String    @unique @db.VarChar(255)
+  tokenType String    @db.VarChar(50)
+  expiresAt DateTime  @db.Timestamp(6)
+  usedAt    DateTime? @db.Timestamp(6)
+  createdAt DateTime? @default(now()) @db.Timestamp(6)
+  users     users     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([expiresAt], map: "idx_verification_tokens_expires")
+  @@index([token], map: "idx_verification_tokens_token")
+  @@index([userId, tokenType], map: "idx_verification_tokens_user_type")
+}
+
+model walletTransactions {
+  id              String          @id @map("_id") @db.Uuid
+  schoolId        String          @db.Uuid
+  walletId        String          @db.Uuid
+  amount          Decimal         @db.Decimal(10, 2)
+  transactionType TransactionType
+  paymentMethod   PaymentMethod?
+  currency        String          @default("SAR") @db.VarChar(3)
+  createdAt       DateTime        @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime        @db.Timestamp(6)
+  schools         schools         @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  studentWallets  studentWallets  @relation(fields: [walletId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, transactionType], map: "idx_wallet_transactions_type")
+  @@index([walletId, createdAt(sort: Desc)], map: "idx_wallet_transactions_wallet_date")
+}
+
+enum AbsenceType {
+  Absence
+  EarlyLeave
+}
+
+enum ActivityStatus {
+  Active
+  Inactive
+  Completed
+}
+
+enum AttendanceStatus {
+  Present
+  Absent
+  Late
+  Boarded
+  Left
+}
+
+enum CafeteriaStatus {
+  Available
+  Unavailable
+}
+
+enum CalendarEventType {
+  Holiday
+  Exam
+  Event
+  Activity
+  Meeting
+}
+
+enum ChatType {
+  Individual
+  Group
+  Broadcast
+}
+
+enum ComplaintStatus {
+  Pending
+  UnderReview
+  Resolved
+  Flagged
+}
+
+enum ComplaintType {
+  Complaint
+  Suggestion
+  UrgentIssue
+}
+
+enum DeviceLocationType {
+  Bus
+  Class
+}
+
+enum FileAccessLevel {
+  Public
+  Private
+  School
+  Authorized
+}
+
+enum FileCategory {
+  Avatar
+  Logo
+  Document
+  Image
+  Video
+  Audio
+  Other
+}
+
+enum FileType {
+  Image
+  PDF
+  Video
+  Audio
+  Document
+  Spreadsheet
+  Presentation
+}
+
+enum ItemRestrictionType {
+  WhiteList
+  GrayList
+  BlackList
+}
+
+enum LeaveStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+enum MaterialType {
+  Link
+  PDF
+  Image
+  Video
+  Document
+}
+
+enum MessageStatus {
+  Sent
+  Delivered
+  Read
+  Deleted
+}
+
+enum ModuleStatus {
+  Enabled
+  Disabled
+}
+
+enum NotificationPriority {
+  Low
+  Medium
+  High
+  Urgent
+}
+
+enum NotificationType {
+  System
+  Academic
+  Attendance
+  Payment
+  Activity
+  Message
+  Announcement
+  Alert
+}
+
+enum OrderStatus {
+  Pending
+  Completed
+  Canceled
+}
+
+enum PartnerStatus {
+  Active
+  Inactive
+  Suspended
+}
+
+enum PaymentMethod {
+  Cash
+  Card
+  Online
+  BankTransfer
+}
+
+enum PaymentStatus {
+  Pending
+  Success
+  Failed
+}
+
+enum RateLimitType {
+  USER
+  IP
+  ENDPOINT
+  SCHOOL
+}
+
+enum RequestStatus {
+  Pending
+  Approved
+  Rejected
+  Cancelled
+}
+
+enum RoleType {
+  Superadmin
+  ITSupport
+  Admin
+  Manager
+  ITSchool
+  HR
+  Teacher
+  Student
+  Parent
+  Staff
+  Guest
+  Librarian
+  Accountant
+  Nurse
+  CafeteriaStaff
+  BusDriver
+  Counselor
+  Receptionist
+  Security
+  Auditor
+  Developer
+  Other
+}
+
+enum SchoolStatus {
+  Active
+  Inactive
+  Deleted
+}
+
+enum SchoolType {
+  Public
+  Private
+  International
+  Religious
+  Vocational
+  Charter
+}
+
+enum StageType {
+  Primary
+  Secondary
+  Tertiary
+  PrePrimary
+  Kindergarten
+  MiddleSchool
+  HighSchool
+  Other
+}
+
+enum StudentStatus {
+  Active
+  Inactive
+  Graduated
+  Suspended
+}
+
+enum TransactionType {
+  Credit
+  Debit
+  Refund
+}
+
+enum UserStatus {
+  Active
+  Inactive
+  Suspended
+  Pending
+  Locked
+  Deleted
+}

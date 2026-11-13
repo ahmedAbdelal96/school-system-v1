@@ -1,0 +1,702 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { createHmac } from 'crypto';
+import { WalletFundingService } from './wallet-funding.service';
+import { PaymobService } from './providers';
+
+describe('WalletFundingService', () => {
+  const makePrismaMock = () => {
+    const prismaMock: any = {
+      students: {
+        findFirst: jest.fn(),
+      },
+      parentStudents: {
+        findFirst: jest.fn(),
+        findMany: jest.fn(),
+      },
+      walletTopUpIntents: {
+        findFirst: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
+        create: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+      },
+      walletGatewayTransactions: {
+        findFirst: jest.fn(),
+        create: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
+        update: jest.fn(),
+        updateMany: jest.fn(),
+      },
+      gatewayWebhookLogs: {
+        create: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
+        update: jest.fn(),
+      },
+      walletTransactions: {
+        findFirst: jest.fn(),
+        findMany: jest.fn(),
+        update: jest.fn(),
+      },
+      studentWallets: {
+        findFirst: jest.fn(),
+      },
+      schoolSettings: {
+        findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }),
+      },
+      $transaction: jest.fn(async (callback: any) => callback(prismaMock)),
+    };
+
+    return prismaMock;
+  };
+
+  const makeGatewayTransaction = (overrides: Record<string, unknown> = {}) => ({
+    id: 'gw-1',
+    schoolId: 'school-1',
+    walletTopUpIntentId: 'intent-1',
+    provider: 'Paymob',
+    providerTransactionId: 'txn-1',
+    providerOrderId: 'order-1',
+    providerEventId: 'event-1',
+    providerReference: 'ref-1',
+    status: 'Received',
+    amount: '150.00',
+    currency: 'EGP',
+    rawRequest: null,
+    rawResponse: null,
+    rawWebhookPayload: null,
+    signatureValid: true,
+    verifiedAt: new Date('2026-04-28T00:00:00.000Z'),
+    settledAt: new Date('2026-04-28T00:10:00.000Z'),
+    errorReason: null,
+    createdAt: new Date('2026-04-28T00:00:00.000Z'),
+    updatedAt: new Date('2026-04-28T00:00:00.000Z'),
+    walletTopUpIntents: { schoolId: 'school-1' },
+    ...overrides,
+  });
+
+  const makeWebhookLog = (overrides: Record<string, unknown> = {}) => ({
+    id: 'wh-1',
+    schoolId: 'school-1',
+    walletTopUpIntentId: 'intent-1',
+    provider: 'Paymob',
+    eventType: 'TRANSACTION',
+    externalEventId: 'event-1',
+    headers: null,
+    payload: null,
+    signatureValid: true,
+    status: 'Processed',
+    errorReason: null,
+    receivedAt: new Date('2026-04-28T00:00:00.000Z'),
+    processedAt: new Date('2026-04-28T00:10:00.000Z'),
+    createdAt: new Date('2026-04-28T00:00:00.000Z'),
+    walletTopUpIntents: { schoolId: 'school-1' },
+    ...overrides,
+  });
+
+  const createService = () => {
+    const prismaMock = makePrismaMock();
+    const paymobMock: any = {
+      createCheckoutIntent: jest.fn(),
+    };
+    const walletMock: any = {
+      getWalletByStudent: jest.fn(),
+      topUp: jest.fn(),
+    };
+    const configMock: any = {
+      get: jest.fn((key: string) => {
+        if (key === 'PAYMOB_HMAC_SECRET') {
+          return 'test-secret';
+        }
+        return null;
+      }),
+    };
+    const service = new WalletFundingService(prismaMock, paymobMock, walletMock, configMock);
+    return { service, prismaMock, paymobMock, walletMock, configMock };
+  };
+
+  const signWebhook = (body: Record<string, any>, secret = 'test-secret') => {
+    const flatten = (value: any, prefix = ''): Record<string, string> => {
+      const result: Record<string, string> = {};
+      const visit = (node: any, currentPath: string) => {
+        if (node === null || node === undefined) {
+          return;
+        }
+        if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') {
+          result[currentPath] = String(node);
+          return;
+        }
+        if (Array.isArray(node)) {
+          node.forEach((item, index) => visit(item, `${currentPath}.${index}`));
+          return;
+        }
+        if (typeof node === 'object') {
+          for (const [key, child] of Object.entries(node)) {
+            if (key === 'hmac' || key === 'signature') continue;
+            const nextPath = currentPath ? `${currentPath}.${key}` : key;
+            visit(child, nextPath);
+          }
+        }
+      };
+      visit(value, prefix);
+      return result;
+    };
+
+    const source = body?.obj && typeof body.obj === 'object' ? body.obj : body;
+    const canonical = Object.keys(flatten(source))
+      .sort((a, b) => a.localeCompare(b))
+      .map((key) => flatten(source)[key])
+      .join('');
+
+    return createHmac('sha512', secret).update(canonical).digest('hex');
+  };
+
+  const makeIntent = (overrides: Record<string, unknown> = {}) => ({
+    id: 'intent-1',
+    schoolId: 'school-1',
+    studentId: 'student-1',
+    parentUserId: 'parent-user-1',
+    amount: '150.00',
+    currency: 'EGP',
+    status: 'Pending',
+    provider: null,
+    providerOrderId: null,
+    providerPaymentKey: null,
+    providerReference: null,
+    checkoutUrl: null,
+    idempotencyKey: 'idem-1',
+    metadata: null,
+    expiresAt: null,
+    confirmedAt: null,
+    failedAt: null,
+    cancelledAt: null,
+    createdAt: new Date('2026-04-28T00:00:00.000Z'),
+    updatedAt: new Date('2026-04-28T00:00:00.000Z'),
+    ...overrides,
+  });
+
+  it('creates a wallet top-up intent for a linked child', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(null);
+    prismaMock.walletTopUpIntents.create.mockResolvedValue(makeIntent());
+
+    const intent = await service.createTopUpIntent('school-1', 'parent-user-1', {
+      studentId: 'student-1',
+      amount: 150,
+      currency: 'EGP',
+      idempotencyKey: 'idem-1',
+    });
+
+    expect(intent.id).toBe('intent-1');
+    expect(prismaMock.walletTopUpIntents.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects funding an unrelated student', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
+    prismaMock.parentStudents.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.createTopUpIntent('school-1', 'parent-user-1', {
+        studentId: 'student-1',
+        amount: 150,
+        currency: 'EGP',
+        idempotencyKey: 'idem-1',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('deduplicates top-up intents by idempotency key', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(makeIntent());
+    prismaMock.walletTopUpIntents.create.mockResolvedValue(makeIntent());
+
+    const first = await service.createTopUpIntent('school-1', 'parent-user-1', {
+      studentId: 'student-1',
+      amount: 150,
+      currency: 'EGP',
+      idempotencyKey: 'same-key',
+    });
+    const second = await service.createTopUpIntent('school-1', 'parent-user-1', {
+      studentId: 'student-1',
+      amount: 150,
+      currency: 'EGP',
+      idempotencyKey: 'same-key',
+    });
+
+    expect(first.id).toBe('intent-1');
+    expect(second.id).toBe('intent-1');
+    expect(prismaMock.walletTopUpIntents.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks cross-school wallet top-up requests', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-2' });
+
+    await expect(
+      service.createTopUpIntent('school-1', 'parent-user-1', {
+        studentId: 'student-1',
+        amount: 150,
+        currency: 'EGP',
+        idempotencyKey: 'idem-1',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('lists only intents for the parent children in the current school', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.parentStudents.findMany.mockResolvedValue([{ studentId: 'student-1' }, { studentId: 'student-2' }]);
+    prismaMock.walletTopUpIntents.findMany.mockResolvedValue([makeIntent()]);
+
+    const intents = await service.listTopUpIntents('school-1', 'parent-user-1');
+
+    expect(intents).toHaveLength(1);
+    expect(prismaMock.walletTopUpIntents.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          schoolId: 'school-1',
+          studentId: { in: ['student-1', 'student-2'] },
+        }),
+      }),
+    );
+  });
+
+  it('returns an intent only when the parent has access to the student', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent());
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+
+    const intent = await service.getTopUpIntent('school-1', 'parent-user-1', 'intent-1');
+
+    expect(intent.id).toBe('intent-1');
+  });
+
+  it('creates a Paymob checkout for a valid parent intent', async () => {
+    const { service, prismaMock, paymobMock } = createService();
+
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent());
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+    paymobMock.createCheckoutIntent = jest.fn().mockResolvedValue({
+      provider: 'PAYMOB',
+      providerOrderId: 'order-1',
+      providerPaymentKey: 'token-1',
+      providerReference: 'ref-1',
+      checkoutUrl: 'https://paymob.example/checkout',
+      expiresAt: new Date('2026-04-29T00:00:00.000Z'),
+      rawRequest: { hello: 'world' },
+      rawResponse: { client_secret: 'token-1' },
+    }) as any;
+    prismaMock.walletTopUpIntents.update.mockResolvedValue(
+      makeIntent({
+        status: 'AwaitingPayment',
+        provider: 'Paymob',
+        providerOrderId: 'order-1',
+        providerPaymentKey: 'token-1',
+        providerReference: 'ref-1',
+        checkoutUrl: 'https://paymob.example/checkout',
+        expiresAt: new Date('2026-04-29T00:00:00.000Z'),
+      }),
+    );
+    prismaMock.walletGatewayTransactions.create.mockResolvedValue({ id: 'gw-1' });
+
+    const result = await service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1');
+
+    expect(result.intentId).toBe('intent-1');
+    expect(result.provider).toBe('Paymob');
+    expect(result.providerOrderId).toBe('order-1');
+    expect(result.checkoutUrl).toBe('https://paymob.example/checkout');
+    expect(paymobMock.createCheckoutIntent).toHaveBeenCalledTimes(1);
+  });
+
+  it('prevents unrelated parents from creating payment for an intent', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent());
+    prismaMock.parentStudents.findFirst.mockResolvedValue(null);
+
+    await expect(service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('returns existing checkout data on repeated create-payment requests', async () => {
+    const { service, prismaMock, paymobMock } = createService();
+
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(
+      makeIntent({
+        status: 'AwaitingPayment',
+        provider: 'Paymob',
+        providerOrderId: 'order-1',
+        providerPaymentKey: 'token-1',
+        checkoutUrl: 'https://paymob.example/checkout',
+      }),
+    );
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+
+    const result = await service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1');
+
+    expect(result.providerOrderId).toBe('order-1');
+    expect(paymobMock.createCheckoutIntent).not.toHaveBeenCalled();
+  });
+
+  it('surfaces missing Paymob config clearly', async () => {
+    const { service, prismaMock, paymobMock } = createService();
+
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent());
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+    paymobMock.createCheckoutIntent = jest.fn().mockRejectedValue(
+      new Error('Missing Paymob configuration: PAYMOB_API_KEY'),
+    ) as any;
+
+    await expect(service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1')).rejects.toThrow(
+      /Missing Paymob configuration/i,
+    );
+  });
+
+  it('stores failed provider responses safely when checkout creation fails', async () => {
+    const { service, prismaMock, paymobMock } = createService();
+
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent());
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+    paymobMock.createCheckoutIntent = jest.fn().mockRejectedValue(new Error('gateway down')) as any;
+    prismaMock.walletGatewayTransactions.create.mockResolvedValue({ id: 'gw-failed' });
+    prismaMock.walletTopUpIntents.update.mockResolvedValue(
+      makeIntent({ status: 'Failed', failedAt: new Date('2026-04-28T00:00:00.000Z') }),
+    );
+
+    await expect(service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1')).rejects.toThrow(
+      'gateway down',
+    );
+
+    expect(prismaMock.walletGatewayTransactions.create).toHaveBeenCalled();
+  });
+
+  it('confirms a valid Paymob webhook and funds the wallet once', async () => {
+    const { service, prismaMock, walletMock } = createService();
+
+    const body = {
+      type: 'TRANSACTION',
+      obj: {
+        id: 'txn-1',
+        amount_cents: 15000,
+        currency: 'EGP',
+        order_id: 'order-1',
+        merchant_order_id: 'intent-1',
+        reference: 'ref-1',
+      },
+    };
+
+    prismaMock.gatewayWebhookLogs.create.mockResolvedValue({ id: 'wh-1' });
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(
+      makeIntent({
+        status: 'AwaitingPayment',
+        providerOrderId: 'order-1',
+        providerReference: 'ref-1',
+      }),
+    );
+    prismaMock.walletGatewayTransactions.findFirst.mockResolvedValue(null);
+    prismaMock.walletGatewayTransactions.create.mockResolvedValue({ id: 'gw-1' });
+    prismaMock.walletGatewayTransactions.update.mockResolvedValue({ id: 'gw-1' });
+    prismaMock.walletGatewayTransactions.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.gatewayWebhookLogs.update.mockResolvedValue({ id: 'wh-1' });
+    prismaMock.walletTopUpIntents.update.mockResolvedValue(
+      makeIntent({
+        status: 'Confirmed',
+        providerOrderId: 'order-1',
+        providerReference: 'ref-1',
+        confirmedAt: new Date('2026-04-28T00:00:00.000Z'),
+      }),
+    );
+    walletMock.getWalletByStudent.mockResolvedValue({ id: 'wallet-1', studentId: 'student-1' });
+    walletMock.topUp.mockResolvedValue({ id: 'wallet-txn-1' });
+
+    const signature = signWebhook(body);
+    const result = await service.handlePaymobWalletTopUpWebhook({
+      body: { ...body, hmac: signature },
+      headers: { 'x-paymob-hmac': signature },
+      query: {},
+    });
+
+    expect(result.status).toBe('Confirmed');
+    expect(walletMock.topUp).toHaveBeenCalledTimes(1);
+    expect(prismaMock.gatewayWebhookLogs.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.walletGatewayTransactions.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects an invalid Paymob HMAC without funding the wallet', async () => {
+    const { service, prismaMock, walletMock } = createService();
+
+    prismaMock.gatewayWebhookLogs.create.mockResolvedValue({ id: 'wh-1' });
+
+    await expect(
+      service.handlePaymobWalletTopUpWebhook({
+        body: { type: 'TRANSACTION', obj: { id: 'txn-1' } },
+        headers: { 'x-paymob-hmac': 'deadbeef' },
+        query: {},
+      }),
+    ).rejects.toThrow(/Invalid Paymob HMAC\/signature/i);
+
+    expect(walletMock.topUp).not.toHaveBeenCalled();
+    expect(prismaMock.gatewayWebhookLogs.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not double fund on duplicate confirmed webhook delivery', async () => {
+    const { service, prismaMock, walletMock } = createService();
+
+    const body = {
+      type: 'TRANSACTION',
+      obj: {
+        id: 'txn-1',
+        amount_cents: 15000,
+        currency: 'EGP',
+        order_id: 'order-1',
+        merchant_order_id: 'intent-1',
+        reference: 'ref-1',
+      },
+    };
+
+    prismaMock.gatewayWebhookLogs.create.mockResolvedValue({ id: 'wh-1' });
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(
+      makeIntent({
+        status: 'Confirmed',
+        providerOrderId: 'order-1',
+        providerReference: 'ref-1',
+      }),
+    );
+    walletMock.getWalletByStudent.mockResolvedValue({ id: 'wallet-1', studentId: 'student-1' });
+    prismaMock.walletTransactions.findFirst.mockResolvedValue({ id: 'wallet-txn-1' });
+    prismaMock.gatewayWebhookLogs.update.mockResolvedValue({ id: 'wh-1' });
+
+    const signature = signWebhook(body);
+    const result = await service.handlePaymobWalletTopUpWebhook({
+      body: { ...body, hmac: signature },
+      headers: { 'x-paymob-hmac': signature },
+      query: {},
+    });
+
+    expect(result.status).toBe('Confirmed');
+    expect(walletMock.topUp).not.toHaveBeenCalled();
+  });
+
+  it('rejects amount mismatch safely', async () => {
+    const { service, prismaMock, walletMock } = createService();
+
+    const body = {
+      type: 'TRANSACTION',
+      obj: {
+        id: 'txn-1',
+        amount_cents: 9999,
+        currency: 'EGP',
+        order_id: 'order-1',
+        merchant_order_id: 'intent-1',
+        reference: 'ref-1',
+      },
+    };
+
+    prismaMock.gatewayWebhookLogs.create.mockResolvedValue({ id: 'wh-1' });
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(
+      makeIntent({
+        status: 'AwaitingPayment',
+        amount: '150.00',
+        providerOrderId: 'order-1',
+        providerReference: 'ref-1',
+      }),
+    );
+    prismaMock.walletGatewayTransactions.create.mockResolvedValue({ id: 'gw-rejected' });
+    prismaMock.walletTopUpIntents.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.gatewayWebhookLogs.update.mockResolvedValue({ id: 'wh-1' });
+
+    const signature = signWebhook(body);
+
+    await expect(
+      service.handlePaymobWalletTopUpWebhook({
+        body: { ...body, hmac: signature },
+        headers: { 'x-paymob-hmac': signature },
+        query: {},
+      }),
+    ).rejects.toThrow(/Amount or currency mismatch/i);
+
+    expect(walletMock.topUp).not.toHaveBeenCalled();
+    expect(prismaMock.walletGatewayTransactions.create).toHaveBeenCalled();
+  });
+
+  it('handles unknown provider references without funding', async () => {
+    const { service, prismaMock, walletMock } = createService();
+
+    const body = {
+      type: 'TRANSACTION',
+      obj: {
+        id: 'txn-unknown',
+        amount_cents: 15000,
+        currency: 'EGP',
+        order_id: 'order-unknown',
+      },
+    };
+
+    prismaMock.gatewayWebhookLogs.create.mockResolvedValue({ id: 'wh-1' });
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(null);
+    prismaMock.gatewayWebhookLogs.update.mockResolvedValue({ id: 'wh-1' });
+
+    const signature = signWebhook(body);
+    const result = await service.handlePaymobWalletTopUpWebhook({
+      body: { ...body, hmac: signature },
+      headers: { 'x-paymob-hmac': signature },
+      query: {},
+    });
+
+    expect(result.status).toBe('Ignored');
+    expect(walletMock.topUp).not.toHaveBeenCalled();
+  });
+
+  it('lists top-up intents with admin filters', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.walletTopUpIntents.findMany.mockResolvedValue([makeIntent()]);
+    prismaMock.walletTopUpIntents.count.mockResolvedValue(1);
+
+    const result = await service.adminListTopUpIntents('school-1', {
+      status: 'Pending' as any,
+      studentId: 'student-1',
+      parentUserId: 'parent-user-1',
+      provider: 'Paymob' as any,
+      dateFrom: '2026-04-27T00:00:00.000Z',
+      dateTo: '2026-04-29T00:00:00.000Z',
+      page: 2,
+      limit: 25,
+    });
+
+    expect(result.total).toBe(1);
+    expect(prismaMock.walletTopUpIntents.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          schoolId: 'school-1',
+          status: 'Pending',
+          studentId: 'student-1',
+          parentUserId: 'parent-user-1',
+          provider: 'Paymob',
+        }),
+        skip: 25,
+        take: 25,
+      }),
+    );
+  });
+
+  it('lists gateway transactions with admin filters', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.walletGatewayTransactions.findMany.mockResolvedValue([makeGatewayTransaction()]);
+    prismaMock.walletGatewayTransactions.count.mockResolvedValue(1);
+
+    const result = await service.adminListGatewayTransactions('school-1', {
+      status: 'Received' as any,
+      provider: 'Paymob' as any,
+      providerTransactionId: 'txn-1',
+      providerOrderId: 'order-1',
+      walletTopUpIntentId: 'intent-1',
+      dateFrom: '2026-04-27T00:00:00.000Z',
+      dateTo: '2026-04-29T00:00:00.000Z',
+      page: 1,
+      limit: 10,
+    });
+
+    expect(result.total).toBe(1);
+    expect(prismaMock.walletGatewayTransactions.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          schoolId: 'school-1',
+          status: 'Received',
+          provider: 'Paymob',
+          providerTransactionId: 'txn-1',
+          providerOrderId: 'order-1',
+          walletTopUpIntentId: 'intent-1',
+        }),
+      }),
+    );
+  });
+
+  it('lists webhook logs with admin filters', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.gatewayWebhookLogs.findMany.mockResolvedValue([makeWebhookLog()]);
+    prismaMock.gatewayWebhookLogs.count.mockResolvedValue(1);
+
+    const result = await service.adminListWebhookLogs('school-1', {
+      status: 'Processed' as any,
+      provider: 'Paymob' as any,
+      externalEventId: 'event-1',
+      signatureValid: 'true',
+      dateFrom: '2026-04-27T00:00:00.000Z',
+      dateTo: '2026-04-29T00:00:00.000Z',
+      page: 1,
+      limit: 10,
+    });
+
+    expect(result.total).toBe(1);
+    expect(prismaMock.gatewayWebhookLogs.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          schoolId: 'school-1',
+          status: 'Processed',
+          provider: 'Paymob',
+          externalEventId: 'event-1',
+          signatureValid: true,
+        }),
+      }),
+    );
+  });
+
+  it('returns a reconciliation summary with mismatch counts', async () => {
+    const { service, prismaMock } = createService();
+
+    prismaMock.walletTopUpIntents.findMany
+      .mockResolvedValueOnce([makeIntent({ id: 'pending-1', amount: '10.00', status: 'Pending' })])
+      .mockResolvedValueOnce([makeIntent({ id: 'awaiting-1', amount: '20.00', status: 'AwaitingPayment' })])
+      .mockResolvedValueOnce([makeIntent({ id: 'confirmed-1', amount: '30.00', status: 'Confirmed' })])
+      .mockResolvedValueOnce([makeIntent({ id: 'failed-1', amount: '40.00', status: 'Failed' })]);
+    prismaMock.gatewayWebhookLogs.findMany
+      .mockResolvedValueOnce([{ id: 'wh-failed' }])
+      .mockResolvedValueOnce([
+        makeWebhookLog({
+          id: 'wh-processed-1',
+          walletTopUpIntentId: 'confirmed-1',
+          externalEventId: 'event-processed-1',
+          walletTopUpIntents: { schoolId: 'other-school' },
+        }),
+      ]);
+    prismaMock.walletGatewayTransactions.findMany
+      .mockResolvedValueOnce([{ id: 'gw-failed' }])
+      .mockResolvedValueOnce([
+        makeGatewayTransaction({
+          id: 'gw-mismatch-1',
+          walletTopUpIntentId: 'confirmed-1',
+          providerEventId: 'event-processed-1',
+          walletTopUpIntents: { schoolId: 'other-school' },
+        }),
+      ]);
+    prismaMock.walletTransactions.findMany.mockResolvedValue([]);
+
+    const summary = await service.getAdminReconciliationSummary('school-1');
+
+    expect(summary.pendingIntentCount).toBe(1);
+    expect(summary.awaitingPaymentCount).toBe(1);
+    expect(summary.confirmedIntentCount).toBe(1);
+    expect(summary.failedIntentCount).toBe(1);
+    expect(summary.webhookFailedCount).toBe(1);
+    expect(summary.gatewayTransactionFailedCount).toBe(1);
+    expect(summary.totalConfirmedAmount).toBe('30.00');
+    expect(summary.totalPendingAmount).toBe('30.00');
+    expect(summary.mismatchCount.confirmedIntentWithoutWalletTransaction).toBe(1);
+    expect(summary.mismatchCount.gatewayTransactionWithoutIntent).toBe(1);
+    expect(summary.mismatchCount.processedWebhookWithoutGatewayTransaction).toBe(1);
+  });
+});

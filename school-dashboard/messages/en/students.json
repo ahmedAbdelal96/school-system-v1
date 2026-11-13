@@ -1,0 +1,97 @@
+{
+  "errors": {
+    "emailExists": "This email address is already registered",
+    "phoneExists": "This phone number is already registered"
+  },
+  "page": {
+    "title": "Students Management",
+    "description": "Manage student profiles, enrollments, and academic records",
+    "heading": "Students Directory"
+  },
+  "table": {
+    "name": "Student Name",
+    "grade": "Grade / Class",
+    "status": "Status",
+    "parent": "Guardian",
+    "contact": "Contact Info",
+    "empty": "No students found",
+    "emptyDescription": "Get started by enrolling a new student into the system."
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "suspended": "Suspended",
+    "graduated": "Graduated",
+    "transferred": "Transferred"
+  },
+  "actions": {
+    "addNew": "Enroll Student",
+    "view": "View Profile",
+    "edit": "Edit Details",
+    "delete": "Remove"
+  },
+  "messages": {
+    "createSuccess": "Student enrolled successfully",
+    "createError": "Failed to enroll student",
+    "updateSuccess": "Student details updated successfully",
+    "updateError": "Failed to update student details",
+    "deleteSuccess": "Student removed successfully",
+    "deleteError": "Failed to remove student",
+    "confirmDelete": "Are you sure you want to remove this student? This action cannot be undone."
+  },
+  "form": {
+    "personalInfo": "Personal Information",
+    "academicInfo": "Academic Information",
+    "fullName": "Full Name (English)",
+    "nameAr": "Full Name (Arabic)",
+    "email": "Email Address",
+    "phone": "Phone Number",
+    "gradeLevel": "Grade Level",
+    "class": "Class Assignment",
+    "status": "Enrollment Status",
+    "password": "Password",
+    "passwordHint": "Leave empty to auto-generate",
+    "selectGrade": "Select Grade Level",
+    "selectClass": "Select Class",
+    "notification": {
+      "title": "Credential Notification",
+      "sendCredentials": "Send login credentials after enrollment",
+      "channels": "Delivery Channels",
+      "language": "Notification Language",
+      "channelOptions": {
+        "sms": "SMS",
+        "email": "Email",
+        "whatsapp": "WhatsApp"
+      },
+      "languageOptions": {
+        "ar": "Arabic",
+        "en": "English"
+      }
+    }
+  },
+  "validation": {
+    "nameMin": "Name must be at least 2 characters",
+    "nameMax": "Name is too long",
+    "emailInvalid": "Invalid email address",
+    "phoneInvalid": "Invalid phone number",
+    "passwordMin": "Password must be at least 8 characters",
+    "passwordComplexity": "Password must contain at least one uppercase letter, one lowercase letter, and one number",
+    "schoolIdInvalid": "Invalid School ID",
+    "gradeLevelIdInvalid": "Invalid Grade Level ID",
+    "classIdInvalid": "Invalid Class ID",
+    "notificationChannelRequired": "Please select at least one notification channel"
+  },
+  "workspace": {
+    "searchPlaceholder": "Search by student name, email, phone",
+    "all": "All",
+    "grade": "Grade",
+    "class": "Class",
+    "sortBy": "Sort by",
+    "createdDate": "Created Date",
+    "updatedDate": "Updated Date",
+    "order": "Order",
+    "desc": "Newest first",
+    "asc": "Oldest first",
+    "reset": "Reset"
+  }
+}

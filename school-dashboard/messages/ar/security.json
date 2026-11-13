@@ -1,0 +1,44 @@
+{
+  "title": "مركز الأمان",
+  "description": "مراقبة مخاطر تسجيل الدخول، الحسابات المقفولة، ووضع الأمان الحالي.",
+  "kpis": {
+    "failedLogins24h": "محاولات دخول فاشلة (24 ساعة)",
+    "failedLogins1h": "محاولات دخول فاشلة (ساعة)",
+    "lockedUsers": "الحسابات المقفولة",
+    "twoFactorUsers": "مستخدمو التحقق الثنائي",
+    "activeSessions": "الجلسات النشطة",
+    "uniqueIps24h": "عناوين IP الفاشلة (24 ساعة)"
+  },
+  "failedLogins": {
+    "title": "محاولات تسجيل الدخول الفاشلة",
+    "searchPlaceholder": "ابحث بالبريد أو IP أو سبب الفشل",
+    "emptyTitle": "لا توجد محاولات فاشلة",
+    "emptyDescription": "لا توجد نشاطات تسجيل دخول مشبوهة ضمن الفلاتر الحالية.",
+    "table": {
+      "attemptedAt": "وقت المحاولة",
+      "email": "البريد الإلكتروني",
+      "ipAddress": "عنوان IP",
+      "reason": "سبب الفشل"
+    }
+  },
+  "lockedUsers": {
+    "title": "الحسابات المقفولة",
+    "searchPlaceholder": "ابحث عن حساب مقفول",
+    "emptyTitle": "لا توجد حسابات مقفولة",
+    "emptyDescription": "كل الحسابات متاحة حاليًا.",
+    "locked": "مقفول",
+    "actions": {
+      "unlock": "إلغاء القفل"
+    },
+    "table": {
+      "user": "المستخدم",
+      "failedAttempts": "عدد المحاولات الفاشلة",
+      "lastLogin": "آخر دخول",
+      "status": "الحالة"
+    }
+  },
+  "messages": {
+    "unlockSuccess": "تم إلغاء قفل الحساب بنجاح",
+    "error": "فشلت عملية الأمان"
+  }
+}

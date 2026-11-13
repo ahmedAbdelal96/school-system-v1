@@ -1,0 +1,93 @@
+{
+  "navigation": {
+    "activities": "الأنشطة",
+    "allActivities": "كل الأنشطة",
+    "createActivity": "إضافة نشاط",
+    "calendar": "التقويم"
+  },
+  "fields": {
+    "name": "الاسم",
+    "nameAr": "الاسم (بالعربي)",
+    "description": "الوصف",
+    "category": "التصنيف",
+    "location": "المكان",
+    "startDate": "تاريخ البدء",
+    "endDate": "تاريخ الانتهاء",
+    "maxParticipants": "الحد الأقصى للمشاركين",
+    "status": "الحالة",
+    "participants": "المشاركون",
+    "supervisors": "المشرفون"
+  },
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "completed": "مكتمل",
+    "cancelled": "ملغي"
+  },
+  "categories": {
+    "sports": "رياضة",
+    "arts": "فنون",
+    "science": "علوم",
+    "music": "موسيقى",
+    "other": "أخرى"
+  },
+  "actions": {
+    "addSupervisor": "إضافة مشرف",
+    "removeSupervisor": "إزالة",
+    "registerStudent": "تسجيل طالب",
+    "markAttendance": "تسجيل الحضور",
+    "viewDetails": "عرض التفاصيل"
+  },
+  "messages": {
+    "created": "تم إنشاء النشاط بنجاح",
+    "updated": "تم تحديث النشاط بنجاح",
+    "deleted": "تم حذف النشاط بنجاح",
+    "supervisorAdded": "تم إضافة المشرف بنجاح",
+    "supervisorRemoved": "تم إزالة المشرف بنجاح",
+    "studentRegistered": "تم تسجيل الطالب بنجاح",
+    "studentUnregistered": "تم إلغاء تسجيل الطالب بنجاح",
+    "error": "حدث خطأ ما"
+  },
+  "tabs": {
+    "overview": "نظرة عامة",
+    "supervisors": "المشرفون",
+    "students": "الطلاب",
+    "attendance": "الحضور",
+    "feedback": "التقييمات"
+  },
+  "attendance": {
+    "title": "حضور النشاط",
+    "selectDate": "اختر التاريخ",
+    "markAllPresent": "تحديد الكل حاضر",
+    "save": "حفظ الحضور",
+    "saved": "تم حفظ الحضور بنجاح",
+    "noStudents": "لا يوجد طلاب مسجلين في هذا النشاط",
+    "noStudentsTitle": "لا يوجد طلاب مسجلين",
+    "present": "حاضر",
+    "absent": "غائب",
+    "late": "متأخر",
+    "summary": "ملخص الحضور",
+    "rate": "نسبة الحضور"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "invalidDate": "تنسيق التاريخ غير صحيح",
+    "maxParticipantsMin": "الحد الأقصى للمشاركين يجب أن يكون 1 على الأقل",
+    "endDateAfterStartDate": "تاريخ الانتهاء يجب أن يكون بعد تاريخ البدء",
+    "invalidStatus": "قيمة الحالة غير صحيحة"
+  },
+  "common": {
+    "actions": "الإجراءات",
+    "loading": "جاري التحميل...",
+    "saving": "جاري الحفظ...",
+    "deleting": "جاري الحذف...",
+    "creating": "جاري الإنشاء...",
+    "save": "حفظ",
+    "create": "إنشاء",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "cancel": "إلغاء",
+    "select": "اختر...",
+    "confirmDelete": "هل أنت متأكد من حذف هذا العنصر؟"
+  }
+}

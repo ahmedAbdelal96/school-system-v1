@@ -1,0 +1,94 @@
+{
+  "title": "Engagement Reports",
+  "description": "School-level engagement overview across announcements, notifications, and messaging activity.",
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "filters": {
+    "title": "Overview Filters",
+    "description": "Adjust date window and channel scope before loading engagement insights.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "channel": "Channel",
+    "allChannels": "All channels",
+    "timeGrain": "Trend grain",
+    "sortBy": "Sort by",
+    "sortOrder": "Sort order"
+  },
+  "channels": {
+    "announcements": "Announcements",
+    "notifications": "Notifications",
+    "messaging": "Messaging"
+  },
+  "timeGrain": {
+    "day": "Daily",
+    "week": "Weekly",
+    "month": "Monthly"
+  },
+  "sort": {
+    "createdAt": "Created date",
+    "engagementRate": "Engagement rate",
+    "audience": "Audience",
+    "channel": "Channel",
+    "asc": "Ascending",
+    "desc": "Descending"
+  },
+  "kpis": {
+    "announcementReadRate": "Announcement Read Reach",
+    "notificationDeliveryRate": "Notification Delivery",
+    "notificationReadRate": "Notification Read Rate",
+    "messagingAdoptionRate": "Messaging Adoption"
+  },
+  "summary": {
+    "title": "Engagement Summary",
+    "description": "Snapshot of communication reach, delivery health, and messaging activity.",
+    "announcementCount": "Announcements",
+    "notificationCount": "Notifications",
+    "messagingChatCount": "Active Chats",
+    "messagingMessageCount": "Messages"
+  },
+  "trend": {
+    "title": "Engagement Trend",
+    "description": "Daily/weekly/monthly trend across engagement channels.",
+    "announcements": "Announcements: {count}",
+    "notifications": "Notifications: {count}",
+    "messages": "Messages: {count}"
+  },
+  "breakdown": {
+    "title": "Engagement Breakdown",
+    "description": "Breakdown by channel, type, and audience dimensions.",
+    "byChannel": "By Channel",
+    "byType": "By Type",
+    "byAudience": "By Audience"
+  },
+  "table": {
+    "title": "Actionable Engagement Details",
+    "description": "Paged list of low-reach or pending engagement items needing action.",
+    "channel": "Channel",
+    "type": "Type",
+    "title": "Title",
+    "audience": "Audience",
+    "engagementRate": "Engagement",
+    "level": "Level",
+    "reason": "Reason",
+    "pagination": "Page {page} of {totalPages} ({total} rows)"
+  },
+  "levels": {
+    "info": "Info",
+    "warning": "Warning",
+    "critical": "Critical"
+  },
+  "states": {
+    "errorTitle": "Unable to load engagement overview report",
+    "errorMessage": "Please review selected filters and try again.",
+    "loadingTrend": "Loading engagement trend...",
+    "loadingBreakdown": "Loading engagement breakdown...",
+    "loadingDetails": "Loading detail rows...",
+    "noTrendData": "No trend data available for selected filters.",
+    "noBreakdownData": "No breakdown data available for selected filters.",
+    "emptyDetails": "No actionable engagement items found for selected filters."
+  }
+}

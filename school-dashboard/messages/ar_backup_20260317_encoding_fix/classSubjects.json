@@ -1,0 +1,52 @@
+{
+  "page": {
+    "title": "مواد الفصول",
+    "description": "تقييم وتعيين المواد للفصول والمعلمين",
+    "createTitle": "تعيين مادة لفصل",
+    "editTitle": "تعديل التعيين"
+  },
+  "table": {
+    "className": "الفصل",
+    "subjectName": "المادة",
+    "teacherName": "المعلم",
+    "actions": "الإجراءات",
+    "emptyTitle": "لا توجد تعيينات",
+    "emptyDescription": "قم بتعيين المواد للفصول للبدء في إدارة المنهج."
+  },
+  "form": {
+    "basicInfo": "تفاصيل التعيين",
+    "class": "الفصل",
+    "classPlaceholder": "اختر الفصل",
+    "subject": "المادة",
+    "subjectPlaceholder": "اختر المادة",
+    "teacher": "المعلم",
+    "teacherPlaceholder": "اختر المعلم"
+  },
+  "actions": {
+    "add": "تعيين مادة",
+    "create": "تعيين",
+    "edit": "تغيير المعلم",
+    "delete": "إزالة",
+    "cancel": "إلغاء",
+    "save": "حفظ التغييرات",
+    "saving": "جاري الحفظ..."
+  },
+  "messages": {
+    "createSuccess": "تم تعيين المادة بنجاح",
+    "createError": "فشل تعيين المادة",
+    "updateSuccess": "تم تحديث المعلم بنجاح",
+    "updateError": "فشل تحديث المعلم",
+    "deleteSuccess": "تم إزالة التعيين بنجاح",
+    "deleteError": "فشل إزالة التعيين",
+    "confirmDelete": "هل أنت متأكد من إزالة هذه المادة من الفصل؟"
+  },
+  "validation": {
+    "schoolIdRequired": "معرف المدرسة مطلوب",
+    "classRequired": "الفصل مطلوب",
+    "subjectRequired": "المادة مطلوبة",
+    "teacherRequired": "المعلم مطلوب"
+  },
+  "errors": {
+    "assignmentExists": "هذه المادة معينة بالفعل لهذا الفصل"
+  }
+}

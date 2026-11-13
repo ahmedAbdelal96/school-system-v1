@@ -1,0 +1,50 @@
+{
+  "title": "Payment Plans",
+  "subtitle": "Configure school-approved payment options for each academic scope.",
+  "breadcrumb": { "dashboard": "Dashboard" },
+  "common": { "select": "Select", "loading": "Loading..." },
+  "fields": {
+    "academicYear": "Academic year",
+    "scope": "Academic scope",
+    "name": "Plan name",
+    "nameAr": "Arabic name",
+    "namePlaceholder": "e.g. Tuition payment options",
+    "grade": "Grade level",
+    "class": "Class",
+    "optionCode": "Code",
+    "optionName": "Option name",
+    "optionType": "Payment type",
+    "installmentCount": "Installment count"
+  },
+  "scope": { "school": "Whole school", "grade": "Grade level", "class": "Class" },
+  "create": {
+    "title": "Create a payment plan",
+    "description": "Save a draft first, review the schedule, then activate it for invoice generation."
+  },
+  "options": {
+    "title": "Payment options",
+    "description": "Full payment has no artificial installments. Each installment option needs explicit dates.",
+    "addInstallments": "Add installment option",
+    "full": "Full payment",
+    "installments": "Installments",
+    "installmentDate": "Payment {number} date",
+    "installmentCount": "{count} installments"
+  },
+  "actions": { "saveDraft": "Save draft", "activate": "Activate", "archive": "Archive" },
+  "status": { "draft": "Draft", "active": "Active", "archived": "Archived" },
+  "list": {
+    "title": "Saved plans",
+    "description": "Only active plans are used for new invoice generation.",
+    "selectYear": "Select an academic year to view its plans.",
+    "empty": "No payment plans have been configured for this year."
+  },
+  "messages": { "title": "Done", "saved": "Payment plan draft saved.", "activated": "Payment plan activated.", "archived": "Payment plan archived." },
+  "errors": {
+    "title": "Could not save",
+    "requiredPolicyFields": "Select an academic year and enter a plan name.",
+    "requiredGrade": "Select a grade level for this plan.",
+    "requiredClass": "Select a grade level and class for this plan.",
+    "saveFailed": "The payment plan could not be saved.",
+    "statusFailed": "The payment plan status could not be changed."
+  }
+}

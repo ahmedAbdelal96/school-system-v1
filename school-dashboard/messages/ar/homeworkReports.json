@@ -1,0 +1,173 @@
+{
+  "title": "تقارير الواجبات المنزلية",
+  "description": "نظرة عامة على الواجبات المنزلية على مستوى المدرسة مع الرؤية التشغيلية للإكمال والدرجات.",
+  "actions": {
+    "applyFilters": "تطبيق الفلاتر",
+    "resetFilters": "إعادة تعيين",
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "filters": {
+    "title": "نظرة عامة على المرشحات",
+    "description": "اضبط النطاق الزمني والأبعاد الأكاديمية قبل تحميل تقرير النظرة العامة على الواجبات المنزلية.",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "academicYear": "العام الدراسي",
+    "allAcademicYears": "جميع الأعوام الدراسية",
+    "term": "الفصل الدراسي",
+    "allTerms": "جميع الفصول الدراسية",
+    "gradeLevel": "مستوى الصف",
+    "allGradeLevels": "جميع المستويات الدراسية",
+    "class": "الفصل",
+    "allClasses": "جميع الفصول",
+    "subject": "المادة الدراسية",
+    "allSubjects": "جميع المواد",
+    "teacher": "مدرس",
+    "allTeachers": "جميع المعلمين",
+    "status": "الحالة",
+    "allStatuses": "جميع الحالات",
+    "timeGrain": "المستوى الزمني",
+    "sortBy": "ترتيب الواجبات"
+  },
+  "timeGrain": {
+    "day": "يومي",
+    "week": "أسبوعي",
+    "month": "شهري"
+  },
+  "statuses": {
+    "active": "نشيط",
+    "overdue": "تأخرت",
+    "closed": "مغلق"
+  },
+  "kpis": {
+    "totalHomework": "إجمالي الواجبات المنزلية",
+    "submissionCompletionRate": "اكتمال التقديم",
+    "gradingProgressRate": "تقدم الدرجات",
+    "lateSubmissionRate": "معدل التقديم المتأخر"
+  },
+  "summary": {
+    "title": "ملخص نظرة عامة",
+    "description": "حجم الواجبات المنزلية وملخص التنفيذ التشغيلي.",
+    "activeHomework": "الواجبات المنزلية النشطة",
+    "overdueHomework": "الواجبات المنزلية المتأخرة",
+    "closedHomework": "واجبات منزلية مغلقة",
+    "pendingGrading": "في انتظار الدرجات"
+  },
+  "trend": {
+    "title": "اتجاه الواجبات المنزلية",
+    "description": "حجم الواجبات المنزلية، وإكمال التقديم، واتجاه الدرجات مع مرور الوقت.",
+    "homeworkCount": "الواجب المنزلي: {count}",
+    "completionRate": "الاكتمال: {value}",
+    "gradingRate": "التقدير: {value}",
+    "lateSubmissions": "متأخر: {count}"
+  },
+  "breakdown": {
+    "title": "انفصال",
+    "description": "توزيع الواجبات المنزلية حسب الصف والموضوع.",
+    "byClass": "حسب الفصل",
+    "bySubject": "حسب الموضوع"
+  },
+  "sort": {
+    "dueDate": "تاريخ الاستحقاق",
+    "createdAt": "تاريخ الإنشاء",
+    "title": "عنوان",
+    "completionRate": "معدل الإنجاز",
+    "gradingRate": "معدل الدرجات",
+    "lateSubmissions": "التقديمات المتأخرة"
+  },
+  "table": {
+    "title": "أحدث المهام",
+    "description": "صفوف الواجب المقسمة إلى صفحات مع حالة الإكمال والتقدير.",
+    "assignment": "تكليف",
+    "dueDate": "تاريخ الاستحقاق",
+    "status": "حالة",
+    "class": "فصل",
+    "subject": "موضوع",
+    "teacher": "مدرس",
+    "submissions": "التقديمات",
+    "grading": "الدرجات",
+    "createdAtLabel": "تم الإنشاء: {date}",
+    "late": "متأخر: {count}",
+    "pagination": "الصفحة {page} من {totalPages} ({total} صفوف)"
+  },
+  "phase2": {
+    "grading": {
+      "title": "تراكم الدرجات",
+      "description": "الواجبات ذات عبء عمل التقدير المعلق.",
+      "totalAssignments": "الواجبات مع الدرجات المعلقة",
+      "totalPending": "إجمالي الدرجات المعلقة",
+      "highBacklog": "ارتفاع المهام المتراكمة",
+      "pendingCount": "{count} في انتظار المراجعة",
+      "daysPending": "{count} من الأيام معلقة"
+    },
+    "assignment": {
+      "title": "تراكم المهام",
+      "description": "المهام التي بها اختناقات في التقديم وانخفاض مستوى الإنجاز.",
+      "totalAssignments": "المهام مع المتراكمة",
+      "totalPending": "إجمالي الطلبات المعلقة",
+      "lowCompletion": "مهام الإنجاز منخفضة",
+      "pendingSubmissions": "في انتظار التقديمات",
+      "completion": "الانتهاء {value}"
+    },
+    "teacher": {
+      "title": "حفر المعلم",
+      "description": "التنفيذ على مستوى المعلم وتصنيف عبء العمل.",
+      "pendingGrading": "في انتظار التصنيف",
+      "completion": "الانتهاء {value}",
+      "gradingRate": "التقدير {value}"
+    },
+    "students": {
+      "title": "عرض الواجبات المنزلية للطالب",
+      "description": "تغطية استكمال مستوى الطالب ومتابعة الواجبات المنزلية.",
+      "student": "طالب",
+      "class": "فصل",
+      "completion": "انتهاء",
+      "missing": "مفتقد",
+      "risk": "مخاطرة",
+      "detailTitle": "تفاصيل مهمة الطالب",
+      "selectStudent": "حدد صف الطالب لتحميل حالة الواجب التفصيلية.",
+      "submissionStatus": {
+        "missing": "التقديم مفقود",
+        "submitted": "مُقَدَّم",
+        "late": "قدمت في وقت متأخر",
+        "graded": "متدرج"
+      }
+    },
+    "risk": {
+      "title": "متابعة المخاطر",
+      "description": "الطلاب الذين يحتاجون إلى إجراءات متابعة الواجبات المنزلية.",
+      "missingCount": "مفقود: {count}",
+      "lateCount": "متأخر: {count}",
+      "completion": "الاكتمال: {value}",
+      "levels": {
+        "high": "عالي",
+        "medium": "واسطة",
+        "low": "قليل"
+      }
+    },
+    "states": {
+      "loadingGradingBacklog": "جارٍ تحميل تراكم الدرجات...",
+      "loadingAssignmentBacklog": "جارٍ تحميل المهام المتراكمة...",
+      "loadingTeacherDrilldown": "جارٍ تحميل التنقل التفصيلي للمعلم...",
+      "loadingStudentSummary": "جارٍ تحميل ملخص الطالب...",
+      "loadingStudentDetail": "جارٍ تحميل تفاصيل الطالب...",
+      "loadingRisk": "جارٍ تحميل متابعة المخاطر...",
+      "emptyGradingBacklog": "لم يتم العثور على صفوف متراكمة للتقدير.",
+      "emptyAssignmentBacklog": "لم يتم العثور على صفوف متراكمة للمهمة.",
+      "emptyTeacherDrilldown": "لم يتم العثور على صفوف التنقل للمدرسين.",
+      "emptyStudentSummary": "لم يتم العثور على صفوف الطلاب.",
+      "emptyStudentDetail": "لم يتم العثور على صفوف مهمة تفصيلية للطالب المحدد.",
+      "emptyRisk": "لم يتم العثور على صفوف متابعة المخاطر."
+    }
+  },
+  "states": {
+    "errorTitle": "غير قادر على تحميل تقرير النظرة العامة على الواجبات المنزلية",
+    "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+    "loadingTrend": "جارٍ تحميل اتجاه الواجب المنزلي...",
+    "loadingBreakdown": "جارٍ تحميل تفاصيل الواجب المنزلي...",
+    "loadingAssignments": "جارٍ تحميل صفوف المهام...",
+    "noTrendData": "لا توجد بيانات اتجاه متاحة للمرشحات المحددة.",
+    "noBreakdownData": "لا توجد بيانات تفصيلية متاحة للمرشحات المحددة.",
+    "emptyAssignments": "لم يتم العثور على صفوف مهمة للمرشحات المحددة."
+  }
+}

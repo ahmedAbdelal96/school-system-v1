@@ -1,0 +1,67 @@
+{
+  "page": {
+    "title": "Messaging",
+    "heading": "Messaging",
+    "description": "Internal school messaging (MVP)."
+  },
+  "chat": {
+    "pageTitle": "Chat",
+    "pageDescription": "Chat messages and member management",
+    "emptyMessages": "No messages yet.",
+    "messagePlaceholder": "Type a message..."
+  },
+  "types": {
+    "individual": "Individual",
+    "group": "Group"
+  },
+  "labels": {
+    "individualChat": "Individual chat",
+    "groupChat": "Group chat",
+    "totalUnread": "Total unread",
+    "chatUnread": "Unread in this chat"
+  },
+  "filters": {
+    "searchPlaceholder": "Search chats..."
+  },
+  "create": {
+    "title": "Create chat",
+    "chatType": "Chat type",
+    "groupName": "Group name",
+    "groupNameAr": "Group name (Arabic)",
+    "selectUser": "Select user",
+    "selectUserPlaceholder": "Choose a user",
+    "groupMembers": "Initial group members"
+  },
+  "group": {
+    "membersTitle": "Group members",
+    "addMembers": "Add members",
+    "searchUsers": "Search users",
+    "admin": "Admin",
+    "member": "Member"
+  },
+  "table": {
+    "chat": "Chat",
+    "lastMessage": "Last message",
+    "unread": "Unread",
+    "noMessages": "No messages",
+    "emptyTitle": "No chats yet",
+    "emptyDescription": "Create your first chat to start messaging."
+  },
+  "actions": {
+    "createChat": "Create chat",
+    "create": "Create",
+    "openChat": "Open chat",
+    "send": "Send",
+    "backToChats": "Back to chats",
+    "addMembers": "Add members"
+  },
+  "messages": {
+    "chatCreated": "Chat created successfully",
+    "chatCreateError": "Failed to create chat",
+    "sendError": "Failed to send message",
+    "membersUpdated": "Members updated successfully",
+    "membersUpdateError": "Failed to update members",
+    "memberRemoved": "Member removed successfully",
+    "memberRemoveError": "Failed to remove member"
+  }
+}

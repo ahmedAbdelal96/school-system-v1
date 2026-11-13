@@ -1,0 +1,120 @@
+{
+  "admin": {
+    "title": "السجلات الطبية",
+    "description": "تتبع وإدارة السجلات الصحية للطلاب"
+  },
+  "parent": {
+    "title": "السجل الطبي للطفل",
+    "description": "عرض السجل الصحي وتاريخ الزيارات لطفلك",
+    "visitHistory": "تاريخ الزيارات",
+    "totalRecords": "سجل"
+  },
+  "form": {
+    "createTitle": "إضافة سجل طبي",
+    "editTitle": "تعديل السجل الطبي",
+    "sections": {
+      "patient": "المريض",
+      "medicalInfo": "المعلومات الطبية",
+      "doctor": "الطبيب وتاريخ الزيارة"
+    },
+    "fields": {
+      "studentId": "معرّف الطالب",
+      "diagnosis": "التشخيص",
+      "treatment": "العلاج / الوصفة الطبية",
+      "doctorName": "اسم الطبيب (إنجليزي)",
+      "doctorNameAr": "اسم الطبيب (عربي)",
+      "date": "تاريخ الزيارة"
+    },
+    "placeholders": {
+      "studentId": "أدخل معرّف الطالب (UUID)",
+      "diagnosis": "مثال: إنفلونزا موسمية، حمى...",
+      "treatment": "مثال: باراسيتامول 500 مجم مرتين يومياً...",
+      "doctorName": "د. أحمد إبراهيم",
+      "doctorNameAr": "د. محمد علي"
+    },
+    "hints": {
+      "studentId": "المعرّف الفريد للطالب بصيغة UUID",
+      "date": "يُعيَّن تلقائياً إلى اليوم إذا تُرك فارغاً"
+    },
+    "submit": "حفظ السجل",
+    "update": "تحديث السجل",
+    "cancel": "إلغاء",
+    "saving": "جارٍ الحفظ..."
+  },
+  "columns": {
+    "student": "الطالب",
+    "diagnosis": "التشخيص",
+    "treatment": "العلاج",
+    "doctor": "الطبيب",
+    "date": "تاريخ الزيارة",
+    "actions": "الإجراءات"
+  },
+  "filters": {
+    "search": "البحث في التشخيص أو العلاج أو اسم الطبيب أو الطالب...",
+    "filters": "فلاتر",
+    "startDate": "من تاريخ",
+    "endDate": "إلى تاريخ",
+    "doctor": "الطبيب",
+    "doctorPlaceholder": "تصفية حسب اسم الطبيب...",
+    "sortOrder": "اتجاه الترتيب",
+    "newest": "الأحدث أولاً",
+    "oldest": "الأقدم أولاً",
+    "clear": "إعادة ضبط الفلاتر",
+    "student": "الطالب",
+    "allStudents": "كل الطلاب",
+    "sortBy": "الترتيب حسب",
+    "createdDate": "تاريخ الإنشاء"
+  },
+  "kpi": {
+    "total": "إجمالي السجلات",
+    "students": "طلاب لديهم سجلات",
+    "thisMonth": "هذا الشهر",
+    "emergency": "حالات طوارئ"
+  },
+  "stats": {
+    "commonDiagnoses": "التشخيصات الأكثر شيوعاً"
+  },
+  "summary": {
+    "totalRecords": "إجمالي السجلات",
+    "lastVisit": "آخر زيارة",
+    "never": "لا توجد زيارات",
+    "chronicConditions": "الأمراض المزمنة",
+    "currentMedications": "الأدوية الحالية",
+    "none": "لا يوجد"
+  },
+  "actions": {
+    "new": "إضافة سجل",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "view": "عرض"
+  },
+  "empty": {
+    "noRecords": "لا توجد سجلات طبية"
+  },
+  "pagination": {
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "errors": {
+    "notFound": "السجل الطبي غير موجود",
+    "loadFailed": "فشل تحميل السجلات الطبية",
+    "saveFailed": "فشل حفظ السجل",
+    "deleteFailed": "فشل حذف السجل"
+  },
+  "success": {
+    "created": "تم إضافة السجل الطبي بنجاح",
+    "updated": "تم تحديث السجل الطبي بنجاح",
+    "deleted": "تم حذف السجل الطبي بنجاح"
+  },
+  "confirm": {
+    "deleteTitle": "حذف السجل الطبي",
+    "delete": "هل أنت متأكد من حذف هذا السجل الطبي؟ لا يمكن التراجع عن هذا الإجراء."
+  },
+  "validation": {
+    "diagnosisRequired": "التشخيص مطلوب",
+    "studentIdInvalid": "يجب أن يكون معرّف الطالب بصيغة UUID صحيحة"
+  },
+  "breadcrumb": {
+    "dashboard": "لوحة التحكم"
+  }
+}

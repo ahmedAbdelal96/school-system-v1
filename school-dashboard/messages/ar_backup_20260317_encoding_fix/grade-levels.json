@@ -1,0 +1,88 @@
+{
+  "page": {
+    "title": "المراحل الدراسية",
+    "description": "إدارة المراحل والصفوف الدراسية",
+    "createTitle": "إضافة مرحلة دراسية",
+    "editTitle": "تعديل مرحلة دراسية"
+  },
+  "table": {
+    "displayOrder": "الترتيب",
+    "name": "الاسم (نجليزي)",
+    "nameAr": "الاسم (عربي)",
+    "code": "الكود",
+    "stage": "المرحلة التعليمية",
+    "status": "الحالة",
+    "actions": "الإجراءات",
+    "emptyTitle": "لا توجد مراحل دراسية",
+    "emptyDescription": "ابدأ بإضافة مرحلة دراسية جديدة للمدرسة."
+  },
+  "form": {
+    "basicInfo": "المعلومات الأساسية",
+    "name": "الاسم (إنجليزي)",
+    "namePlaceholder": "مثال: Grade 1",
+    "nameAr": "الاسم (عربي)",
+    "nameArPlaceholder": "مثال: الصف الأول",
+    "code": "الكود",
+    "codePlaceholder": "مثال: GR-01",
+    "stage": "المرحلة التعليمية",
+    "stagePlaceholder": "اختر المرحلة",
+    "description": "الوصف",
+    "descriptionPlaceholder": "وصف اختياري للمرحلة الدراسية",
+    "displayOrder": "ترتيب العرض",
+    "displayOrderPlaceholder": "مثال: 1"
+  },
+  "actions": {
+    "add": "إضافة مرحلة",
+    "create": "إنشاء مرحلة",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "restore": "استعادة",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "saving": "جاري الحفظ..."
+  },
+  "messages": {
+    "createSuccess": "تم إنشاء المرحلة الدراسية بنجاح",
+    "createError": "فشل إنشاء المرحلة الدراسية",
+    "updateSuccess": "تم تحديث المرحلة الدراسية بنجاح",
+    "updateError": "فشل تحديث المرحلة الدراسية",
+    "deleteSuccess": "تم حذف المرحلة الدراسية بنجاح",
+    "deleteError": "فشل حذف المرحلة الدراسية",
+    "restoreSuccess": "تم استعادة المرحلة الدراسية بنجاح",
+    "restoreError": "فشل استعادة المرحلة الدراسية",
+    "reorderSuccess": "تم تحديث الترتيب بنجاح",
+    "reorderError": "فشل تحديث الترتيب",
+    "confirmDelete": "هل أنت متأكد من حذف هذه المرحلة الدراسية؟ لا يمكن التراجع عن هذا الإجراء."
+  },
+  "validation": {
+    "schoolIdRequired": "معرف المدرسة مطلوب",
+    "nameRequired": "الاسم مطلوب",
+    "nameMin": "الاسم يجب أن يكون حرفين على الأقل",
+    "nameMax": "الاسم يجب أن يكون أقل من 100 حرف",
+    "codeRequired": "الكود مطلوب",
+    "codeMin": "الكود يجب أن يكون حرفين على الأقل",
+    "codeMax": "الكود يجب أن يكون أقل من 20 حرف",
+    "stageRequired": "المرحلة التعليمية مطلوبة",
+    "displayOrderRequired": "ترتيب العرض مطلوب",
+    "displayOrderMin": "ترتيب العرض يجب أن يكون 1 على الأقل"
+  },
+  "errors": {
+    "codeExists": "كود المرحلة الدراسية موجود بالفعل",
+    "nameExists": "اسم المرحلة الدراسية موجود بالفعل",
+    "hasActiveRelations": "لا يمكن حذف مرحلة دراسية تحتوي على فصول أو طلاب نشطين"
+  },
+  "stages": {
+    "Kindergarten": "رياض أطفال",
+    "PrePrimary": "تمهيدي",
+    "Primary": "ابتدائي",
+    "MiddleSchool": "إعدادي / متوسط",
+    "HighSchool": "ثانوي",
+    "Secondary": "ثانوي",
+    "Tertiary": "جامعي",
+    "Other": "أخرى"
+  },
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط"
+  }
+}

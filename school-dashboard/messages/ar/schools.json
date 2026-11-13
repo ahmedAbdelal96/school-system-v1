@@ -1,0 +1,89 @@
+{
+  "navigation": {
+    "schools": "المدارس",
+    "allSchools": "كل المدارس",
+    "createSchool": "إضافة مدرسة"
+  },
+  "fields": {
+    "name": "الاسم (بالإنجليزي)",
+    "nameAr": "الاسم (بالعربي)",
+    "type": "النوع",
+    "address": "العنوان",
+    "phone": "رقم الهاتف",
+    "countryCode": "رمز الدولة",
+    "email": "البريد الإلكتروني",
+    "website": "الموقع الإلكتروني",
+    "currency": "العملة",
+    "status": "الحالة",
+    "logo": "الشعار"
+  },
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "deleted": "محذوف"
+  },
+  "types": {
+    "public": "حكومي",
+    "private": "خاص",
+    "international": "دولي"
+  },
+  "sections": {
+    "basicInfo": "المعلومات الأساسية",
+    "basicInfoDesc": "اسم المدرسة ونوعها وحالتها",
+    "contact": "بيانات التواصل",
+    "contactDesc": "رقم الهاتف والبريد الإلكتروني والموقع والعنوان"
+  },
+  "kpis": {
+    "total": "إجمالي المدارس",
+    "active": "نشطة",
+    "inactive": "غير نشطة",
+    "deleted": "محذوفة"
+  },
+  "stats": {
+    "students": "الطلاب",
+    "teachers": "المعلمون",
+    "classes": "الفصول",
+    "users": "المستخدمون"
+  },
+  "actions": {
+    "viewDetails": "عرض التفاصيل",
+    "editSchool": "تعديل المدرسة",
+    "restore": "استعادة"
+  },
+  "filters": {
+    "title": "الفلاتر",
+    "clear": "مسح الفلاتر",
+    "allStatuses": "جميع الحالات",
+    "allTypes": "جميع الأنواع"
+  },
+  "messages": {
+    "created": "تم إنشاء المدرسة بنجاح",
+    "updated": "تم تحديث المدرسة بنجاح",
+    "deleted": "تم تعطيل المدرسة بنجاح",
+    "restored": "تم استعادة المدرسة بنجاح",
+    "notFound": "المدرسة غير موجودة",
+    "error": "حدث خطأ ما",
+    "currencyLocked": "تم قفل العملة بعد بدء النشاط المالي"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "invalidEmail": "البريد الإلكتروني غير صحيح",
+    "currencyLength": "يجب أن تكون العملة 3 أحرف بالضبط (مثال: SAR)",
+    "nameTaken": "توجد مدرسة بهذا الاسم بالفعل"
+  },
+  "common": {
+    "actions": "الإجراءات",
+    "loading": "جاري التحميل...",
+    "saving": "جاري الحفظ...",
+    "creating": "جاري الإنشاء...",
+    "restoring": "جاري الاستعادة...",
+    "deleting": "جاري الحذف...",
+    "save": "حفظ",
+    "create": "إنشاء",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "cancel": "إلغاء",
+    "select": "اختر...",
+    "confirmDelete": "هل أنت متأكد من تعطيل هذه المدرسة؟"
+  }
+}

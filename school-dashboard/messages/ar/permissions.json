@@ -1,0 +1,47 @@
+{
+  "navigation": {
+    "permissions": "الصلاحيات",
+    "allPermissions": "كل الصلاحيات",
+    "createPermission": "إضافة صلاحية"
+  },
+  "fields": {
+    "name": "اسم الصلاحية",
+    "nameAr": "الاسم (بالعربي)",
+    "description": "الوصف",
+    "createdAt": "تاريخ الإنشاء"
+  },
+  "sections": {
+    "permissionInfo": "معلومات الصلاحية",
+    "permissionInfoDesc": "اسم الصلاحية بالإنجليزي والعربي"
+  },
+  "kpis": {
+    "total": "إجمالي الصلاحيات"
+  },
+  "actions": {
+    "editPermission": "تعديل الصلاحية"
+  },
+  "messages": {
+    "created": "تم إنشاء الصلاحية بنجاح",
+    "updated": "تم تحديث الصلاحية بنجاح",
+    "deleted": "تم حذف الصلاحية نهائياً",
+    "notFound": "الصلاحية غير موجودة",
+    "error": "حدث خطأ ما"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "nameTaken": "توجد صلاحية بهذا الاسم بالفعل"
+  },
+  "common": {
+    "actions": "الإجراءات",
+    "loading": "جاري التحميل...",
+    "saving": "جاري الحفظ...",
+    "creating": "جاري الإنشاء...",
+    "deleting": "جاري الحذف...",
+    "save": "حفظ",
+    "create": "إنشاء",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "cancel": "إلغاء",
+    "confirmDelete": "هل أنت متأكد من الحذف النهائي لهذه الصلاحية؟ لا يمكن التراجع عن هذا الإجراء."
+  }
+}

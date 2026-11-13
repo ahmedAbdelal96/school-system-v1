@@ -1,0 +1,23 @@
+{
+  "welcome": "مرحباً بعودتك، {name}",
+  "schoolOverview": "نظرة عامة على المدرسة",
+  "stats": {
+    "students": "إجمالي الطلاب",
+    "teachers": "إجمالي المعلمين",
+    "classes": "إجمالي الفصول",
+    "users": "إجمالي الحسابات"
+  },
+  "calendar": {
+    "title": "التقويم الأكاديمي",
+    "upcomingEvents": "الأحداث القادمة",
+    "noEvents": "لا توجد أحداث قادمة",
+    "addEvent": "إضافة حدث",
+    "types": {
+      "Holiday": "عطلة",
+      "Exam": "اختبار",
+      "Event": "حدث",
+      "Activity": "نشاط",
+      "Meeting": "اجتماع"
+    }
+  }
+}

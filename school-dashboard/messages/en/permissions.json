@@ -1,0 +1,47 @@
+{
+  "navigation": {
+    "permissions": "Permissions",
+    "allPermissions": "All Permissions",
+    "createPermission": "Add Permission"
+  },
+  "fields": {
+    "name": "Permission Name",
+    "nameAr": "Name (Arabic)",
+    "description": "Description",
+    "createdAt": "Created"
+  },
+  "sections": {
+    "permissionInfo": "Permission Information",
+    "permissionInfoDesc": "Permission name in English and Arabic"
+  },
+  "kpis": {
+    "total": "Total Permissions"
+  },
+  "actions": {
+    "editPermission": "Edit Permission"
+  },
+  "messages": {
+    "created": "Permission created successfully",
+    "updated": "Permission updated successfully",
+    "deleted": "Permission deleted permanently",
+    "notFound": "Permission not found",
+    "error": "An error occurred"
+  },
+  "validation": {
+    "required": "This field is required",
+    "nameTaken": "A permission with this name already exists"
+  },
+  "common": {
+    "actions": "Actions",
+    "loading": "Loading...",
+    "saving": "Saving...",
+    "creating": "Creating...",
+    "deleting": "Deleting...",
+    "save": "Save",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "confirmDelete": "Are you sure you want to permanently delete this permission? This action cannot be undone."
+  }
+}

@@ -1,0 +1,379 @@
+{
+  "runId": "full-limited-staging-read-trial-evidence",
+  "generatedAt": "2026-03-17T10:43:24.053Z",
+  "apiBaseUrl": "http://localhost:8010/api/v1",
+  "inputs": {
+    "schools": [
+      "c8f58a91-45f8-4919-9443-5de01195f58f"
+    ],
+    "profiles": [
+      "SMOKE",
+      "STANDARD",
+      "FULL"
+    ],
+    "sampleLimit": 20,
+    "performanceBudgetMs": 8000,
+    "customDateFrom": null,
+    "customDateTo": null
+  },
+  "summary": {
+    "overallDecision": "GO_CANDIDATE",
+    "confidenceLevel": "HIGH",
+    "readyResultCount": 3,
+    "totalResultCount": 3,
+    "severity": {
+      "critical": 0,
+      "warning": 0,
+      "informational": 0
+    },
+    "blockerCounts": {},
+    "criterionFailures": {},
+    "recurringMismatchDimensions": {},
+    "problematicScopes": {},
+    "performance": {
+      "totalRuns": 6,
+      "exceededBudgetRuns": 0,
+      "p95Ms": 15
+    }
+  },
+  "recommendation": {
+    "readyForLimitedStagingReadTrial": true,
+    "nextAction": "ALLOW_LIMITED_STAGING_READ_TRIAL_PROPOSAL",
+    "reasons": []
+  },
+  "executions": [
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "FULL",
+      "windowLabel": "last_30_days",
+      "dateFrom": "2026-02-15",
+      "dateTo": "2026-03-17",
+      "runTimestamp": "2026-03-17T10:43:24.037Z",
+      "readinessDecision": "PASS",
+      "blockerSummary": [],
+      "severityTotals": {
+        "critical": 0,
+        "warning": 0,
+        "informational": 0
+      },
+      "mismatchDimensionSummary": [],
+      "performanceSummary": {
+        "durationMs": 12,
+        "budgetMs": 8000,
+        "withinBudget": true
+      }
+    },
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "FULL",
+      "windowLabel": "last_7_days",
+      "dateFrom": "2026-03-10",
+      "dateTo": "2026-03-17",
+      "runTimestamp": "2026-03-17T10:43:24.037Z",
+      "readinessDecision": "PASS",
+      "blockerSummary": [],
+      "severityTotals": {
+        "critical": 0,
+        "warning": 0,
+        "informational": 0
+      },
+      "mismatchDimensionSummary": [],
+      "performanceSummary": {
+        "durationMs": 14,
+        "budgetMs": 8000,
+        "withinBudget": true
+      }
+    },
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "FULL",
+      "windowLabel": "last_90_days",
+      "dateFrom": "2025-12-17",
+      "dateTo": "2026-03-17",
+      "runTimestamp": "2026-03-17T10:43:24.037Z",
+      "readinessDecision": "PASS",
+      "blockerSummary": [],
+      "severityTotals": {
+        "critical": 0,
+        "warning": 0,
+        "informational": 0
+      },
+      "mismatchDimensionSummary": [],
+      "performanceSummary": {
+        "durationMs": 15,
+        "budgetMs": 8000,
+        "withinBudget": true
+      }
+    },
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "SMOKE",
+      "windowLabel": "last_7_days",
+      "dateFrom": "2026-03-10",
+      "dateTo": "2026-03-17",
+      "runTimestamp": "2026-03-17T10:43:23.939Z",
+      "readinessDecision": "PASS",
+      "blockerSummary": [],
+      "severityTotals": {
+        "critical": 0,
+        "warning": 0,
+        "informational": 0
+      },
+      "mismatchDimensionSummary": [],
+      "performanceSummary": {
+        "durationMs": 14,
+        "budgetMs": 8000,
+        "withinBudget": true
+      }
+    },
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "STANDARD",
+      "windowLabel": "last_30_days",
+      "dateFrom": "2026-02-15",
+      "dateTo": "2026-03-17",
+      "runTimestamp": "2026-03-17T10:43:23.986Z",
+      "readinessDecision": "PASS",
+      "blockerSummary": [],
+      "severityTotals": {
+        "critical": 0,
+        "warning": 0,
+        "informational": 0
+      },
+      "mismatchDimensionSummary": [],
+      "performanceSummary": {
+        "durationMs": 15,
+        "budgetMs": 8000,
+        "withinBudget": true
+      }
+    },
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "STANDARD",
+      "windowLabel": "last_7_days",
+      "dateFrom": "2026-03-10",
+      "dateTo": "2026-03-17",
+      "runTimestamp": "2026-03-17T10:43:23.986Z",
+      "readinessDecision": "PASS",
+      "blockerSummary": [],
+      "severityTotals": {
+        "critical": 0,
+        "warning": 0,
+        "informational": 0
+      },
+      "mismatchDimensionSummary": [],
+      "performanceSummary": {
+        "durationMs": 15,
+        "budgetMs": 8000,
+        "withinBudget": true
+      }
+    }
+  ],
+  "results": [
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "SMOKE",
+      "report": {
+        "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+        "profile": "SMOKE",
+        "generatedAt": "2026-03-17T10:43:23.939Z",
+        "cutoverReady": true,
+        "blockers": [],
+        "runs": [
+          {
+            "windowLabel": "last_7_days",
+            "dateFrom": "2026-03-10",
+            "dateTo": "2026-03-17",
+            "parityPass": true,
+            "mismatchDimensions": [],
+            "severityBreakdown": {
+              "critical": 0,
+              "warning": 0,
+              "informational": 0
+            },
+            "durationMs": 14,
+            "sampleMismatches": []
+          }
+        ],
+        "criteria": [
+          {
+            "key": "repeated_parity_success",
+            "passed": true,
+            "details": "All configured windows passed parity checks."
+          },
+          {
+            "key": "zero_mismatch_dimensions",
+            "passed": true,
+            "details": "All required parity dimensions are zero-mismatch."
+          },
+          {
+            "key": "stable_write_mirroring_proxy",
+            "passed": true,
+            "details": "No critical mismatch signals detected."
+          },
+          {
+            "key": "parity_performance_budget",
+            "passed": true,
+            "details": "All runs finished within 8000ms budget."
+          },
+          {
+            "key": "rollback_procedure_documented",
+            "passed": true,
+            "details": "Rollback posture is documented in docs/attendance/PHASE2_PARITY_AND_CUTOVER_CRITERIA.md."
+          }
+        ]
+      }
+    },
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "STANDARD",
+      "report": {
+        "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+        "profile": "STANDARD",
+        "generatedAt": "2026-03-17T10:43:23.986Z",
+        "cutoverReady": true,
+        "blockers": [],
+        "runs": [
+          {
+            "windowLabel": "last_7_days",
+            "dateFrom": "2026-03-10",
+            "dateTo": "2026-03-17",
+            "parityPass": true,
+            "mismatchDimensions": [],
+            "severityBreakdown": {
+              "critical": 0,
+              "warning": 0,
+              "informational": 0
+            },
+            "durationMs": 15,
+            "sampleMismatches": []
+          },
+          {
+            "windowLabel": "last_30_days",
+            "dateFrom": "2026-02-15",
+            "dateTo": "2026-03-17",
+            "parityPass": true,
+            "mismatchDimensions": [],
+            "severityBreakdown": {
+              "critical": 0,
+              "warning": 0,
+              "informational": 0
+            },
+            "durationMs": 15,
+            "sampleMismatches": []
+          }
+        ],
+        "criteria": [
+          {
+            "key": "repeated_parity_success",
+            "passed": true,
+            "details": "All configured windows passed parity checks."
+          },
+          {
+            "key": "zero_mismatch_dimensions",
+            "passed": true,
+            "details": "All required parity dimensions are zero-mismatch."
+          },
+          {
+            "key": "stable_write_mirroring_proxy",
+            "passed": true,
+            "details": "No critical mismatch signals detected."
+          },
+          {
+            "key": "parity_performance_budget",
+            "passed": true,
+            "details": "All runs finished within 8000ms budget."
+          },
+          {
+            "key": "rollback_procedure_documented",
+            "passed": true,
+            "details": "Rollback posture is documented in docs/attendance/PHASE2_PARITY_AND_CUTOVER_CRITERIA.md."
+          }
+        ]
+      }
+    },
+    {
+      "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+      "profile": "FULL",
+      "report": {
+        "schoolId": "c8f58a91-45f8-4919-9443-5de01195f58f",
+        "profile": "FULL",
+        "generatedAt": "2026-03-17T10:43:24.037Z",
+        "cutoverReady": true,
+        "blockers": [],
+        "runs": [
+          {
+            "windowLabel": "last_7_days",
+            "dateFrom": "2026-03-10",
+            "dateTo": "2026-03-17",
+            "parityPass": true,
+            "mismatchDimensions": [],
+            "severityBreakdown": {
+              "critical": 0,
+              "warning": 0,
+              "informational": 0
+            },
+            "durationMs": 14,
+            "sampleMismatches": []
+          },
+          {
+            "windowLabel": "last_30_days",
+            "dateFrom": "2026-02-15",
+            "dateTo": "2026-03-17",
+            "parityPass": true,
+            "mismatchDimensions": [],
+            "severityBreakdown": {
+              "critical": 0,
+              "warning": 0,
+              "informational": 0
+            },
+            "durationMs": 12,
+            "sampleMismatches": []
+          },
+          {
+            "windowLabel": "last_90_days",
+            "dateFrom": "2025-12-17",
+            "dateTo": "2026-03-17",
+            "parityPass": true,
+            "mismatchDimensions": [],
+            "severityBreakdown": {
+              "critical": 0,
+              "warning": 0,
+              "informational": 0
+            },
+            "durationMs": 15,
+            "sampleMismatches": []
+          }
+        ],
+        "criteria": [
+          {
+            "key": "repeated_parity_success",
+            "passed": true,
+            "details": "All configured windows passed parity checks."
+          },
+          {
+            "key": "zero_mismatch_dimensions",
+            "passed": true,
+            "details": "All required parity dimensions are zero-mismatch."
+          },
+          {
+            "key": "stable_write_mirroring_proxy",
+            "passed": true,
+            "details": "No critical mismatch signals detected."
+          },
+          {
+            "key": "parity_performance_budget",
+            "passed": true,
+            "details": "All runs finished within 8000ms budget."
+          },
+          {
+            "key": "rollback_procedure_documented",
+            "passed": true,
+            "details": "Rollback posture is documented in docs/attendance/PHASE2_PARITY_AND_CUTOVER_CRITERIA.md."
+          }
+        ]
+      }
+    }
+  ],
+  "durationMs": 186
+}

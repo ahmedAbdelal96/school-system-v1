@@ -1,0 +1,106 @@
+{
+  "breadcrumb": {
+    "parentDashboard": "لوحة ولي الأمر"
+  },
+  "overview": {
+    "title": "محفظة الطالب",
+    "description": "عرض رصيد المحفظة والنشاط الأخير وبدء شحن آمن."
+  },
+  "topUp": {
+    "title": "شحن المحفظة",
+    "description": "إنشاء طلب شحن ثم المتابعة إلى بوابة الدفع Paymob."
+  },
+  "history": {
+    "title": "سجل الشحن",
+    "recentTitle": "طلبات الشحن الأخيرة",
+    "description": "تابع طلبات شحن المحفظة المعلقة والمكتملة والفاشلة والمنتهية.",
+    "child": "الطالب",
+    "amount": "المبلغ",
+    "status": "الحالة",
+    "provider": "الموفر",
+    "createdAt": "تاريخ الإنشاء",
+    "confirmedAt": "تاريخ التأكيد",
+    "failedAt": "تاريخ الفشل",
+    "emptyTitle": "لا يوجد سجل شحن بعد",
+    "emptyDescription": "ستظهر طلبات شحن المحفظة هنا بعد أول عملية شحن."
+  },
+  "balance": {
+    "title": "رصيد المحفظة",
+    "childFallback": "الطالب المحدد",
+    "current": "الرصيد الحالي",
+    "transactions": "عدد الحركات"
+  },
+  "paymentStatus": {
+    "title": "حالة الشحن",
+    "description": "راجع حالة الدفع الحالية وواصل إلى الدفع إذا لزم الأمر.",
+    "summaryTitle": "ملخص الدفع",
+    "student": "الطالب",
+    "createdAt": "تاريخ الإنشاء",
+    "confirmedAt": "تاريخ التأكيد",
+    "failedAt": "تاريخ الفشل"
+  },
+  "payment": {
+    "title": "دفع Paymob",
+    "subtitle": "استخدم رابط الدفع لإكمال العملية مع المزوّد.",
+    "intentId": "رقم الطلب",
+    "amount": "المبلغ",
+    "provider": "المزوّد",
+    "status": "الحالة",
+    "checkoutReady": "رابط الدفع جاهز"
+  },
+  "form": {
+    "title": "طلب شحن جديد",
+    "subtitle": "اختر المبلغ الذي تريد إضافته إلى محفظة الطالب.",
+    "amountLabel": "مبلغ الشحن",
+    "amountPlaceholder": "أدخل المبلغ",
+    "currencyLabel": "العملة",
+    "currencyHint": "يتم شحن المحفظة بعملة المدرسة المُحددة.",
+    "idempotencyNote": "يتم إنشاء مفتاح طلب فريد تلقائيًا لهذه المحاولة."
+  },
+  "currency": {
+    "egp": "الجنيه المصري (EGP)"
+  },
+  "status": {
+    "pending": "قيد الانتظار",
+    "awaitingPayment": "بانتظار الدفع",
+    "paymentPending": "الدفع معلق",
+    "paid": "تم الدفع",
+    "confirmed": "مؤكد",
+    "failed": "فشل",
+    "cancelled": "ملغي",
+    "expired": "منتهي الصلاحية"
+  },
+  "states": {
+    "loading": "جاري التحميل..."
+  },
+  "actions": {
+    "topUp": "شحن",
+    "viewHistory": "عرض السجل",
+    "createIntent": "إنشاء الطلب",
+    "continuePayment": "المتابعة إلى الدفع",
+    "viewStatus": "عرض الحالة",
+    "retryPayment": "إعادة المحاولة"
+  },
+  "messages": {
+    "intentCreated": "تم إنشاء طلب الشحن بنجاح.",
+    "paymentCreated": "تم إنشاء رابط الدفع بنجاح.",
+    "checkoutSuccess": "تم بدء عملية الدفع بنجاح."
+  },
+  "validation": {
+    "amountRequired": "مبلغ الشحن مطلوب.",
+    "amountInvalid": "أدخل مبلغًا صالحًا.",
+    "amountPositive": "يجب أن يكون مبلغ الشحن أكبر من صفر.",
+    "amountMin": "يجب ألا يقل مبلغ الشحن عن 0.01."
+  },
+  "errors": {
+    "generic": "تعذر تحميل بيانات شحن المحفظة.",
+    "childNotLinked": "هذا الطالب غير مرتبط بحساب ولي الأمر.",
+    "walletNotFound": "لم يتم العثور على محفظة لهذا الطالب.",
+    "invalidAmount": "المبلغ المدخل غير صالح.",
+    "paymobMissing": "إعدادات Paymob غير موجودة.",
+    "paymentCreateFailed": "تعذر إنشاء رابط الدفع.",
+    "pendingPaymentExists": "يوجد بالفعل رابط دفع لهذا الطلب.",
+    "intentNotFound": "لم يتم العثور على طلب الشحن.",
+    "forbidden": "غير مسموح لك بالوصول إلى هذا الطلب."
+  }
+}

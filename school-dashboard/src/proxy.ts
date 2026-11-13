@@ -1,0 +1,429 @@
+/**
+ * ============================================================================
+ * School Management System - Middleware
+ * ============================================================================
+ *
+ * Handles authentication, role-based access control, and i18n routing.
+ *
+ * Features:
+ * 1. Authentication verification for protected routes
+ * 2. Role-based access control (RBAC)
+ * 3. Redirect authenticated users away from auth pages
+ * 4. Internationalization (i18n) routing
+ *
+ * ⚠️ Runs on Edge Runtime - limited APIs available
+ *
+ * @module middleware
+ * @version 2.0.0 - Refactored for School Management System
+ */
+
+import { NextRequest, NextResponse, type NextRequest as NextRequestType } from "next/server";
+import createIntlMiddleware from "next-intl/middleware";
+import { routing } from "./i18n/routing";
+
+// ============================================
+// Auth Constants (inline for Edge Runtime)
+// ============================================
+
+const ACCESS_TOKEN_COOKIE = "school_access_token";
+const USER_ROLE_COOKIE = "school_user_role";
+
+/**
+ * Public routes - no authentication required
+ */
+const PUBLIC_ROUTES = [
+  "/signin",
+  "/signup",
+  "/force-change-password",
+  "/reset-password",
+  "/forgot-password",
+  "/verify-email",
+];
+
+/**
+ * Auth routes - redirect authenticated users away
+ */
+const AUTH_ROUTES = ["/signin", "/signup"];
+
+/**
+ * Super Admin routes - platform-level management
+ */
+const SUPER_ADMIN_ROUTES = ["/super-admin"];
+const ADMIN_APP_ROUTES = ["/admin"];
+
+/**
+ * Role-based route access mapping
+ * Defines which routes each role can access
+ */
+const ROLE_ROUTE_ACCESS: Record<string, string[]> = {
+  Superadmin: ["*"],
+  ITSupport: ["*"],
+  Admin: [
+    "/dashboard", "/students", "/teachers", "/parents", "/staff", 
+    "/classes", "/subjects", "/timetables", "/attendance", "/exams", 
+    "/grades", "/fees", "/library", "/transport", "/inventory",
+    "/announcements", "/events", "/reports", "/settings",
+    "/admin", "/notifications", "/profile", // Admin-specific routes
+  ],
+  Manager: [
+    "/dashboard", "/students", "/teachers", "/classes",
+    "/attendance", "/reports", "/notifications", "/profile", "/settings",
+    "/admin",
+  ],
+  Teacher: [
+    "/dashboard", "/my-classes", "/my-subjects", "/attendance",
+    "/grades", "/materials", "/announcements",
+    "/notifications", "/profile", "/settings",
+    "/teacher", // Teacher-specific routes (including /teacher/homework)
+  ],
+  Student: [
+    "/dashboard", "/my-grades", "/my-attendance", 
+    "/materials", "/announcements", "/notifications", "/profile",
+    "/student", // Student-specific routes (including /student/homework)
+  ],
+  Parent: [
+    "/dashboard", "/my-children", "/grades", "/attendance",
+    "/announcements", "/messages", "/notifications", "/profile",
+    "/parent",
+  ],
+  Librarian: ["/dashboard", "/library", "/notifications", "/profile"],
+  Accountant: ["/dashboard", "/fees", "/payments", "/reports", "/notifications", "/profile"],
+  Nurse: ["/dashboard", "/medical-records", "/students", "/notifications", "/profile"],
+  BusDriver: ["/dashboard", "/transport", "/attendance", "/notifications", "/profile"],
+  CafeteriaStaff: ["/dashboard", "/cafeteria", "/notifications", "/profile"],
+  Counselor: ["/dashboard", "/students", "/counseling", "/notifications", "/profile"],
+  Receptionist: ["/dashboard", "/visitors", "/announcements", "/notifications", "/profile"],
+  Security: ["/dashboard", "/visitors", "/attendance", "/notifications", "/profile"],
+  Staff: ["/dashboard", "/staff", "/notifications", "/profile"],
+  HR: ["/dashboard", "/teachers", "/staff", "/attendance", "/reports", "/profile"],
+  ITSchool: ["/dashboard", "/settings", "/users", "/admin", "/profile"],
+  Auditor: ["/dashboard", "/audit-logs", "/reports", "/profile"],
+  Developer: ["*"],
+  Guest: [],
+  Other: ["/dashboard", "/profile"],
+};
+
+const DEFAULT_LOGIN_REDIRECT = "/dashboard";
+const LOGIN_PAGE = "/signin";
+
+// ============================================
+// i18n Middleware
+// ============================================
+
+const intlMiddleware = createIntlMiddleware(routing);
+
+// ============================================
+// Helper Functions
+// ============================================
+
+/**
+ * Extract user info from cookies
+ * In production, should decode JWT for role validation
+ */
+function tryDecodeJwtPayload(token: string): Record<string, any> | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length < 2) return null;
+
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const normalized =
+      base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const decoded = atob(normalized);
+    return JSON.parse(decoded) as Record<string, any>;
+  } catch {
+    return null;
+  }
+}
+
+function getUserFromToken(request: NextRequest): { role: string; roles?: string[] } | null {
+  const token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+  if (!token || token.length === 0) return null;
+
+  try {
+    // Get role from dedicated cookie (set during login)
+    const userRole = request.cookies.get(USER_ROLE_COOKIE)?.value;
+
+    // Try to parse if it's JSON (array of roles)
+    if (userRole) {
+      try {
+        const roles = JSON.parse(userRole);
+        if (Array.isArray(roles)) {
+          return { role: roles[0], roles };
+        }
+      } catch {
+        // Not JSON, treat as single role
+      }
+      return { role: userRole, roles: [userRole] };
+    }
+
+    // Fallback to JWT payload instead of assuming Admin.
+    const payload = tryDecodeJwtPayload(token);
+    if (payload) {
+      const roleFromPayload = payload.role as string | undefined;
+      const rolesFromPayload = Array.isArray(payload.roles)
+        ? (payload.roles as string[])
+        : roleFromPayload
+        ? [roleFromPayload]
+        : [];
+
+      if (rolesFromPayload.length > 0) {
+        return { role: rolesFromPayload[0], roles: rolesFromPayload };
+      }
+    }
+
+    // If we cannot resolve role confidently, treat as unauthenticated
+    // to avoid granting unintended route access.
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Get redirect URL based on user role
+ */
+function getRedirectByRole(role: string, locale: string): string {
+  switch (role) {
+    case "Superadmin":
+    case "ITSupport":
+      return `/${locale}/super-admin/dashboard`;
+    case "Admin":
+    case "Manager":
+    case "ITSchool":
+    case "Developer":
+      return `/${locale}/admin/dashboard`;
+    case "Teacher":
+      return `/${locale}/teacher/homework`;
+    case "Student":
+      return `/${locale}/student/homework`;
+    case "Parent":
+      return `/${locale}/parent`;
+    case "HR":
+    case "Accountant":
+    case "Librarian":
+    case "Nurse":
+    case "BusDriver":
+    case "CafeteriaStaff":
+    case "Counselor":
+    case "Receptionist":
+    case "Security":
+    case "Staff":
+    case "Auditor":
+      return `/${locale}/dashboard`;
+    default:
+      return `/${locale}/admin/dashboard`;
+  }
+}
+
+/**
+ * Extract path without locale prefix
+ */
+function getPathWithoutLocale(pathname: string): string {
+  const locales = routing.locales;
+  for (const locale of locales) {
+    if (pathname.startsWith(`/${locale}/`)) {
+      return pathname.substring(locale.length + 1);
+    }
+    if (pathname === `/${locale}`) {
+      return "/";
+    }
+  }
+  return pathname;
+}
+
+/**
+ * Check if route is public
+ */
+function isPublicRoute(pathname: string): boolean {
+  const pathWithoutLocale = getPathWithoutLocale(pathname);
+  return PUBLIC_ROUTES.some(
+    (route) =>
+      pathWithoutLocale === route || pathWithoutLocale.startsWith(`${route}/`)
+  );
+}
+
+/**
+ * Check if route is an auth route
+ */
+function isAuthRoute(pathname: string): boolean {
+  const pathWithoutLocale = getPathWithoutLocale(pathname);
+  return AUTH_ROUTES.some(
+    (route) =>
+      pathWithoutLocale === route || pathWithoutLocale.startsWith(`${route}/`)
+  );
+}
+
+/**
+ * Check if route is super admin only
+ */
+function isSuperAdminRoute(pathname: string): boolean {
+  const pathWithoutLocale = getPathWithoutLocale(pathname);
+  return SUPER_ADMIN_ROUTES.some(
+    (route) =>
+      pathWithoutLocale === route || pathWithoutLocale.startsWith(`${route}/`)
+  );
+}
+
+function isAdminAppRoute(pathname: string): boolean {
+  const pathWithoutLocale = getPathWithoutLocale(pathname);
+  return ADMIN_APP_ROUTES.some(
+    (route) =>
+      pathWithoutLocale === route || pathWithoutLocale.startsWith(`${route}/`)
+  );
+}
+
+/**
+ * Get current locale from pathname
+ */
+function getCurrentLocale(pathname: string): string {
+  const locales = routing.locales;
+  for (const locale of locales) {
+    if (pathname.startsWith(`/${locale}/`) || pathname === `/${locale}`) {
+      return locale;
+    }
+  }
+  return routing.defaultLocale;
+}
+
+/**
+ * Check if user has access to a specific route
+ */
+function hasRouteAccess(role: string, pathname: string): boolean {
+  const pathWithoutLocale = getPathWithoutLocale(pathname);
+  const allowedRoutes = ROLE_ROUTE_ACCESS[role] || [];
+
+  // Wildcard access
+  if (allowedRoutes.includes("*")) return true;
+
+  // Check if any allowed route matches the current path
+  return allowedRoutes.some(
+    (route) =>
+      pathWithoutLocale === route ||
+      pathWithoutLocale.startsWith(`${route}/`) ||
+      route === "/" && pathWithoutLocale === ""
+  );
+}
+
+// ============================================
+// Main Middleware
+// ============================================
+
+export default async function middleware(
+  request: NextRequestType
+): Promise<NextResponse> {
+  const { pathname } = request.nextUrl;
+
+  // Skip middleware for static files and API routes
+  if (
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api") ||
+    pathname.includes(".") // Static files (images, css, etc.)
+  ) {
+    return NextResponse.next();
+  }
+
+  // Get auth status
+  const user = getUserFromToken(request);
+  const isAuthenticated = !!user;
+  const locale = getCurrentLocale(pathname);
+  const isPublic = isPublicRoute(pathname);
+  const isAuth = isAuthRoute(pathname);
+  const pathWithoutLocale = getPathWithoutLocale(pathname);
+
+  // Debug logging (remove in production)
+  console.log(
+    `[Middleware] Path: ${pathname}, Auth: ${isAuthenticated}, Role: ${user?.role || "none"}, Public: ${isPublic}`
+  );
+
+  // ============================================
+  // Case 1: Authenticated user on auth pages
+  // Redirect to appropriate dashboard
+  // ============================================
+  if (isAuth && isAuthenticated && user) {
+    const redirectUrl = getRedirectByRole(user.role, locale);
+    console.log(`[Middleware] Redirecting authenticated user to: ${redirectUrl}`);
+    return NextResponse.redirect(new URL(redirectUrl, request.url));
+  }
+
+  // ============================================
+  // Case 2: Role-based access control
+  // Check if user has permission for the route
+  // ============================================
+  if (isAuthenticated && user) {
+    // Legacy route guard:
+    // Some old links still point to /{locale}/dashboard while new app uses role-prefixed dashboards.
+    if (pathWithoutLocale === "/dashboard") {
+      const redirectUrl = getRedirectByRole(user.role, locale);
+      return NextResponse.redirect(new URL(redirectUrl, request.url));
+    }
+
+    // Super Admin routes - require Superadmin or ITSupport
+    if (isSuperAdminRoute(pathname)) {
+      if (!["Superadmin", "ITSupport"].includes(user.role)) {
+        console.log(
+          `[Middleware] Access denied: ${user.role} tried to access super-admin`
+        );
+        const redirectUrl = getRedirectByRole(user.role, locale);
+        return NextResponse.redirect(new URL(redirectUrl, request.url));
+      }
+    }
+    // Admin app routes are school-scoped and must still pass the same role route
+    // policy used by the rest of the application. Platform roles use the
+    // separate super-admin workspace, while restricted roles are redirected
+    // before the admin shell can render.
+    else if (isAdminAppRoute(pathname)) {
+      if (
+        ["Superadmin", "ITSupport"].includes(user.role) ||
+        !hasRouteAccess(user.role, pathname)
+      ) {
+        const redirectUrl = getRedirectByRole(user.role, locale);
+        return NextResponse.redirect(new URL(redirectUrl, request.url));
+      }
+    }
+    // Regular routes - check role access
+    else if (!isPublic && !hasRouteAccess(user.role, pathname)) {
+      console.log(
+        `[Middleware] Access denied: ${user.role} cannot access ${pathWithoutLocale}`
+      );
+      const redirectUrl = getRedirectByRole(user.role, locale);
+      return NextResponse.redirect(new URL(redirectUrl, request.url));
+    }
+  }
+
+  // ============================================
+  // Case 3: Unauthenticated on protected route
+  // Redirect to login with callback URL
+  // ============================================
+  if (!isPublic && !isAuthenticated) {
+    const callbackUrl = encodeURIComponent(pathname);
+    const loginUrl = new URL(`/${locale}${LOGIN_PAGE}`, request.url);
+    loginUrl.searchParams.set("callbackUrl", callbackUrl);
+
+    console.log(`[Middleware] Redirecting to login: ${loginUrl.toString()}`);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // ============================================
+  // Case 4: Normal request - apply i18n
+  // ============================================
+  // The root layout is above the dynamic [locale] segment and cannot read its
+  // params. Forward the locale derived from the pathname so the server can set
+  // the document's lang/dir attributes without a client-side DOM mutation.
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-school-locale", locale);
+  const localizedRequest = new NextRequest(request, { headers: requestHeaders });
+  return intlMiddleware(localizedRequest);
+}
+
+// ============================================
+// Middleware Configuration
+// ============================================
+
+export const config = {
+  // Match all paths except:
+  // - API routes
+  // - Static files
+  // - Next.js internal routes
+  matcher: ["/", "/(ar|en)/:path*", "/((?!api|_next|_vercel|.*\\..*).*)"
+  ],
+};

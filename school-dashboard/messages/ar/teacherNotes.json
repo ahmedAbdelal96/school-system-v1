@@ -1,0 +1,102 @@
+{
+  "admin": {
+    "title": "ملاحظات المعلمين",
+    "description": "عرض وإدارة جميع ملاحظات الطلاب عبر المعلمين"
+  },
+  "teacher": {
+    "title": "ملاحظاتي",
+    "description": "كتابة وإدارة ملاحظاتك الخاصة والمشتركة عن الطلاب",
+    "totalNotes": "ملاحظة"
+  },
+  "form": {
+    "createTitle": "إضافة ملاحظة",
+    "editTitle": "تعديل الملاحظة",
+    "fields": {
+      "studentId": "معرّف الطالب",
+      "teacherId": "معرّف المعلم",
+      "note": "الملاحظة",
+      "isPrivate": "مستوى الخصوصية",
+      "date": "التاريخ"
+    },
+    "placeholders": {
+      "studentId": "UUID الطالب",
+      "teacherId": "UUID المعلم",
+      "note": "اكتب ملاحظتك أو مشاهدتك عن هذا الطالب..."
+    },
+    "submit": "حفظ الملاحظة",
+    "update": "تحديث الملاحظة",
+    "cancel": "إلغاء",
+    "saving": "جارٍ الحفظ..."
+  },
+  "privacy": {
+    "private": "خاصة",
+    "public": "مشتركة"
+  },
+  "columns": {
+    "student": "الطالب",
+    "note": "الملاحظة",
+    "teacher": "المعلم",
+    "privacy": "الخصوصية",
+    "date": "التاريخ",
+    "actions": "الإجراءات"
+  },
+  "filters": {
+    "search": "البحث في الملاحظات...",
+    "filters": "فلاتر",
+    "all": "الكل",
+    "allPrivacy": "جميع المستويات",
+    "privacy": "الخصوصية",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "sortBy": "ترتيب",
+    "newestFirst": "الأحدث أولاً",
+    "oldestFirst": "الأقدم أولاً",
+    "byStudent": "حسب اسم الطالب",
+    "clear": "مسح الفلاتر"
+  },
+  "kpi": {
+    "total": "إجمالي الملاحظات",
+    "private": "خاصة",
+    "public": "مشتركة",
+    "teachers": "معلمون لديهم ملاحظات"
+  },
+  "stats": {
+    "monthlyActivity": "النشاط الشهري"
+  },
+  "actions": {
+    "new": "إضافة ملاحظة",
+    "edit": "تعديل",
+    "delete": "حذف"
+  },
+  "empty": {
+    "noNotes": "لا توجد ملاحظات",
+    "addHint": "ابدأ بإضافة ملاحظة عن أحد الطلاب"
+  },
+  "pagination": {
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "errors": {
+    "notFound": "الملاحظة غير موجودة",
+    "loadFailed": "فشل تحميل الملاحظات",
+    "saveFailed": "فشل حفظ الملاحظة",
+    "deleteFailed": "فشل حذف الملاحظة"
+  },
+  "success": {
+    "created": "تم إضافة الملاحظة بنجاح",
+    "updated": "تم تحديث الملاحظة بنجاح",
+    "deleted": "تم حذف الملاحظة بنجاح"
+  },
+  "confirm": {
+    "deleteTitle": "حذف الملاحظة",
+    "delete": "هل أنت متأكد من حذف هذه الملاحظة؟ لا يمكن التراجع عن هذا الإجراء."
+  },
+  "validation": {
+    "noteRequired": "محتوى الملاحظة مطلوب",
+    "studentIdInvalid": "يجب أن يكون معرّف الطالب بصيغة UUID صحيحة",
+    "teacherIdInvalid": "يجب أن يكون معرّف المعلم بصيغة UUID صحيحة"
+  },
+  "breadcrumb": {
+    "dashboard": "لوحة التحكم"
+  }
+}

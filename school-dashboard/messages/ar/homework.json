@@ -1,0 +1,143 @@
+{
+    "titles":  {
+                   "list":  "الواجبات المنزلية",
+                   "create":  "إنشاء واجب",
+                   "edit":  "تعديل الواجب",
+                   "details":  "تفاصيل الواجب",
+                   "submissions":  "التسليمات",
+                   "grading":  "التصحيح",
+                   "myHomework":  "واجباتي",
+                   "stats":  "إحصائيات الواجبات"
+               },
+    "fields":  {
+                   "title":  "العنوان",
+                   "titleAr":  "العنوان (بالعربية)",
+                   "description":  "الوصف/التعليمات",
+                   "subject":  "المادة",
+                   "class":  "الفصل",
+                   "dueDate":  "تاريخ التسليم",
+                   "totalMarks":  "الدرجة الكاملة",
+                   "attachmentUrl":  "رابط المرفق",
+                   "submissionUrl":  "رابط ملف التسليم",
+                   "submittedText":  "الإجابة المكتوبة",
+                   "marksObtained":  "الدرجة المحصلة",
+                   "feedback":  "ملاحظات المعلم",
+                   "status":  "الحالة",
+                   "submittedAt":  "تاريخ التسليم",
+                   "gradedAt":  "تاريخ التصحيح",
+                   "teacher":  "المعلم",
+                   "student":  "الطالب"
+               },
+    "actions":  {
+                    "create":  "إنشاء واجب",
+                    "edit":  "تعديل",
+                    "delete":  "حذف",
+                    "submit":  "تسليم الواجب",
+                    "grade":  "تصحيح",
+                    "bulkGrade":  "تصحيح جماعي",
+                    "viewSubmissions":  "عرض التسليمات",
+                    "viewDetails":  "عرض التفاصيل",
+                    "downloadAttachment":  "تحميل المرفق",
+                    "cancel":  "إلغاء",
+                    "save":  "حفظ"
+                },
+    "status":  {
+                   "upcoming":  "قادم",
+                   "overdue":  "متأخر",
+                   "completed":  "مكتمل",
+                   "graded":  "مصحح",
+                   "notSubmitted":  "لم يُسلم",
+                   "submitted":  "مُسلم",
+                   "late":  "متأخر"
+               },
+    "tabs":  {
+                 "all":  "الكل",
+                 "upcoming":  "القادمة",
+                 "overdue":  "المتأخرة",
+                 "completed":  "المكتملة"
+             },
+    "placeholders":  {
+                         "title":  "أدخل عنوان الواجب",
+                         "titleAr":  "أدخل العنوان بالعربية (اختياري)",
+                         "description":  "اكتب وصف الواجب والتعليمات...",
+                         "selectSubject":  "اختر المادة",
+                         "selectClass":  "اختر الفصل",
+                         "attachmentUrl":  "https://example.com/file.pdf",
+                         "submissionUrl":  "https://example.com/my-submission.pdf",
+                         "submittedText":  "اكتب إجابتك هنا...",
+                         "feedback":  "قدم ملاحظات للطالب...",
+                         "search":  "بحث في الواجبات..."
+                     },
+    "messages":  {
+                     "confirmDelete":  "هل أنت متأكد من حذف هذا الواجب؟ سيتم حذف جميع التسليمات أيضاً.",
+                     "noHomework":  "لا توجد واجبات منزلية.",
+                     "noSubmissions":  "لا توجد تسليمات بعد.",
+                     "submissionSuccess":  "تم تسليم الواجب بنجاح!",
+                     "gradingSuccess":  "تم تصحيح التسليم بنجاح!",
+                     "bulkGradingSuccess":  "تم التصحيح الجماعي بنجاح!",
+                     "createSuccess":  "تم إنشاء الواجب بنجاح!",
+                     "updateSuccess":  "تم تحديث الواجب بنجاح!",
+                     "deleteSuccess":  "تم حذف الواجب بنجاح!",
+                     "selectClassAndSubject":  "يرجى اختيار الفصل والمادة للمتابعة.",
+                     "submissionDeadlinePassed":  "انتهى موعد التسليم.",
+                     "alreadySubmitted":  "لقد قمت بتسليم هذا الواجب بالفعل.",
+                     "noAttachment":  "لا يوجد مرفق.",
+                     "ungradedCount":  "تسليمات في انتظار التصحيح"
+                 },
+    "stats":  {
+                  "totalHomework":  "إجمالي الواجبات",
+                  "activeHomework":  "نشطة",
+                  "overdueHomework":  "متأخرة",
+                  "completedHomework":  "مكتملة",
+                  "totalSubmissions":  "إجمالي التسليمات",
+                  "gradedSubmissions":  "مصححة",
+                  "ungradedSubmissions":  "غير مصححة",
+                  "averageCompletionRate":  "متوسط نسبة الإكمال",
+                  "averageGrade":  "متوسط الدرجات"
+              },
+    "validation":  {
+                       "titleRequired":  "العنوان مطلوب",
+                       "titleMaxLength":  "العنوان يجب أن يكون 200 حرف أو أقل",
+                       "descriptionRequired":  "الوصف مطلوب",
+                       "descriptionMaxLength":  "الوصف يجب أن يكون 5000 حرف أو أقل",
+                       "subjectRequired":  "يرجى اختيار المادة",
+                       "classRequired":  "يرجى اختيار الفصل",
+                       "dueDateRequired":  "تاريخ التسليم مطلوب",
+                       "dueDateFuture":  "تاريخ التسليم يجب أن يكون اليوم أو في المستقبل",
+                       "totalMarksMin":  "الدرجة الكاملة يجب أن تكون 0 أو أكثر",
+                       "totalMarksMax":  "الدرجة الكاملة لا يمكن أن تتجاوز 1000",
+                       "invalidUrl":  "يرجى إدخال رابط صحيح",
+                       "submissionRequired":  "يرجى تقديم رابط ملف أو إجابة مكتوبة",
+                       "submittedTextMaxLength":  "الإجابة يجب أن تكون 10,000 حرف أو أقل",
+                       "marksRequired":  "الدرجة مطلوبة",
+                       "marksMin":  "الدرجة يجب أن تكون 0 أو أكثر",
+                       "marksMax":  "الدرجة لا يمكن أن تتجاوز الدرجة الكاملة",
+                       "feedbackMaxLength":  "الملاحظات يجب أن تكون 2000 حرف أو أقل",
+                       "bulkGradeMinOne":  "يجب اختيار تسليم واحد على الأقل"
+                   },
+    "workspace":  {
+                      "adminDescription":  "مساحة تشغيل الواجبات مع فلاتر دقيقة تُطبق من الخادم.",
+                      "teacherDescription":  "إدارة تشغيل الواجبات اليومية بسرعة عبر البحث والفلاتر والإجراءات.",
+                      "all":  "الكل",
+                      "searchPlaceholder":  "ابحث بالعنوان أو الوصف أو الفصل أو المادة أو المعلم",
+                      "dueDateFrom":  "تاريخ الاستحقاق من",
+                      "dueDateTo":  "تاريخ الاستحقاق إلى",
+                      "sortBy":  "الترتيب حسب",
+                      "order":  "الاتجاه",
+                      "asc":  "تصاعدي",
+                      "desc":  "تنازلي",
+                      "reset":  "إعادة ضبط",
+                      "emptyDescription":  "لا توجد واجبات مطابقة للفلاتر الحالية.",
+                      "status":  {
+                                     "active":  "نشط",
+                                     "overdue":  "متأخر",
+                                     "completed":  "مكتمل"
+                                 },
+                      "sort":  {
+                                   "dueDate":  "تاريخ الاستحقاق",
+                                   "createdAt":  "تاريخ الإنشاء",
+                                   "title":  "العنوان",
+                                   "totalMarks":  "الدرجة الكاملة"
+                               }
+                  }
+}

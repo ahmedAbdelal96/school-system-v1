@@ -1,0 +1,143 @@
+{
+  "titles": {
+    "list": "Homework",
+    "create": "Create Homework",
+    "edit": "Edit Homework",
+    "details": "Homework Details",
+    "submissions": "Submissions",
+    "grading": "Grading",
+    "myHomework": "My Homework",
+    "stats": "Homework Statistics"
+  },
+  "fields": {
+    "title": "Title",
+    "titleAr": "Title (Arabic)",
+    "description": "Description/Instructions",
+    "subject": "Subject",
+    "class": "Class",
+    "dueDate": "Due Date",
+    "totalMarks": "Total Marks",
+    "attachmentUrl": "Attachment URL",
+    "submissionUrl": "Submission File URL",
+    "submittedText": "Written Answer",
+    "marksObtained": "Marks Obtained",
+    "feedback": "Teacher Feedback",
+    "status": "Status",
+    "submittedAt": "Submitted At",
+    "gradedAt": "Graded At",
+    "teacher": "Teacher",
+    "student": "Student"
+  },
+  "actions": {
+    "create": "Create Homework",
+    "edit": "Edit",
+    "delete": "Delete",
+    "submit": "Submit Homework",
+    "grade": "Grade",
+    "bulkGrade": "Bulk Grade",
+    "viewSubmissions": "View Submissions",
+    "viewDetails": "View Details",
+    "downloadAttachment": "Download Attachment",
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "status": {
+    "upcoming": "Upcoming",
+    "overdue": "Overdue",
+    "completed": "Completed",
+    "graded": "Graded",
+    "notSubmitted": "Not Submitted",
+    "submitted": "Submitted",
+    "late": "Late"
+  },
+  "tabs": {
+    "all": "All",
+    "upcoming": "Upcoming",
+    "overdue": "Overdue",
+    "completed": "Completed"
+  },
+  "placeholders": {
+    "title": "Enter homework title",
+    "titleAr": "Enter title in Arabic (optional)",
+    "description": "Describe the homework assignment and instructions...",
+    "selectSubject": "Select subject",
+    "selectClass": "Select class",
+    "attachmentUrl": "https://example.com/file.pdf",
+    "submissionUrl": "https://example.com/my-submission.pdf",
+    "submittedText": "Write your answer here...",
+    "feedback": "Provide feedback to the student...",
+    "search": "Search homework..."
+  },
+  "messages": {
+    "confirmDelete": "Are you sure you want to delete this homework? All submissions will also be deleted.",
+    "noHomework": "No homework assignments found.",
+    "noSubmissions": "No submissions yet.",
+    "submissionSuccess": "Homework submitted successfully!",
+    "gradingSuccess": "Submission graded successfully!",
+    "bulkGradingSuccess": "Bulk grading completed successfully!",
+    "createSuccess": "Homework created successfully!",
+    "updateSuccess": "Homework updated successfully!",
+    "deleteSuccess": "Homework deleted successfully!",
+    "selectClassAndSubject": "Please select a class and subject to continue.",
+    "submissionDeadlinePassed": "The submission deadline has passed.",
+    "alreadySubmitted": "You have already submitted this homework.",
+    "noAttachment": "No attachment provided.",
+    "ungradedCount": "submissions pending grading"
+  },
+  "workspace": {
+    "adminDescription": "Operational homework workspace with authoritative server-side filters.",
+    "teacherDescription": "Manage daily homework workflow with fast search, filters, and actions.",
+    "all": "All",
+    "searchPlaceholder": "Search by title, description, class, subject, or teacher",
+    "dueDateFrom": "Due Date From",
+    "dueDateTo": "Due Date To",
+    "sortBy": "Sort By",
+    "order": "Order",
+    "asc": "Ascending",
+    "desc": "Descending",
+    "reset": "Reset",
+    "emptyDescription": "No homework records match the current filters.",
+    "status": {
+      "active": "Active",
+      "overdue": "Overdue",
+      "completed": "Completed"
+    },
+    "sort": {
+      "dueDate": "Due Date",
+      "createdAt": "Created Date",
+      "title": "Title",
+      "totalMarks": "Total Marks"
+    }
+  },
+  "stats": {
+    "totalHomework": "Total Homework",
+    "activeHomework": "Active",
+    "overdueHomework": "Overdue",
+    "completedHomework": "Completed",
+    "totalSubmissions": "Total Submissions",
+    "gradedSubmissions": "Graded",
+    "ungradedSubmissions": "Ungraded",
+    "averageCompletionRate": "Avg. Completion Rate",
+    "averageGrade": "Average Grade"
+  },
+  "validation": {
+    "titleRequired": "Title is required",
+    "titleMaxLength": "Title must be 200 characters or less",
+    "descriptionRequired": "Description is required",
+    "descriptionMaxLength": "Description must be 5000 characters or less",
+    "subjectRequired": "Please select a subject",
+    "classRequired": "Please select a class",
+    "dueDateRequired": "Due date is required",
+    "dueDateFuture": "Due date must be today or in the future",
+    "totalMarksMin": "Total marks must be 0 or greater",
+    "totalMarksMax": "Total marks cannot exceed 1000",
+    "invalidUrl": "Please enter a valid URL",
+    "submissionRequired": "Please provide either a file URL or written answer",
+    "submittedTextMaxLength": "Answer must be 10,000 characters or less",
+    "marksRequired": "Marks are required",
+    "marksMin": "Marks must be 0 or greater",
+    "marksMax": "Marks cannot exceed the total marks",
+    "feedbackMaxLength": "Feedback must be 2000 characters or less",
+    "bulkGradeMinOne": "At least one submission must be selected"
+  }
+}

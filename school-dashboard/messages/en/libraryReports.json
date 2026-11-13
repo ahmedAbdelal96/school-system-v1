@@ -1,0 +1,94 @@
+{
+  "title": "Library Reports",
+  "description": "School-level library operations overview for borrow/return health, overdue control, and circulation activity.",
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "filters": {
+    "title": "Overview Filters",
+    "description": "Adjust date window and operational dimensions before loading report insights.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "book": "Book",
+    "allBooks": "All books",
+    "class": "Class",
+    "allClasses": "All classes",
+    "status": "Status",
+    "allStatuses": "All statuses",
+    "timeGrain": "Trend grain",
+    "sortBy": "Sort by",
+    "sortOrder": "Sort order"
+  },
+  "timeGrain": {
+    "day": "Daily",
+    "week": "Weekly",
+    "month": "Monthly"
+  },
+  "sort": {
+    "daysOverdue": "Days overdue",
+    "borrowDate": "Borrow date",
+    "expectedReturnDate": "Expected return date",
+    "status": "Status",
+    "asc": "Ascending",
+    "desc": "Descending"
+  },
+  "kpis": {
+    "totalBooks": "Total Books",
+    "circulationRate": "Circulation Rate",
+    "activeBorrowerCoverageRate": "Active Borrower Coverage",
+    "overdueRate": "Overdue Rate"
+  },
+  "summary": {
+    "title": "Operations Summary",
+    "description": "Operational snapshot for borrowings, returns, overdue pressure, and active borrowing footprint.",
+    "activeBorrowings": "Active Borrowings",
+    "returnedBorrowings": "Returned Borrowings",
+    "overdueBorrowings": "Overdue Borrowings",
+    "activeBorrowers": "Active Borrowers"
+  },
+  "trend": {
+    "title": "Borrowing Trend",
+    "description": "Daily/weekly/monthly trend for borrowed, returned, and overdue records.",
+    "borrowed": "Borrowed: {count}",
+    "returned": "Returned: {count}",
+    "overdue": "Overdue: {count}"
+  },
+  "breakdown": {
+    "title": "Operational Breakdown",
+    "description": "Borrowing distribution by status category, class, and borrower type.",
+    "byCategory": "By Category",
+    "byClass": "By Class",
+    "byBorrowerType": "By Borrower Type"
+  },
+  "table": {
+    "title": "Actionable Borrowing List",
+    "description": "Paged list of active/overdue borrowings requiring operations follow-up.",
+    "book": "Book",
+    "student": "Student",
+    "class": "Class",
+    "borrowerType": "Borrower Type",
+    "status": "Status",
+    "borrowDate": "Borrow Date",
+    "expectedReturnDate": "Expected Return",
+    "daysOverdue": "Days Overdue",
+    "pagination": "Page {page} of {totalPages} ({total} rows)"
+  },
+  "statuses": {
+    "borrowed": "Borrowed",
+    "returned": "Returned",
+    "overdue": "Overdue"
+  },
+  "states": {
+    "errorTitle": "Unable to load library overview report",
+    "errorMessage": "Please review selected filters and try again.",
+    "loadingTrend": "Loading borrowing trend...",
+    "loadingBreakdown": "Loading breakdown data...",
+    "loadingDetails": "Loading borrowing rows...",
+    "noTrendData": "No trend data available for selected filters.",
+    "noBreakdownData": "No breakdown data available for selected filters.",
+    "emptyDetails": "No actionable borrowings found for selected filters."
+  }
+}

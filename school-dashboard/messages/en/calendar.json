@@ -1,0 +1,69 @@
+{
+  "sidebar": {
+    "filters": "Filters",
+    "legend": "Legend",
+    "academicTerms": "Academic Terms"
+  },
+  "types": {
+    "holiday": "Holiday",
+    "exam": "Exam",
+    "activity": "Activity",
+    "event": "Event",
+    "meeting": "Meeting"
+  },
+  "actions": {
+    "today": "Today",
+    "addEvent": "Add Event",
+    "editEvent": "Edit Event",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete"
+  },
+  "views": {
+    "month": "Month",
+    "week": "Week",
+    "day": "Day",
+    "list": "List"
+  },
+  "messages": {
+    "addDescription": "Add a new event to the academic calendar.",
+    "editDescription": "Edit existing event details.",
+    "createSuccess": "Event created successfully",
+    "updateSuccess": "Event updated successfully",
+    "deleteSuccess": "Event deleted successfully",
+    "createError": "Failed to create event",
+    "updateError": "Failed to update event",
+    "deleteError": "Failed to delete event",
+    "confirmDelete": "Are you sure you want to delete this event?"
+  },
+  "fields": {
+    "title": "Title (En)",
+    "titleAr": "Title (Ar)",
+    "description": "Description",
+    "type": "Event Type",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "isRecurring": "Recurring Event",
+    "recurringRule": "Recurring Rule",
+    "color": "Color"
+  },
+  "placeholders": {
+    "title": "Enter event title",
+    "titleAr": "Enter Arabic title",
+    "description": "Enter event description",
+    "selectType": "Select event type",
+    "recurringRule": "e.g. WEEKLY, MONTHLY",
+    "color": "e.g. #3b82f6"
+  },
+  "validation": {
+    "required": "This field is required",
+    "startDateBeforeEnd": "Start date must be before end date",
+    "titleMaxLength": "Title must be at most 255 characters",
+    "titleArMaxLength": "Arabic title must be at most 255 characters",
+    "endDateOnOrAfterStart": "End date must be on or after start date",
+    "recurringRuleMaxLength": "Recurring rule must be at most 255 characters",
+    "colorMaxLength": "Color must be at most 50 characters",
+    "colorInvalid": "Color must be a valid hex value (e.g. #3b82f6)",
+    "overlapSameType": "This event overlaps with another event of the same type"
+  }
+}

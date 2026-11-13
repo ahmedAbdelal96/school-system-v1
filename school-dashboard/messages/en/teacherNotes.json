@@ -1,0 +1,102 @@
+{
+  "admin": {
+    "title": "Teacher Notes",
+    "description": "View and manage all student notes across teachers"
+  },
+  "teacher": {
+    "title": "My Notes",
+    "description": "Write and manage your private and shared student notes",
+    "totalNotes": "notes"
+  },
+  "form": {
+    "createTitle": "Add Note",
+    "editTitle": "Edit Note",
+    "fields": {
+      "studentId": "Student ID",
+      "teacherId": "Teacher ID",
+      "note": "Note",
+      "isPrivate": "Visibility",
+      "date": "Date"
+    },
+    "placeholders": {
+      "studentId": "Student UUID",
+      "teacherId": "Teacher UUID",
+      "note": "Write your observation or note about this student..."
+    },
+    "submit": "Save Note",
+    "update": "Update Note",
+    "cancel": "Cancel",
+    "saving": "Saving..."
+  },
+  "privacy": {
+    "private": "Private",
+    "public": "Shared"
+  },
+  "columns": {
+    "student": "Student",
+    "note": "Note",
+    "teacher": "Teacher",
+    "privacy": "Visibility",
+    "date": "Date",
+    "actions": "Actions"
+  },
+  "filters": {
+    "search": "Search notes...",
+    "filters": "Filters",
+    "all": "All",
+    "allPrivacy": "All Visibility",
+    "privacy": "Visibility",
+    "dateFrom": "From Date",
+    "dateTo": "To Date",
+    "sortBy": "Sort",
+    "newestFirst": "Newest First",
+    "oldestFirst": "Oldest First",
+    "byStudent": "By Student Name",
+    "clear": "Clear Filters"
+  },
+  "kpi": {
+    "total": "Total Notes",
+    "private": "Private",
+    "public": "Shared",
+    "teachers": "Teachers with Notes"
+  },
+  "stats": {
+    "monthlyActivity": "Monthly Activity"
+  },
+  "actions": {
+    "new": "Add Note",
+    "edit": "Edit",
+    "delete": "Delete"
+  },
+  "empty": {
+    "noNotes": "No notes found",
+    "addHint": "Start by adding a note about a student"
+  },
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "errors": {
+    "notFound": "Note not found",
+    "loadFailed": "Failed to load notes",
+    "saveFailed": "Failed to save note",
+    "deleteFailed": "Failed to delete note"
+  },
+  "success": {
+    "created": "Note added successfully",
+    "updated": "Note updated successfully",
+    "deleted": "Note deleted successfully"
+  },
+  "confirm": {
+    "deleteTitle": "Delete Note",
+    "delete": "Are you sure you want to delete this note? This action cannot be undone."
+  },
+  "validation": {
+    "noteRequired": "Note content is required",
+    "studentIdInvalid": "Student ID must be a valid UUID",
+    "teacherIdInvalid": "Teacher ID must be a valid UUID"
+  },
+  "breadcrumb": {
+    "dashboard": "Dashboard"
+  }
+}

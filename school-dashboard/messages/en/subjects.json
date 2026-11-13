@@ -1,0 +1,73 @@
+{
+  "page": {
+    "title": "Subjects",
+    "description": "Manage school subjects and curriculum",
+    "createTitle": "Add Subject",
+    "editTitle": "Edit Subject"
+  },
+  "table": {
+    "name": "Subject Name",
+    "code": "Code",
+    "description": "Description",
+    "status": "Status",
+    "actions": "Actions",
+    "search": "Search subjects...",
+    "emptyTitle": "No subjects found",
+    "emptyDescription": "Get started by adding a new subject to the curriculum."
+  },
+  "filters": {
+    "active": "Active Subjects",
+    "deleted": "Deleted Subjects",
+    "all": "All Subjects"
+  },
+  "form": {
+    "basicInfo": "Basic Information",
+    "name": "Subject Name (English)",
+    "namePlaceholder": "e.g. Mathematics",
+    "nameAr": "Subject Name (Arabic)",
+    "nameArPlaceholder": "e.g. الرياضيات",
+    "code": "Subject Code",
+    "codePlaceholder": "e.g. MATH101",
+    "description": "Description",
+    "descriptionPlaceholder": "Optional description of the subject content"
+  },
+  "actions": {
+    "add": "Add Subject",
+    "create": "Create Subject",
+    "edit": "Edit",
+    "delete": "Delete",
+    "restore": "Restore",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving..."
+  },
+  "messages": {
+    "createSuccess": "Subject created successfully",
+    "createError": "Failed to create subject",
+    "updateSuccess": "Subject updated successfully",
+    "updateError": "Failed to update subject",
+    "deleteSuccess": "Subject deleted successfully",
+    "deleteError": "Failed to delete subject",
+    "restoreSuccess": "Subject restored successfully",
+    "restoreError": "Failed to restore subject",
+    "confirmDelete": "Are you sure you want to delete this subject?"
+  },
+  "validation": {
+    "schoolIdRequired": "School ID is required",
+    "nameRequired": "Subject name is required",
+    "nameMin": "Name must be at least 2 characters",
+    "nameMax": "Name must be less than 100 characters",
+    "codeRequired": "Subject code is required",
+    "codeMin": "Code must be at least 2 characters",
+    "codeMax": "Code must be less than 50 characters"
+  },
+  "errors": {
+    "codeExists": "Subject code already exists",
+    "nameExists": "Subject name already exists",
+    "cannotDeleteInUse": "Cannot delete subject because it is in use"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive"
+  }
+}

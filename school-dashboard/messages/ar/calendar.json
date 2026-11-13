@@ -1,0 +1,69 @@
+{
+  "sidebar": {
+    "filters": "تصفية",
+    "legend": "دليل الألوان",
+    "academicTerms": "الفصول الدراسية"
+  },
+  "types": {
+    "holiday": "عطلة",
+    "exam": "امتحان",
+    "activity": "نشاط",
+    "event": "حدث",
+    "meeting": "اجتماع"
+  },
+  "actions": {
+    "today": "اليوم",
+    "addEvent": "إضافة حدث",
+    "editEvent": "تعديل الحدث",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "delete": "حذف"
+  },
+  "views": {
+    "month": "شهر",
+    "week": "أسبوع",
+    "day": "يوم",
+    "list": "قائمة"
+  },
+  "messages": {
+    "addDescription": "إضافة حدث جديد إلى التقويم الأكاديمي.",
+    "editDescription": "تعديل تفاصيل الحدث.",
+    "createSuccess": "تم إنشاء الحدث بنجاح",
+    "updateSuccess": "تم تحديث الحدث بنجاح",
+    "deleteSuccess": "تم حذف الحدث بنجاح",
+    "createError": "فشل إنشاء الحدث",
+    "updateError": "فشل تحديث الحدث",
+    "deleteError": "فشل حذف الحدث",
+    "confirmDelete": "هل أنت متأكد من حذف هذا الحدث؟"
+  },
+  "fields": {
+    "title": "العنوان (En)",
+    "titleAr": "العنوان (Ar)",
+    "type": "نوع الحدث",
+    "startDate": "تاريخ البداية",
+    "endDate": "تاريخ النهاية",
+    "isRecurring": "حدث متكرر",
+    "description": "الوصف",
+    "recurringRule": "قاعدة التكرار",
+    "color": "اللون"
+  },
+  "placeholders": {
+    "title": "أدخل عنوان الحدث",
+    "titleAr": "أدخل العنوان بالعربية",
+    "selectType": "اختر نوع الحدث",
+    "description": "أدخل وصف الحدث",
+    "recurringRule": "مثال: WEEKLY أو MONTHLY",
+    "color": "مثال: #3b82f6"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "startDateBeforeEnd": "تاريخ البداية يجب أن يكون قبل تاريخ النهاية",
+    "titleMaxLength": "يجب أن لا يتجاوز العنوان 255 حرفاً",
+    "titleArMaxLength": "يجب أن لا يتجاوز العنوان العربي 255 حرفاً",
+    "endDateOnOrAfterStart": "يجب أن يكون تاريخ النهاية في تاريخ البداية أو بعده",
+    "recurringRuleMaxLength": "يجب أن لا تتجاوز قاعدة التكرار 255 حرفاً",
+    "colorMaxLength": "يجب أن لا يتجاوز اللون 50 حرفاً",
+    "colorInvalid": "يجب إدخال لون Hex صحيح (مثل #3b82f6)",
+    "overlapSameType": "يوجد تعارض مع حدث آخر من نفس النوع"
+  }
+}

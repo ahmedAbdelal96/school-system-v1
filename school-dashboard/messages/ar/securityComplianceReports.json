@@ -1,0 +1,127 @@
+{
+  "title": "تقارير الأمان والامتثال",
+  "description": "نظرة عامة على مستوى المدرسة للأمان والامتثال: محاولات تسجيل الدخول الفاشلة، المستخدمون المحظورون، والوصول المشبوه، وسجلات التدقيق.",
+  "actions": {
+    "applyFilters": "تطبيق الفلاتر",
+    "resetFilters": "إعادة تعيين",
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "filters": {
+    "title": "فلاتر النظرة العامة",
+    "description": "تخصيص النطاق الزمني وخيارات الترتيب قبل تحميل رؤى الأمان والامتثال.",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "timeGrain": "المستوى الزمني",
+    "sortBy": "ترتيب حسب",
+    "sortOrder": "نوع الترتيب"
+  },
+  "timeGrain": {
+    "day": "يومي",
+    "week": "أسبوعي",
+    "month": "شهري"
+  },
+  "sort": {
+    "createdAt": "تاريخ الإنشاء",
+    "severity": "مستوى الخطورة",
+    "category": "الفئة",
+    "itemType": "نوع العنصر",
+    "asc": "تصاعدي",
+    "desc": "تنازلي"
+  },
+  "kpis": {
+    "failedLoginCount": "محاولات تسجيل الدخول الفاشلة",
+    "lockedUsersCount": "المستخدمون المحظورون",
+    "suspiciousIpCount": "عناوين IP المشبوهة",
+    "criticalAuditCount": "أحداث التدقيق الحرجة"
+  },
+  "summary": {
+    "title": "ملخص العمليات الأمنية",
+    "description": "لقطة لحالة حماية الحسابات ومؤشرات الأنشطة المشبوهة.",
+    "failedLoginUniqueUsers": "الحسابات الفريدة في محاولات الدخول الفاشلة",
+    "failedLoginUniqueIps": "عناوين IP الفريدة لمحاولات الدخول الفاشلة",
+    "auditActivityCount": "إجمالي أنشطة التدقيق",
+    "criticalAuditCount": "أنشطة التدقيق الحرجة"
+  },
+  "trend": {
+    "title": "الاتجاه الأمني",
+    "description": "اتجاه محاولات الدخول الفاشلة، والحسابات المحظورة، والأحداث المشبوهة، وحجم التدقيق.",
+    "failedLogins": "تسجيلات الدخول الفاشلة: {count}",
+    "lockedUsers": "المستخدمون المحظورون: {count}",
+    "suspiciousEvents": "الأحداث المشبوهة: {count}",
+    "auditActivities": "أنشطة التدقيق: {count}"
+  },
+  "breakdown": {
+    "title": "توزيع الامتثال",
+    "description": "توزيع أنشطة التدقيق حسب الإجراء، والكيان، ومستوى الخطورة.",
+    "byAction": "حسب الإجراء",
+    "byEntity": "حسب الكيان",
+    "bySeverity": "حسب الخطورة"
+  },
+  "table": {
+    "title": "التفاصيل الأمنية القابلة للإجراء",
+    "description": "قائمة مقسمة لصفحات بمحاولات الدخول الفاشلة، وحالات الحظر، وعناوين IP المشبوهة، وأحداث التدقيق عالية الخطورة.",
+    "itemType": "نوع العنصر",
+    "level": "المستوى",
+    "actor": "المنفذ",
+    "category": "الفئة",
+    "sourceIp": "عنوان IP المصدر",
+    "reason": "السبب",
+    "pagination": "صفحة {page} من {totalPages} ({total} سجل)",
+    "titleColumn": "العنوان"
+  },
+  "itemTypes": {
+    "failed_login": "تسجيل دخول فاشل",
+    "locked_user": "مستخدم محظور",
+    "suspicious_ip": "عنوان IP مشبوه",
+    "audit_activity": "نشاط تدقيق"
+  },
+  "levels": {
+    "info": "معلومات",
+    "warning": "تحذير",
+    "critical": "حرج"
+  },
+  "states": {
+    "errorTitle": "تعذر تحميل تقرير الأمان والامتثال",
+    "errorMessage": "يرجى مراجعة الفلاتر المحددة وإعادة المحاولة.",
+    "loadingTrend": "جاري تحميل الاتجاه الأمني...",
+    "loadingBreakdown": "جاري تحميل توزيع الامتثال...",
+    "loadingDetails": "جاري تحميل سجلات التفاصيل...",
+    "noTrendData": "لا توجد بيانات اتجاهات للفلاتر المحددة.",
+    "noBreakdownData": "لا توجد بيانات توزيع للفلاتر المحددة.",
+    "emptyDetails": "لا توجد سجلات أمنية قابلة للإجراء للفلاتر المحددة."
+  },
+  "phase2": {
+    "actionQueueTitle": "قائمة فرز التنبيهات الأمنية",
+    "actionQueueDescription": "قائمة أولويات لإجراءات متابعة الأمان والامتثال.",
+    "loadingActionQueue": "جاري تحميل قائمة الفرز...",
+    "emptyActionQueue": "لا توجد عناصر فرز للفلاتر المحددة.",
+    "actorInvestigationTitle": "التحقيق في أنشطة المنفذ",
+    "actorInvestigationDescription": "التحقيق في الأحداث الأمنية المتكررة حسب المنفذ.",
+    "loadingActorInvestigations": "جاري تحميل تحقيقات المنفذين...",
+    "emptyActorInvestigations": "لا توجد تحقيقات للمنفذين.",
+    "ipInvestigationTitle": "التحقيق في عناوين IP",
+    "ipInvestigationDescription": "التحقيق في الأحداث الأمنية المتكررة حسب عنوان IP المصدر.",
+    "loadingIpInvestigations": "جاري تحميل تحقيقات عناوين IP...",
+    "emptyIpInvestigations": "لا توجد تحقيقات لعناوين IP.",
+    "policyRecurrenceTitle": "تكرار انتهاكات السياسات",
+    "loadingPolicyRecurrence": "جاري تحميل قائمة التكرار...",
+    "emptyPolicyRecurrence": "لا توجد انتهاكات متكررة للسياسات.",
+    "suspiciousActorsTitle": "متابعة المنفذين المشبوهين",
+    "loadingSuspiciousActors": "جاري تحميل المنفذين المشبوهين...",
+    "emptySuspiciousActors": "لا يوجد منفذون مشبوهون.",
+    "suspiciousIpsTitle": "متابعة عناوين IP المشبوهة",
+    "loadingSuspiciousIps": "جاري تحميل عناوين IP المشبوهة...",
+    "emptySuspiciousIps": "لا توجد عناوين IP مشبوهة.",
+    "detailTitle": "عرض التفاصيل التشغيلية",
+    "loadingDetail": "جاري تحميل التفاصيل التشغيلية...",
+    "emptyDetail": "لا توجد سجلات تفصيلية للمنفذ أو عنوان IP المحدد.",
+    "actor": "المنفذ",
+    "sourceIp": "عنوان IP المصدر",
+    "failedLogins": "تسجيلات الدخول الفاشلة",
+    "lockedEvents": "أحداث الحظر",
+    "suspiciousEvents": "الأحداث المشبوهة",
+    "auditEvents": "أحداث التدقيق",
+    "highestLevel": "أعلى مستوى"
+  }
+}

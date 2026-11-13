@@ -1,0 +1,582 @@
+{
+  "title": "نظرة عامة على الحضور",
+  "description": "مؤشرات الأداء الرئيسية للحضور الأكاديمي على مستوى المدرسة، والاتجاهات، والتفاصيل لنافذة التاريخ المحدد.",
+  "actions": {
+    "applyFilters": "تطبيق الفلاتر",
+    "resetFilters": "إعادة تعيين"
+  },
+  "filters": {
+    "title": "نظرة عامة على المرشحات",
+    "description": "اضبط نافذة التقارير والأبعاد الأكاديمية قبل تحميل النظرة العامة.",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "academicYear": "العام الدراسي",
+    "allAcademicYears": "جميع الأعوام الدراسية",
+    "term": "الفصل الدراسي",
+    "allTerms": "جميع الفصول الدراسية",
+    "gradeLevel": "مستوى الصف",
+    "allGradeLevels": "جميع المستويات الدراسية",
+    "class": "الفصل",
+    "allClasses": "جميع الفصول",
+    "contextType": "سياق",
+    "allContexts": "جميع السياقات",
+    "timeGrain": "المستوى الزمني"
+  },
+  "context": {
+    "dailyMovement": "الحركة اليومية",
+    "classSession": "جلسة الفصل"
+  },
+  "timeGrain": {
+    "day": "يومي",
+    "week": "أسبوعي",
+    "month": "شهري"
+  },
+  "kpis": {
+    "overallRate": "المعدل الإجمالي",
+    "totalStudents": "الطلاب في النطاق",
+    "totalRecords": "سجلات الحضور",
+    "lateCount": "السجلات المتأخرة"
+  },
+  "summary": {
+    "title": "ملخص نظرة عامة",
+    "description": "ملخص الحضور لـ {school}",
+    "presentCount": "السجلات الحالية",
+    "absentCount": "سجلات غائبة",
+    "dailyMovementRate": "معدل الحركة اليومية",
+    "classSessionRate": "معدل جلسة الفصل"
+  },
+  "trend": {
+    "title": "اتجاه الحضور",
+    "description": "اتجاه الحضور عبر الحبوب الزمنية المحددة.",
+    "present": "الحاضر: {count}",
+    "absent": "غائب: {count}",
+    "late": "متأخر: {count}",
+    "excused": "معذرة: {count}"
+  },
+  "breakdown": {
+    "contextTitle": "انهيار السياق",
+    "contextDescription": "قارن الحضور الأكاديمي حسب نوع السياق.",
+    "gradeTitle": "أعلى مستويات الصف",
+    "classTitle": "أعلى الطبقات",
+    "records": "السجلات: {count}"
+  },
+  "class": {
+    "header": {
+      "title": "ملخص حضور الفصل الدراسي: {className}",
+      "description": "أداء الحضور المركزة لهذا الفصل. مستوى الصف: {gradeLevel}",
+      "fallbackClass": "فئة مختارة",
+      "noGradeLevel": "لم يتم تعيينه"
+    },
+    "filters": {
+      "title": "مرشحات ملخص الفصل",
+      "description": "قم بتحسين تقرير الفصل الدراسي المحدد حسب أبعاد النافذة الأكاديمية وجلسة الفصل الدراسي.",
+      "subject": "موضوع",
+      "teacher": "مدرس",
+      "timetable": "الجدول الزمني",
+      "threshold": "عتبة الحضور",
+      "allSubjects": "جميع المواضيع",
+      "allTeachers": "جميع المعلمين",
+      "allTimetables": "جميع الجداول الزمنية",
+      "allStudentStatuses": "جميع حالات الطلاب",
+      "studentStatus": "حالة صف الطالب",
+      "studentSort": "فرز الطالب",
+      "studentSortOrder": "ترتيب الترتيب",
+      "pageSize": "صفوف لكل صفحة",
+      "sort": {
+        "attendanceRate": "معدل الحضور",
+        "studentName": "اسم الطالب",
+        "absentCount": "العد الغائب",
+        "lateCount": "العد المتأخر",
+        "totalRecords": "إجمالي السجلات",
+        "lastAttendanceDate": "تاريخ الحضور الأخير"
+      },
+      "sortOrder": {
+        "asc": "تصاعدي",
+        "desc": "تنازلي"
+      }
+    },
+    "kpis": {
+      "overallRate": "معدل الفصل",
+      "totalStudents": "الطلاب في الفصل",
+      "totalRecords": "سجلات الحضور",
+      "underThresholdStudents": "تحت العتبة"
+    },
+    "summary": {
+      "title": "ملخص الفصل",
+      "description": "الإجماليات التشغيلية للفئة المحددة ونطاق التاريخ.",
+      "presentCount": "السجلات الحالية",
+      "absentCount": "سجلات غائبة",
+      "lateCount": "السجلات المتأخرة",
+      "excusedCount": "السجلات المعذرة"
+    },
+    "trend": {
+      "title": "اتجاه الطبقة",
+      "description": "كيف تتجه هذه الفئة عبر الحبوب الزمنية المحددة."
+    },
+    "students": {
+      "title": "انهيار الطالب",
+      "description": "أداء الحضور لكل طالب داخل هذا الفصل.",
+      "pagination": "صفحة {page} من {totalPages} - {total} الطلاب",
+      "previous": "سابق",
+      "next": "التالي"
+    },
+    "table": {
+      "student": "طالب",
+      "rate": "معدل الحضور",
+      "records": "السجلات",
+      "absent": "غائب",
+      "late": "متأخر",
+      "lastAttendance": "آخر الحضور",
+      "status": "حالة",
+      "noAttendance": "لا الحضور",
+      "needsAttention": "يحتاج إلى اهتمام",
+      "onTrack": "على المسار الصحيح"
+    },
+    "status": {
+      "present": "حاضر",
+      "absent": "غائب",
+      "late": "متأخر",
+      "excused": "معذرة"
+    },
+    "states": {
+      "errorTitle": "غير قادر على تحميل ملخص حضور الفصل الدراسي",
+      "errorMessage": "يرجى مراجعة عوامل تصفية الفصل المحدد والمحاولة مرة أخرى.",
+      "loadingTrend": "جارٍ تحميل اتجاه الفصل...",
+      "loadingStudents": "جارٍ تحميل تصنيف الطلاب...",
+      "trendErrorTitle": "الاتجاه غير متوفر",
+      "trendError": "تعذر تحميل اتجاه الفئة الآن.",
+      "studentsErrorTitle": "توزيع الطلاب غير متوفر",
+      "studentsError": "لا يمكن تحميل تفاصيل الطلاب الآن.",
+      "emptyStudentsTitle": "لم يتم العثور على صفوف الطلاب",
+      "emptyStudentsMessage": "لا توجد صفوف حضور على مستوى الطالب لعوامل التصفية المحددة.",
+      "noTrendData": "لا توجد بيانات اتجاه متاحة لمرشحات الفئة الحالية."
+    }
+  },
+  "student": {
+    "header": {
+      "title": "ملخص حضور الطالب: {studentName}",
+      "fallbackStudent": "الطالب المختار",
+      "noClass": "لم يتم تعيين فئة",
+      "noGradeLevel": "لم يتم تعيين مستوى الصف",
+      "viewer": {
+        "admin": "عرض الحضور الإداري لـ {className}. مستوى الصف: {gradeLevel}",
+        "teacher": "عرض حضور المعلم لـ {className}. مستوى الصف: {gradeLevel}",
+        "parent": "سجل الحضور لطفلك في {className}. مستوى الصف: {gradeLevel}",
+        "student": "أداء حضورك لـ {className}. مستوى الصف: {gradeLevel}"
+      }
+    },
+    "filters": {
+      "title": "مرشحات ملخص الطالب",
+      "description": "قم بضبط نافذة التقارير وأبعاد جلسة الفصل الدراسي لهذا الطالب.",
+      "subject": "موضوع",
+      "teacher": "مدرس",
+      "timetable": "الجدول الزمني",
+      "threshold": "عتبة الحضور",
+      "allSubjects": "جميع المواضيع",
+      "allTeachers": "جميع المعلمين",
+      "allTimetables": "جميع الجداول الزمنية",
+      "allHistoryStatuses": "جميع حالات التاريخ",
+      "historyStatus": "حالة التاريخ",
+      "historySort": "فرز التاريخ",
+      "historySortOrder": "ترتيب الترتيب",
+      "pageSize": "صفوف لكل صفحة",
+      "sort": {
+        "recordDate": "تاريخ التسجيل",
+        "status": "حالة",
+        "contextType": "سياق"
+      },
+      "sortOrder": {
+        "asc": "تصاعدي",
+        "desc": "تنازلي"
+      }
+    },
+    "kpis": {
+      "overallRate": "معدل الطالب",
+      "totalRecords": "سجلات الحضور",
+      "absentCount": "سجلات غائبة",
+      "lateCount": "السجلات المتأخرة"
+    },
+    "summary": {
+      "title": "ملخص الطالب",
+      "description": "مجاميع الحضور وآخر إشارة للطالب المختار.",
+      "presentCount": "السجلات الحالية",
+      "absentCount": "سجلات غائبة",
+      "lateCount": "السجلات المتأخرة",
+      "lastAttendance": "آخر الحضور",
+      "noAttendance": "لا يوجد حضور بعد"
+    },
+    "trend": {
+      "title": "اتجاه الطالب",
+      "description": "اتجاه الحضور لهذا الطالب عبر الفترة الزمنية المحددة."
+    },
+    "history": {
+      "title": "سجل الحضور الأخير",
+      "description": "سجل الحضور المحدود للطالب المحدد.",
+      "pagination": "الصفحة {page} من {totalPages} - {total} صفوف",
+      "previous": "سابق",
+      "next": "التالي"
+    },
+    "table": {
+      "date": "تاريخ",
+      "context": "سياق",
+      "status": "حالة",
+      "class": "فصل",
+      "subject": "موضوع",
+      "teacher": "مدرس",
+      "notAvailable": "غير متوفر"
+    },
+    "status": {
+      "present": "حاضر",
+      "absent": "غائب",
+      "late": "متأخر",
+      "excused": "معذرة",
+      "unknown": "مجهول"
+    },
+    "states": {
+      "errorTitle": "غير قادر على تحميل ملخص حضور الطالب",
+      "errorMessage": "يرجى مراجعة عوامل تصفية الطلاب المحددة والمحاولة مرة أخرى.",
+      "loadingTrend": "جارٍ تحميل اتجاه الطالب...",
+      "loadingHistory": "جارٍ تحميل سجل الحضور...",
+      "trendErrorTitle": "الاتجاه غير متوفر",
+      "trendError": "تعذر تحميل اتجاه الطالب الآن.",
+      "historyErrorTitle": "التاريخ غير متوفر",
+      "historyError": "لا يمكن تحميل سجل الحضور الآن.",
+      "emptyHistoryTitle": "لم يتم العثور على صفوف السجل",
+      "emptyHistoryMessage": "لا توجد صفوف لسجل الحضور لعوامل التصفية المحددة.",
+      "noTrendData": "لا تتوفر بيانات الاتجاه لمرشحات الطلاب الحالية."
+    },
+    "self": {
+      "errorTitle": "سياق الطالب غير متوفر",
+      "errorMessage": "لم نتمكن من حل ملف تعريف الطالب الخاص بك من الجلسة الحالية."
+    }
+  },
+  "states": {
+    "errorTitle": "غير قادر على تحميل نظرة عامة على الحضور",
+    "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+    "emptyTitle": "لم يتم العثور على بيانات الحضور",
+    "emptyMessage": "لا توجد سجلات حضور لنطاق التاريخ وعوامل التصفية المحددة.",
+    "loadingTrend": "جارٍ تحميل بيانات الاتجاه...",
+    "loadingBreakdown": "جارٍ تحميل البيانات التفصيلية...",
+    "trendError": "لا يمكن تحميل بيانات الاتجاه الآن.",
+    "breakdownError": "لا يمكن تحميل البيانات التفصيلية الآن.",
+    "noTrendData": "لا توجد بيانات اتجاه متاحة للمرشحات الحالية.",
+    "noBreakdownData": "لا توجد بيانات تفصيلية متاحة للمرشحات الحالية."
+  },
+  "alerts": {
+    "NO_DATA": {
+      "title": "لا توجد بيانات"
+    },
+    "ATTENDANCE_BELOW_THRESHOLD": {
+      "title": "الحضور تحت الحد"
+    },
+    "ABSENCES_EXCEED_PRESENT": {
+      "title": "حجم الغياب أمر بالغ الأهمية"
+    },
+    "UNDER_THRESHOLD_STUDENTS": {
+      "title": "الطلاب تحت الحد"
+    },
+    "LATE_RECORDS_PRESENT": {
+      "title": "الحضور المتأخر يحتاج إلى اهتمام"
+    }
+  },
+  "risks": {
+    "title": "قوائم مخاطر الحضور",
+    "description": "قوائم مخاطر الحضور التشغيلي للغياب المزمن، والتأخير المتكرر، ومراقبة الحضور المنخفض.",
+    "kpis": {
+      "chronicAbsence": "الغياب المزمن",
+      "frequentLate": "متأخر متكرر",
+      "lowAttendance": "انخفاض الحضور",
+      "absenteeismAlerts": "تنبيهات الغياب"
+    },
+    "filters": {
+      "title": "مرشحات المخاطر",
+      "description": "اضبط نافذة التقارير والأبعاد الأكاديمية وحدود المخاطر قبل تحميل القوائم.",
+      "subject": "موضوع",
+      "teacher": "مدرس",
+      "threshold": "عتبة الحضور",
+      "absentThreshold": "عتبة الغياب",
+      "lateThreshold": "عتبة متأخرة",
+      "consecutiveThreshold": "عتبة الغياب المتتالية",
+      "allSubjects": "جميع المواضيع",
+      "allTeachers": "جميع المعلمين",
+      "sort": {
+        "studentName": "اسم الطالب",
+        "attendanceRate": "معدل الحضور",
+        "absentCount": "العد الغائب",
+        "lateCount": "العد المتأخر",
+        "consecutiveAbsenceCount": "غيابات متتالية",
+        "lastAttendanceDate": "تاريخ الحضور الأخير"
+      }
+    },
+    "sortControls": {
+      "title": "فرز القائمة",
+      "description": "قم بتطبيق نفس ضوابط الفرز عبر كافة قوائم المخاطر.",
+      "sortBy": "الترتيب حسب",
+      "sortOrder": "ترتيب الترتيب",
+      "asc": "تصاعدي",
+      "desc": "تنازلي"
+    },
+    "sections": {
+      "chronicAbsence": {
+        "title": "الغياب المزمن",
+        "description": "الطلاب الذين تجاوز عدد غيابهم الحد المحدد ضمن النافذة الحالية."
+      },
+      "frequentLate": {
+        "title": "متأخر متكرر",
+        "description": "الطلاب الذين يعانون من تأخر متكرر يحتاج إلى متابعة عملية."
+      },
+      "lowAttendance": {
+        "title": "عتبة الحضور منخفضة",
+        "description": "الطلاب الذين يكون معدل حضورهم أقل من الحد المحدد."
+      },
+      "absenteeismAlerts": {
+        "title": "تنبيهات الغياب",
+        "description": "يُظهر الطلاب أنماط التغيب الحرجة مثل حالات الغياب المتتالية أو نطاقات الغياب الكثيفة."
+      }
+    },
+    "table": {
+      "student": "طالب",
+      "class": "فصل",
+      "rate": "معدل الحضور",
+      "absent": "غائب",
+      "late": "متأخر",
+      "consecutive": "متتابع",
+      "severity": "خطورة",
+      "reason": "سبب",
+      "actions": "الإجراءات",
+      "notAvailable": "غير متوفر",
+      "viewStudent": "عرض الطالب"
+    },
+    "severity": {
+      "warning": "تحذير",
+      "critical": "شديد الأهمية"
+    },
+    "pagination": "الصفحة {page} من {totalPages} - {total} صفوف",
+    "previous": "سابق",
+    "next": "التالي",
+    "states": {
+      "loading": "جارٍ تحميل قائمة المخاطر...",
+      "errorTitle": "غير قادر على تحميل قائمة المخاطر",
+      "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+      "emptyTitle": "لم يتم العثور على صفوف المخاطر",
+      "emptyMessage": "لا توجد صفوف تطابق قائمة المخاطر هذه للمرشحات المحددة."
+    }
+  },
+  "dailyMovement": {
+    "title": "عمليات الحركة اليومية",
+    "description": "التقارير التشغيلية لتسجيلات الوصول والمغادرة والوصول المتأخر واستثناءات الحركة.",
+    "kpis": {
+      "checkIns": "تسجيلات الوصول",
+      "checkOuts": "تسجيل المغادرة",
+      "lateArrivals": "الوصول المتأخر",
+      "missingCheckouts": "عمليات السحب المفقودة",
+      "activeExceptions": "الاستثناءات النشطة"
+    },
+    "filters": {
+      "title": "مرشحات الحركة اليومية",
+      "description": "اضبط نافذة التشغيل ونطاق الحركة قبل تحميل تقارير الحركة اليومية.",
+      "locationType": "نوع الموقع",
+      "allLocations": "جميع المواقع",
+      "sortBy": "فرز مشترك",
+      "exceptionType": "نوع الاستثناء",
+      "allExceptionTypes": "جميع أنواع الاستثناءات"
+    },
+    "summary": {
+      "title": "ملخص العمليات",
+      "description": "إجماليات الحركة وأعداد الاستثناءات لنافذة التشغيل المحددة.",
+      "uniqueStudents": "الطلاب في النطاق",
+      "lateArrivals": "الوصول المتأخر",
+      "missingCheckouts": "عمليات السحب المفقودة",
+      "incompleteMovements": "حركات غير مكتملة"
+    },
+    "sort": {
+      "eventDate": "تاريخ الحدث",
+      "studentName": "اسم الطالب",
+      "latestEventTime": "آخر وقت للحدث",
+      "checkInTime": "وقت تسجيل الوصول",
+      "checkOutTime": "وقت الخروج"
+    },
+    "locationTypes": {
+      "Bus": "حافلة",
+      "SchoolGate": "بوابة المدرسة",
+      "Building": "مبنى",
+      "Class": "فصل",
+      "Cafeteria": "كافتيريا",
+      "Library": "مكتبة",
+      "Playground": "ملعب",
+      "Other": "آخر"
+    },
+    "sections": {
+      "lateArrivals": {
+        "title": "الوصول المتأخر",
+        "description": "جلسات الحركة اليومية حيث تم تسجيل تسجيل الوصول في وقت متأخر."
+      },
+      "missingCheckouts": {
+        "title": "عمليات السحب المفقودة",
+        "description": "الجلسات التي تحتوي على تسجيل وصول مسجل ولكن لا يوجد تسجيل خروج مطابق."
+      },
+      "exceptions": {
+        "title": "استثناءات الحركة النشطة",
+        "description": "جميع استثناءات الحركة اليومية المفتوحة التي تحتاج إلى مراجعة تشغيلية."
+      }
+    },
+    "table": {
+      "student": "طالب",
+      "class": "فصل",
+      "eventDate": "تاريخ الحدث",
+      "checkIn": "تحقق في",
+      "checkOut": "الدفع",
+      "lateBy": "متأخرا (دقيقة)",
+      "minutesOpen": "فتح (دقيقة)",
+      "type": "يكتب",
+      "location": "موقع",
+      "status": "حالة",
+      "severity": "خطورة",
+      "reason": "سبب",
+      "actions": "الإجراءات",
+      "notAvailable": "غير متوفر",
+      "viewStudent": "عرض الطالب"
+    },
+    "severity": {
+      "warning": "تحذير",
+      "critical": "شديد الأهمية"
+    },
+    "exceptions": {
+      "types": {
+        "LATE_ARRIVAL": "وصول متأخر",
+        "MISSING_CHECKOUT": "الخروج مفقود",
+        "INCOMPLETE_MOVEMENT": "حركة غير مكتملة",
+        "CHECKOUT_WITHOUT_CHECKIN": "الخروج دون تسجيل الوصول",
+        "DUPLICATE_CHECKIN": "تسجيل وصول مكرر",
+        "DUPLICATE_CHECKOUT": "الخروج مكررة"
+      }
+    },
+    "pagination": "الصفحة {page} من {totalPages} - {total} صفوف",
+    "previous": "سابق",
+    "next": "التالي",
+    "states": {
+      "loading": "جارٍ تحميل تقرير الحركة اليومي...",
+      "errorTitle": "غير قادر على تحميل تقرير الحركة اليومي",
+      "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+      "emptyTitle": "لم يتم العثور على صفوف الحركة",
+      "emptyMessage": "لا توجد صفوف حركة يومية تطابق عوامل التصفية المحددة."
+    }
+  },
+  "classSession": {
+    "title": "تقارير جلسة الفصل",
+    "description": "تقارير حضور الجلسة الأكاديمية لتغطية الجدول الزمني، ووضع العلامات على الإكمال، وحالة الطالب لكل جلسة.",
+    "kpis": {
+      "coverageRate": "معدل التغطية",
+      "scheduledSessions": "الجلسات المجدولة",
+      "markedSessions": "الجلسات المميزة",
+      "unmarkedSessions": "جلسات غير محددة"
+    },
+    "filters": {
+      "title": "مرشحات جلسة الفصل",
+      "description": "قم بتحسين النافذة الأكاديمية ونطاق الجدول الزمني قبل تحميل تقارير جلسات الفصل الدراسي.",
+      "subject": "موضوع",
+      "teacher": "مدرس",
+      "timetable": "الجدول الزمني",
+      "allSubjects": "جميع المواضيع",
+      "allTeachers": "جميع المعلمين",
+      "allTimetables": "جميع الجداول الزمنية",
+      "sortBy": "فرز الجدول الزمني",
+      "threshold": "عتبة التغطية",
+      "sessionDate": "تاريخ الجلسة",
+      "studentStatus": "حالة الطالب",
+      "studentSort": "فرز الطالب",
+      "allStudentStatuses": "جميع حالات الطلاب"
+    },
+    "sort": {
+      "coverageRate": "معدل التغطية",
+      "markedSessions": "الجلسات المميزة",
+      "scheduledSessions": "الجلسات المجدولة",
+      "subjectName": "اسم الموضوع",
+      "teacherName": "اسم المعلم",
+      "className": "اسم الفئة",
+      "latestMarkedDate": "آخر تاريخ محدد"
+    },
+    "studentsSort": {
+      "studentName": "اسم الطالب",
+      "status": "حالة الحضور",
+      "isMarked": "حالة مميزة"
+    },
+    "summary": {
+      "title": "ملخص تغطية الجلسة",
+      "description": "إجماليات التغطية ووضع العلامات والحضور لجلسات الفصل المجدولة.",
+      "presentCount": "السجلات الحالية",
+      "absentCount": "سجلات غائبة",
+      "lateCount": "السجلات المتأخرة",
+      "excusedCount": "السجلات المعذرة"
+    },
+    "byTimetable": {
+      "title": "الحضور حسب الجدول الزمني",
+      "description": "حضور الجلسة على مستوى الجدول الزمني وتغطية العلامات عبر النطاق الزمني المحدد."
+    },
+    "markingCompletion": {
+      "title": "وضع علامة على الانتهاء",
+      "description": "العرض التشغيلي لجلسات الجدول الزمني التي لا تزال بحاجة إلى وضع علامات الحضور."
+    },
+    "studentsTable": {
+      "student": "طالب",
+      "status": "حالة",
+      "marked": "ملحوظ",
+      "recordedAt": "سجلت في",
+      "actions": "الإجراءات",
+      "unmarked": "غير مميزة",
+      "markedYes": "ملحوظ",
+      "markedNo": "غير مميزة",
+      "viewStudent": "عرض الطالب"
+    },
+    "students": {
+      "title": "جدول الطلاب لكل جلسة",
+      "description": "حالة الحضور على مستوى الطالب لجلسة جدول زمني واحدة.",
+      "summary": {
+        "totalStudents": "الطلاب في الجلسة",
+        "markedStudents": "الطلاب المميزون",
+        "unmarkedStudents": "الطلاب غير المحددين",
+        "coverageRate": "تغطية الجلسة"
+      }
+    },
+    "table": {
+      "class": "فصل",
+      "subject": "موضوع",
+      "teacher": "مدرس",
+      "slot": "فتحة الجدول الزمني",
+      "coverage": "التغطية",
+      "sessions": "الجلسات",
+      "latestMarkedDate": "آخر تاريخ محدد",
+      "actions": "الإجراءات",
+      "sessionCounts": "تم وضع علامة على {marked} / {scheduled} مجدولة",
+      "inspectLatest": "فحص الأحدث"
+    },
+    "pagination": "الصفحة {page} من {totalPages} - {total} صفوف",
+    "previous": "سابق",
+    "next": "التالي",
+    "states": {
+      "loading": "جارٍ تحميل تقرير جلسة الفصل الدراسي...",
+      "errorTitle": "غير قادر على تحميل تقرير جلسة الفصل الدراسي",
+      "errorMessage": "يرجى مراجعة مرشحات جلسة الفصل الدراسي المحددة والمحاولة مرة أخرى.",
+      "loadingTimetables": "جارٍ تحميل تغطية الجدول الزمني...",
+      "loadingMarking": "جارٍ تحميل علامة الاكتمال...",
+      "loadingStudents": "جارٍ تحميل طلاب الجلسة...",
+      "timetableErrorTitle": "تغطية الجدول الزمني غير متوفرة",
+      "timetableErrorMessage": "تعذر تحميل تغطية الجدول الزمني الآن.",
+      "markingErrorTitle": "اكتمال وضع العلامات غير متاح",
+      "markingErrorMessage": "تعذر تحميل علامة الاكتمال الآن.",
+      "studentsErrorTitle": "طلاب الجلسة غير متاحين",
+      "studentsErrorMessage": "تعذر تحميل طلاب الجلسة الآن.",
+      "emptyTimetablesTitle": "لم يتم العثور على صفوف الجدول الزمني",
+      "emptyTimetablesMessage": "لم تتطابق أي جلسات جدول زمني مع عوامل التصفية المحددة.",
+      "emptyMarkingTitle": "لم يتم العثور على صفوف علامات",
+      "emptyMarkingMessage": "لا توجد صفوف لوضع علامات على الجدول الزمني تتطابق مع عوامل التصفية المحددة.",
+      "emptyStudentsTitle": "لم يتم العثور على صفوف الطلاب",
+      "emptyStudentsMessage": "لا توجد صفوف للطلاب متطابقة مع جلسة الجدول الزمني المحددة.",
+      "markingCoverageBelowThreshold": "تغطية العلامات تحت العتبة",
+      "unmarkedSessionsPresent": "تم اكتشاف جلسات غير محددة",
+      "unmarkedStudentsPresent": "تم اكتشاف طلاب غير مميزين",
+      "selectSessionTitle": "حدد جلسة الجدول الزمني",
+      "selectSessionMessage": "اختر جدولًا زمنيًا وتاريخًا للجلسة للتحقق من الحضور على مستوى الطالب."
+    }
+  }
+}

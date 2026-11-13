@@ -1,0 +1,94 @@
+{
+  "status": "BLOCKED",
+  "checks": [
+    {
+      "name": "Admin normal login",
+      "passed": true,
+      "details": "http://localhost:3001/en/admin/dashboard"
+    },
+    {
+      "name": "Admin ar desktop route",
+      "passed": true,
+      "details": "http://localhost:3001/ar/admin/dashboard"
+    },
+    {
+      "name": "Admin ar desktop surface: ذكاء الإدارة",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Admin ar desktop surface: مركز إدارة المخاطر والإجراءات الفورية",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Admin ar desktop surface: التقويم الأكاديمي",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Admin ar desktop primary actions",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Admin ar desktop no raw translation keys",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Admin ar desktop locale metadata",
+      "passed": true,
+      "details": "{\"lang\":\"ar\",\"dir\":\"rtl\",\"bodyDirection\":\"rtl\"}"
+    },
+    {
+      "name": "Admin ar desktop body direction",
+      "passed": true,
+      "details": "rtl"
+    },
+    {
+      "name": "Admin ar desktop no horizontal overflow",
+      "passed": true,
+      "details": "{\"innerWidth\":1440,\"scrollWidth\":1440,\"bodyScrollWidth\":1440}"
+    },
+    {
+      "name": "Admin ar desktop main content fits viewport",
+      "passed": true,
+      "details": "{\"x\":0,\"y\":77,\"width\":1150,\"height\":5331.5}"
+    },
+    {
+      "name": "Admin ar desktop header fits viewport",
+      "passed": true,
+      "details": "{\"x\":0,\"y\":0,\"width\":1150,\"height\":77}"
+    },
+    {
+      "name": "Admin ar desktop Management Intelligence drill-down exists",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Admin ar desktop Management Intelligence drill-down opens",
+      "passed": false,
+      "details": "http://localhost:3001/ar/admin/dashboard"
+    }
+  ],
+  "screenshots": [],
+  "environment": {
+    "frontendOrigin": "http://localhost:3001",
+    "viewports": {
+      "desktop": {
+        "width": 1440,
+        "height": 900
+      },
+      "tablet": {
+        "width": 1024,
+        "height": 800
+      },
+      "mobile": {
+        "width": 390,
+        "height": 844
+      }
+    }
+  },
+  "error": "Admin ar desktop Management Intelligence drill-down opens: http://localhost:3001/ar/admin/dashboard"
+}

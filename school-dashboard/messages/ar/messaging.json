@@ -1,0 +1,67 @@
+{
+  "page": {
+    "title": "الرسائل",
+    "heading": "الرسائل",
+    "description": "مراسلة داخلية للمدرسة (النسخة الأساسية)."
+  },
+  "chat": {
+    "pageTitle": "المحادثة",
+    "pageDescription": "رسائل المحادثة وإدارة الأعضاء",
+    "emptyMessages": "لا توجد رسائل حتى الآن.",
+    "messagePlaceholder": "اكتب رسالة..."
+  },
+  "types": {
+    "individual": "فردي",
+    "group": "مجموعة"
+  },
+  "labels": {
+    "individualChat": "محادثة فردية",
+    "groupChat": "محادثة مجموعة",
+    "totalUnread": "إجمالي غير المقروء",
+    "chatUnread": "غير المقروء في هذه المحادثة"
+  },
+  "filters": {
+    "searchPlaceholder": "ابحث في المحادثات..."
+  },
+  "create": {
+    "title": "إنشاء محادثة",
+    "chatType": "نوع المحادثة",
+    "groupName": "اسم المجموعة",
+    "groupNameAr": "اسم المجموعة (عربي)",
+    "selectUser": "اختيار مستخدم",
+    "selectUserPlaceholder": "اختر مستخدمًا",
+    "groupMembers": "أعضاء المجموعة عند الإنشاء"
+  },
+  "group": {
+    "membersTitle": "أعضاء المجموعة",
+    "addMembers": "إضافة أعضاء",
+    "searchUsers": "ابحث عن المستخدمين",
+    "admin": "مشرف",
+    "member": "عضو"
+  },
+  "table": {
+    "chat": "المحادثة",
+    "lastMessage": "آخر رسالة",
+    "unread": "غير المقروء",
+    "noMessages": "لا توجد رسائل",
+    "emptyTitle": "لا توجد محادثات",
+    "emptyDescription": "أنشئ أول محادثة لبدء التواصل."
+  },
+  "actions": {
+    "createChat": "إنشاء محادثة",
+    "create": "إنشاء",
+    "openChat": "فتح المحادثة",
+    "send": "إرسال",
+    "backToChats": "الرجوع للمحادثات",
+    "addMembers": "إضافة أعضاء"
+  },
+  "messages": {
+    "chatCreated": "تم إنشاء المحادثة بنجاح",
+    "chatCreateError": "فشل إنشاء المحادثة",
+    "sendError": "فشل إرسال الرسالة",
+    "membersUpdated": "تم تحديث الأعضاء بنجاح",
+    "membersUpdateError": "فشل تحديث الأعضاء",
+    "memberRemoved": "تمت إزالة العضو بنجاح",
+    "memberRemoveError": "فشل إزالة العضو"
+  }
+}

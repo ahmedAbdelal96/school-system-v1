@@ -1,0 +1,147 @@
+{
+  "page": {
+    "title": "هوية NFC",
+    "description": "إدارة بطاقات NFC للطلاب ودورة حياتها واستخدامها داخل المدرسة"
+  },
+  "breadcrumb": {
+    "admin": "الإدارة",
+    "tags": "بطاقات NFC",
+    "usage": "استخدام NFC",
+    "students": "الطلاب"
+  },
+  "tags": {
+    "listTitle": "بطاقات NFC",
+    "detailsTitle": "تفاصيل البطاقة",
+    "newTitle": "تسجيل بطاقة NFC",
+    "empty": "لا توجد بطاقات NFC",
+    "emptyDescription": "قم بتسجيل معرف البطاقة لبدء تتبع هوية الطالب.",
+    "searchPlaceholder": "ابحث بواسطة معرف البطاقة",
+    "student": "الطالب",
+    "studentId": "معرف الطالب",
+    "previousStudentId": "معرف الطالب السابق",
+    "uid": "معرف البطاقة",
+    "status": "الحالة",
+    "issuedAt": "تاريخ الإصدار",
+    "assignedAt": "تاريخ التخصيص",
+    "activatedAt": "تاريخ التفعيل",
+    "updatedAt": "آخر تحديث",
+    "createdAt": "تاريخ الإنشاء"
+  },
+  "studentCard": {
+    "title": "البطاقة الحالية للطالب",
+    "historyTitle": "سجل البطاقة",
+    "usageTitle": "استخدام البطاقة",
+    "empty": "لا توجد بطاقة NFC نشطة لهذا الطالب.",
+    "emptyHistory": "لا توجد أحداث في سجل البطاقة.",
+    "emptyUsage": "لا توجد سجلات استخدام لهذه البطاقة.",
+    "currentCard": "البطاقة الحالية",
+    "currentStatus": "الحالة الحالية"
+  },
+  "usage": {
+    "title": "خط زمني لاستخدام NFC",
+    "empty": "لا توجد سجلات استخدام NFC",
+    "emptyDescription": "ستظهر هنا استخدامات البوابة والمقصف.",
+    "usageType": "نوع الاستخدام",
+    "location": "الموقع",
+    "device": "الجهاز",
+    "student": "الطالب",
+    "tag": "البطاقة",
+    "occurredAt": "وقت الحدث"
+  },
+  "history": {
+    "title": "الخط الزمني لدورة الحياة",
+    "empty": "لا توجد أحداث في دورة الحياة",
+    "emptyDescription": "ستظهر هنا عمليات التخصيص والتفعيل والاستبدال وتغييرات الحالة.",
+    "eventType": "الحدث",
+    "eventAt": "وقت الحدث",
+    "reason": "السبب"
+  },
+  "status": {
+    "unassigned": "غير مخصصة",
+    "active": "نشطة",
+    "inactive": "غير نشطة",
+    "lost": "مفقودة",
+    "stolen": "مسروقة",
+    "broken": "تالفة",
+    "replaced": "مستبدلة"
+  },
+  "usageType": {
+    "gate_entry": "دخول البوابة",
+    "gate_exit": "خروج البوابة",
+    "cafeteria_purchase": "شراء من المقصف"
+  },
+  "eventType": {
+    "issued": "تم الإصدار",
+    "assigned": "تم التخصيص",
+    "activated": "تم التفعيل",
+    "deactivated": "تم الإيقاف",
+    "lost": "مفقودة",
+    "stolen": "مسروقة",
+    "broken": "تالفة",
+    "replaced": "تم الاستبدال"
+  },
+  "actions": {
+    "addNew": "تسجيل بطاقة",
+    "view": "عرض التفاصيل",
+    "edit": "تعديل البطاقة",
+    "assign": "تخصيص",
+    "replace": "استبدال",
+    "activate": "تفعيل",
+    "deactivate": "إيقاف",
+    "lost": "تحديد كمفقودة",
+    "stolen": "تحديد كمسرقة",
+    "broken": "تحديد كتالفة",
+    "unassign": "إلغاء التخصيص",
+    "backToList": "العودة إلى بطاقات NFC",
+    "search": "بحث"
+  },
+  "messages": {
+    "createSuccess": "تم تسجيل بطاقة NFC بنجاح",
+    "createError": "فشل تسجيل بطاقة NFC",
+    "updateSuccess": "تم تحديث بطاقة NFC بنجاح",
+    "updateError": "فشل تحديث بطاقة NFC",
+    "assignSuccess": "تم تخصيص البطاقة بنجاح",
+    "assignError": "فشل تخصيص البطاقة",
+    "unassignSuccess": "تم إلغاء تخصيص البطاقة بنجاح",
+    "replaceSuccess": "تم استبدال البطاقة بنجاح",
+    "replaceError": "فشل استبدال البطاقة",
+    "statusUpdated": "تم تحديث حالة البطاقة بنجاح",
+    "notFound": "بطاقة NFC غير موجودة",
+    "studentCardNotFound": "لا توجد بطاقة NFC نشطة لهذا الطالب",
+    "confirmDelete": "هل أنت متأكد من إزالة تخصيص هذه البطاقة؟",
+    "error": "حدث خطأ أثناء تحميل بيانات NFC"
+  },
+  "validation": {
+    "tagUidRequired": "معرف البطاقة مطلوب",
+    "tagUidMin": "يجب ألا يقل معرف البطاقة عن حرفين",
+    "tagUidMax": "يجب ألا يزيد معرف البطاقة عن 100 حرف",
+    "newTagUidRequired": "معرف البطاقة الجديدة مطلوب",
+    "newTagUidMin": "يجب ألا يقل معرف البطاقة الجديدة عن حرفين",
+    "newTagUidMax": "يجب ألا يزيد معرف البطاقة الجديدة عن 100 حرف",
+    "studentRequired": "يرجى اختيار طالب",
+    "studentIdInvalid": "معرف الطالب غير صالح"
+  },
+  "form": {
+    "createTitle": "تسجيل بطاقة NFC",
+    "editTitle": "تحديث بطاقة NFC",
+    "tagUid": "معرف البطاقة",
+    "tagUidPlaceholder": "CARD-2026-0001",
+    "newTagUid": "معرف البطاقة الجديدة",
+    "newTagUidPlaceholder": "CARD-2026-0002"
+  },
+  "common": {
+    "loading": "جارٍ التحميل...",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "saving": "جارٍ الحفظ...",
+    "close": "إغلاق",
+    "actions": "الإجراءات",
+    "optional": "اختياري",
+    "select": "اختر"
+  },
+  "table": {
+    "empty": "لا توجد بطاقات NFC",
+    "emptyDescription": "جرّب تعديل البحث أو تسجيل بطاقة جديدة.",
+    "actions": "الإجراءات"
+  }
+}

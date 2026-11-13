@@ -1,0 +1,253 @@
+{
+  "title": "نظرة عامة على الامتحان",
+  "description": "الاستعداد للامتحان على مستوى المدرسة، وتغطية الجدولة، وتغطية النتائج عبر نافذة التاريخ المحدد.",
+  "actions": {
+    "applyFilters": "تطبيق الفلاتر",
+    "resetFilters": "إعادة تعيين"
+  },
+  "filters": {
+    "title": "نظرة عامة على المرشحات",
+    "description": "اضبط نافذة التقارير والأبعاد الأكاديمية قبل تحميل نظرة عامة على الامتحان المدرسي.",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "academicYear": "العام الدراسي",
+    "allAcademicYears": "جميع الأعوام الدراسية",
+    "term": "الفصل الدراسي",
+    "allTerms": "جميع الفصول الدراسية",
+    "class": "الفصل",
+    "allClasses": "جميع الفصول",
+    "subject": "المادة الدراسية",
+    "allSubjects": "جميع المواد",
+    "examType": "نوع الاختبار",
+    "allTypes": "جميع الأنواع",
+    "status": "حالة الاختبار",
+    "allStatuses": "جميع الحالات",
+    "timeGrain": "المستوى الزمني",
+    "threshold": "عتبة الاستعداد"
+  },
+  "timeGrain": {
+    "day": "يومي",
+    "week": "أسبوعي",
+    "month": "شهري"
+  },
+  "examTypes": {
+    "CheckTest": "اختبار تشخيصي",
+    "MidTerm": "اختبار نصفي",
+    "Final": "اختبار نهائي",
+    "Quiz": "اختبار قصير"
+  },
+  "statuses": {
+    "UPCOMING": "قادم",
+    "COMPLETED": "مكتمل"
+  },
+  "kpis": {
+    "totalExams": "مجموع الامتحانات",
+    "readinessRate": "معدل الجاهزية",
+    "upcomingExams": "الامتحانات القادمة",
+    "resultCoverageRate": "تغطية النتائج"
+  },
+  "summary": {
+    "title": "ملخص نظرة عامة",
+    "description": "نظرة عامة على اختبار {school}",
+    "completedExams": "الامتحانات المكتملة",
+    "upcomingExams": "الامتحانات القادمة",
+    "missingRoomExams": "مهام الغرفة المفقودة",
+    "examsWithResults": "الامتحانات مع النتائج"
+  },
+  "trend": {
+    "title": "اتجاه الامتحان",
+    "description": "حجم الامتحان وحركة الاستعداد عبر الحبوب الزمنية المحددة.",
+    "examsCount": "الاختبارات: {count}",
+    "upcoming": "القادمة: {count}",
+    "completed": "مكتمل: {count}",
+    "ready": "جاهز: {count}",
+    "withResults": "بالنتائج: {count}"
+  },
+  "breakdown": {
+    "statusTitle": "انهيار الحالة",
+    "statusDescription": "الاختبارات القادمة مقابل الاختبارات المكتملة ضمن النطاق المحدد.",
+    "typeTitle": "تفصيل نوع الامتحان",
+    "subjectTitle": "أهم المواضيع",
+    "classTitle": "أعلى الطبقات",
+    "examsCount": "الاختبارات: {count}",
+    "completedExams": "مكتمل: {count}",
+    "upcomingExams": "القادمة: {count}"
+  },
+  "states": {
+    "errorTitle": "غير قادر على تحميل نظرة عامة على الامتحان",
+    "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+    "emptyTitle": "لم يتم العثور على الامتحانات",
+    "emptyMessage": "لا توجد اختبارات للنطاق الزمني المحدد وعوامل التصفية.",
+    "loadingTrend": "جارٍ تحميل اتجاه الامتحان...",
+    "loadingBreakdown": "جارٍ تحميل تفاصيل الامتحان...",
+    "trendError": "لا يمكن تحميل بيانات الاتجاه الآن.",
+    "breakdownError": "لا يمكن تحميل البيانات التفصيلية الآن.",
+    "noTrendData": "لا توجد بيانات اتجاه متاحة للمرشحات الحالية.",
+    "noBreakdownData": "لا توجد بيانات تفصيلية متاحة للمرشحات الحالية."
+  },
+  "alerts": {
+    "NO_DATA": {
+      "title": "لا توجد بيانات"
+    },
+    "READINESS_BELOW_THRESHOLD": {
+      "title": "الجاهزية تحت العتبة"
+    },
+    "RESULTS_PENDING": {
+      "title": "النتائج لا تزال معلقة"
+    },
+    "ROOM_ASSIGNMENT_MISSING": {
+      "title": "تخصيص الغرفة مفقود"
+    }
+  },
+  "performance": {
+    "title": "أداء الفصل / الموضوع",
+    "description": "ملخص أداء الامتحان على مستوى الفصل الدراسي وعلى مستوى الموضوع مع توزيع النجاح/الرسوب واكتمال النتيجة.",
+    "actions": {
+      "applyFilters": "تطبيق المرشحات",
+      "resetFilters": "إعادة ضبط"
+    },
+    "filters": {
+      "title": "مرشحات الأداء",
+      "description": "اضبط النطاق الأكاديمي والفرز قبل تحميل ملخصات أداء الفصل الدراسي والموضوع.",
+      "dateFrom": "من",
+      "dateTo": "ل",
+      "academicYear": "العام الدراسي",
+      "allAcademicYears": "جميع السنوات الدراسية",
+      "term": "شرط",
+      "allTerms": "جميع المصطلحات",
+      "class": "فصل",
+      "allClasses": "جميع الفصول",
+      "subject": "موضوع",
+      "allSubjects": "جميع المواضيع",
+      "examType": "نوع الامتحان",
+      "allTypes": "جميع الأنواع",
+      "status": "حالة الامتحان",
+      "allStatuses": "جميع الحالات",
+      "sortBy": "الترتيب حسب"
+    },
+    "kpis": {
+      "totalExams": "مجموع الامتحانات",
+      "passRate": "معدل النجاح",
+      "averageScore": "متوسط ​​النتيجة",
+      "resultCompleteness": "اكتمال النتيجة"
+    },
+    "sort": {
+      "passRate": "معدل النجاح",
+      "averageScore": "متوسط ​​النتيجة",
+      "resultCompletenessRate": "اكتمال النتيجة",
+      "totalResults": "النتائج الإجمالية",
+      "totalExams": "مجموع الامتحانات"
+    },
+    "classSection": {
+      "title": "ملخص أداء الفصل",
+      "description": "النجاح / الفشل وتسجيل الأداء حسب الفصل.",
+      "tableTitle": "صفوف الصف"
+    },
+    "subjectSection": {
+      "title": "ملخص أداء الموضوع",
+      "description": "تمرير / فشل وتسجيل الأداء حسب الموضوع.",
+      "tableTitle": "صفوف الموضوع"
+    },
+    "states": {
+      "errorTitle": "غير قادر على تحميل ملخص أداء الاختبار",
+      "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+      "loadingClass": "جارٍ تحميل أداء الفصل...",
+      "loadingSubject": "جارٍ تحميل أداء الموضوع...",
+      "emptyClass": "لم يتم العثور على صفوف فئة لعوامل التصفية المحددة.",
+      "emptySubject": "لم يتم العثور على صفوف موضوعات للمرشحات المحددة."
+    },
+    "examTypes": {
+      "CheckTest": "اختبار تشخيصي",
+      "MidTerm": "اختبار نصفي",
+      "Final": "اختبار نهائي",
+      "Quiz": "اختبار قصير"
+    },
+    "statuses": {
+      "UPCOMING": "قادم",
+      "COMPLETED": "مكتمل"
+    }
+  },
+  "student": {
+    "title": "تقارير امتحانات الطلاب",
+    "description": "إعداد تقارير الامتحانات على مستوى الطالب مع الملخص والاتجاه والتاريخ.",
+    "kpis": {
+      "totalExams": "مجموع الامتحانات",
+      "completedExams": "الامتحانات المكتملة",
+      "passRate": "معدل النجاح",
+      "averageScore": "متوسط ​​النتيجة"
+    },
+    "filters": {
+      "title": "مرشحات الطلاب",
+      "description": "اختر طالبًا واضبط مرشحات التقارير قبل تحميل تقارير امتحانات الطلاب.",
+      "student": "طالب",
+      "selectStudent": "اختر الطالب",
+      "dateFrom": "من",
+      "dateTo": "ل",
+      "academicYear": "العام الدراسي",
+      "allAcademicYears": "جميع السنوات الدراسية",
+      "term": "شرط",
+      "allTerms": "جميع المصطلحات",
+      "subject": "موضوع",
+      "allSubjects": "جميع المواضيع",
+      "examType": "نوع الامتحان",
+      "allTypes": "جميع الأنواع",
+      "status": "حالة الامتحان",
+      "allStatuses": "جميع الحالات",
+      "timeGrain": "الحبوب الاتجاه",
+      "sortBy": "فرز التاريخ"
+    },
+    "sort": {
+      "examDate": "تاريخ الامتحان",
+      "score": "نتيجة",
+      "status": "حالة",
+      "examType": "نوع الامتحان"
+    },
+    "summary": {
+      "title": "ملخص الطالب",
+      "description": "مؤشرات الإنجاز والأداء على مستوى الطالب.",
+      "student": "طالب",
+      "completedVsUpcoming": "مكتمل / قادم",
+      "passFail": "تمرير / فشل",
+      "resultCompleteness": "اكتمال النتيجة"
+    },
+    "trend": {
+      "title": "اتجاه الأداء",
+      "description": "معدل النجاح واتجاه متوسط ​​الدرجات للطالب المختار.",
+      "examsCount": "الاختبارات: {count}",
+      "passRate": "معدل النجاح: {value}",
+      "averageScore": "متوسط ​​النتيجة: {value}"
+    },
+    "history": {
+      "title": "تاريخ الامتحان",
+      "description": "صفوف امتحان الطالب مع الحالة والنتائج.",
+      "exam": "امتحان",
+      "date": "تاريخ",
+      "type": "يكتب",
+      "status": "حالة",
+      "result": "نتيجة",
+      "score": "نتيجة",
+      "pass": "يمر",
+      "fail": "يفشل",
+      "pending": "قيد الانتظار",
+      "pagination": "الصفحة {page} من {totalPages} ({total} صفوف)"
+    },
+    "alerts": {
+      "title": "تنبيهات الطلاب"
+    },
+    "actions": {
+      "previous": "سابق",
+      "next": "التالي"
+    },
+    "states": {
+      "selectStudentTitle": "اختر الطالب",
+      "selectStudentMessage": "اختر طالبًا أولاً لتحميل تقارير امتحانات الطلاب.",
+      "errorTitle": "غير قادر على تحميل تقرير امتحان الطالب",
+      "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+      "loadingTrend": "جارٍ تحميل اتجاه الطالب...",
+      "loadingHistory": "جارٍ تحميل سجل الطالب...",
+      "emptySummary": "لم يتم العثور على بيانات تلخيصية لعوامل التصفية المحددة.",
+      "emptyHistory": "لم يتم العثور على صفوف سجل امتحانات الطلاب لعوامل التصفية المحددة.",
+      "noTrendData": "لا توجد بيانات اتجاه متاحة للمرشحات الحالية."
+    }
+  }
+}

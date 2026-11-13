@@ -1,0 +1,236 @@
+{
+  "title": "Fees & Finance",
+  "subtitle": "Core finance owner domain for fee structures, invoices, payments, adjustments, and student ledger.",
+  "breadcrumb": { "dashboard": "Dashboard" },
+  "workspace": {
+    "tabs": {
+      "overview": "Overview / Workspace",
+      "payments": "Payments",
+      "adjustments": "Adjustments & Corrections",
+      "installments": "Installment Operations",
+      "dayClose": "Day Close & Exceptions",
+      "ledger": "Ledger & Timeline"
+      ,"accounting": "Accounting setup",
+      "paymentPlans": "Payment configuration"
+    },
+    "highRiskHint": "High-risk actions are isolated in this workspace. Please review context carefully before confirming."
+  },
+  "alerts": {
+    "successTitle": "Success"
+  },
+  "common": { "all": "All", "optional": "Optional", "select": "Select" },
+  "kpis": {
+    "totalCurrentPage": "Total (current page)",
+    "openPartial": "Open / Partial",
+    "overdue": "Overdue",
+    "paid": "Paid"
+  },
+  "actions": {
+    "createStructure": "Create Structure",
+    "generateInvoices": "Generate Invoices",
+    "postPayment": "Post Payment",
+    "createAdjustment": "Create Adjustment"
+  },
+  "structures": {
+    "title": "Fee Structures",
+    "scope": "Scope",
+    "scopeSchool": "School",
+    "scopeGrade": "Grade",
+    "scopeClass": "Class",
+    "feeType": "Fee Type",
+    "titleField": "Title",
+    "amount": "Amount",
+    "installments": "Installments",
+    "academicYearId": "Academic Year ID",
+    "gradeLevelId": "Grade Level ID",
+    "classId": "Class ID"
+  },
+  "invoices": {
+    "generateTitle": "Invoice Generation",
+    "listTitle": "Invoices",
+    "detailsTitle": "Invoice Details",
+    "structureId": "Structure",
+    "paymentOption": "Payment option",
+    "noPaymentPlan": "No active plan configured",
+    "scheduledDueDateHint": "The due date follows the last date in the selected installment schedule.",
+    "classId": "Class ID",
+    "gradeLevelId": "Grade Level ID",
+    "status": "Status",
+    "statusOpen": "Open",
+    "statusPartial": "Partial",
+    "statusPaid": "Paid",
+    "statusOverdue": "Overdue",
+    "rows": "Rows",
+    "searchPlaceholder": "Search invoice / student / student ID",
+    "invoice": "Invoice",
+    "student": "Student",
+    "total": "Total",
+    "paid": "Paid",
+    "balance": "Balance",
+    "detailsSummary": "Total: {total} | Paid: {paid} | Balance: {balance}"
+  },
+  "payments": {
+    "title": "Payment Posting",
+    "invoiceId": "Invoice",
+    "studentId": "Student ID",
+    "amount": "Amount",
+    "method": "Method",
+    "referenceNo": "Transaction/Receipt Number",
+    "note": "Note",
+    "methods": {
+      "cash": "Cash",
+      "card": "Card",
+      "online": "Online",
+      "bankTransfer": "Bank Transfer"
+    }
+  },
+  "adjustments": {
+    "title": "Basic Adjustments",
+    "invoiceId": "Invoice",
+    "studentId": "Student ID",
+    "type": "Type",
+    "amount": "Amount",
+    "reason": "Reason",
+    "types": {
+      "credit": "Credit",
+      "debit": "Debit"
+    }
+  },
+  "ledger": {
+    "title": "Student Ledger",
+    "studentId": "Student ID",
+    "balance": "Balance",
+    "date": "Date",
+    "type": "Type",
+    "direction": "Direction",
+    "amount": "Amount",
+    "balanceAfter": "Balance After",
+    "reference": "Reference"
+  },
+  "slice2": {
+    "invoiceLifecycleTitle": "Invoice Lifecycle Actions",
+    "installmentManagementTitle": "Installment Management",
+    "operationsTitle": "Overdue & Day Close Operations",
+    "receiptTitle": "Receipt Retrieval",
+    "paymentId": "Payment ID",
+    "waiveAmount": "Waive Amount",
+    "reason": "Reason",
+    "lifecycleState": "Lifecycle State",
+    "stateNormal": "Normal",
+    "stateLocked": "Locked",
+    "stateVoided": "Voided",
+    "regenerateTitle": "Regenerate Pending Installments",
+    "moveDueTitle": "Move Installment Due Date",
+    "splitTitle": "Split Pending Installment",
+    "mergeTitle": "Merge Pending Installments",
+    "installmentsCount": "Installments Count",
+    "intervalDays": "Interval Days",
+    "installmentId": "Installment ID",
+    "splitAmount": "Split Amount",
+    "installmentIdsCsv": "Installment IDs (comma-separated)",
+    "daysOverdueMin": "Min Overdue Days",
+    "remindersTitle": "Reminder Candidates",
+    "dayCloseTitle": "Day Close Summary",
+    "netMovement": "Net Movement",
+    "actions": {
+      "lock": "Lock",
+      "unlock": "Unlock",
+      "cancel": "Cancel/Void",
+      "reopen": "Reopen",
+      "waive": "Waive Balance",
+      "regenerate": "Regenerate",
+      "moveDue": "Move Due Date",
+      "split": "Split",
+      "merge": "Merge",
+      "recalculateOverdue": "Recalculate Overdue"
+    },
+    "confirm": {
+      "lock": "Confirm invoice lock?",
+      "unlock": "Confirm invoice unlock?",
+      "cancel": "Confirm invoice cancel/void?",
+      "reopen": "Confirm invoice reopen?",
+      "waive": "Confirm waive balance action?",
+      "regenerate": "Confirm regenerate pending installments?",
+      "moveDue": "Confirm due-date move?",
+      "split": "Confirm installment split?",
+      "merge": "Confirm installment merge?",
+      "postPayment": "Confirm payment posting?",
+      "adjustment": "Confirm adjustment creation?"
+    }
+  },
+  "slice3": {
+    "correctiveActionsTitle": "Corrective Operations",
+    "reverseTitle": "Payment Reversal / Refund",
+    "reallocateTitle": "Allocation Correction",
+    "exceptionsTitle": "Finance Exception Queue",
+    "timelineTitle": "Invoice Action Timeline",
+    "paymentId": "Payment ID",
+    "reverseAmount": "Reverse Amount",
+    "allocationsCsv": "Allocations CSV (installmentId:amount, ...)",
+    "reason": "Reason",
+    "cashierUserId": "Cashier User ID (optional)",
+    "reversalsTotal": "Reversals Total",
+    "emptyExceptions": "No finance exceptions found.",
+    "emptyTimeline": "No timeline events found for selected invoice.",
+    "actions": {
+      "reverse": "Reverse Payment",
+      "reallocate": "Reallocate Payment",
+      "closeDay": "Close Day"
+    },
+    "confirm": {
+      "reverse": "Confirm payment reversal/refund?",
+      "reallocate": "Confirm payment allocation correction?",
+      "closeDay": "Confirm hard day-close operation?"
+    }
+  },
+  "success": {
+    "invoiceLocked": "Invoice locked",
+    "invoiceUnlocked": "Invoice unlocked",
+    "invoiceCanceled": "Invoice canceled",
+    "invoiceReopened": "Invoice reopened",
+    "balanceWaived": "Balance waived",
+    "waiveDefaultReason": "Waive remaining balance",
+    "correctionDefaultReason": "Correction",
+    "allocationCorrectionDefaultReason": "Allocation correction"
+  },
+  "states": {
+    "loadingTitle": "Loading finance data",
+    "loadingMessage": "Please wait while finance data is fetched.",
+    "errorTitle": "Unable to complete finance operation",
+    "empty": "No matching records found.",
+    "emptyInvoices": "No invoices found for current filters.",
+    "emptyLedger": "No ledger rows found for selected student."
+  },
+  "siblingPolicy": {
+    "tabTitle": "Sibling Policy",
+    "title": "Automated Sibling Policy Rules Engine",
+    "subtitle": "Configure tiered tuition discounts by sibling rank, simulate billing cohort discounts, and auto-apply credit adjustments.",
+    "enabled": "Enable Sibling Policy",
+    "rankingBasis": "Sibling Ranking Basis",
+    "rankingAge": "By Age (Oldest = 1st Child)",
+    "rankingAdmission": "By Admission Date (Earliest = 1st Child)",
+    "applicableFeeTypes": "Eligible Fee Types (comma-separated)",
+    "tiersTitle": "Discount Tiers by Sibling Rank",
+    "rank": "Rank",
+    "rankN": "Child #{rank}",
+    "discountPercent": "Discount %",
+    "maxDiscountAmount": "Max Cap Amount (Optional)",
+    "addTier": "Add Tier",
+    "removeTier": "Remove Tier",
+    "savePolicy": "Save Policy",
+    "saveSuccess": "Sibling policy saved successfully",
+    "previewButton": "Preview Sibling Discounts",
+    "previewTitle": "Sibling Discount Cohort Simulation",
+    "previewSubtitle": "Dry-run simulation of sibling discount calculations before invoice generation",
+    "totalStudents": "Total Students",
+    "eligibleFamilies": "Eligible Families",
+    "totalGross": "Gross Tuition",
+    "totalDiscount": "Total Discount",
+    "totalNet": "Net Realized",
+    "applyDuringGeneration": "Apply Automated Sibling Discounts",
+    "applyDuringGenerationHint": "Automatically calculates sibling ranks and posts Credit Adjustments to DISCOUNTS_WAIVERS.",
+    "family": "Family / Guardian",
+    "rankBadge": "Child #{rank}",
+    "noDiscountsFound": "No multi-child sibling discounts detected for this cohort."
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "navigation": {
+    "schools": "Schools",
+    "allSchools": "All Schools",
+    "createSchool": "Add School"
+  },
+  "fields": {
+    "name": "Name (English)",
+    "nameAr": "Name (Arabic)",
+    "type": "Type",
+    "address": "Address",
+    "phone": "Phone",
+    "countryCode": "Country Code",
+    "email": "Email",
+    "website": "Website",
+    "currency": "Currency",
+    "status": "Status",
+    "logo": "Logo"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "deleted": "Deleted"
+  },
+  "types": {
+    "public": "Public",
+    "private": "Private",
+    "international": "International"
+  },
+  "sections": {
+    "basicInfo": "Basic Information",
+    "basicInfoDesc": "School name, type, and status",
+    "contact": "Contact Details",
+    "contactDesc": "Phone, email, website, and address"
+  },
+  "kpis": {
+    "total": "Total Schools",
+    "active": "Active",
+    "inactive": "Inactive",
+    "deleted": "Deleted"
+  },
+  "stats": {
+    "students": "Students",
+    "teachers": "Teachers",
+    "classes": "Classes",
+    "users": "Users"
+  },
+  "actions": {
+    "viewDetails": "View Details",
+    "editSchool": "Edit School",
+    "restore": "Restore"
+  },
+  "filters": {
+    "title": "Filters",
+    "clear": "Clear filters",
+    "allStatuses": "All statuses",
+    "allTypes": "All types"
+  },
+  "messages": {
+    "created": "School created successfully",
+    "updated": "School updated successfully",
+    "deleted": "School deactivated successfully",
+    "restored": "School restored successfully",
+    "notFound": "School not found",
+    "error": "An error occurred",
+    "currencyLocked": "Currency is locked after financial activation"
+  },
+  "validation": {
+    "required": "This field is required",
+    "invalidEmail": "Invalid email address",
+    "currencyLength": "Currency must be exactly 3 characters (e.g. SAR)",
+    "nameTaken": "A school with this name already exists"
+  },
+  "common": {
+    "actions": "Actions",
+    "loading": "Loading...",
+    "saving": "Saving...",
+    "creating": "Creating...",
+    "restoring": "Restoring...",
+    "deleting": "Deleting...",
+    "save": "Save",
+    "create": "Create",
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "select": "Select...",
+    "confirmDelete": "Are you sure you want to deactivate this school?"
+  }
+}

@@ -1,0 +1,57 @@
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiOkResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { DashboardService, OmniboxResponse } from './dashboard.service';
+import { OperationalIntelligenceService } from './services/operational-intelligence.service';
+import { DashboardSummaryDto, ExecutiveDashboardDto } from './dto/dashboard-summary.dto';
+import { OperationalIntelligenceResponseDto } from './dto/operational-intelligence.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AuthUserContext } from '../auth/interface/auth-user-context.interface';
+import { Auth } from '../auth/decorators/auth.decorator';
+
+@ApiTags('Dashboard')
+@ApiBearerAuth()
+@Controller('dashboard')
+export class DashboardController {
+  constructor(
+    private readonly dashboardService: DashboardService,
+    private readonly operationalIntelligenceService: OperationalIntelligenceService,
+  ) {}
+
+  @Get('summary')
+  @Auth({ schoolScoped: true })
+  @ApiOperation({ summary: 'Get basic dashboard summary statistics' })
+  @ApiOkResponse({ type: DashboardSummaryDto })
+  async getSummary(@CurrentUser() user: AuthUserContext): Promise<DashboardSummaryDto> {
+    return this.dashboardService.getSummary(user);
+  }
+
+  @Get('executive')
+  @Auth({ schoolScoped: true })
+  @ApiOperation({ summary: 'Get complete executive decision-making cockpit metrics for School Owner & Principal' })
+  @ApiOkResponse({ type: ExecutiveDashboardDto })
+  async getExecutiveDashboard(@CurrentUser() user: AuthUserContext): Promise<ExecutiveDashboardDto> {
+    return this.dashboardService.getExecutiveDashboard(user);
+  }
+
+  @Get('intelligence')
+  @Auth({ schoolScoped: true })
+  @ApiOperation({ summary: 'Get centralized cross-domain Operational Intelligence & Priority Risk Queue' })
+  @ApiOkResponse({ type: OperationalIntelligenceResponseDto })
+  async getOperationalIntelligence(
+    @CurrentUser() user: AuthUserContext,
+  ): Promise<OperationalIntelligenceResponseDto> {
+    return this.operationalIntelligenceService.getOperationalIntelligence(user);
+  }
+
+  @Get('omnibox')
+  @Auth({ schoolScoped: true })
+  @ApiOperation({ summary: 'Universal Omnibox global entity search (Ctrl+K)' })
+  @ApiQuery({ name: 'q', required: true, description: 'Search query string' })
+  async searchOmnibox(
+    @Query('q') query: string,
+    @CurrentUser() user: AuthUserContext,
+  ): Promise<OmniboxResponse> {
+    return this.dashboardService.searchOmnibox(query, user);
+  }
+}
+

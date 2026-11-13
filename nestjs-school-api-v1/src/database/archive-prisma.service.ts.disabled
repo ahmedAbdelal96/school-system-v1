@@ -1,0 +1,195 @@
+import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import { PrismaClient as ArchivePrismaClient } from '../../node_modules/.prisma/archive-client';
+import { ConfigService } from '@nestjs/config';
+
+/**
+ * Archive Prisma Service
+ *
+ * This is a SEPARATE Prisma client for the Archive Database.
+ * It connects to a completely different database (smartSchool_archive)
+ * to keep archived data isolated from production data.
+ *
+ * ⚠️ SECURITY WARNING:
+ * - This service should ONLY be used by the Archive Module
+ * - Access should be restricted to Superadmin role only
+ * - Never expose this service to regular modules
+ *
+ * Features:
+ * - Separate connection pool
+ * - Independent transaction management
+ * - Isolated from production database failures
+ * - Can be configured with different connection settings
+ */
+@Injectable()
+export class ArchivePrismaService
+  extends ArchivePrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
+  private readonly logger = new Logger(ArchivePrismaService.name);
+
+  constructor(private configService: ConfigService) {
+    const archiveDatabaseUrl = configService.get<string>('ARCHIVE_DATABASE_URL');
+
+    if (!archiveDatabaseUrl) {
+      throw new Error(
+        '❌ ARCHIVE_DATABASE_URL is not defined in environment variables. ' +
+          'The archive system requires a separate database connection.',
+      );
+    }
+
+    super({
+      datasources: {
+        archiveDb: {
+          url: archiveDatabaseUrl,
+        },
+      },
+      log: [
+        { level: 'warn', emit: 'event' },
+        { level: 'error', emit: 'event' },
+      ],
+    });
+
+    this.logger.log('🗄️  Archive Prisma Service initialized');
+  }
+
+  /**
+   * Connect to archive database on module initialization
+   */
+  async onModuleInit() {
+    try {
+      await this.$connect();
+      this.logger.log('✅ Connected to Archive Database successfully');
+
+      // Log warnings and errors
+      this.$on('warn' as never, (e: any) => {
+        this.logger.warn(`Archive DB Warning: ${e.message}`);
+      });
+
+      this.$on('error' as never, (e: any) => {
+        this.logger.error(`Archive DB Error: ${e.message}`);
+      });
+    } catch (error) {
+      this.logger.error('❌ Failed to connect to Archive Database', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Disconnect from archive database on module destruction
+   */
+  async onModuleDestroy() {
+    try {
+      await this.$disconnect();
+      this.logger.log('🔌 Disconnected from Archive Database');
+    } catch (error) {
+      this.logger.error('❌ Error disconnecting from Archive Database', error);
+    }
+  }
+
+  /**
+   * Check if archive database is accessible
+   */
+  async checkConnection(): Promise<boolean> {
+    try {
+      await this.$queryRaw`SELECT 1`;
+      return true;
+    } catch (error) {
+      this.logger.error('❌ Archive database connection check failed', error);
+      return false;
+    }
+  }
+
+  /**
+   * Get archive database statistics
+   */
+  async getArchiveStats() {
+    try {
+      const [
+        totalArchives,
+        totalArchivedSchools,
+        totalArchivedUsers,
+        totalArchivedStudents,
+        totalArchivedTeachers,
+      ] = await Promise.all([
+        this.archiveMetadata.count(),
+        this.archivedSchools.count(),
+        this.archivedUsers.count(),
+        this.archivedStudents.count(),
+        this.archivedTeachers.count(),
+      ]);
+
+      return {
+        totalArchives,
+        totalArchivedSchools,
+        totalArchivedUsers,
+        totalArchivedStudents,
+        totalArchivedTeachers,
+        lastArchiveDate: await this.getLastArchiveDate(),
+      };
+    } catch (error) {
+      this.logger.error('❌ Failed to get archive statistics', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get the date of the most recent archive
+   */
+  private async getLastArchiveDate(): Promise<Date | null> {
+    try {
+      const lastArchive = await this.archiveMetadata.findFirst({
+        orderBy: { archivedAt: 'desc' },
+        select: { archivedAt: true },
+      });
+
+      return lastArchive?.archivedAt || null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /**
+   * Clean up old archives (for maintenance)
+   * ⚠️ Use with EXTREME caution - this permanently deletes archives
+   */
+  async cleanupOldArchives(olderThanDays: number): Promise<number> {
+    const cutoffDate = new Date();
+    cutoffDate.setDate(cutoffDate.getDate() - olderThanDays);
+
+    try {
+      const result = await this.archiveMetadata.deleteMany({
+        where: {
+          archivedAt: {
+            lt: cutoffDate,
+          },
+          restoredAt: null, // Only delete archives that were never restored
+        },
+      });
+
+      this.logger.warn(
+        `🗑️  Cleaned up ${result.count} old archives (older than ${olderThanDays} days)`,
+      );
+
+      return result.count;
+    } catch (error) {
+      this.logger.error('❌ Failed to cleanup old archives', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get archive database size (PostgreSQL specific)
+   */
+  async getDatabaseSize(): Promise<string> {
+    try {
+      const result = await this.$queryRaw<Array<{ size: string }>>`
+        SELECT pg_size_pretty(pg_database_size(current_database())) as size
+      `;
+
+      return result[0]?.size || 'Unknown';
+    } catch (error) {
+      this.logger.error('❌ Failed to get database size', error);
+      return 'Unknown';
+    }
+  }
+}

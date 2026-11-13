@@ -1,0 +1,170 @@
+{
+  "titles": {
+    "list": "الدرجات",
+    "create": "إضافة درجة",
+    "edit": "تعديل الدرجة",
+    "details": "تفاصيل الدرجة",
+    "gradebook": "سجل الدرجات",
+    "settings": "سلالم التقدير",
+    "reports": "تقارير الدرجات",
+    "filters": "الفلاتر",
+    "gradeDistribution": "توزيع الدرجات",
+    "classPerformance": "أداء الفصل"
+  },
+  "fields": {
+    "student": "الطالب",
+    "subject": "المادة",
+    "class": "الفصل",
+    "academicYear": "العام الدراسي",
+    "gradeType": "نوع التقييم",
+    "score": "الدرجة",
+    "maxScore": "الدرجة العظمى",
+    "gradeLabel": "التقدير",
+    "gpaValue": "المعدل التراكمي",
+    "remarks": "ملاحظات",
+    "teacher": "قيّم بواسطة",
+    "defaultScale": "افتراضي",
+    "status": "الحالة"
+  },
+  "types": {
+    "exam": "اختبار نهائي",
+    "midterm": "منتصف الفصل",
+    "quiz": "اختبار قصير",
+    "homework": "واجب منزلي",
+    "project": "مشروع",
+    "participation": "مشاركة"
+  },
+  "actions": {
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "delete": "حذف",
+    "edit": "تعديل",
+    "view": "عرض",
+    "create": "إنشاء",
+    "bulkEntry": "إدخال متعدد"
+  },
+  "placeholders": {
+    "selectStudent": "اختر الطالب",
+    "selectSubject": "اختر المادة",
+    "selectClass": "اختر الفصل",
+    "selectType": "اختر النوع",
+    "enterScore": "أدخل الدرجة",
+    "enterRemarks": "أدخل الملاحظات",
+    "selectAcademicYear": "اختر العام الدراسي"
+  },
+  "scaleForm": {
+    "titles": {
+      "create": "إنشاء سلم تقديرات",
+      "edit": "تعديل سلم التقديرات",
+      "subtitle": "تهيئة طريقة حساب الدرجات وعرضها",
+      "section": "بيانات السلم"
+    },
+    "actions": {
+      "create": "إنشاء السلم",
+      "save": "حفظ التعديلات",
+      "cancel": "إلغاء",
+      "back": "رجوع"
+    },
+    "fields": {
+      "name": "الاسم",
+      "nameAr": "الاسم (عربي)",
+      "description": "الوصف",
+      "descriptionAr": "الوصف (عربي)",
+      "isDefault": "تعيين كسلم افتراضي"
+    },
+    "placeholders": {
+      "name": "سلم التقديرات الرئيسي",
+      "nameAr": "اسم السلم باللغة العربية",
+      "description": "وصف اختياري لسلم التقديرات",
+      "descriptionAr": "وصف عربي اختياري لسلم التقديرات"
+    },
+    "messages": {
+      "schoolContextMissing": "سياق المدرسة غير متوفر",
+      "createFailed": "فشل إنشاء سلم التقديرات",
+      "updateFailed": "فشل تحديث سلم التقديرات",
+      "notFound": "لم يتم العثور على سلم التقديرات"
+    },
+    "validation": {
+      "nameMax": "الاسم يجب ألا يزيد عن 50 حرفًا",
+      "nameArMax": "الاسم العربي يجب ألا يزيد عن 50 حرفًا",
+      "descriptionMax": "الوصف يجب ألا يزيد عن 500 حرف"
+    }
+  },
+  "messages": {
+    "confirmDelete": "هل أنت متأكد من حذف هذا السجل؟",
+    "noGradesFound": "لا توجد درجات للمعايير المحددة.",
+    "noScalesFound": "لا توجد سلالم تقدير. قم بإنشاء واحد للبدء.",
+    "selectClassAndSubject": "يرجى اختيار الفصل والمادة لعرض الدرجات.",
+    "selectFiltersToViewReports": "اختر الفلاتر لعرض التقارير التفصيلية.",
+    "loadError": "تعذر تحميل بيانات الدرجات. يرجى المحاولة مرة أخرى."
+  },
+  "stats": {
+    "totalGrades": "إجمالي الدرجات",
+    "averageScore": "متوسط الدرجات",
+    "averageGPA": "متوسط المعدل",
+    "classAverage": "متوسط الفصل",
+    "totalStudents": "إجمالي الطلاب",
+    "highPerformers": "المتفوقون (معدل ≥ 3.5)",
+    "lowPerformers": "المتعثرون (معدل < 2.0)"
+  },
+  "validation": {
+    "scoreRequired": "الدرجة مطلوبة",
+    "scoreMin": "الدرجة لا يمكن أن تكون سالبة",
+    "scoreMax": "الدرجة لا يمكن أن تتجاوز الدرجة العظمى",
+    "maxScoreRequired": "الدرجة العظمى مطلوبة",
+    "studentRequired": "الطالب مطلوب",
+    "subjectRequired": "المادة مطلوبة",
+    "required": "هذا الحقل مطلوب",
+    "itemsRequired": "يجب إضافة عنصر تقدير واحد على الأقل"
+  },
+  "workspace": {
+    "gradebookDescription": "مساحة تشغيلية لإدخال الدرجات ومراجعتها وتصفيتها.",
+    "recordsTitle": "سجلات الدرجات",
+    "search": "البحث",
+    "searchPlaceholder": "ابحث باسم الطالب أو المادة أو الفصل أو نوع التقييم أو الملاحظات",
+    "statusLabel": "الحالة",
+    "locked": "مقفل",
+    "lockedOnly": "المقفلة فقط",
+    "unlockedOnly": "غير المقفلة فقط",
+    "sortBy": "الترتيب حسب",
+    "order": "الاتجاه",
+    "asc": "تصاعدي",
+    "desc": "تنازلي",
+    "createdAt": "تاريخ الإنشاء",
+    "all": "الكل",
+    "yes": "نعم",
+    "no": "لا",
+    "entered": "تم إدخالها",
+    "unentered": "لم تُدخل",
+    "entrySearchPlaceholder": "ابحث باسم الطالب",
+    "entrySummary": "تم إدخال درجات {entered} من {total} طالب",
+    "teacherContextMissing": "سياق المعلم غير متوفر. يرجى تسجيل الدخول مرة أخرى قبل الحفظ.",
+    "emptyDescription": "لا توجد سجلات درجات تطابق الفلاتر الحالية.",
+    "status": {
+      "pending_approval": "في انتظار الاعتماد",
+      "approved": "معتمد",
+      "rejected": "مرفوض"
+    },
+    "reset": "إعادة ضبط"
+  },
+  "matrix": {
+    "title": "مصفوفة الدرجات السريعة",
+    "subtitle": "جدول بيانات متعدد التقييمات فائق السرعة مع تنقل فوري بلوحة المفاتيح",
+    "shortcutsGuide": "اختصارات: [Enter] تحرك لأسفل • [Tab] تحرك لليمين • [Shift+Enter/Tab] عكس الاتجاه • [Ctrl+S] حفظ الكل",
+    "unsavedChanges": "{count} تعديلات غير محفوظة",
+    "allSaved": "تم حفظ جميع الدرجات",
+    "saveAll": "حفظ جميع التعديلات",
+    "discard": "تراجع",
+    "saveSuccess": "تم حفظ {count} درجات بنجاح",
+    "total": "المجموع",
+    "average": "المتوسط",
+    "completion": "نسبة الرصد",
+    "highest": "أعلى درجة",
+    "lowest": "أدنى درجة",
+    "studentRoster": "اسم الطالب",
+    "invalidScore": "لا يمكن أن تتجاوز الدرجة {max}",
+    "maxPoints": "الحد الأقصى: {max}",
+    "noStudentsFound": "لا يوجد طلاب في هذا الفصل.",
+    "batchSaveFailed": "فشل حفظ بعض الدرجات. يرجى مراجعة الأخطاء."
+  }
+}

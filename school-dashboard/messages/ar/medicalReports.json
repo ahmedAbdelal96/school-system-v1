@@ -1,0 +1,158 @@
+{
+  "title": "التقارير الطبية",
+  "description": "نظرة عامة على العمليات الطبية على مستوى المدرسة للحوادث والحالات المزمنة والعلامات الصحية ومتابعة عبء العمل.",
+  "actions": {
+    "applyFilters": "تطبيق الفلاتر",
+    "resetFilters": "إعادة تعيين",
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "filters": {
+    "title": "نظرة عامة على المرشحات",
+    "description": "اضبط مرشحات نافذة التاريخ والنطاق قبل تحميل رؤى التقرير.",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "gradeLevel": "مستوى الصف",
+    "allGradeLevels": "جميع المستويات الدراسية",
+    "class": "الفصل",
+    "allClasses": "جميع الفصول",
+    "conditionType": "نوع الحالة",
+    "allConditionTypes": "جميع أنواع الشرط",
+    "timeGrain": "المستوى الزمني",
+    "sortBy": "ترتيب حسب",
+    "sortOrder": "نوع الترتيب"
+  },
+  "timeGrain": {
+    "day": "يومي",
+    "week": "أسبوعي",
+    "month": "شهري"
+  },
+  "sort": {
+    "date": "تاريخ",
+    "alertLevel": "مستوى التنبيه",
+    "visitsInWindow": "الزيارات في النافذة",
+    "conditionType": "نوع الحالة",
+    "asc": "تصاعدي",
+    "desc": "تنازلي"
+  },
+  "kpis": {
+    "totalRecords": "إجمالي السجلات",
+    "incidentCount": "سجلات الحوادث",
+    "activeAlertCount": "التنبيهات النشطة",
+    "healthOfficeLoadRate": "تحميل مكتب الصحة"
+  },
+  "summary": {
+    "title": "ملخص العمليات الطبية",
+    "description": "لقطة سريعة للحوادث، والعلامات الصحية النشطة، والزيارات المتكررة، وعبء العمل في مجال الصحة المدرسية.",
+    "chronicConditionCount": "سجلات الحالة المزمنة",
+    "medicationFlagCount": "سجلات الدواء/العلم",
+    "recurringVisitorCount": "الزوار المتكررين",
+    "studentsWithVisits": "الطلاب مع الزيارات"
+  },
+  "trend": {
+    "title": "اتجاه النشاط الطبي",
+    "description": "حركة يومية / أسبوعية / شهرية للسجلات والحوادث والتنبيهات النشطة.",
+    "totalRecords": "السجلات: {count}",
+    "incidentCount": "الحوادث: {count}",
+    "activeAlerts": "التنبيهات النشطة: {count}"
+  },
+  "breakdown": {
+    "title": "الانهيار الطبي",
+    "description": "التوزيع حسب الدرجة والفصل ونوع الحالة.",
+    "byGrade": "حسب الصف",
+    "byClass": "حسب الفصل",
+    "byConditionType": "حسب نوع الحالة"
+  },
+  "table": {
+    "title": "تنبيهات قابلة للتنفيذ / الحوادث الأخيرة",
+    "description": "قائمة قابلة للتنفيذ مقسمة إلى صفحات للتنبيهات النشطة وسجلات الحوادث المتكررة/الحديثة.",
+    "date": "تاريخ",
+    "student": "طالب",
+    "grade": "درجة",
+    "class": "فصل",
+    "conditionType": "حالة",
+    "alertLevel": "يُحذًِر",
+    "visits": "الزيارات",
+    "diagnosis": "تشخبص",
+    "pagination": "الصفحة {page} من {totalPages} ({total} صفوف)"
+  },
+  "phase2": {
+    "actionQueue": {
+      "title": "قائمة انتظار العمل",
+      "description": "السجلات القابلة للتنفيذ للممرضة / المشرف مع تحديد الأولويات حسب الإلحاح.",
+      "totalItems": "مجموع عناصر العمل",
+      "criticalItems": "العناصر الحرجة",
+      "riskScore": "درجة المخاطرة: {value}"
+    },
+    "highRisk": {
+      "title": "الطلاب ذوي الخطورة العالية",
+      "description": "الطلاب الذين يحتاجون إلى مراقبة ومتابعة طبية فورية.",
+      "incidents": "الحوادث: {count}",
+      "chronic": "مزمن: {count}",
+      "medication": "الدواء: {count}",
+      "levels": {
+        "high": "عالي",
+        "medium": "واسطة"
+      }
+    },
+    "followUp": {
+      "title": "الأدوية/المتابعة المزمنة",
+      "description": "قائمة المتابعة التشغيلية للسجلات المزمنة والأدوية.",
+      "chronicRecords": "مزمن: {count}",
+      "medicationRecords": "الدواء: {count}"
+    },
+    "recurring": {
+      "title": "الحوادث المتكررة",
+      "description": "الطلاب الذين لديهم أنماط حوادث متكررة في الفترة المحددة.",
+      "incidentCount": "الحوادث: {count}",
+      "criticalIncidents": "حرجة: {count}"
+    },
+    "severityTrend": {
+      "title": "اتجاه الخطورة",
+      "description": "حركة المعلومات/التحذير/التنبيهات الحرجة عبر النافذة المحددة.",
+      "infoCount": "المعلومات: {count}",
+      "warningCount": "تحذير: {count}",
+      "criticalCount": "حرجة: {count}"
+    },
+    "studentDetail": {
+      "title": "تفاصيل الطالب التشغيلية",
+      "description": "صفوف التفاصيل الخاصة بنطاق الدور للطالب المحدد عالي الخطورة.",
+      "selectStudent": "حدد طالبًا من القائمة عالية الخطورة لتحميل التفاصيل."
+    },
+    "states": {
+      "loadingActionQueue": "جارٍ تحميل قائمة انتظار الإجراءات...",
+      "loadingHighRisk": "جارٍ تحميل الطلاب ذوي الخطورة العالية...",
+      "loadingFollowUp": "جارٍ تحميل قائمة المتابعة...",
+      "loadingRecurring": "جارٍ تحميل الأحداث المتكررة...",
+      "loadingSeverityTrend": "جارٍ تحميل اتجاه الخطورة...",
+      "loadingStudentDetail": "جارٍ تحميل تفاصيل الطالب...",
+      "emptyActionQueue": "لم يتم العثور على صفوف قابلة للتنفيذ.",
+      "emptyHighRisk": "لم يتم العثور على طلاب ذوي خطورة عالية.",
+      "emptyFollowUp": "لم يتم العثور على صفوف متابعة.",
+      "emptyRecurring": "لم يتم العثور على حوادث متكررة.",
+      "emptySeverityTrend": "لم يتم العثور على بيانات اتجاه الخطورة.",
+      "emptyStudentDetail": "لم يتم العثور على صفوف تفاصيل الطالب."
+    }
+  },
+  "conditionTypes": {
+    "incident": "حادثة",
+    "chronic": "مزمن",
+    "medication": "دواء",
+    "general": "عام"
+  },
+  "alertLevels": {
+    "info": "معلومات",
+    "warning": "تحذير",
+    "critical": "شديد الأهمية"
+  },
+  "states": {
+    "errorTitle": "غير قادر على تحميل تقرير النظرة العامة الطبية",
+    "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+    "loadingTrend": "جارٍ تحميل الاتجاه الطبي...",
+    "loadingBreakdown": "جارٍ تحميل التصنيف الطبي...",
+    "loadingDetails": "جارٍ تحميل صفوف التفاصيل...",
+    "noTrendData": "لا توجد بيانات اتجاه متاحة للمرشحات المحددة.",
+    "noBreakdownData": "لا توجد بيانات تفصيلية متاحة للمرشحات المحددة.",
+    "emptyDetails": "لم يتم العثور على صفوف طبية قابلة للتنفيذ للمرشحات المحددة."
+  }
+}

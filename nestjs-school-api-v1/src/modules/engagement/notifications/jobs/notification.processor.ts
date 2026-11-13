@@ -1,0 +1,435 @@
+import { Processor, Process, OnQueueFailed, OnQueueCompleted, InjectQueue } from '@nestjs/bull';
+import { Job } from 'bull';
+import { Injectable } from '@nestjs/common';
+import { Queue } from 'bull';
+import { PrismaService } from '../../../../database/prisma/prisma.service';
+import { AppLoggerService } from '../../../../logger/logger.service';
+import { NotificationRepository } from '../repositories/notification.repository';
+import { NotificationValidationService } from '../services/notification-validation.service';
+import { OutboxService } from '../services/outbox.service';
+import { MessageSenderService, MessageStatus } from '../../../../shared/services/message-sender';
+import {
+  NOTIFICATION_QUEUE,
+  NotificationJobName,
+  SendSingleNotificationJob,
+  SendBulkNotificationJob,
+  DeliverPushJob,
+  DeliverEmailJob,
+  DeliverSmsJob,
+  DeadLetterJob,
+} from './notification.jobs';
+
+@Injectable()
+@Processor(NOTIFICATION_QUEUE)
+export class NotificationProcessor {
+  constructor(
+    @InjectQueue(NOTIFICATION_QUEUE) private readonly notificationQueue: Queue,
+    private readonly prisma: PrismaService,
+    private readonly repository: NotificationRepository,
+    private readonly validationService: NotificationValidationService,
+    private readonly outboxService: OutboxService,
+    private readonly messageSender: MessageSenderService,
+    private readonly logger: AppLoggerService,
+  ) {
+    this.logger.setContext(NotificationProcessor.name);
+  }
+
+  // =========================================================================
+  // SEND SINGLE NOTIFICATION
+  // =========================================================================
+
+  @Process(NotificationJobName.SEND_SINGLE)
+  async handleSendSingle(job: Job<SendSingleNotificationJob>) {
+    this.logger.log(
+      `Processing single notification job ${job.id} for user ${job.data.userId}`,
+      'handleSendSingle',
+    );
+
+    const data = job.data;
+
+    try {
+      // Resolve the recipient inside the job's declared tenant. Never fall back from
+      // a conflicting job school to the user's school silently.
+      const user = await this.resolveJobUser(data.userId, data.schoolId);
+
+      // Create notification in database
+      const notification = await this.prisma.$transaction(async (tx) => {
+        return this.repository.create(
+          {
+            school: { connect: { id: user.schoolId! } },
+            user: { connect: { id: data.userId } },
+            type: data.type as any,
+            priority: (data.priority as any) || 'Medium',
+            title: data.title,
+            titleAr: data.titleAr || '',
+            body: data.body,
+            data: data.data || undefined,
+            actionUrl: data.actionUrl,
+            imageUrl: data.imageUrl,
+            scheduledFor: data.scheduledFor ? new Date(data.scheduledFor) : null,
+            expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
+            sendPushEnabled: data.sendPushEnabled ?? true,
+            sendEmailEnabled: data.sendEmailEnabled ?? false,
+            sendSmsEnabled: data.sendSmsEnabled ?? false,
+            isSent: !data.scheduledFor,
+            sentAt: !data.scheduledFor ? new Date() : null,
+          },
+          tx,
+        );
+      });
+
+      this.logger.log(
+        `Notification ${notification.id} created for user ${data.userId}`,
+        'handleSendSingle',
+      );
+
+      return { notificationId: notification.id, success: true };
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to process notification job ${job.id}: ${error.message}`,
+        error.stack,
+        'handleSendSingle',
+      );
+      throw error;
+    }
+  }
+
+  // =========================================================================
+  // SEND BULK NOTIFICATION
+  // =========================================================================
+
+  @Process(NotificationJobName.SEND_BULK)
+  async handleSendBulk(job: Job<SendBulkNotificationJob>) {
+    this.logger.log(
+      `Processing bulk notification job ${job.id} for ${job.data.userIds.length} users`,
+      'handleSendBulk',
+    );
+
+    const data = job.data;
+    const results: { userId: string; notificationId?: string; error?: string }[] = [];
+
+    try {
+      // Validate users exist
+      const existingUserIds = await this.validationService.validateUsersExist(data.userIds);
+
+      for (const userId of existingUserIds) {
+        try {
+          const user = await this.resolveJobUser(userId, data.schoolId);
+
+          const notification = await this.prisma.$transaction(async (tx) => {
+            return this.repository.create(
+              {
+                school: { connect: { id: user.schoolId! } },
+                user: { connect: { id: userId } },
+                type: data.type as any,
+                priority: (data.priority as any) || 'Medium',
+                title: data.title,
+                titleAr: data.titleAr || '',
+                body: data.body,
+                data: data.data || undefined,
+                actionUrl: data.actionUrl,
+                imageUrl: data.imageUrl,
+                scheduledFor: data.scheduledFor ? new Date(data.scheduledFor) : null,
+                expiresAt: data.expiresAt ? new Date(data.expiresAt) : null,
+                sendPushEnabled: data.sendPushEnabled ?? true,
+                sendEmailEnabled: data.sendEmailEnabled ?? false,
+                sendSmsEnabled: data.sendSmsEnabled ?? false,
+                isSent: !data.scheduledFor,
+                sentAt: !data.scheduledFor ? new Date() : null,
+              },
+              tx,
+            );
+          });
+
+          results.push({ userId, notificationId: notification.id });
+        } catch (error: any) {
+          this.logger.warn(
+            `Failed to create notification for user ${userId}: ${error.message}`,
+            'handleSendBulk',
+          );
+          results.push({ userId, error: error.message });
+        }
+      }
+
+      const successCount = results.filter((r) => r.notificationId).length;
+      this.logger.log(
+        `Bulk notification job ${job.id} completed: ${successCount}/${data.userIds.length} succeeded`,
+        'handleSendBulk',
+      );
+
+      return { results, successCount, totalCount: data.userIds.length };
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to process bulk notification job ${job.id}: ${error.message}`,
+        error.stack,
+        'handleSendBulk',
+      );
+      throw error;
+    }
+  }
+
+  // =========================================================================
+  // PROCESS SCHEDULED NOTIFICATIONS
+  // =========================================================================
+
+  @Process(NotificationJobName.PROCESS_SCHEDULED)
+  async handleProcessScheduled(job: Job) {
+    this.logger.debug('Processing scheduled notifications', 'handleProcessScheduled');
+
+    try {
+      const scheduledNotifications = await this.repository.findScheduledNotifications();
+
+      if (scheduledNotifications.length === 0) {
+        return { processed: 0 };
+      }
+
+      let processed = 0;
+
+      for (const notification of scheduledNotifications) {
+        try {
+          await this.repository.markAsSent(notification.id);
+          processed++;
+
+          this.logger.debug(
+            `Marked scheduled notification ${notification.id} as sent`,
+            'handleProcessScheduled',
+          );
+        } catch (error: any) {
+          this.logger.error(
+            `Failed to process scheduled notification ${notification.id}: ${error.message}`,
+            error.stack,
+            'handleProcessScheduled',
+          );
+        }
+      }
+
+      this.logger.log(`Processed ${processed} scheduled notifications`, 'handleProcessScheduled');
+
+      return { processed };
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to process scheduled notifications: ${error.message}`,
+        error.stack,
+        'handleProcessScheduled',
+      );
+      throw error;
+    }
+  }
+
+  // =========================================================================
+  // DELIVER PUSH NOTIFICATION
+  // =========================================================================
+
+  @Process(NotificationJobName.DELIVER_PUSH)
+  async handleDeliverPush(job: Job<DeliverPushJob>) {
+    this.logger.debug(
+      `Delivering push notification ${job.data.notificationId}`,
+      'handleDeliverPush',
+    );
+
+    if (job.data.outboxEventId) {
+      await this.outboxService.markProcessing(job.data.outboxEventId);
+    }
+
+    // TODO: Implement FCM/Web Push integration
+    // For now, just log
+    this.logger.log(
+      `[Push] Would send to user ${job.data.userId}: ${job.data.title}`,
+      'handleDeliverPush',
+    );
+
+    await this.tryMarkOutboxCompleted(job.data.outboxEventId, 'handleDeliverPush');
+
+    return { delivered: true, channel: 'push' };
+  }
+
+  // =========================================================================
+  // DELIVER EMAIL NOTIFICATION
+  // =========================================================================
+
+  @Process(NotificationJobName.DELIVER_EMAIL)
+  async handleDeliverEmail(job: Job<DeliverEmailJob>) {
+    this.logger.debug(
+      `Delivering email notification ${job.data.notificationId}`,
+      'handleDeliverEmail',
+    );
+
+    if (job.data.outboxEventId) {
+      await this.outboxService.markProcessing(job.data.outboxEventId);
+    }
+
+    const recipient =
+      job.data.userEmail ?? (await this.resolveRecipient(job.data.userId, 'email', job.data.schoolId));
+    if (!recipient) {
+      throw new Error(`No email found for user ${job.data.userId}`);
+    }
+
+    const result = await this.messageSender.sendEmail({
+      recipient,
+      subject: job.data.title,
+      message: job.data.body,
+      htmlContent: this.buildSimpleHtml(job.data.title, job.data.body, job.data.actionUrl),
+    });
+
+    if (result.status !== MessageStatus.SUCCESS) {
+      throw new Error(result.error || 'Email provider failed');
+    }
+
+    await this.tryMarkOutboxCompleted(job.data.outboxEventId, 'handleDeliverEmail');
+
+    return { delivered: true, channel: 'email' };
+  }
+
+  // =========================================================================
+  // DELIVER SMS NOTIFICATION
+  // =========================================================================
+
+  @Process(NotificationJobName.DELIVER_SMS)
+  async handleDeliverSms(job: Job<DeliverSmsJob>) {
+    this.logger.debug(`Delivering SMS notification ${job.data.notificationId}`, 'handleDeliverSms');
+
+    if (job.data.outboxEventId) {
+      await this.outboxService.markProcessing(job.data.outboxEventId);
+    }
+
+    const recipient =
+      job.data.userPhone ?? (await this.resolveRecipient(job.data.userId, 'phone', job.data.schoolId));
+    if (!recipient) {
+      throw new Error(`No phone number found for user ${job.data.userId}`);
+    }
+
+    const result = await this.messageSender.sendSms({
+      recipient,
+      message: `${job.data.title}\n${job.data.body}`,
+    });
+
+    if (result.status !== MessageStatus.SUCCESS) {
+      throw new Error(result.error || 'SMS provider failed');
+    }
+
+    await this.tryMarkOutboxCompleted(job.data.outboxEventId, 'handleDeliverSms');
+
+    return { delivered: true, channel: 'sms' };
+  }
+
+  @Process(NotificationJobName.DEAD_LETTER)
+  async handleDeadLetter(job: Job<DeadLetterJob>) {
+    this.logger.error(
+      `Dead-letter notification job captured: source=${job.data.sourceJobName} id=${job.data.sourceJobId} error=${job.data.errorMessage}`,
+      undefined,
+      'handleDeadLetter',
+    );
+    return { stored: true };
+  }
+
+  // =========================================================================
+  // EVENT HANDLERS
+  // =========================================================================
+
+  @OnQueueCompleted()
+  onCompleted(job: Job, result: any) {
+    this.logger.debug(`Job ${job.id} (${job.name}) completed`, 'onCompleted');
+  }
+
+  @OnQueueFailed()
+  async onFailed(job: Job, error: Error) {
+    this.logger.error(
+      `Job ${job.id} (${job.name}) failed: ${error.message}`,
+      error.stack,
+      'onFailed',
+    );
+
+    const payload = job.data as { outboxEventId?: string } | undefined;
+    const outboxEventId = payload?.outboxEventId;
+    const maxAttempts = Number(job.opts.attempts ?? 1);
+    const attemptsMade = Number(job.attemptsMade ?? 1);
+    const isFinalAttempt = attemptsMade >= maxAttempts;
+
+    if (outboxEventId) {
+      await this.outboxService.markFailedAttempt(outboxEventId, {
+        attemptsMade,
+        maxAttempts,
+        errorMessage: error.message,
+      });
+    }
+
+    if (isFinalAttempt && job.name !== NotificationJobName.DEAD_LETTER) {
+      await this.notificationQueue.add(NotificationJobName.DEAD_LETTER, {
+        outboxEventId,
+        sourceJobId: job.id,
+        sourceJobName: job.name,
+        payload: (job.data as Record<string, any>) ?? {},
+        errorMessage: error.message,
+      } satisfies DeadLetterJob);
+    }
+  }
+
+  private async resolveRecipient(
+    userId: string,
+    channel: 'email' | 'phone',
+    schoolId?: string | null,
+  ): Promise<string | null> {
+    const user = await this.prisma.users.findFirst({
+      where: { id: userId, ...(schoolId ? { schoolId } : {}) },
+      select: { email: true, phone: true },
+    });
+
+    if (!user) {
+      return null;
+    }
+
+    if (channel === 'email') {
+      return user.email ?? null;
+    }
+
+    return user.phone ?? null;
+  }
+
+  private async resolveJobUser(userId: string, requestedSchoolId?: string) {
+    const user = await this.prisma.users.findUnique({
+      where: { id: userId },
+      select: { id: true, schoolId: true, status: true, isDeleted: true },
+    });
+
+    if (!user || user.status !== 'Active' || user.isDeleted) {
+      throw new Error(`User ${userId} is not active`);
+    }
+
+    if (!user.schoolId) {
+      throw new Error(`User ${userId} has no school context`);
+    }
+
+    if (requestedSchoolId && requestedSchoolId !== user.schoolId) {
+      throw new Error(`Notification school scope mismatch for user ${userId}`);
+    }
+
+    return user;
+  }
+
+  private buildSimpleHtml(title: string, body: string, actionUrl?: string): string {
+    const actionHtml = actionUrl
+      ? `<p><a href="${actionUrl}" target="_blank" rel="noopener noreferrer">Open Notification</a></p>`
+      : '';
+    return `<div><h3>${title}</h3><p>${body}</p>${actionHtml}</div>`;
+  }
+
+  // If status write fails after external delivery succeeds, do not throw and retry-send.
+  private async tryMarkOutboxCompleted(
+    outboxEventId: string | undefined,
+    method: string,
+  ): Promise<void> {
+    if (!outboxEventId) {
+      return;
+    }
+
+    try {
+      await this.outboxService.markCompleted(outboxEventId);
+    } catch (error: any) {
+      this.logger.error(
+        `Delivery sent but failed to mark outbox event ${outboxEventId} as completed: ${error.message}`,
+        error?.stack,
+        method,
+      );
+    }
+  }
+}

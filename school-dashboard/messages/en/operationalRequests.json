@@ -1,0 +1,11 @@
+{
+  "loading": "Loading…",
+  "loadFailed": "Requests could not be loaded.",
+  "actions": { "submit": "Submit request", "approve": "Approve", "reject": "Reject", "retry": "Retry" },
+  "form": { "required": "Complete the required fields first.", "success": "Request submitted successfully.", "failed": "The operation failed. Check the data and try again." },
+  "fields": { "date": "Date", "fromDate": "From date", "toDate": "To date", "leaveTime": "Leave time", "reason": "Reason", "note": "Note", "pickupDetails": "Pickup details", "details": "Details", "requester": "Requester" },
+  "status": { "PENDING": "Pending review", "APPROVED": "Approved", "REJECTED": "Rejected", "CANCELLED": "Cancelled" },
+  "parent": { "eyebrow": "Parent services", "title": "Absence and early-leave requests", "subtitle": "Send a request for one of your children and track its status.", "newRequest": "New request", "absence": "Absence", "earlyLeave": "Early leave", "forStudent": "Student", "history": "My requests", "empty": "No requests yet.", "noChildren": "No children are linked to this account." },
+  "staff": { "eyebrow": "Self-service", "title": "Staff requests", "subtitle": "Submit a leave or general administrative request and track review.", "newRequest": "New request", "leave": "Leave", "general": "General request", "history": "My requests", "empty": "No requests yet." },
+  "management": { "eyebrow": "School management", "title": "Requests and approvals", "subtitle": "Review parent and staff requests and take the appropriate action.", "queue": "Review queue", "details": "Request details", "empty": "No pending requests.", "commentPlaceholder": "Add a review comment…", "rejectionRequired": "Add a rejection reason.", "reviewed": "Request status updated." }
+}

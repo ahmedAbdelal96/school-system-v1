@@ -1,0 +1,276 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../../database/prisma/prisma.service';
+import { AppLoggerService } from '../../../../logger/logger.service';
+import {
+  HomeworkSubmissionRepository,
+  SubmissionWithRelations,
+} from '../repositories/homework-submission.repository';
+import { HomeworkValidationService } from './homework-validation.service';
+import { NotificationEventsService } from '../../../engagement/notifications/services/notification-events.service';
+import { GradeSubmissionDto, BulkGradeDto } from '../dto';
+import { HomeworkSubmissionEntity } from '../entities';
+import { Decimal } from '@prisma/client/runtime/library';
+
+export interface BulkGradeResult {
+  success: number;
+  failed: number;
+  errors: Array<{ submissionId: string; error: string }>;
+}
+
+@Injectable()
+export class HomeworkGradingService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly logger: AppLoggerService,
+    private readonly submissionRepository: HomeworkSubmissionRepository,
+    private readonly validationService: HomeworkValidationService,
+    private readonly notificationEvents: NotificationEventsService,
+  ) {
+    this.logger.setContext(HomeworkGradingService.name);
+  }
+
+  /**
+   * Grade a single submission
+   */
+  async grade(
+    submissionId: string,
+    gradeDto: GradeSubmissionDto,
+    currentUserId: string,
+  ): Promise<HomeworkSubmissionEntity> {
+    this.logger.log(`Grading submission ${submissionId}`, 'grade');
+
+    // Validate submission and teacher access
+    const { submission } = await this.validationService.validateSubmissionForGrading(
+      submissionId,
+      currentUserId,
+    );
+
+    // Validate marks
+    this.validationService.validateMarks(gradeDto.marksObtained, submission.totalMarks);
+
+    // Update submission with transaction
+    const updatedSubmission = await this.prisma.$transaction(async (tx) => {
+      return this.submissionRepository.grade(
+        submissionId,
+        {
+          marksObtained: new Decimal(gradeDto.marksObtained),
+          feedback: gradeDto.feedback,
+          gradedBy: currentUserId,
+          gradedAt: new Date(),
+        },
+        tx,
+      );
+    });
+
+    this.logger.log(`Submission graded successfully: ${submissionId}`, 'grade');
+
+    // Send notification (non-blocking)
+    this.sendHomeworkGradedNotification(updatedSubmission, gradeDto.marksObtained).catch(
+      (error) => {
+        this.logger.warn(`Failed to send homework graded notification: ${error.message}`, 'grade');
+      },
+    );
+
+    return this.mapToEntity(updatedSubmission);
+  }
+
+  /**
+   * Send homework graded notification to student and parents
+   */
+  private async sendHomeworkGradedNotification(
+    submission: SubmissionWithRelations,
+    marksObtained: number,
+  ): Promise<void> {
+    // Fetch student and homework with subject info
+    const [student, homework] = await Promise.all([
+      this.prisma.students.findUnique({
+        where: { id: submission.studentId },
+        include: { users: { select: { id: true, fullName: true } } },
+      }),
+      this.prisma.homework.findUnique({
+        where: { id: submission.homeworkId },
+        include: {
+          subject: { select: { name: true } },
+        },
+      }),
+    ]);
+
+    if (student?.users && homework) {
+      await this.notificationEvents.onHomeworkGraded({
+        studentId: student.id,
+        studentUserId: student.users.id,
+        studentName: student.users.fullName || 'Student',
+        homeworkTitle: homework.title,
+        subjectName: homework.subject?.name || 'Subject',
+        marks: marksObtained,
+        totalMarks: homework.totalMarks?.toNumber() || 100,
+        submissionId: submission.id,
+      });
+    }
+  }
+
+  /**
+   * Bulk grade multiple submissions
+   */
+  async bulkGrade(bulkGradeDto: BulkGradeDto, currentUserId: string): Promise<BulkGradeResult> {
+    this.logger.log(`Bulk grading ${bulkGradeDto.submissions.length} submissions`, 'bulkGrade');
+
+    const result: BulkGradeResult = {
+      success: 0,
+      failed: 0,
+      errors: [],
+    };
+
+    // Process each submission
+    for (const sub of bulkGradeDto.submissions) {
+      try {
+        // Validate submission and teacher access
+        const { submission } = await this.validationService.validateSubmissionForGrading(
+          sub.submissionId,
+          currentUserId,
+        );
+
+        // Validate marks
+        this.validationService.validateMarks(sub.marksObtained, submission.totalMarks);
+
+        // Grade within transaction
+        await this.prisma.$transaction(async (tx) => {
+          await this.submissionRepository.grade(
+            sub.submissionId,
+            {
+              marksObtained: new Decimal(sub.marksObtained),
+              feedback: sub.feedback,
+              gradedBy: currentUserId,
+              gradedAt: new Date(),
+            },
+            tx,
+          );
+        });
+
+        result.success++;
+      } catch (error) {
+        result.failed++;
+        result.errors.push({
+          submissionId: sub.submissionId,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
+    }
+
+    this.logger.log(
+      `Bulk grading completed: ${result.success} success, ${result.failed} failed`,
+      'bulkGrade',
+    );
+
+    return result;
+  }
+
+  /**
+   * Update grade for a submission
+   */
+  async updateGrade(
+    submissionId: string,
+    gradeDto: GradeSubmissionDto,
+    currentUserId: string,
+  ): Promise<HomeworkSubmissionEntity> {
+    this.logger.log(`Updating grade for submission ${submissionId}`, 'updateGrade');
+
+    // Validate submission and teacher access
+    const { submission } = await this.validationService.validateSubmissionForGrading(
+      submissionId,
+      currentUserId,
+    );
+
+    // Validate marks
+    this.validationService.validateMarks(gradeDto.marksObtained, submission.totalMarks);
+
+    // Update submission with transaction
+    const updatedSubmission = await this.prisma.$transaction(async (tx) => {
+      return this.submissionRepository.grade(
+        submissionId,
+        {
+          marksObtained: new Decimal(gradeDto.marksObtained),
+          feedback: gradeDto.feedback,
+          gradedBy: currentUserId,
+          gradedAt: new Date(),
+        },
+        tx,
+      );
+    });
+
+    this.logger.log(`Grade updated successfully: ${submissionId}`, 'updateGrade');
+
+    return this.mapToEntity(updatedSubmission);
+  }
+
+  /**
+   * Remove grade from a submission
+   */
+  async removeGrade(
+    submissionId: string,
+    currentUserId: string,
+  ): Promise<HomeworkSubmissionEntity> {
+    this.logger.log(`Removing grade from submission ${submissionId}`, 'removeGrade');
+
+    // Validate submission and teacher access
+    await this.validationService.validateSubmissionForGrading(submissionId, currentUserId);
+
+    // Remove grade with transaction
+    const updatedSubmission = await this.prisma.$transaction(async (tx) => {
+      return tx.homeworkSubmissions.update({
+        where: { id: submissionId },
+        data: {
+          marksObtained: null,
+          feedback: null,
+          gradedBy: null,
+          gradedAt: null,
+        },
+        include: {
+          student: {
+            include: {
+              users: {
+                select: { fullName: true, nameAr: true },
+              },
+            },
+          },
+          homework: {
+            select: { id: true, title: true, totalMarks: true, teacherId: true },
+          },
+          grader: {
+            select: { fullName: true },
+          },
+        },
+      });
+    });
+
+    this.logger.log(`Grade removed successfully: ${submissionId}`, 'removeGrade');
+
+    return this.mapToEntity(updatedSubmission as SubmissionWithRelations);
+  }
+
+  /**
+   * Map database result to entity
+   */
+  private mapToEntity(submission: SubmissionWithRelations): HomeworkSubmissionEntity {
+    return new HomeworkSubmissionEntity({
+      id: submission.id,
+      schoolId: submission.schoolId,
+      homeworkId: submission.homeworkId,
+      studentId: submission.studentId,
+      submissionUrl: submission.submissionUrl,
+      submittedText: submission.submittedText,
+      submittedAt: submission.submittedAt,
+      marksObtained: submission.marksObtained?.toNumber(),
+      feedback: submission.feedback,
+      gradedBy: submission.gradedBy,
+      gradedAt: submission.gradedAt,
+      isLate: submission.isLate,
+      createdAt: submission.createdAt,
+      updatedAt: submission.updatedAt,
+      studentName: submission.student?.users?.fullName || undefined,
+      studentNameAr: submission.student?.users?.nameAr || undefined,
+      graderName: submission.grader?.fullName || undefined,
+      homeworkTitle: submission.homework?.title || undefined,
+    });
+  }
+}

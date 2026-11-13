@@ -1,0 +1,170 @@
+{
+    "types":  {
+                  "PDF":  "PDF",
+                  "Video":  "Video",
+                  "Image":  "Image",
+                  "Document":  "Document",
+                  "Link":  "Link"
+              },
+    "admin":  {
+                  "title":  "Subject Materials",
+                  "description":  "Manage learning materials uploaded by teachers",
+                  "kpi":  {
+                              "total":  "Total Materials",
+                              "visible":  "Visible",
+                              "hidden":  "Hidden",
+                              "totalViews":  "Total Views",
+                              "totalDownloads":  "Total Downloads"
+                          }
+              },
+    "teacher":  {
+                    "title":  "My Materials",
+                    "description":  "Manage the learning materials you have uploaded",
+                    "addMaterial":  "Add Material",
+                    "noMaterials":  "No materials yet",
+                    "noMaterialsHint":  "Start by uploading your first learning material"
+                },
+    "student":  {
+                    "title":  "Learning Materials",
+                    "description":  "Browse and download materials shared by your teachers",
+                    "noMaterials":  "No materials found",
+                    "noMaterialsHint":  "Try adjusting your filters or check back later",
+                    "download":  "Download",
+                    "openLink":  "Open Link",
+                    "noFile":  "No file available",
+                    "showing":  "Showing {count} of {total} materials"
+                },
+    "form":  {
+                 "createTitle":  "Add Material",
+                 "editTitle":  "Edit Material",
+                 "sections":  {
+                                  "ids":  "Association",
+                                  "content":  "Content",
+                                  "file":  "File \u0026 Settings"
+                              },
+                 "fields":  {
+                                "subjectId":  "Subject",
+                                "teacherId":  "Teacher",
+                                "title":  "Title (English)",
+                                "titleAr":  "Title (Arabic)",
+                                "description":  "Description",
+                                "materialType":  "Material Type",
+                                "isVisible":  "Visible to students",
+                                "fileUrl":  "File URL",
+                                "externalUrl":  "External URL"
+                            },
+                 "placeholders":  {
+                                      "subjectId":  "Enter subject ID",
+                                      "teacherId":  "Enter teacher ID",
+                                      "title":  "e.g. Chapter 3 Notes",
+                                      "titleAr":  "مثال: ملاحظات الفصل الثالث",
+                                      "description":  "Brief description of this material",
+                                      "fileUrl":  "https://...",
+                                      "externalUrl":  "https://..."
+                                  },
+                 "hints":  {
+                               "externalUrl":  "Required for Link type",
+                               "fileUrl":  "Direct URL to the uploaded file"
+                           },
+                 "submit":  "Save Material",
+                 "update":  "Update Material",
+                 "cancel":  "Cancel",
+                 "subjectIdPlaceholder":  "Enter subject ID",
+                 "teacherIdPlaceholder":  "Enter teacher ID",
+                 "titlePlaceholder":  "e.g. Chapter 3 Notes",
+                 "titleArPlaceholder":  "مثال: ملاحظات الفصل الثالث",
+                 "descriptionPlaceholder":  "Brief description of this material",
+                 "visibleToStudents":  "Visible to students",
+                 "externalUrlPlaceholder":  "https://...",
+                 "ids":  "Association",
+                 "idsHint":  "Link this material to a subject and teacher",
+                 "subjectId":  "Subject",
+                 "teacherId":  "Teacher",
+                 "content":  "Content",
+                 "contentHint":  "Provide the core material details",
+                 "title":  "Title (English)",
+                 "titleAr":  "Title (Arabic)",
+                 "description":  "Description",
+                 "file":  "File \u0026 Settings",
+                 "fileHint":  "Choose the material type and provide file/link details",
+                 "type":  "Material Type",
+                 "externalUrl":  "External URL",
+                 "externalUrlHint":  "Required for Link type",
+                 "fileUrl":  "File URL",
+                 "fileUrlPlaceholder":  "https://...",
+                 "fileUrlHint":  "Direct URL to the uploaded file",
+                 "saving":  "Saving...",
+                 "create":  "Create Material"
+             },
+    "filters":  {
+                    "search":  "Search materials...",
+                    "allTypes":  "All Types",
+                    "visible":  "Visible",
+                    "hidden":  "Hidden",
+                    "allVisibility":  "All",
+                    "sortBy":  "Sort By",
+                    "newest":  "Newest First",
+                    "oldest":  "Oldest First",
+                    "mostViewed":  "Most Viewed",
+                    "mostDownloaded":  "Most Downloaded"
+                },
+    "columns":  {
+                    "material":  "Material",
+                    "type":  "Type",
+                    "subject":  "Subject",
+                    "teacher":  "Teacher",
+                    "stats":  "Views / Downloads",
+                    "visibility":  "Visibility",
+                    "actions":  "Actions"
+                },
+    "actions":  {
+                    "edit":  "Edit",
+                    "delete":  "Delete",
+                    "toggleVisible":  "Make Visible",
+                    "toggleHidden":  "Hide",
+                    "view":  "View"
+                },
+    "visibility":  {
+                       "visible":  "Visible",
+                       "hidden":  "Hidden"
+                   },
+    "pagination":  {
+                       "previous":  "Previous",
+                       "next":  "Next",
+                       "pageOf":  "Page {page} of {total}"
+                   },
+    "errors":  {
+                   "notFound":  "Material not found",
+                   "loadFailed":  "Failed to load materials",
+                   "saveFailed":  "Failed to save material"
+               },
+    "success":  {
+                    "created":  "Material created successfully",
+                    "updated":  "Material updated successfully",
+                    "deleted":  "Material deleted successfully",
+                    "visibilityToggled":  "Visibility updated"
+                },
+    "confirm":  {
+                    "delete":  "Are you sure you want to delete this material? This action cannot be undone.",
+                    "deleteTitle":  "Delete Material"
+                },
+    "breadcrumb":  {
+                       "dashboard":  "Dashboard",
+                       "academics":  "Academics"
+                   },
+    "validation":  {
+                       "subjectIdInvalid":  "Invalid subject ID",
+                       "subjectRequired":  "Subject is required",
+                       "teacherIdInvalid":  "Invalid teacher ID",
+                       "teacherRequired":  "Teacher is required",
+                       "titleRequired":  "Title is required",
+                       "titleMax":  "Title must be at most 255 characters",
+                       "typeRequired":  "Material type is required",
+                       "urlInvalid":  "Invalid URL",
+                       "urlRequired":  "External URL is required for Link type",
+                       "fileOrUrlRequired":  "Provide either a file URL or external URL"
+                   },
+    "list":  {
+                 "title":  "Subject Materials"
+             }
+}

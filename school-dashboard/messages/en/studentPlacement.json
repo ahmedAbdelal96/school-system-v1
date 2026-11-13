@@ -1,0 +1,47 @@
+{
+  "title": "Student Class Placement",
+  "subtitle": "Manage bulk section allocations and view pending student placement queues.",
+  "workspace": {
+    "title": "Bulk Student Placement Workspace",
+    "subtitle": "Select academic year and grade level to allocate pending students into target class sections.",
+    "selectYearPlaceholder": "Select Academic Year…",
+    "selectGradePlaceholder": "Select Grade Level…",
+    "classesPanelTitle": "Target Class Sections",
+    "pendingStudentsTitle": "Students Pending Placement",
+    "searchPlaceholder": "Search pending students by name or admission number…",
+    "noYearOrGradeSelected": "Select an academic year and grade level above to view pending students and class section capacities.",
+    "noPendingStudents": "No pending unplaced students found for this academic year and grade level.",
+    "noPendingStudentsAssigned": "Students already assigned in this year and grade: {count}. Students appear here only after an academic enrollment is created without a class.",
+    "openAdmission": "Open student admission",
+    "selectClassFirst": "Select a target class section from the side panel to enable student selection.",
+    "selectedCount": "{count} students selected",
+    "seatsRemaining": "{seats} seats remaining in target section",
+    "selectAll": "Select all up to capacity ({count})",
+    "clearSelection": "Clear selection",
+    "reviewAndAssign": "Review & Confirm Placement",
+    "capacityConflictTitle": "Class Capacity Exceeded",
+    "capacityConflictMessage": "Target class remaining seats ({remaining}) is smaller than selected count ({selected}). Please adjust your selection."
+  },
+  "profilePanel": {
+    "title": "Academic Enrollment & Class Placement",
+    "subtitle": "Manage current section assignment, move classes, or view complete placement history.",
+    "gradeLabel": "Grade Level",
+    "currentClassLabel": "Current Class Section",
+    "statusLabel": "Placement Status",
+    "unplaced": "Pending Class Placement",
+    "noEnrollment": "No active academic enrollment record found for the selected academic year.",
+    "historyTitle": "Placement Movement History"
+  },
+  "actions": {
+    "assign": "Assign to Class",
+    "move": "Move Class",
+    "remove": "Remove from Class"
+  },
+  "messages": {
+    "assignSuccess": "Student placed into class section successfully!",
+    "moveSuccess": "Student moved to new class section successfully!",
+    "removeSuccess": "Student removed from class section and returned to pending placement.",
+    "bulkSuccess": "Bulk placement completed successfully!",
+    "actionFailed": "Placement operation failed. Please check the details and retry."
+  }
+}

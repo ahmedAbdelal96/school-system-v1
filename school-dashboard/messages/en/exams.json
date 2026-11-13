@@ -1,0 +1,228 @@
+{
+    "page":  {
+                 "title":  "Exams Management",
+                 "description":  "Create, schedule, and grade exams",
+                 "heading":  "Exams"
+             },
+    "title":  "Exam Results",
+    "actions":  {
+                    "addNew":  "Add New Exam",
+                    "edit":  "Edit",
+                    "delete":  "Delete",
+                    "back":  "Back",
+                    "viewDetails":  "View Details",
+                    "view":  "View",
+                    "results":  "Results"
+                },
+    "delete":  {
+                   "confirm":  "Are you sure you want to delete this exam?"
+               },
+    "teacher":  {
+                    "title": "Teacher Exams",
+                    "subtitle": "Track scheduled exams, status, and grading readiness",
+                    "createTitle": "Create Exam",
+                    "myExams":  "My Exams",
+                    "examsSubtitle":  "Manage your scheduled exams and results"
+                },
+    "workspace": {
+                    "searchPlaceholder": "Search by exam name, subject, class, or instructions",
+                    "allTypes": "All Types",
+                    "allSubjects": "All Subjects",
+                    "allClasses": "All Classes",
+                    "allSchedule": "All Schedule",
+                    "upcomingOnly": "Upcoming Only",
+                    "scheduleScope": "Schedule Scope",
+                    "fromDate": "From Date",
+                    "toDate": "To Date",
+                    "sortBy": "Sort By",
+                    "sortOrder": "Sort Order",
+                    "pageSize": "Rows Per Page",
+                    "reset": "Reset",
+                    "sort": {
+                      "examDate": "Exam Date",
+                      "name": "Exam Name",
+                      "createdAt": "Created Date",
+                      "totalMarks": "Total Marks"
+                    },
+                    "order": {
+                      "asc": "Ascending",
+                      "desc": "Descending"
+                    },
+                    "examType": {
+                      "CheckTest": "Check Test",
+                      "MidTerm": "Midterm Exam",
+                      "Final": "Final Exam",
+                      "Quiz": "Quiz"
+                    }
+                  },
+    "student":  {
+                    "title": "Student Exams",
+                    "subtitle": "View upcoming exams and your recent exam progress",
+                    "myExams":  "My Exams",
+                    "examsSubtitle":  "Track upcoming and completed exams",
+                    "upcoming":  "Upcoming",
+                    "history":  "History",
+                    "today":  "Today",
+                    "completed":  "Completed",
+                    "daysLeft":  "{count, plural, =0 {Today} one {# day left} other {# days left}}",
+                    "noUpcoming":  "No upcoming exams",
+                    "noUpcomingDesc":  "You\u0027re all caught up. New exams will appear here.",
+                    "noHistory":  "No exam history yet",
+                    "examDetails":  "Exam Details"
+                },
+    "status":  {
+                   "pendingResult":  "Pending Result",
+                   "upcoming":  "Upcoming"
+               },
+    "table":  {
+                  "name":  "Exam Name",
+                  "type":  "Type",
+                  "subject":  "Subject",
+                  "class":  "Class",
+                  "date":  "Date \u0026 Time",
+                  "marks":  "Total Marks",
+                  "status":  "Status",
+                  "actions":  "Actions",
+                  "empty":  "No exams found",
+                  "emptyDescription":  "No exams have been scheduled yet"
+              },
+    "form":  {
+                 "create":  {
+                                "title":  "Schedule New Exam"
+                            },
+                 "edit":  {
+                              "title":  "Edit Exam"
+                          },
+                 "generalInfo":  "General Information",
+                 "schedule":  "Schedule \u0026 Location",
+                 "grading":  "Grading \u0026 Evaluation",
+                 "name":  "Exam Name (English)",
+                 "namePlaceholder":  "e.g. Mathematics Midterm",
+                 "nameAr":  "Exam Name (Arabic)",
+                 "nameArPlaceholder":  "e.g. Ø§Ù…ØªØ­Ø§Ù† Ù†ØµÙ Ø§Ù„ØªØ±Ù… - Ø±ÙŠØ§Ø¶ÙŠØ§Øª",
+                 "type":  "Exam Type",
+                 "typePlaceholder":  "Select exam type",
+                 "subject":  "Subject",
+                 "subjectPlaceholder":  "Select subject",
+                 "class":  "Class",
+                 "classPlaceholder":  "Select class",
+                 "date":  "Exam Date",
+                 "startTime":  "Start Time",
+                 "endTime":  "End Time",
+                 "duration":  "Duration (minutes)",
+                 "totalMarks":  "Total Marks",
+                 "passingMarks":  "Passing Marks",
+                 "gradingScale":  "Grading Scale (Optional)",
+                 "gradingScalePlaceholder":  "Default school scale",
+                 "room":  "Room / Location",
+                 "roomPlaceholder":  "e.g. Room 101, Main Hall",
+                 "minutes":  "minutes",
+                 "instructions":  "Instructions",
+                 "instructionsPlaceholder":  "Special instructions for students...",
+                 "cancel":  "Cancel",
+                 "save":  "Save Exam",
+                 "update":  "Update Exam",
+                 "results":  {
+                                 "title":  "Exam Results",
+                                 "student":  "Student",
+                                 "rollNo":  "Roll No",
+                                 "score":  "Score",
+                                 "grade":  "Grade",
+                                 "status":  "Status",
+                                 "remarks":  "Remarks",
+                                 "pass":  "Pass",
+                                 "fail":  "Fail",
+                                 "save":  "Save Results",
+                                 "refresh":  "Refresh",
+                                 "export":  "Export CSV",
+                                 "scorePlaceholder":  "0",
+                                 "remarksPlaceholder":  "Optional remarks...",
+                                 "maxMarks":  "Max: {max}",
+                                 "validation":  {
+                                                    "scoreRequired":  "Score is required",
+                                                    "scoreMin":  "Score cannot be negative",
+                                                    "scoreMax":  "Score cannot exceed total marks ({max})"
+                                                }
+                             },
+                 "delete":  {
+                                "title":  "Delete Exam",
+                                "confirmation":  "Are you sure you want to delete this exam?",
+                                "confirmButton":  "Delete",
+                                "cancelButton":  "Cancel"
+                            }
+             },
+    "results":  {
+                    "title":  "Exam Results",
+                    "singleEntry":  "Single Entry",
+                    "bulkEntry":  "Bulk Entry",
+                    "student":  "Student",
+                    "score":  "Score",
+                    "grade":  "Grade",
+                    "status":  {
+                                   "passed":  "Passed",
+                                   "failed":  "Failed"
+                               },
+                    "remarks":  "Remarks",
+                    "saveResult":  "Save Result",
+                    "saveAll":  "Save All Results",
+                    "summary":  "Results Summary",
+                    "submitted":  "Submitted",
+                    "passed":  "Passed",
+                    "failed":  "Failed",
+                    "average":  "Average",
+                    "highest":  "Highest",
+                    "lowest":  "Lowest",
+                    "passRate":  "Pass Rate",
+                    "save":  "Save Results",
+                    "export":  "Export CSV",
+                    "viewResult":  "View Result",
+                    "yourResult":  "Your Result",
+                    "notAvailable":  "Result not available yet",
+                    "waitingForGrade":  "Your exam has been submitted. Waiting for grading.",
+                    "examNotTaken":  "This exam has not started yet.",
+                    "validation":  {
+                                       "scoreMin":  "Score cannot be negative"
+                                   }
+                },
+    "validation":  {
+                       "nameMin":  "Name must be at least 3 characters",
+                       "nameMax":  "Name is too long (max 255 chars)",
+                       "examTypeRequired":  "Please select an exam type",
+                       "subjectRequired":  "Subject is required",
+                       "classRequired":  "Class is required",
+                       "dateInvalid":  "Please select a valid date",
+                       "timeInvalid":  "Please use HH:mm or HH:mm:ss format",
+                       "durationMin":  "Duration must be at least 1 minute",
+                       "durationMax":  "Duration cannot exceed 480 minutes (8 hours)",
+                       "totalMarksMin":  "Total marks must be at least 1",
+                       "totalMarksMax":  "Total marks cannot exceed 1000",
+                       "passingMarksMin":  "Passing marks cannot be negative",
+                       "passingLessTotal":  "Passing marks cannot exceed total marks",
+                       "roomMax":  "Room name is too long",
+                       "studentRequired":  "Please select a student",
+                       "scoreMin":  "Score cannot be negative",
+                       "scoreMax":  "Score cannot exceed total marks ({max})",
+                       "remarksMax":  "Remarks are too long",
+                       "resultsRequired":  "No results to submit",
+                       "endTimeAfterStartTime":  "End time must be after start time"
+                   },
+    "messages":  {
+                     "createSuccess":  "Exam scheduled successfully",
+                     "createError":  "Failed to schedule exam",
+                     "updateSuccess":  "Exam updated successfully",
+                     "updateError":  "Failed to update exam",
+                     "deleteSuccess":  "Exam deleted successfully",
+                     "deleteError":  "Failed to delete exam",
+                     "resultRecorded":  "Result recorded successfully",
+                     "resultError":  "Failed to record result",
+                     "bulkResultsSuccess":  "Successfully saved {success} results",
+                     "bulkResultsError":  "Failed to save bulk results",
+                     "error":  "Something went wrong",
+                     "errorLoadingExam":  "Failed to load exam"
+                 },
+    "errors":  {
+                   "cannotDeleteWithResults":  "Cannot delete exam because results have already been recorded",
+                   "error":  "Error",
+                   "notFound":  "Exam not found or unavailable"
+               }
+}

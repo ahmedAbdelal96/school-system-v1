@@ -1,0 +1,243 @@
+{
+  "title": "Exam Overview",
+  "description": "School-level exam readiness, scheduling coverage, and result coverage across the selected date window.",
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset"
+  },
+  "filters": {
+    "title": "Overview Filters",
+    "description": "Adjust the reporting window and academic dimensions before loading the school exam overview.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "academicYear": "Academic Year",
+    "allAcademicYears": "All academic years",
+    "term": "Term",
+    "allTerms": "All terms",
+    "class": "Class",
+    "allClasses": "All classes",
+    "subject": "Subject",
+    "allSubjects": "All subjects",
+    "examType": "Exam type",
+    "allTypes": "All types",
+    "status": "Exam status",
+    "allStatuses": "All statuses",
+    "timeGrain": "Trend grain",
+    "threshold": "Readiness threshold"
+  },
+  "timeGrain": {
+    "day": "Daily",
+    "week": "Weekly",
+    "month": "Monthly"
+  },
+  "examTypes": {
+    "CheckTest": "Check Test",
+    "MidTerm": "Midterm",
+    "Final": "Final",
+    "Quiz": "Quiz"
+  },
+  "statuses": {
+    "UPCOMING": "Upcoming",
+    "COMPLETED": "Completed"
+  },
+  "kpis": {
+    "totalExams": "Total Exams",
+    "readinessRate": "Readiness Rate",
+    "upcomingExams": "Upcoming Exams",
+    "resultCoverageRate": "Result Coverage"
+  },
+  "summary": {
+    "title": "Overview Summary",
+    "description": "Exam overview for {school}",
+    "completedExams": "Completed Exams",
+    "upcomingExams": "Upcoming Exams",
+    "missingRoomExams": "Missing Room Assignments",
+    "examsWithResults": "Exams With Results"
+  },
+  "trend": {
+    "title": "Exam Trend",
+    "description": "Exam volume and readiness movement across the selected time grain.",
+    "examsCount": "Exams: {count}",
+    "upcoming": "Upcoming: {count}",
+    "completed": "Completed: {count}",
+    "ready": "Ready: {count}",
+    "withResults": "With results: {count}"
+  },
+  "breakdown": {
+    "statusTitle": "Status Breakdown",
+    "statusDescription": "Upcoming versus completed exams within the selected scope.",
+    "typeTitle": "Exam Type Breakdown",
+    "subjectTitle": "Top Subjects",
+    "classTitle": "Top Classes",
+    "examsCount": "Exams: {count}",
+    "completedExams": "Completed: {count}",
+    "upcomingExams": "Upcoming: {count}"
+  },
+  "states": {
+    "errorTitle": "Unable to load exam overview",
+    "errorMessage": "Please review the selected filters and try again.",
+    "emptyTitle": "No exams found",
+    "emptyMessage": "There are no exams for the selected date range and filters.",
+    "loadingTrend": "Loading exam trend...",
+    "loadingBreakdown": "Loading exam breakdown...",
+    "trendError": "Trend data could not be loaded right now.",
+    "breakdownError": "Breakdown data could not be loaded right now.",
+    "noTrendData": "No trend data available for the current filters.",
+    "noBreakdownData": "No breakdown data available for the current filters."
+  },
+  "alerts": {
+    "NO_DATA": {
+      "title": "No data"
+    },
+    "READINESS_BELOW_THRESHOLD": {
+      "title": "Readiness below threshold"
+    },
+    "RESULTS_PENDING": {
+      "title": "Results still pending"
+    },
+    "ROOM_ASSIGNMENT_MISSING": {
+      "title": "Room assignment missing"
+    }
+  },
+  "performance": {
+    "title": "Class / Subject Performance",
+    "description": "Class-level and subject-level exam performance summary with pass/fail distribution and result completeness.",
+    "actions": {
+      "applyFilters": "Apply Filters",
+      "resetFilters": "Reset"
+    },
+    "filters": {
+      "title": "Performance Filters",
+      "description": "Adjust academic scope and sorting before loading class and subject performance summaries.",
+      "dateFrom": "From",
+      "dateTo": "To",
+      "academicYear": "Academic Year",
+      "allAcademicYears": "All academic years",
+      "term": "Term",
+      "allTerms": "All terms",
+      "class": "Class",
+      "allClasses": "All classes",
+      "subject": "Subject",
+      "allSubjects": "All subjects",
+      "examType": "Exam type",
+      "allTypes": "All types",
+      "status": "Exam status",
+      "allStatuses": "All statuses",
+      "sortBy": "Sort by"
+    },
+    "kpis": {
+      "totalExams": "Total Exams",
+      "passRate": "Pass Rate",
+      "averageScore": "Average Score",
+      "resultCompleteness": "Result Completeness"
+    },
+    "sort": {
+      "passRate": "Pass rate",
+      "averageScore": "Average score",
+      "resultCompletenessRate": "Result completeness",
+      "totalResults": "Total results",
+      "totalExams": "Total exams"
+    },
+    "classSection": {
+      "title": "Class Performance Summary",
+      "description": "Pass/fail and score performance by class.",
+      "tableTitle": "Class rows"
+    },
+    "subjectSection": {
+      "title": "Subject Performance Summary",
+      "description": "Pass/fail and score performance by subject.",
+      "tableTitle": "Subject rows"
+    },
+    "states": {
+      "errorTitle": "Unable to load exam performance summary",
+      "errorMessage": "Please review the selected filters and try again.",
+      "loadingClass": "Loading class performance...",
+      "loadingSubject": "Loading subject performance...",
+      "emptyClass": "No class rows found for the selected filters.",
+      "emptySubject": "No subject rows found for the selected filters."
+    }
+  },
+  "student": {
+    "title": "Student Exam Reports",
+    "description": "Student-level exam reporting with summary, trend, and history.",
+    "kpis": {
+      "totalExams": "Total Exams",
+      "completedExams": "Completed Exams",
+      "passRate": "Pass Rate",
+      "averageScore": "Average Score"
+    },
+    "filters": {
+      "title": "Student Filters",
+      "description": "Pick a student and adjust report filters before loading student exam reports.",
+      "student": "Student",
+      "selectStudent": "Select a student",
+      "dateFrom": "From",
+      "dateTo": "To",
+      "academicYear": "Academic Year",
+      "allAcademicYears": "All academic years",
+      "term": "Term",
+      "allTerms": "All terms",
+      "subject": "Subject",
+      "allSubjects": "All subjects",
+      "examType": "Exam type",
+      "allTypes": "All types",
+      "status": "Exam status",
+      "allStatuses": "All statuses",
+      "timeGrain": "Trend grain",
+      "sortBy": "History sort"
+    },
+    "sort": {
+      "examDate": "Exam date",
+      "score": "Score",
+      "status": "Status",
+      "examType": "Exam type"
+    },
+    "summary": {
+      "title": "Student Summary",
+      "description": "Student-level completion and performance indicators.",
+      "student": "Student",
+      "completedVsUpcoming": "Completed / Upcoming",
+      "passFail": "Pass / Fail",
+      "resultCompleteness": "Result Completeness"
+    },
+    "trend": {
+      "title": "Performance Trend",
+      "description": "Pass rate and average score trend for the selected student.",
+      "examsCount": "Exams: {count}",
+      "passRate": "Pass rate: {value}",
+      "averageScore": "Avg score: {value}"
+    },
+    "history": {
+      "title": "Exam History",
+      "description": "Student exam rows with status and scores.",
+      "exam": "Exam",
+      "date": "Date",
+      "type": "Type",
+      "status": "Status",
+      "result": "Result",
+      "score": "Score",
+      "pass": "Pass",
+      "fail": "Fail",
+      "pending": "Pending",
+      "pagination": "Page {page} of {totalPages} ({total} rows)"
+    },
+    "alerts": {
+      "title": "Student Alerts"
+    },
+    "actions": {
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "states": {
+      "selectStudentTitle": "Select a student",
+      "selectStudentMessage": "Choose a student first to load student exam reports.",
+      "errorTitle": "Unable to load student exam report",
+      "errorMessage": "Please review the selected filters and try again.",
+      "loadingTrend": "Loading student trend...",
+      "loadingHistory": "Loading student history...",
+      "emptySummary": "No summary data found for the selected filters.",
+      "emptyHistory": "No student exam history rows found for the selected filters.",
+      "noTrendData": "No trend data available for the current filters."
+    }
+  }
+}

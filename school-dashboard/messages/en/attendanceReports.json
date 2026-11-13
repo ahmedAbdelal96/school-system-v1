@@ -1,0 +1,582 @@
+{
+  "title": "Attendance Overview",
+  "description": "School-level academic attendance KPIs, trends, and breakdowns for the selected date window.",
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset"
+  },
+  "filters": {
+    "title": "Overview Filters",
+    "description": "Adjust the reporting window and academic dimensions before loading the overview.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "academicYear": "Academic Year",
+    "allAcademicYears": "All academic years",
+    "term": "Term",
+    "allTerms": "All terms",
+    "gradeLevel": "Grade Level",
+    "allGradeLevels": "All grade levels",
+    "class": "Class",
+    "allClasses": "All classes",
+    "contextType": "Context",
+    "allContexts": "All contexts",
+    "timeGrain": "Trend grain"
+  },
+  "context": {
+    "dailyMovement": "Daily Movement",
+    "classSession": "Class Session"
+  },
+  "timeGrain": {
+    "day": "Daily",
+    "week": "Weekly",
+    "month": "Monthly"
+  },
+  "kpis": {
+    "overallRate": "Overall Rate",
+    "totalStudents": "Students in Scope",
+    "totalRecords": "Attendance Records",
+    "lateCount": "Late Records"
+  },
+  "summary": {
+    "title": "Overview Summary",
+    "description": "Attendance summary for {school}",
+    "presentCount": "Present Records",
+    "absentCount": "Absent Records",
+    "dailyMovementRate": "Daily Movement Rate",
+    "classSessionRate": "Class Session Rate"
+  },
+  "trend": {
+    "title": "Attendance Trend",
+    "description": "Attendance trend across the selected time grain.",
+    "present": "Present: {count}",
+    "absent": "Absent: {count}",
+    "late": "Late: {count}",
+    "excused": "Excused: {count}"
+  },
+  "breakdown": {
+    "contextTitle": "Context Breakdown",
+    "contextDescription": "Compare academic attendance by context type.",
+    "gradeTitle": "Top Grade Levels",
+    "classTitle": "Top Classes",
+    "records": "Records: {count}"
+  },
+  "class": {
+    "header": {
+      "title": "Class Attendance Summary: {className}",
+      "description": "Focused attendance performance for this class. Grade level: {gradeLevel}",
+      "fallbackClass": "Selected Class",
+      "noGradeLevel": "Not assigned"
+    },
+    "filters": {
+      "title": "Class Summary Filters",
+      "description": "Refine the selected class report by academic window and class-session dimensions.",
+      "subject": "Subject",
+      "teacher": "Teacher",
+      "timetable": "Timetable",
+      "threshold": "Attendance Threshold",
+      "allSubjects": "All subjects",
+      "allTeachers": "All teachers",
+      "allTimetables": "All timetables",
+      "allStudentStatuses": "All student statuses",
+      "studentStatus": "Student row status",
+      "studentSort": "Student sort",
+      "studentSortOrder": "Sort order",
+      "pageSize": "Rows per page",
+      "sort": {
+        "attendanceRate": "Attendance rate",
+        "studentName": "Student name",
+        "absentCount": "Absent count",
+        "lateCount": "Late count",
+        "totalRecords": "Total records",
+        "lastAttendanceDate": "Last attendance date"
+      },
+      "sortOrder": {
+        "asc": "Ascending",
+        "desc": "Descending"
+      }
+    },
+    "kpis": {
+      "overallRate": "Class Rate",
+      "totalStudents": "Students in Class",
+      "totalRecords": "Attendance Records",
+      "underThresholdStudents": "Below Threshold"
+    },
+    "summary": {
+      "title": "Class Summary",
+      "description": "Operational totals for the selected class and date range.",
+      "presentCount": "Present Records",
+      "absentCount": "Absent Records",
+      "lateCount": "Late Records",
+      "excusedCount": "Excused Records"
+    },
+    "trend": {
+      "title": "Class Trend",
+      "description": "How this class is trending across the selected time grain."
+    },
+    "students": {
+      "title": "Student Breakdown",
+      "description": "Per-student attendance performance inside this class.",
+      "pagination": "Page {page} of {totalPages} - {total} students",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "table": {
+      "student": "Student",
+      "rate": "Attendance Rate",
+      "records": "Records",
+      "absent": "Absent",
+      "late": "Late",
+      "lastAttendance": "Last Attendance",
+      "status": "Status",
+      "noAttendance": "No attendance",
+      "needsAttention": "Needs attention",
+      "onTrack": "On track"
+    },
+    "status": {
+      "present": "Present",
+      "absent": "Absent",
+      "late": "Late",
+      "excused": "Excused"
+    },
+    "states": {
+      "errorTitle": "Unable to load class attendance summary",
+      "errorMessage": "Please review the selected class filters and try again.",
+      "loadingTrend": "Loading class trend...",
+      "loadingStudents": "Loading student breakdown...",
+      "trendErrorTitle": "Trend is unavailable",
+      "trendError": "Class trend could not be loaded right now.",
+      "studentsErrorTitle": "Student breakdown is unavailable",
+      "studentsError": "Student breakdown could not be loaded right now.",
+      "emptyStudentsTitle": "No student rows found",
+      "emptyStudentsMessage": "There are no student-level attendance rows for the selected filters.",
+      "noTrendData": "No trend data available for the current class filters."
+    }
+  },
+  "student": {
+    "header": {
+      "title": "Student Attendance Summary: {studentName}",
+      "fallbackStudent": "Selected Student",
+      "noClass": "No class assigned",
+      "noGradeLevel": "No grade level assigned",
+      "viewer": {
+        "admin": "Administrative attendance view for {className}. Grade level: {gradeLevel}",
+        "teacher": "Teacher attendance view for {className}. Grade level: {gradeLevel}",
+        "parent": "Attendance history for your child in {className}. Grade level: {gradeLevel}",
+        "student": "Your attendance performance for {className}. Grade level: {gradeLevel}"
+      }
+    },
+    "filters": {
+      "title": "Student Summary Filters",
+      "description": "Adjust the reporting window and class-session dimensions for this student.",
+      "subject": "Subject",
+      "teacher": "Teacher",
+      "timetable": "Timetable",
+      "threshold": "Attendance Threshold",
+      "allSubjects": "All subjects",
+      "allTeachers": "All teachers",
+      "allTimetables": "All timetables",
+      "allHistoryStatuses": "All history statuses",
+      "historyStatus": "History status",
+      "historySort": "History sort",
+      "historySortOrder": "Sort order",
+      "pageSize": "Rows per page",
+      "sort": {
+        "recordDate": "Record date",
+        "status": "Status",
+        "contextType": "Context"
+      },
+      "sortOrder": {
+        "asc": "Ascending",
+        "desc": "Descending"
+      }
+    },
+    "kpis": {
+      "overallRate": "Student Rate",
+      "totalRecords": "Attendance Records",
+      "absentCount": "Absent Records",
+      "lateCount": "Late Records"
+    },
+    "summary": {
+      "title": "Student Summary",
+      "description": "Attendance totals and latest signal for the selected student.",
+      "presentCount": "Present Records",
+      "absentCount": "Absent Records",
+      "lateCount": "Late Records",
+      "lastAttendance": "Last Attendance",
+      "noAttendance": "No attendance yet"
+    },
+    "trend": {
+      "title": "Student Trend",
+      "description": "Attendance trend for this student across the selected time grain."
+    },
+    "history": {
+      "title": "Recent Attendance History",
+      "description": "Bounded attendance history for the selected student.",
+      "pagination": "Page {page} of {totalPages} - {total} rows",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "table": {
+      "date": "Date",
+      "context": "Context",
+      "status": "Status",
+      "class": "Class",
+      "subject": "Subject",
+      "teacher": "Teacher",
+      "notAvailable": "Not available"
+    },
+    "status": {
+      "present": "Present",
+      "absent": "Absent",
+      "late": "Late",
+      "excused": "Excused",
+      "unknown": "Unknown"
+    },
+    "states": {
+      "errorTitle": "Unable to load student attendance summary",
+      "errorMessage": "Please review the selected student filters and try again.",
+      "loadingTrend": "Loading student trend...",
+      "loadingHistory": "Loading attendance history...",
+      "trendErrorTitle": "Trend is unavailable",
+      "trendError": "Student trend could not be loaded right now.",
+      "historyErrorTitle": "History is unavailable",
+      "historyError": "Attendance history could not be loaded right now.",
+      "emptyHistoryTitle": "No history rows found",
+      "emptyHistoryMessage": "There are no attendance history rows for the selected filters.",
+      "noTrendData": "No trend data available for the current student filters."
+    },
+    "self": {
+      "errorTitle": "Student context is unavailable",
+      "errorMessage": "We could not resolve your student profile from the current session."
+    }
+  },
+  "states": {
+    "errorTitle": "Unable to load attendance overview",
+    "errorMessage": "Please review the selected filters and try again.",
+    "emptyTitle": "No attendance data found",
+    "emptyMessage": "There are no attendance records for the selected date range and filters.",
+    "loadingTrend": "Loading trend data...",
+    "loadingBreakdown": "Loading breakdown data...",
+    "trendError": "Trend data could not be loaded right now.",
+    "breakdownError": "Breakdown data could not be loaded right now.",
+    "noTrendData": "No trend data available for the current filters.",
+    "noBreakdownData": "No breakdown data available for the current filters."
+  },
+  "alerts": {
+    "NO_DATA": {
+      "title": "No data"
+    },
+    "ATTENDANCE_BELOW_THRESHOLD": {
+      "title": "Attendance below threshold"
+    },
+    "ABSENCES_EXCEED_PRESENT": {
+      "title": "Absence volume is critical"
+    },
+    "UNDER_THRESHOLD_STUDENTS": {
+      "title": "Students below threshold"
+    },
+    "LATE_RECORDS_PRESENT": {
+      "title": "Late attendance needs attention"
+    }
+  },
+  "risks": {
+    "title": "Attendance Risk Lists",
+    "description": "Operational attendance risk lists for chronic absence, repeated lateness, and low-attendance monitoring.",
+    "kpis": {
+      "chronicAbsence": "Chronic Absence",
+      "frequentLate": "Frequent Late",
+      "lowAttendance": "Low Attendance",
+      "absenteeismAlerts": "Absenteeism Alerts"
+    },
+    "filters": {
+      "title": "Risk Filters",
+      "description": "Adjust the reporting window, academic dimensions, and risk thresholds before loading the lists.",
+      "subject": "Subject",
+      "teacher": "Teacher",
+      "threshold": "Attendance threshold",
+      "absentThreshold": "Absence threshold",
+      "lateThreshold": "Late threshold",
+      "consecutiveThreshold": "Consecutive absence threshold",
+      "allSubjects": "All subjects",
+      "allTeachers": "All teachers",
+      "sort": {
+        "studentName": "Student name",
+        "attendanceRate": "Attendance rate",
+        "absentCount": "Absent count",
+        "lateCount": "Late count",
+        "consecutiveAbsenceCount": "Consecutive absences",
+        "lastAttendanceDate": "Last attendance date"
+      }
+    },
+    "sortControls": {
+      "title": "List Sorting",
+      "description": "Apply the same sorting controls across all risk lists.",
+      "sortBy": "Sort by",
+      "sortOrder": "Sort order",
+      "asc": "Ascending",
+      "desc": "Descending"
+    },
+    "sections": {
+      "chronicAbsence": {
+        "title": "Chronic Absence",
+        "description": "Students whose absence counts exceeded the selected threshold within the current window."
+      },
+      "frequentLate": {
+        "title": "Frequent Late",
+        "description": "Students with repeated lateness that needs operational follow-up."
+      },
+      "lowAttendance": {
+        "title": "Low Attendance Threshold",
+        "description": "Students whose attendance rate is below the selected threshold."
+      },
+      "absenteeismAlerts": {
+        "title": "Absenteeism Alerts",
+        "description": "Students showing critical absenteeism patterns such as consecutive absences or absence-heavy ranges."
+      }
+    },
+    "table": {
+      "student": "Student",
+      "class": "Class",
+      "rate": "Attendance Rate",
+      "absent": "Absent",
+      "late": "Late",
+      "consecutive": "Consecutive",
+      "severity": "Severity",
+      "reason": "Reason",
+      "actions": "Actions",
+      "notAvailable": "Not available",
+      "viewStudent": "View student"
+    },
+    "severity": {
+      "warning": "Warning",
+      "critical": "Critical"
+    },
+    "pagination": "Page {page} of {totalPages} - {total} rows",
+    "previous": "Previous",
+    "next": "Next",
+    "states": {
+      "loading": "Loading risk list...",
+      "errorTitle": "Unable to load risk list",
+      "errorMessage": "Please review the selected filters and try again.",
+      "emptyTitle": "No risk rows found",
+      "emptyMessage": "No rows matched this risk list for the selected filters."
+    }
+  },
+  "dailyMovement": {
+    "title": "Daily Movement Operations",
+    "description": "Operational reporting for check-ins, checkouts, late arrivals, and movement exceptions.",
+    "kpis": {
+      "checkIns": "Check-ins",
+      "checkOuts": "Check-outs",
+      "lateArrivals": "Late Arrivals",
+      "missingCheckouts": "Missing Checkouts",
+      "activeExceptions": "Active Exceptions"
+    },
+    "filters": {
+      "title": "Daily Movement Filters",
+      "description": "Adjust the operational window and movement scope before loading daily movement reports.",
+      "locationType": "Location type",
+      "allLocations": "All locations",
+      "sortBy": "Shared sort",
+      "exceptionType": "Exception type",
+      "allExceptionTypes": "All exception types"
+    },
+    "summary": {
+      "title": "Operational Summary",
+      "description": "Movement totals and exception counts for the selected operational window.",
+      "uniqueStudents": "Students in Scope",
+      "lateArrivals": "Late Arrivals",
+      "missingCheckouts": "Missing Checkouts",
+      "incompleteMovements": "Incomplete Movements"
+    },
+    "sort": {
+      "eventDate": "Event date",
+      "studentName": "Student name",
+      "latestEventTime": "Latest event time",
+      "checkInTime": "Check-in time",
+      "checkOutTime": "Check-out time"
+    },
+    "locationTypes": {
+      "Bus": "Bus",
+      "SchoolGate": "School gate",
+      "Building": "Building",
+      "Class": "Class",
+      "Cafeteria": "Cafeteria",
+      "Library": "Library",
+      "Playground": "Playground",
+      "Other": "Other"
+    },
+    "sections": {
+      "lateArrivals": {
+        "title": "Late Arrivals",
+        "description": "Daily movement sessions where check-in was recorded as late."
+      },
+      "missingCheckouts": {
+        "title": "Missing Checkouts",
+        "description": "Sessions with a recorded check-in but no matching checkout."
+      },
+      "exceptions": {
+        "title": "Active Movement Exceptions",
+        "description": "All open daily movement exceptions that need operational review."
+      }
+    },
+    "table": {
+      "student": "Student",
+      "class": "Class",
+      "eventDate": "Event date",
+      "checkIn": "Check-in",
+      "checkOut": "Check-out",
+      "lateBy": "Late by (min)",
+      "minutesOpen": "Open (min)",
+      "type": "Type",
+      "location": "Location",
+      "status": "Status",
+      "severity": "Severity",
+      "reason": "Reason",
+      "actions": "Actions",
+      "notAvailable": "Not available",
+      "viewStudent": "View student"
+    },
+    "severity": {
+      "warning": "Warning",
+      "critical": "Critical"
+    },
+    "exceptions": {
+      "types": {
+        "LATE_ARRIVAL": "Late arrival",
+        "MISSING_CHECKOUT": "Missing checkout",
+        "INCOMPLETE_MOVEMENT": "Incomplete movement",
+        "CHECKOUT_WITHOUT_CHECKIN": "Checkout without check-in",
+        "DUPLICATE_CHECKIN": "Duplicate check-in",
+        "DUPLICATE_CHECKOUT": "Duplicate checkout"
+      }
+    },
+    "pagination": "Page {page} of {totalPages} - {total} rows",
+    "previous": "Previous",
+    "next": "Next",
+    "states": {
+      "loading": "Loading daily movement report...",
+      "errorTitle": "Unable to load daily movement report",
+      "errorMessage": "Please review the selected filters and try again.",
+      "emptyTitle": "No movement rows found",
+      "emptyMessage": "No daily movement rows matched the selected filters."
+    }
+  },
+  "classSession": {
+    "title": "Class Session Reports",
+    "description": "Academic session attendance reporting for timetable coverage, marking completion, and per-session student status.",
+    "kpis": {
+      "coverageRate": "Coverage Rate",
+      "scheduledSessions": "Scheduled Sessions",
+      "markedSessions": "Marked Sessions",
+      "unmarkedSessions": "Unmarked Sessions"
+    },
+    "filters": {
+      "title": "Class Session Filters",
+      "description": "Refine the academic window and timetable scope before loading class session reports.",
+      "subject": "Subject",
+      "teacher": "Teacher",
+      "timetable": "Timetable",
+      "allSubjects": "All subjects",
+      "allTeachers": "All teachers",
+      "allTimetables": "All timetables",
+      "sortBy": "Timetable sort",
+      "threshold": "Coverage threshold",
+      "sessionDate": "Session date",
+      "studentStatus": "Student status",
+      "studentSort": "Student sort",
+      "allStudentStatuses": "All student statuses"
+    },
+    "sort": {
+      "coverageRate": "Coverage rate",
+      "markedSessions": "Marked sessions",
+      "scheduledSessions": "Scheduled sessions",
+      "subjectName": "Subject name",
+      "teacherName": "Teacher name",
+      "className": "Class name",
+      "latestMarkedDate": "Latest marked date"
+    },
+    "studentsSort": {
+      "studentName": "Student name",
+      "status": "Attendance status",
+      "isMarked": "Marked state"
+    },
+    "summary": {
+      "title": "Session Coverage Summary",
+      "description": "Coverage, marking, and attendance totals for scheduled class sessions.",
+      "presentCount": "Present Records",
+      "absentCount": "Absent Records",
+      "lateCount": "Late Records",
+      "excusedCount": "Excused Records"
+    },
+    "byTimetable": {
+      "title": "Attendance by Timetable",
+      "description": "Timetable-level session attendance and marking coverage across the selected date range."
+    },
+    "markingCompletion": {
+      "title": "Marking Completion",
+      "description": "Operational view of which timetable sessions still need attendance marking."
+    },
+    "studentsTable": {
+      "student": "Student",
+      "status": "Status",
+      "marked": "Marked",
+      "recordedAt": "Recorded at",
+      "actions": "Actions",
+      "unmarked": "Unmarked",
+      "markedYes": "Marked",
+      "markedNo": "Unmarked",
+      "viewStudent": "View student"
+    },
+    "students": {
+      "title": "Per-Session Student Table",
+      "description": "Student-level attendance state for one timetable session.",
+      "summary": {
+        "totalStudents": "Students in Session",
+        "markedStudents": "Marked Students",
+        "unmarkedStudents": "Unmarked Students",
+        "coverageRate": "Session Coverage"
+      }
+    },
+    "table": {
+      "class": "Class",
+      "subject": "Subject",
+      "teacher": "Teacher",
+      "slot": "Timetable Slot",
+      "coverage": "Coverage",
+      "sessions": "Sessions",
+      "latestMarkedDate": "Latest Marked Date",
+      "actions": "Actions",
+      "sessionCounts": "{marked} marked / {scheduled} scheduled",
+      "inspectLatest": "Inspect latest"
+    },
+    "pagination": "Page {page} of {totalPages} - {total} rows",
+    "previous": "Previous",
+    "next": "Next",
+    "states": {
+      "loading": "Loading class session report...",
+      "errorTitle": "Unable to load class session report",
+      "errorMessage": "Please review the selected class session filters and try again.",
+      "loadingTimetables": "Loading timetable coverage...",
+      "loadingMarking": "Loading marking completion...",
+      "loadingStudents": "Loading session students...",
+      "timetableErrorTitle": "Timetable coverage is unavailable",
+      "timetableErrorMessage": "Timetable coverage could not be loaded right now.",
+      "markingErrorTitle": "Marking completion is unavailable",
+      "markingErrorMessage": "Marking completion could not be loaded right now.",
+      "studentsErrorTitle": "Session students are unavailable",
+      "studentsErrorMessage": "Session students could not be loaded right now.",
+      "emptyTimetablesTitle": "No timetable rows found",
+      "emptyTimetablesMessage": "No timetable sessions matched the selected filters.",
+      "emptyMarkingTitle": "No marking rows found",
+      "emptyMarkingMessage": "No timetable marking rows matched the selected filters.",
+      "emptyStudentsTitle": "No student rows found",
+      "emptyStudentsMessage": "No student rows matched the selected timetable session.",
+      "markingCoverageBelowThreshold": "Marking coverage below threshold",
+      "unmarkedSessionsPresent": "Unmarked sessions detected",
+      "unmarkedStudentsPresent": "Unmarked students detected",
+      "selectSessionTitle": "Select a timetable session",
+      "selectSessionMessage": "Choose a timetable and session date to inspect student-level attendance."
+    }
+  }
+}

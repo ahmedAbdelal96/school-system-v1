@@ -1,0 +1,114 @@
+{
+  "breadcrumb": {
+    "parentDashboard": "Parent Dashboard",
+    "studentDashboard": "Student Dashboard"
+  },
+  "readOnly": {
+    "title": "Read-only Finance View",
+    "message": "This page is visibility-only. No payment actions are available in this slice."
+  },
+  "parentOverview": {
+    "title": "Children Finance Overview",
+    "subtitle": "Track balances and overdue visibility for linked children.",
+    "student": "Student"
+  },
+  "childFinance": {
+    "title": "Child Finance Details"
+  },
+  "studentFinance": {
+    "title": "My Finance"
+  },
+  "summary": {
+    "title": "Balance Summary",
+    "totalAmount": "Total Amount",
+    "paidAmount": "Paid Amount",
+    "balanceAmount": "Outstanding Balance",
+    "overdueInvoicesCount": "Overdue Invoices"
+  },
+  "invoices": {
+    "title": "Invoices",
+    "invoiceNumber": "Invoice Number",
+    "status": "Status",
+    "total": "Total",
+    "balance": "Balance"
+  },
+  "invoiceDetails": {
+    "title": "Invoice Details",
+    "selected": "Selected Invoice",
+    "empty": "Select an invoice to view installments."
+  },
+  "installments": {
+    "title": "Installments"
+  },
+  "payments": {
+    "title": "Payments History"
+  },
+  "ledger": {
+    "title": "Ledger Timeline"
+  },
+  "payment": {
+    "title": "Payable Finance View",
+    "subtitle": "You can pay your own payable items in this slice using a controlled two-step intent flow.",
+    "statusTitle": "Payment execution status",
+    "payNow": "Pay now",
+    "amount": "Payment amount",
+    "maxPayable": "Max payable",
+    "installmentSelection": "Optional: select specific installments. Leave empty to allocate from invoice balance.",
+    "createIntent": "Create payment intent",
+    "creatingIntent": "Creating intent...",
+    "confirmTitle": "Confirm payment",
+    "confirmMessage": "Please confirm payment finalization. This action will post payment and allocations.",
+    "confirm": "Confirm payment",
+    "confirming": "Confirming...",
+    "cancel": "Cancel",
+    "methods": {
+      "online": "Online",
+      "cash": "Cash"
+    },
+    "states": {
+      "missingSelection": "Please select a payable invoice first.",
+      "invalidAmount": "Please enter a valid payment amount.",
+      "nonPayableInvoice": "Selected invoice is not payable in its current state.",
+      "overpayBlocked": "Payment amount exceeds current payable balance.",
+      "intentCreated": "Payment intent created. Please confirm to finalize.",
+      "intentCreateFailed": "Unable to create payment intent.",
+      "intentMissing": "Payment intent is missing.",
+      "confirmSuccess": "Payment confirmed successfully.",
+      "confirmFailed": "Payment confirmation failed."
+    }
+  },
+  "common": {
+    "status": "Status",
+    "actions": "Actions",
+    "view": "View"
+  },
+  "states": {
+    "loadingTitle": "Loading finance data",
+    "loadingMessage": "Please wait while finance data is loading.",
+    "errorTitle": "Unable to load finance data",
+    "empty": "No records found for current filters."
+  },
+  "digitalCheckout": {
+    "buttonLabel": "1-Click Digital Checkout",
+    "modalTitle": "Digital Tuition 1-Click Checkout",
+    "modalSubtitle": "Instant, secure fee settlement via Apple Pay, Credit/Debit Cards, or Online Gateway.",
+    "selectedInvoices": "Selected Invoices",
+    "singleInvoice": "Invoice #{number}",
+    "totalPayable": "Total Amount to Pay",
+    "paymentMethod": "Payment Method",
+    "card": "Credit / Debit Card (Visa / Mastercard)",
+    "applePay": "Apple Pay",
+    "onlineGateway": "Online Regional Gateway (Mada / Meeza / Paymob)",
+    "secure3dsHint": "Protected with 256-bit encryption & 3D Secure verification.",
+    "initiateButton": "Pay {amount} {currency}",
+    "processing": "Connecting to secure gateway...",
+    "receiptTitle": "Payment Successful!",
+    "receiptSubtitle": "Your tuition settlement has been confirmed and posted to your account.",
+    "receiptNumber": "Receipt Number",
+    "paymentDate": "Payment Date",
+    "downloadReceipt": "Download Receipt",
+    "close": "Done",
+    "errorTitle": "Checkout Error",
+    "openGateway": "Proceed to Payment Gateway"
+  }
+}

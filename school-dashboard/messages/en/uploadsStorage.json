@@ -1,0 +1,61 @@
+{
+  "title": "Uploads & Storage",
+  "description": "Manage uploaded files, storage usage, and file lifecycle.",
+  "provider": "Provider",
+  "kpis": {
+    "total": "Total Files",
+    "active": "Active",
+    "deleted": "Deleted",
+    "storageSize": "Storage Size"
+  },
+  "uploadForm": {
+    "title": "Upload New File",
+    "file": "File",
+    "category": "Category",
+    "accessLevel": "Access Level",
+    "relatedEntity": "Related Entity",
+    "relatedEntityPlaceholder": "e.g. students, schools, teachers",
+    "upload": "Upload",
+    "uploading": "Uploading..."
+  },
+  "filters": {
+    "category": "Category",
+    "accessLevel": "Access Level",
+    "deleted": "Deleted Status",
+    "allCategories": "All Categories",
+    "allAccessLevels": "All Access Levels",
+    "activeOnly": "Active Only",
+    "includeDeleted": "Include Deleted"
+  },
+  "table": {
+    "file": "File",
+    "category": "Category",
+    "accessLevel": "Access Level",
+    "size": "Size",
+    "uploadedAt": "Uploaded At",
+    "status": "Status",
+    "emptyTitle": "No files found",
+    "emptyDescription": "Upload a file to get started."
+  },
+  "status": {
+    "active": "Active",
+    "deleted": "Deleted"
+  },
+  "actions": {
+    "view": "View",
+    "download": "Download",
+    "delete": "Delete",
+    "restore": "Restore",
+    "hardDelete": "Hard Delete"
+  },
+  "messages": {
+    "uploadSuccess": "File uploaded successfully",
+    "uploadError": "Failed to upload file",
+    "deleteSuccess": "File deleted successfully",
+    "deleteError": "Failed to delete file",
+    "hardDeleteSuccess": "File permanently deleted",
+    "hardDeleteError": "Failed to hard delete file",
+    "restoreSuccess": "File restored successfully",
+    "restoreError": "Failed to restore file"
+  }
+}

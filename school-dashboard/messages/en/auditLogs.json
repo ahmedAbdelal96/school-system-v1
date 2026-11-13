@@ -1,0 +1,44 @@
+{
+  "title": "Audit Logs",
+  "description": "Track critical system actions and security events.",
+  "kpis": {
+    "totalLogs": "Total Logs",
+    "last24Hours": "Last 24 Hours",
+    "last7Days": "Last 7 Days",
+    "last30Days": "Last 30 Days"
+  },
+  "filters": {
+    "toggle": "Filters",
+    "title": "Filter Logs",
+    "clear": "Clear",
+    "search": "Search",
+    "searchPlaceholder": "Search by action, entity, ID, or IP",
+    "action": "Action",
+    "entity": "Entity",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "allActions": "All Actions",
+    "allEntities": "All Entities"
+  },
+  "table": {
+    "timestamp": "Timestamp",
+    "action": "Action",
+    "entity": "Entity",
+    "entityId": "Entity ID",
+    "user": "User",
+    "ipAddress": "IP Address",
+    "emptyTitle": "No audit logs found",
+    "emptyDescription": "Try adjusting your filters or date range."
+  },
+  "actions": {
+    "viewDetails": "View Details"
+  },
+  "details": {
+    "title": "Audit Log Details",
+    "description": "Inspect changed values and metadata for this entry.",
+    "loading": "Loading details...",
+    "notFound": "Audit log details are not available.",
+    "oldValues": "Old Values",
+    "newValues": "New Values"
+  }
+}

@@ -1,0 +1,31 @@
+# Project-wide generated and local files
+**/node_modules/
+**/.next/
+**/dist/
+**/build/
+**/coverage/
+**/logs/
+**/uploads/
+**/.cache/
+**/.temp/
+**/.tmp/
+**/*.log
+**/*.tsbuildinfo
+
+# Local environment and secrets
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+# Editor and OS files
+**/.idea/
+**/.DS_Store
+**/*.pem
+
+# Generated reports and local diagnostics
+**/lint-*.json
+**/*-smoke.result.json
+
+# Large local archive; GitHub rejects files over 100 MB
+/school-dashboard.zip

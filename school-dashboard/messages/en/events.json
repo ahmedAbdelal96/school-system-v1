@@ -1,0 +1,88 @@
+{
+  "title": "Events Management",
+  "fields": {
+    "title": "Title",
+    "titleAr": "Arabic Title",
+    "description": "Description",
+    "descriptionAr": "Arabic Description",
+    "summary": "Summary",
+    "type": "Event Type",
+    "status": "Status",
+    "priority": "Priority",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "startTime": "Start Time",
+    "endTime": "End Time",
+    "location": "Location",
+    "venue": "Venue",
+    "address": "Address",
+    "maxAttendees": "Max Attendees",
+    "rsvpDeadline": "RSVP Deadline",
+    "attachments": "Attachments"
+  },
+  "actions": {
+    "actions": "Actions",
+    "create": "Create Event",
+    "edit": "Edit Event",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "save": "Save",
+    "view": "View Details",
+    "rsvp": "RSVP",
+    "join": "Join",
+    "decline": "Decline",
+    "maybe": "Maybe"
+  },
+  "filters": {
+    "search": "Search events...",
+    "type": "All Types",
+    "status": "All Statuses"
+  },
+  "enums": {
+    "type": {
+      "SchoolEvent": "School Event",
+      "Sports": "Sports",
+      "Cultural": "Cultural",
+      "Educational": "Educational",
+      "ParentMeeting": "Parent Meeting",
+      "Exam": "Exam",
+      "Holiday": "Holiday"
+    },
+    "status": {
+      "Planned": "Planned",
+      "Confirmed": "Confirmed",
+      "Cancelled": "Cancelled",
+      "Completed": "Completed"
+    },
+    "priority": {
+      "Low": "Low",
+      "Medium": "Medium",
+      "High": "High",
+      "Urgent": "Urgent"
+    }
+  },
+  "messages": {
+    "createDescription": "Create a new event and configure its schedule, audience, and visibility settings.",
+    "created": "Event created successfully",
+    "updated": "Event updated successfully",
+    "deleted": "Event deleted successfully",
+    "rsvpSaved": "RSVP saved successfully",
+    "confirmDelete": "Are you sure you want to delete this event?"
+  },
+  "validation": {
+    "titleRequired": "Title is required",
+    "descriptionRequired": "Description is required",
+    "typeRequired": "Event type is required",
+    "startDateRequired": "Start date is required",
+    "endDateRequired": "End date is required",
+    "startInFuture": "Start date/time must be in the future",
+    "endAfterStart": "End date/time must be after start date/time",
+    "rsvpBeforeStart": "RSVP deadline must be before event start date"
+  },
+  "sections": {
+    "basicInfo": "Basic Information",
+    "schedule": "Schedule & Location",
+    "audience": "Target Audience",
+    "settings": "Settings & RSVP"
+  }
+}

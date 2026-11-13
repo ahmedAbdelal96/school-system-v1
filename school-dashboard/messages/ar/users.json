@@ -1,0 +1,85 @@
+{
+  "navigation": {
+    "users": "المستخدمون",
+    "allUsers": "كل المستخدمين",
+    "createUser": "إضافة مستخدم"
+  },
+  "fields": {
+    "fullName": "الاسم الكامل",
+    "nameAr": "الاسم (بالعربي)",
+    "email": "البريد الإلكتروني",
+    "phone": "رقم الهاتف",
+    "password": "كلمة المرور",
+    "status": "الحالة",
+    "role": "الدور",
+    "schoolId": "معرف المدرسة",
+    "roleId": "معرف الدور",
+    "lastLogin": "آخر تسجيل دخول",
+    "avatar": "الصورة الشخصية"
+  },
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "suspended": "موقوف",
+    "pending": "في الانتظار",
+    "locked": "مقفل",
+    "deleted": "محذوف"
+  },
+  "sections": {
+    "basicInfo": "المعلومات الأساسية",
+    "basicInfoDesc": "الاسم والبريد الإلكتروني وبيانات التواصل",
+    "contactInfo": "بيانات التواصل",
+    "permissions": "الصلاحيات"
+  },
+  "kpis": {
+    "total": "إجمالي المستخدمين",
+    "active": "نشطون",
+    "inactive": "غير نشطين",
+    "suspended": "موقوفون"
+  },
+  "actions": {
+    "viewDetails": "عرض التفاصيل",
+    "editUser": "تعديل المستخدم",
+    "restore": "استعادة",
+    "resetPassword": "إعادة تعيين كلمة المرور",
+    "assignRole": "تعيين دور"
+  },
+  "filters": {
+    "title": "الفلاتر",
+    "clear": "مسح الفلاتر",
+    "allStatuses": "جميع الحالات"
+  },
+  "messages": {
+    "created": "تم إنشاء المستخدم بنجاح",
+    "updated": "تم تحديث المستخدم بنجاح",
+    "deleted": "تم حذف المستخدم بنجاح",
+    "restored": "تم استعادة المستخدم بنجاح",
+    "roleAssigned": "تم تعيين الدور بنجاح",
+    "permissionsAssigned": "تم تعيين الصلاحيات بنجاح",
+    "passwordReset": "تم إعادة تعيين كلمة المرور بنجاح",
+    "notFound": "المستخدم غير موجود",
+    "error": "حدث خطأ ما"
+  },
+  "validation": {
+    "required": "هذا الحقل مطلوب",
+    "invalidEmail": "البريد الإلكتروني غير صحيح",
+    "emailTaken": "هذا البريد الإلكتروني مستخدم بالفعل",
+    "passwordMin": "كلمة المرور يجب أن تكون 8 أحرف على الأقل",
+    "invalidUuid": "يجب أن يكون UUID صحيحاً"
+  },
+  "common": {
+    "actions": "الإجراءات",
+    "loading": "جاري التحميل...",
+    "saving": "جاري الحفظ...",
+    "creating": "جاري الإنشاء...",
+    "restoring": "جاري الاستعادة...",
+    "deleting": "جاري الحذف...",
+    "save": "حفظ",
+    "create": "إنشاء",
+    "edit": "تعديل",
+    "delete": "حذف",
+    "cancel": "إلغاء",
+    "select": "اختر...",
+    "confirmDelete": "هل أنت متأكد من حذف هذا المستخدم؟"
+  }
+}

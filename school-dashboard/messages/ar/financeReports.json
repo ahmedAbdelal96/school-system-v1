@@ -1,0 +1,160 @@
+{
+  "title": "تقارير النظرة العامة المالية",
+  "description": "رؤية شاملة على مستوى المدرسة للفواتير، والتحصيلات، ومتابعة المتأخرات.",
+  "kpis": {
+    "totalInvoiced": "إجمالي الفواتير",
+    "totalCollected": "إجمالي المتحصلات (الصافي)",
+    "outstandingBalance": "الرصيد المتبقي",
+    "collectionRate": "نسبة التحصيل",
+    "overdueRate": "نسبة المتأخرات"
+  },
+  "filters": {
+    "title": "الفلاتر",
+    "description": "تخصيص تقرير النظرة العامة المالية بنطاق وتواريخ محددة.",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "academicYear": "العام الدراسي",
+    "allAcademicYears": "جميع الأعوام الدراسية",
+    "gradeLevel": "المرحلة الدراسية",
+    "allGradeLevels": "جميع المراحل الدراسية",
+    "class": "الفصل",
+    "allClasses": "جميع الفصول",
+    "feeType": "نوع الرسوم",
+    "feeTypePlaceholder": "مثال: الرسوم الدراسية",
+    "severity": "مستوى الخطورة",
+    "allSeverities": "جميع المستويات",
+    "ageBucket": "فئة عمر الدين",
+    "allAgeBuckets": "جميع فئات الأعمار",
+    "timeGrain": "المستوى الزمني",
+    "sortOrder": "ترتيب العرض"
+  },
+  "severity": {
+    "low": "منخفض",
+    "medium": "متوسط",
+    "high": "مرتفع",
+    "critical": "حرج"
+  },
+  "timeGrain": {
+    "day": "يومي",
+    "week": "أسبوعي",
+    "month": "شهري"
+  },
+  "sort": {
+    "asc": "تصاعدي",
+    "desc": "تنازلي"
+  },
+  "actions": {
+    "applyFilters": "تطبيق الفلاتر",
+    "resetFilters": "إعادة تعيين",
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "trend": {
+    "title": "اتجاه التحصيلات",
+    "description": "حركة إجمالي التحصيلات، والاستردادات، وصافي التحصيل خلال الفترة المحددة.",
+    "grossCollections": "الإجمالي: {value}",
+    "reversals": "الاستردادات: {value}",
+    "netCollections": "الصافي: {value}"
+  },
+  "breakdown": {
+    "title": "توزيع طرق الدفع",
+    "description": "توزيع المتحصلات حسب وسيلة الدفع المستخدمة.",
+    "count": "{count} عمليات دفع",
+    "grossAmount": "الإجمالي: {value}",
+    "netAmount": "الصافي: {value}"
+  },
+  "aging": {
+    "title": "فئات أعمار الديون المستحقة",
+    "description": "المستحقات الحالية والمتأخرة مقسمة حسب الفترات الزمنية.",
+    "invoiceCount": "{count} فواتير",
+    "balanceAmount": "الرصيد: {value}",
+    "bucket": {
+      "current": "حالي (غير متأخر)",
+      "days1To30": "1-30 يوم",
+      "days31To60": "31-60 يوم",
+      "days61To90": "61-90 يوم",
+      "days90Plus": "+90 يوم"
+    }
+  },
+  "agingTrend": {
+    "title": "اتجاه أعمار الديون",
+    "description": "تطور توزيع أعمار الديون المستحقة عبر الزمن.",
+    "current": "حالي: {value}",
+    "days1To30": "1-30 يوم: {value}",
+    "days31To60": "31-60 يوم: {value}",
+    "days61To90": "61-90 يوم: {value}",
+    "days90Plus": "+90 يوم: {value}"
+  },
+  "lifecycle": {
+    "title": "دورة حياة الفواتير",
+    "description": "اتجاه حركة الفواتير المفتوحة، والمدفوعة جزئياً، والمسددة، والمتأخرة.",
+    "open": "مفتوحة: {count}",
+    "partial": "مدفوعة جزئياً: {count}",
+    "paid": "مسددة: {count}",
+    "overdue": "متأخرة: {count}"
+  },
+  "impact": {
+    "title": "ملخص الأثر المالي",
+    "description": "تأثير عمليات الإلغاء، والتسويات، والإعفاءات على إجمالي التحصيلات.",
+    "totalReversals": "إجمالي الاستردادات",
+    "totalCreditAdjustments": "إجمالي تسويات الخصم (دائن)",
+    "totalDebitAdjustments": "إجمالي تسويات الإضافة (مدين)",
+    "totalWaivers": "إجمالي الإعفاءات",
+    "netImpact": "صافي الأثر المالي"
+  },
+  "followUp": {
+    "title": "قائمة متابعة المتأخرات",
+    "description": "قائمة قابلة للإجراء مرتبة حسب درجة الخطورة وفئة عمر الدين.",
+    "invoiceNumber": "رقم الفاتورة",
+    "student": "الطالب",
+    "ageBucket": "فئة العمر",
+    "severity": "مستوى الخطورة",
+    "daysOverdue": "أيام التأخير",
+    "balance": "الرصيد المتبقي",
+    "pagination": "صفحة {page} من {totalPages} ({total} سجل)"
+  },
+  "operations": {
+    "title": "أداء عمليات التحصيل",
+    "description": "نظرة تشغيلية من إغلاقات اليومية وحركة عمليات الدفع.",
+    "closedDays": "الأيام المغلقة",
+    "totalPaymentsCount": "عدد عمليات الدفع",
+    "totalNetMovement": "صافي الحركة",
+    "dayCloseRows": "سجلات إغلاق اليومية",
+    "methodPerformance": "أداء طرق الدفع",
+    "cashierPerformance": "أداء أمناء الصندوق",
+    "countLabel": "العدد: {count}",
+    "netMovementLabel": "الصافي: {value}"
+  },
+  "overdue": {
+    "title": "ملخص الفواتير المتأخرة",
+    "description": "أعلى الأرصدة المتأخرة للمتابعة المالية الفورية.",
+    "invoiceNumber": "رقم الفاتورة",
+    "student": "الطالب",
+    "dueDate": "تاريخ الاستحقاق",
+    "daysOverdue": "أيام التأخير",
+    "balance": "الرصيد",
+    "pagination": "صفحة {page} من {totalPages} ({total} سجل)"
+  },
+  "states": {
+    "errorTitle": "تعذر تحميل التقارير المالية",
+    "errorMessage": "يرجى إعادة المحاولة. إذا استمرت المشكلة، يرجى التواصل مع مسؤول النظام.",
+    "loadingTrend": "جاري تحميل اتجاه التحصيل...",
+    "loadingBreakdown": "جاري تحميل توزيع طرق الدفع...",
+    "loadingOverdue": "جاري تحميل ملخص المتأخرات...",
+    "loadingAging": "جاري تحميل فئات أعمار الديون...",
+    "loadingAgingTrend": "جاري تحميل اتجاه أعمار الديون...",
+    "loadingLifecycle": "جاري تحميل دورة حياة الفواتير...",
+    "loadingImpact": "جاري تحميل ملخص الأثر المالي...",
+    "loadingFollowUp": "جاري تحميل قائمة المتابعة...",
+    "loadingOperations": "جاري تحميل الأداء التشغيلي...",
+    "emptyTrend": "لا توجد بيانات اتجاهات للفلاتر المحددة.",
+    "emptyBreakdown": "لا توجد بيانات لطرق الدفع للفلاتر المحددة.",
+    "emptyOverdue": "لا توجد سجلات متأخرة في النطاق المحدد.",
+    "emptyAging": "لا توجد بيانات أعمار ديون للفلاتر المحددة.",
+    "emptyAgingTrend": "لا توجد بيانات اتجاه أعمار الديون للفلاتر المحددة.",
+    "emptyLifecycle": "لا توجد بيانات دورة حياة الفواتير للفلاتر المحددة.",
+    "emptyImpact": "لا توجد بيانات أثر مالي للفلاتر المحددة.",
+    "emptyFollowUp": "لا توجد سجلات متابعة في النطاق المحدد.",
+    "emptyOperations": "لا توجد بيانات أداء تشغيلي للفلاتر المحددة."
+  }
+}

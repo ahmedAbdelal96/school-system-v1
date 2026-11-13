@@ -1,0 +1,1527 @@
+[
+  {
+    "file": "attendanceReports.json",
+    "count": 14,
+    "brokenKeys": [
+      {
+        "key": "actions.applyFilters",
+        "ar": "????? ????????",
+        "en": "Apply Filters"
+      },
+      {
+        "key": "actions.resetFilters",
+        "ar": "????? ?????",
+        "en": "Reset"
+      },
+      {
+        "key": "filters.dateFrom",
+        "ar": "??",
+        "en": "From"
+      },
+      {
+        "key": "filters.dateTo",
+        "ar": "???",
+        "en": "To"
+      },
+      {
+        "key": "filters.academicYear",
+        "ar": "????? ???????",
+        "en": "Academic Year"
+      },
+      {
+        "key": "filters.allAcademicYears",
+        "ar": "???? ??????? ????????",
+        "en": "All academic years"
+      },
+      {
+        "key": "filters.term",
+        "ar": "????? ???????",
+        "en": "Term"
+      },
+      {
+        "key": "filters.allTerms",
+        "ar": "???? ?????? ????????",
+        "en": "All terms"
+      },
+      {
+        "key": "filters.class",
+        "ar": "?????",
+        "en": "Class"
+      },
+      {
+        "key": "filters.allClasses",
+        "ar": "???? ??????",
+        "en": "All classes"
+      },
+      {
+        "key": "filters.timeGrain",
+        "ar": "???? ??????? ??????",
+        "en": "Trend grain"
+      },
+      {
+        "key": "timeGrain.day",
+        "ar": "????",
+        "en": "Daily"
+      },
+      {
+        "key": "timeGrain.week",
+        "ar": "??????",
+        "en": "Weekly"
+      },
+      {
+        "key": "timeGrain.month",
+        "ar": "????",
+        "en": "Monthly"
+      }
+    ]
+  },
+  {
+    "file": "engagementReports.json",
+    "count": 14,
+    "brokenKeys": [
+      {
+        "key": "actions.applyFilters",
+        "ar": "????? ????????",
+        "en": "Apply Filters"
+      },
+      {
+        "key": "actions.resetFilters",
+        "ar": "????? ?????",
+        "en": "Reset"
+      },
+      {
+        "key": "actions.previous",
+        "ar": "??????",
+        "en": "Previous"
+      },
+      {
+        "key": "actions.next",
+        "ar": "??????",
+        "en": "Next"
+      },
+      {
+        "key": "filters.dateFrom",
+        "ar": "??",
+        "en": "From"
+      },
+      {
+        "key": "filters.dateTo",
+        "ar": "???",
+        "en": "To"
+      },
+      {
+        "key": "filters.timeGrain",
+        "ar": "???? ??????? ??????",
+        "en": "Trend grain"
+      },
+      {
+        "key": "filters.sortBy",
+        "ar": "??????? ???",
+        "en": "Sort by"
+      },
+      {
+        "key": "filters.sortOrder",
+        "ar": "????? ???????",
+        "en": "Sort order"
+      },
+      {
+        "key": "timeGrain.day",
+        "ar": "????",
+        "en": "Daily"
+      },
+      {
+        "key": "timeGrain.week",
+        "ar": "??????",
+        "en": "Weekly"
+      },
+      {
+        "key": "timeGrain.month",
+        "ar": "????",
+        "en": "Monthly"
+      },
+      {
+        "key": "sort.asc",
+        "ar": "??????",
+        "en": "Ascending"
+      },
+      {
+        "key": "sort.desc",
+        "ar": "??????",
+        "en": "Descending"
+      }
+    ]
+  },
+  {
+    "file": "examsReports.json",
+    "count": 32,
+    "brokenKeys": [
+      {
+        "key": "actions.applyFilters",
+        "ar": "????? ????????",
+        "en": "Apply Filters"
+      },
+      {
+        "key": "actions.resetFilters",
+        "ar": "????? ?????",
+        "en": "Reset"
+      },
+      {
+        "key": "filters.dateFrom",
+        "ar": "??",
+        "en": "From"
+      },
+      {
+        "key": "filters.dateTo",
+        "ar": "???",
+        "en": "To"
+      },
+      {
+        "key": "filters.academicYear",
+        "ar": "????? ???????",
+        "en": "Academic Year"
+      },
+      {
+        "key": "filters.allAcademicYears",
+        "ar": "???? ??????? ????????",
+        "en": "All academic years"
+      },
+      {
+        "key": "filters.term",
+        "ar": "????? ???????",
+        "en": "Term"
+      },
+      {
+        "key": "filters.allTerms",
+        "ar": "???? ?????? ????????",
+        "en": "All terms"
+      },
+      {
+        "key": "filters.class",
+        "ar": "?????",
+        "en": "Class"
+      },
+      {
+        "key": "filters.allClasses",
+        "ar": "???? ??????",
+        "en": "All classes"
+      },
+      {
+        "key": "filters.subject",
+        "ar": "??????",
+        "en": "Subject"
+      },
+      {
+        "key": "filters.allSubjects",
+        "ar": "???? ??????",
+        "en": "All subjects"
+      },
+      {
+        "key": "filters.examType",
+        "ar": "??? ????????",
+        "en": "Exam type"
+      },
+      {
+        "key": "filters.allTypes",
+        "ar": "???? ???????",
+        "en": "All types"
+      },
+      {
+        "key": "filters.status",
+        "ar": "??????",
+        "en": "Exam status"
+      },
+      {
+        "key": "filters.allStatuses",
+        "ar": "???? ???????",
+        "en": "All statuses"
+      },
+      {
+        "key": "filters.timeGrain",
+        "ar": "???? ??????? ??????",
+        "en": "Trend grain"
+      },
+      {
+        "key": "timeGrain.day",
+        "ar": "????",
+        "en": "Daily"
+      },
+      {
+        "key": "timeGrain.week",
+        "ar": "??????",
+        "en": "Weekly"
+      },
+      {
+        "key": "timeGrain.month",
+        "ar": "????",
+        "en": "Monthly"
+      },
+      {
+        "key": "examTypes.CheckTest",
+        "ar": "?????? ????",
+        "en": "Check Test"
+      },
+      {
+        "key": "examTypes.MidTerm",
+        "ar": "????? ?????",
+        "en": "Midterm"
+      },
+      {
+        "key": "examTypes.Final",
+        "ar": "???????? ???????",
+        "en": "Final"
+      },
+      {
+        "key": "examTypes.Quiz",
+        "ar": "?????? ????",
+        "en": "Quiz"
+      },
+      {
+        "key": "statuses.UPCOMING",
+        "ar": "????",
+        "en": "Upcoming"
+      },
+      {
+        "key": "statuses.COMPLETED",
+        "ar": "?????",
+        "en": "Completed"
+      },
+      {
+        "key": "performance.examTypes.CheckTest",
+        "ar": "?????? ????",
+        "en": ""
+      },
+      {
+        "key": "performance.examTypes.MidTerm",
+        "ar": "????? ?????",
+        "en": ""
+      },
+      {
+        "key": "performance.examTypes.Final",
+        "ar": "???????? ???????",
+        "en": ""
+      },
+      {
+        "key": "performance.examTypes.Quiz",
+        "ar": "?????? ????",
+        "en": ""
+      },
+      {
+        "key": "performance.statuses.UPCOMING",
+        "ar": "????",
+        "en": ""
+      },
+      {
+        "key": "performance.statuses.COMPLETED",
+        "ar": "?????",
+        "en": ""
+      }
+    ]
+  },
+  {
+    "file": "financeReports.json",
+    "count": 120,
+    "brokenKeys": [
+      {
+        "key": "title",
+        "ar": "?????? ?????? ??????? ??????",
+        "en": "Finance Overview Reports"
+      },
+      {
+        "key": "description",
+        "ar": "?????? ????? ??? ????? ??????? ???????? ???????? ?????? ???????.",
+        "en": "School-level finance visibility for invoicing, collections, and overdue follow-up."
+      },
+      {
+        "key": "kpis.totalInvoiced",
+        "ar": "?????? ???????",
+        "en": "Total Invoiced"
+      },
+      {
+        "key": "kpis.totalCollected",
+        "ar": "?????? ??????? (????)",
+        "en": "Total Collected (Net)"
+      },
+      {
+        "key": "kpis.outstandingBalance",
+        "ar": "?????? ???????",
+        "en": "Outstanding Balance"
+      },
+      {
+        "key": "kpis.collectionRate",
+        "ar": "???? ???????",
+        "en": "Collection Rate"
+      },
+      {
+        "key": "kpis.overdueRate",
+        "ar": "???? ??????",
+        "en": "Overdue Rate"
+      },
+      {
+        "key": "filters.title",
+        "ar": "???????",
+        "en": "Filters"
+      },
+      {
+        "key": "filters.description",
+        "ar": "????? ???? ???????? ??????? ?????? ??????? ??????? ???????.",
+        "en": "Refine finance overview with bounded date and scope filters."
+      },
+      {
+        "key": "filters.dateFrom",
+        "ar": "?? ?????",
+        "en": "Date From"
+      },
+      {
+        "key": "filters.dateTo",
+        "ar": "??? ?????",
+        "en": "Date To"
+      },
+      {
+        "key": "filters.academicYear",
+        "ar": "????? ???????",
+        "en": "Academic Year"
+      },
+      {
+        "key": "filters.allAcademicYears",
+        "ar": "?? ??????? ????????",
+        "en": "All Academic Years"
+      },
+      {
+        "key": "filters.gradeLevel",
+        "ar": "??????? ????????",
+        "en": "Grade Level"
+      },
+      {
+        "key": "filters.allGradeLevels",
+        "ar": "?? ??????? ????????",
+        "en": "All Grade Levels"
+      },
+      {
+        "key": "filters.class",
+        "ar": "?????",
+        "en": "Class"
+      },
+      {
+        "key": "filters.allClasses",
+        "ar": "?? ??????",
+        "en": "All Classes"
+      },
+      {
+        "key": "filters.feeType",
+        "ar": "??? ??????",
+        "en": "Fee Type"
+      },
+      {
+        "key": "filters.feeTypePlaceholder",
+        "ar": "????: ?????? ????????",
+        "en": "e.g. Tuition"
+      },
+      {
+        "key": "filters.severity",
+        "ar": "???? ???????",
+        "en": "Severity"
+      },
+      {
+        "key": "filters.allSeverities",
+        "ar": "?? ???????",
+        "en": "All Severities"
+      },
+      {
+        "key": "filters.ageBucket",
+        "ar": "????? ?????",
+        "en": "Age Bucket"
+      },
+      {
+        "key": "filters.allAgeBuckets",
+        "ar": "?? ???????",
+        "en": "All Age Buckets"
+      },
+      {
+        "key": "filters.timeGrain",
+        "ar": "???? ???????",
+        "en": "Time Grain"
+      },
+      {
+        "key": "filters.sortOrder",
+        "ar": "????? ?????",
+        "en": "Sort Order"
+      },
+      {
+        "key": "severity.low",
+        "ar": "?????",
+        "en": "Low"
+      },
+      {
+        "key": "severity.medium",
+        "ar": "?????",
+        "en": "Medium"
+      },
+      {
+        "key": "severity.high",
+        "ar": "?????",
+        "en": "High"
+      },
+      {
+        "key": "severity.critical",
+        "ar": "???",
+        "en": "Critical"
+      },
+      {
+        "key": "timeGrain.day",
+        "ar": "????",
+        "en": "Day"
+      },
+      {
+        "key": "timeGrain.week",
+        "ar": "??????",
+        "en": "Week"
+      },
+      {
+        "key": "timeGrain.month",
+        "ar": "????",
+        "en": "Month"
+      },
+      {
+        "key": "sort.asc",
+        "ar": "??????",
+        "en": "Ascending"
+      },
+      {
+        "key": "sort.desc",
+        "ar": "??????",
+        "en": "Descending"
+      },
+      {
+        "key": "actions.applyFilters",
+        "ar": "????? ???????",
+        "en": "Apply Filters"
+      },
+      {
+        "key": "actions.resetFilters",
+        "ar": "????? ???",
+        "en": "Reset"
+      },
+      {
+        "key": "actions.previous",
+        "ar": "??????",
+        "en": "Previous"
+      },
+      {
+        "key": "actions.next",
+        "ar": "??????",
+        "en": "Next"
+      },
+      {
+        "key": "trend.title",
+        "ar": "????? ???????",
+        "en": "Collections Trend"
+      },
+      {
+        "key": "trend.description",
+        "ar": "??? ?????? ??????? ?????????? ????? ??????? ???? ?????? ???????.",
+        "en": "Gross, reversals, and net collection movement in the selected period."
+      },
+      {
+        "key": "trend.grossCollections",
+        "ar": "????????: {value}",
+        "en": "Gross: {value}"
+      },
+      {
+        "key": "trend.reversals",
+        "ar": "?????????: {value}",
+        "en": "Reversals: {value}"
+      },
+      {
+        "key": "trend.netCollections",
+        "ar": "??????: {value}",
+        "en": "Net: {value}"
+      },
+      {
+        "key": "breakdown.title",
+        "ar": "????? ??? ?????",
+        "en": "Payment Method Breakdown"
+      },
+      {
+        "key": "breakdown.description",
+        "ar": "????? ??????? ??? ????? ?????.",
+        "en": "Collections distribution by payment method."
+      },
+      {
+        "key": "breakdown.count",
+        "ar": "{count} ????? ???",
+        "en": "{count} payments"
+      },
+      {
+        "key": "breakdown.grossAmount",
+        "ar": "????????: {value}",
+        "en": "Gross: {value}"
+      },
+      {
+        "key": "breakdown.netAmount",
+        "ar": "??????: {value}",
+        "en": "Net: {value}"
+      },
+      {
+        "key": "aging.title",
+        "ar": "????? ????? ?????",
+        "en": "AR Aging Buckets"
+      },
+      {
+        "key": "aging.description",
+        "ar": "????? ????? ??????? ????????? ??? ????? ?????.",
+        "en": "Current and overdue receivables split by aging bands."
+      },
+      {
+        "key": "aging.invoiceCount",
+        "ar": "{count} ??????",
+        "en": "{count} invoices"
+      },
+      {
+        "key": "aging.balanceAmount",
+        "ar": "??????: {value}",
+        "en": "Balance: {value}"
+      },
+      {
+        "key": "aging.bucket.current",
+        "ar": "????",
+        "en": "Current"
+      },
+      {
+        "key": "aging.bucket.days1To30",
+        "ar": "1-30 ???",
+        "en": "1-30 Days"
+      },
+      {
+        "key": "aging.bucket.days31To60",
+        "ar": "31-60 ???",
+        "en": "31-60 Days"
+      },
+      {
+        "key": "aging.bucket.days61To90",
+        "ar": "61-90 ???",
+        "en": "61-90 Days"
+      },
+      {
+        "key": "aging.bucket.days90Plus",
+        "ar": "???? ?? 90 ???",
+        "en": "90+ Days"
+      },
+      {
+        "key": "agingTrend.title",
+        "ar": "????? ????? ?????",
+        "en": "Aging Trend"
+      },
+      {
+        "key": "agingTrend.description",
+        "ar": "????? ????? ????? ??? ?????.",
+        "en": "Receivables aging distribution over time."
+      },
+      {
+        "key": "agingTrend.current",
+        "ar": "????: {value}",
+        "en": "Current: {value}"
+      },
+      {
+        "key": "lifecycle.title",
+        "ar": "????? ???? ???? ????????",
+        "en": "Invoice Lifecycle Trend"
+      },
+      {
+        "key": "lifecycle.description",
+        "ar": "???? ????? ????????: ??????/?????/??????/??????.",
+        "en": "Open/Partial/Paid/Overdue invoice movement trend."
+      },
+      {
+        "key": "lifecycle.open",
+        "ar": "??????: {count}",
+        "en": "Open: {count}"
+      },
+      {
+        "key": "lifecycle.partial",
+        "ar": "?????: {count}",
+        "en": "Partial: {count}"
+      },
+      {
+        "key": "lifecycle.paid",
+        "ar": "??????: {count}",
+        "en": "Paid: {count}"
+      },
+      {
+        "key": "lifecycle.overdue",
+        "ar": "??????: {count}",
+        "en": "Overdue: {count}"
+      },
+      {
+        "key": "impact.title",
+        "ar": "???? ?????",
+        "en": "Impact Summary"
+      },
+      {
+        "key": "impact.description",
+        "ar": "??? ????????? ?????????? ?????????? ??? ???????.",
+        "en": "Reversals, adjustments, and waiver effects on collections."
+      },
+      {
+        "key": "impact.totalReversals",
+        "ar": "?????? ?????????",
+        "en": "Total Reversals"
+      },
+      {
+        "key": "impact.totalCreditAdjustments",
+        "ar": "?????? ??????? ????",
+        "en": "Total Credit Adjustments"
+      },
+      {
+        "key": "impact.totalDebitAdjustments",
+        "ar": "?????? ??????? ????",
+        "en": "Total Debit Adjustments"
+      },
+      {
+        "key": "impact.totalWaivers",
+        "ar": "?????? ?????????",
+        "en": "Total Waivers"
+      },
+      {
+        "key": "impact.netImpact",
+        "ar": "???? ?????",
+        "en": "Net Impact"
+      },
+      {
+        "key": "followUp.title",
+        "ar": "????? ?????? ?????????",
+        "en": "Overdue Follow-up Queue"
+      },
+      {
+        "key": "followUp.description",
+        "ar": "????? ??????? ??? ???? ??????? ?????? ?????.",
+        "en": "Actionable queue by overdue severity and aging bucket."
+      },
+      {
+        "key": "followUp.invoiceNumber",
+        "ar": "??? ????????",
+        "en": "Invoice #"
+      },
+      {
+        "key": "followUp.student",
+        "ar": "??????",
+        "en": "Student"
+      },
+      {
+        "key": "followUp.ageBucket",
+        "ar": "????? ?????",
+        "en": "Age Bucket"
+      },
+      {
+        "key": "followUp.severity",
+        "ar": "???????",
+        "en": "Severity"
+      },
+      {
+        "key": "followUp.daysOverdue",
+        "ar": "???? ???????",
+        "en": "Days Overdue"
+      },
+      {
+        "key": "followUp.balance",
+        "ar": "??????",
+        "en": "Balance"
+      },
+      {
+        "key": "followUp.pagination",
+        "ar": "?????? {page} ?? {totalPages} ({total} ???)",
+        "en": "Page {page} of {totalPages} ({total} records)"
+      },
+      {
+        "key": "operations.title",
+        "ar": "???? ?????? ???????",
+        "en": "Collections Operations Performance"
+      },
+      {
+        "key": "operations.description",
+        "ar": "??? ?????? ?? ??????? ????? ????? ?????.",
+        "en": "Operational view from day-close snapshots and payment activity."
+      },
+      {
+        "key": "operations.closedDays",
+        "ar": "???? ?????",
+        "en": "Closed Days"
+      },
+      {
+        "key": "operations.totalPaymentsCount",
+        "ar": "??? ?????????",
+        "en": "Payments Count"
+      },
+      {
+        "key": "operations.totalNetMovement",
+        "ar": "???? ??????",
+        "en": "Net Movement"
+      },
+      {
+        "key": "operations.dayCloseRows",
+        "ar": "????? ????? ?????",
+        "en": "Day-Close Snapshots"
+      },
+      {
+        "key": "operations.methodPerformance",
+        "ar": "???? ??? ?????",
+        "en": "Method Performance"
+      },
+      {
+        "key": "operations.cashierPerformance",
+        "ar": "???? ??????",
+        "en": "Cashier Performance"
+      },
+      {
+        "key": "operations.countLabel",
+        "ar": "?????: {count}",
+        "en": "Count: {count}"
+      },
+      {
+        "key": "operations.netMovementLabel",
+        "ar": "??????: {value}",
+        "en": "Net: {value}"
+      },
+      {
+        "key": "overdue.title",
+        "ar": "???? ?????????",
+        "en": "Overdue Snapshot"
+      },
+      {
+        "key": "overdue.description",
+        "ar": "???? ??????? ???????? ???????? ??????? ???????.",
+        "en": "Top overdue balances for immediate finance follow-up."
+      },
+      {
+        "key": "overdue.invoiceNumber",
+        "ar": "??? ????????",
+        "en": "Invoice #"
+      },
+      {
+        "key": "overdue.student",
+        "ar": "??????",
+        "en": "Student"
+      },
+      {
+        "key": "overdue.dueDate",
+        "ar": "????? ?????????",
+        "en": "Due Date"
+      },
+      {
+        "key": "overdue.daysOverdue",
+        "ar": "???? ???????",
+        "en": "Days Overdue"
+      },
+      {
+        "key": "overdue.balance",
+        "ar": "??????",
+        "en": "Balance"
+      },
+      {
+        "key": "overdue.pagination",
+        "ar": "?????? {page} ?? {totalPages} ({total} ???)",
+        "en": "Page {page} of {totalPages} ({total} records)"
+      },
+      {
+        "key": "states.errorTitle",
+        "ar": "???? ????? ???????? ???????",
+        "en": "Unable to load finance reports"
+      },
+      {
+        "key": "states.errorMessage",
+        "ar": "???? ????? ????????? ???? ?????? ??????? ????? ?? ????? ??????.",
+        "en": "Please retry. If the issue persists, contact your system administrator."
+      },
+      {
+        "key": "states.loadingTrend",
+        "ar": "???? ????? ???????...",
+        "en": "Loading trend..."
+      },
+      {
+        "key": "states.loadingBreakdown",
+        "ar": "???? ????? ???????...",
+        "en": "Loading breakdown..."
+      },
+      {
+        "key": "states.loadingOverdue",
+        "ar": "???? ????? ???? ?????????...",
+        "en": "Loading overdue snapshot..."
+      },
+      {
+        "key": "states.loadingAging",
+        "ar": "???? ????? ????? ?????...",
+        "en": "Loading aging buckets..."
+      },
+      {
+        "key": "states.loadingAgingTrend",
+        "ar": "???? ????? ????? ????? ?????...",
+        "en": "Loading aging trend..."
+      },
+      {
+        "key": "states.loadingLifecycle",
+        "ar": "???? ????? ????? ???? ??????...",
+        "en": "Loading lifecycle trend..."
+      },
+      {
+        "key": "states.loadingImpact",
+        "ar": "???? ????? ???? ?????...",
+        "en": "Loading impact summary..."
+      },
+      {
+        "key": "states.loadingFollowUp",
+        "ar": "???? ????? ????? ????????...",
+        "en": "Loading follow-up queue..."
+      },
+      {
+        "key": "states.loadingOperations",
+        "ar": "???? ????? ???? ????????...",
+        "en": "Loading operations performance..."
+      },
+      {
+        "key": "states.emptyTrend",
+        "ar": "?? ???? ?????? ????? ??????? ???????.",
+        "en": "No trend data found for the selected filters."
+      },
+      {
+        "key": "states.emptyBreakdown",
+        "ar": "?? ???? ?????? ???? ????? ??? ??????? ???????.",
+        "en": "No payment method data found for the selected filters."
+      },
+      {
+        "key": "states.emptyOverdue",
+        "ar": "?? ???? ????? ?????? ?? ?????? ???????.",
+        "en": "No overdue records in the selected range."
+      },
+      {
+        "key": "states.emptyAging",
+        "ar": "?? ???? ?????? ????? ??????? ???????.",
+        "en": "No aging data found for the selected filters."
+      },
+      {
+        "key": "states.emptyAgingTrend",
+        "ar": "?? ???? ?????? ????? ??????? ??? ??????? ???????.",
+        "en": "No aging trend data found for the selected filters."
+      },
+      {
+        "key": "states.emptyLifecycle",
+        "ar": "?? ???? ?????? ????? ????? ?????? ??? ??????? ???????.",
+        "en": "No lifecycle trend data found for the selected filters."
+      },
+      {
+        "key": "states.emptyImpact",
+        "ar": "?? ???? ?????? ??? ??? ??????? ???????.",
+        "en": "No impact data found for the selected filters."
+      },
+      {
+        "key": "states.emptyFollowUp",
+        "ar": "?? ???? ????? ?????? ?? ?????? ???????.",
+        "en": "No follow-up records in the selected range."
+      },
+      {
+        "key": "states.emptyOperations",
+        "ar": "?? ???? ?????? ???? ?????? ??? ??????? ???????.",
+        "en": "No operations performance data found for the selected filters."
+      }
+    ]
+  },
+  {
+    "file": "homeworkReports.json",
+    "count": 15,
+    "brokenKeys": [
+      {
+        "key": "actions.applyFilters",
+        "ar": "????? ????????",
+        "en": "Apply Filters"
+      },
+      {
+        "key": "actions.resetFilters",
+        "ar": "????? ?????",
+        "en": "Reset"
+      },
+      {
+        "key": "actions.previous",
+        "ar": "??????",
+        "en": "Previous"
+      },
+      {
+        "key": "actions.next",
+        "ar": "??????",
+        "en": "Next"
+      },
+      {
+        "key": "filters.class",
+        "ar": "?????",
+        "en": "Class"
+      },
+      {
+        "key": "filters.allClasses",
+        "ar": "???? ??????",
+        "en": "All classes"
+      },
+      {
+        "key": "filters.subject",
+        "ar": "??????",
+        "en": "Subject"
+      },
+      {
+        "key": "filters.allSubjects",
+        "ar": "???? ??????",
+        "en": "All subjects"
+      },
+      {
+        "key": "filters.status",
+        "ar": "??????",
+        "en": "Status"
+      },
+      {
+        "key": "filters.allStatuses",
+        "ar": "???? ???????",
+        "en": "All statuses"
+      },
+      {
+        "key": "filters.timeGrain",
+        "ar": "???? ??????? ??????",
+        "en": "Trend grain"
+      },
+      {
+        "key": "filters.sortBy",
+        "ar": "??????? ???",
+        "en": "Assignments sort"
+      },
+      {
+        "key": "timeGrain.day",
+        "ar": "????",
+        "en": "Daily"
+      },
+      {
+        "key": "timeGrain.week",
+        "ar": "??????",
+        "en": "Weekly"
+      },
+      {
+        "key": "timeGrain.month",
+        "ar": "????",
+        "en": "Monthly"
+      }
+    ]
+  },
+  {
+    "file": "libraryReports.json",
+    "count": 18,
+    "brokenKeys": [
+      {
+        "key": "actions.applyFilters",
+        "ar": "????? ????????",
+        "en": "Apply Filters"
+      },
+      {
+        "key": "actions.resetFilters",
+        "ar": "????? ?????",
+        "en": "Reset"
+      },
+      {
+        "key": "actions.previous",
+        "ar": "??????",
+        "en": "Previous"
+      },
+      {
+        "key": "actions.next",
+        "ar": "??????",
+        "en": "Next"
+      },
+      {
+        "key": "filters.dateFrom",
+        "ar": "??",
+        "en": "From"
+      },
+      {
+        "key": "filters.dateTo",
+        "ar": "???",
+        "en": "To"
+      },
+      {
+        "key": "filters.class",
+        "ar": "?????",
+        "en": "Class"
+      },
+      {
+        "key": "filters.allClasses",
+        "ar": "???? ??????",
+        "en": "All classes"
+      },
+      {
+        "key": "filters.status",
+        "ar": "??????",
+        "en": "Status"
+      },
+      {
+        "key": "filters.allStatuses",
+        "ar": "???? ???????",
+        "en": "All statuses"
+      },
+      {
+        "key": "filters.timeGrain",
+        "ar": "???? ??????? ??????",
+        "en": "Trend grain"
+      },
+      {
+        "key": "filters.sortBy",
+        "ar": "??????? ???",
+        "en": "Sort by"
+      },
+      {
+        "key": "filters.sortOrder",
+        "ar": "????? ???????",
+        "en": "Sort order"
+      },
+      {
+        "key": "timeGrain.day",
+        "ar": "????",
+        "en": "Daily"
+      },
+      {
+        "key": "timeGrain.week",
+        "ar": "??????",
+        "en": "Weekly"
+      },
+      {
+        "key": "timeGrain.month",
+        "ar": "????",
+        "en": "Monthly"
+      },
+      {
+        "key": "sort.asc",
+        "ar": "??????",
+        "en": "Ascending"
+      },
+      {
+        "key": "sort.desc",
+        "ar": "??????",
+        "en": "Descending"
+      }
+    ]
+  },
+  {
+    "file": "medicalReports.json",
+    "count": 16,
+    "brokenKeys": [
+      {
+        "key": "actions.applyFilters",
+        "ar": "????? ????????",
+        "en": "Apply Filters"
+      },
+      {
+        "key": "actions.resetFilters",
+        "ar": "????? ?????",
+        "en": "Reset"
+      },
+      {
+        "key": "actions.previous",
+        "ar": "??????",
+        "en": "Previous"
+      },
+      {
+        "key": "actions.next",
+        "ar": "??????",
+        "en": "Next"
+      },
+      {
+        "key": "filters.dateFrom",
+        "ar": "??",
+        "en": "From"
+      },
+      {
+        "key": "filters.dateTo",
+        "ar": "???",
+        "en": "To"
+      },
+      {
+        "key": "filters.class",
+        "ar": "?????",
+        "en": "Class"
+      },
+      {
+        "key": "filters.allClasses",
+        "ar": "???? ??????",
+        "en": "All classes"
+      },
+      {
+        "key": "filters.timeGrain",
+        "ar": "???? ??????? ??????",
+        "en": "Trend grain"
+      },
+      {
+        "key": "filters.sortBy",
+        "ar": "??????? ???",
+        "en": "Sort by"
+      },
+      {
+        "key": "filters.sortOrder",
+        "ar": "????? ???????",
+        "en": "Sort order"
+      },
+      {
+        "key": "timeGrain.day",
+        "ar": "????",
+        "en": "Daily"
+      },
+      {
+        "key": "timeGrain.week",
+        "ar": "??????",
+        "en": "Weekly"
+      },
+      {
+        "key": "timeGrain.month",
+        "ar": "????",
+        "en": "Monthly"
+      },
+      {
+        "key": "sort.asc",
+        "ar": "??????",
+        "en": "Ascending"
+      },
+      {
+        "key": "sort.desc",
+        "ar": "??????",
+        "en": "Descending"
+      }
+    ]
+  },
+  {
+    "file": "notifications.json",
+    "count": 44,
+    "brokenKeys": [
+      {
+        "key": "recipientWorkspace.title",
+        "ar": "??????? ?????????",
+        "en": "Recipient Targeting"
+      },
+      {
+        "key": "recipientWorkspace.subtitle",
+        "ar": "???? ???? ????????? ?? ???? ?????? ????.",
+        "en": "Search and filter recipients, then send safely with one confirmation."
+      },
+      {
+        "key": "recipientWorkspace.searchPlaceholder",
+        "ar": "???? ?????? ?? ????? ?????? ?? ?????? ?? ??????",
+        "en": "Search by name, Arabic name, email, or phone"
+      },
+      {
+        "key": "recipientWorkspace.reset",
+        "ar": "????? ???",
+        "en": "Reset"
+      },
+      {
+        "key": "recipientWorkspace.requiresEmail",
+        "ar": "???? ???? ????????",
+        "en": "Has email"
+      },
+      {
+        "key": "recipientWorkspace.requiresPhone",
+        "ar": "???? ??? ????",
+        "en": "Has phone"
+      },
+      {
+        "key": "recipientWorkspace.selectedCount",
+        "ar": "?? ?????? {selected} ?? ??? {total}",
+        "en": "{selected} selected from {total}"
+      },
+      {
+        "key": "recipientWorkspace.emptyTitle",
+        "ar": "?? ???? ???????",
+        "en": "No recipients found"
+      },
+      {
+        "key": "recipientWorkspace.emptyDescription",
+        "ar": "???? ??????? ??????? ????? ??? ????.",
+        "en": "Adjust the current filters and try again."
+      },
+      {
+        "key": "recipientWorkspace.confirmSend",
+        "ar": "?? ???? ????? ??????? ??? {count} ??????",
+        "en": "Send notification to {count} recipients?"
+      },
+      {
+        "key": "recipientWorkspace.columns.name",
+        "ar": "?????",
+        "en": "Name"
+      },
+      {
+        "key": "recipientWorkspace.columns.role",
+        "ar": "?????",
+        "en": "Role"
+      },
+      {
+        "key": "recipientWorkspace.columns.status",
+        "ar": "??????",
+        "en": "Status"
+      },
+      {
+        "key": "recipientWorkspace.columns.class",
+        "ar": "?????",
+        "en": "Class"
+      },
+      {
+        "key": "recipientWorkspace.columns.email",
+        "ar": "?????? ??????????",
+        "en": "Email"
+      },
+      {
+        "key": "recipientWorkspace.columns.phone",
+        "ar": "??????",
+        "en": "Phone"
+      },
+      {
+        "key": "recipientWorkspace.roles.Superadmin",
+        "ar": "???? ??????",
+        "en": "Superadmin"
+      },
+      {
+        "key": "recipientWorkspace.roles.ITSupport",
+        "ar": "??? ????",
+        "en": "IT Support"
+      },
+      {
+        "key": "recipientWorkspace.roles.Admin",
+        "ar": "????",
+        "en": "Admin"
+      },
+      {
+        "key": "recipientWorkspace.roles.Manager",
+        "ar": "???? ??????",
+        "en": "Manager"
+      },
+      {
+        "key": "recipientWorkspace.roles.ITSchool",
+        "ar": "???? ???????",
+        "en": "School IT"
+      },
+      {
+        "key": "recipientWorkspace.roles.HR",
+        "ar": "????? ?????",
+        "en": "HR"
+      },
+      {
+        "key": "recipientWorkspace.roles.Teacher",
+        "ar": "????",
+        "en": "Teacher"
+      },
+      {
+        "key": "recipientWorkspace.roles.Student",
+        "ar": "????",
+        "en": "Student"
+      },
+      {
+        "key": "recipientWorkspace.roles.Parent",
+        "ar": "??? ???",
+        "en": "Parent"
+      },
+      {
+        "key": "recipientWorkspace.roles.Staff",
+        "ar": "????",
+        "en": "Staff"
+      },
+      {
+        "key": "recipientWorkspace.roles.Guest",
+        "ar": "????",
+        "en": "Guest"
+      },
+      {
+        "key": "recipientWorkspace.roles.Librarian",
+        "ar": "???? ?????",
+        "en": "Librarian"
+      },
+      {
+        "key": "recipientWorkspace.roles.Accountant",
+        "ar": "?????",
+        "en": "Accountant"
+      },
+      {
+        "key": "recipientWorkspace.roles.Nurse",
+        "ar": "????/?",
+        "en": "Nurse"
+      },
+      {
+        "key": "recipientWorkspace.roles.CafeteriaStaff",
+        "ar": "???? ??????????",
+        "en": "Cafeteria Staff"
+      },
+      {
+        "key": "recipientWorkspace.roles.BusDriver",
+        "ar": "???? ?????",
+        "en": "Bus Driver"
+      },
+      {
+        "key": "recipientWorkspace.roles.Counselor",
+        "ar": "?????? ?????",
+        "en": "Counselor"
+      },
+      {
+        "key": "recipientWorkspace.roles.Receptionist",
+        "ar": "???? ???????",
+        "en": "Receptionist"
+      },
+      {
+        "key": "recipientWorkspace.roles.Security",
+        "ar": "???",
+        "en": "Security"
+      },
+      {
+        "key": "recipientWorkspace.roles.Auditor",
+        "ar": "????",
+        "en": "Auditor"
+      },
+      {
+        "key": "recipientWorkspace.roles.Developer",
+        "ar": "????",
+        "en": "Developer"
+      },
+      {
+        "key": "recipientWorkspace.roles.Other",
+        "ar": "????",
+        "en": "Other"
+      },
+      {
+        "key": "recipientWorkspace.statuses.Active",
+        "ar": "???",
+        "en": "Active"
+      },
+      {
+        "key": "recipientWorkspace.statuses.Inactive",
+        "ar": "??? ???",
+        "en": "Inactive"
+      },
+      {
+        "key": "recipientWorkspace.statuses.Suspended",
+        "ar": "?????",
+        "en": "Suspended"
+      },
+      {
+        "key": "recipientWorkspace.statuses.Pending",
+        "ar": "??? ????????",
+        "en": "Pending"
+      },
+      {
+        "key": "recipientWorkspace.statuses.Locked",
+        "ar": "????",
+        "en": "Locked"
+      },
+      {
+        "key": "recipientWorkspace.statuses.Deleted",
+        "ar": "?????",
+        "en": "Deleted"
+      }
+    ]
+  },
+  {
+    "file": "subjectMaterials.json",
+    "count": 1,
+    "brokenKeys": [
+      {
+        "key": "breadcrumb.academics",
+        "ar": "?????? ??????????",
+        "en": "Academics"
+      }
+    ]
+  },
+  {
+    "file": "transport.json",
+    "count": 19,
+    "brokenKeys": [
+      {
+        "key": "workspace.all",
+        "ar": "????",
+        "en": "All"
+      },
+      {
+        "key": "workspace.sortBy",
+        "ar": "??????? ???",
+        "en": "Sort by"
+      },
+      {
+        "key": "workspace.order",
+        "ar": "???????",
+        "en": "Order"
+      },
+      {
+        "key": "workspace.asc",
+        "ar": "??????",
+        "en": "Ascending"
+      },
+      {
+        "key": "workspace.desc",
+        "ar": "??????",
+        "en": "Descending"
+      },
+      {
+        "key": "workspace.createdDate",
+        "ar": "????? ???????",
+        "en": "Created date"
+      },
+      {
+        "key": "workspace.updatedDate",
+        "ar": "????? ???????",
+        "en": "Updated date"
+      },
+      {
+        "key": "workspace.reset",
+        "ar": "????? ???",
+        "en": "Reset"
+      },
+      {
+        "key": "workspace.buses.searchPlaceholder",
+        "ar": "???? ???? ??????? ?? ?????? ?? ??????? ?? ??? ?????? ?? ??????",
+        "en": "Search by bus number, plate, model, driver, or phone"
+      },
+      {
+        "key": "workspace.buses.assignment",
+        "ar": "????? ??????",
+        "en": "Driver assignment"
+      },
+      {
+        "key": "workspace.buses.assigned",
+        "ar": "????? ?????",
+        "en": "Assigned to driver"
+      },
+      {
+        "key": "workspace.buses.unassigned",
+        "ar": "??? ?????",
+        "en": "Unassigned"
+      },
+      {
+        "key": "workspace.buses.totalStudents",
+        "ar": "?????? ??????",
+        "en": "Total students"
+      },
+      {
+        "key": "workspace.routes.searchPlaceholder",
+        "ar": "???? ???? ???? ?? ?????",
+        "en": "Search by route name or description"
+      },
+      {
+        "key": "workspace.routes.assignment",
+        "ar": "????? ???????",
+        "en": "Bus assignment"
+      },
+      {
+        "key": "workspace.routes.assigned",
+        "ar": "????? ??????",
+        "en": "Assigned to bus"
+      },
+      {
+        "key": "workspace.routes.unassigned",
+        "ar": "??? ?????",
+        "en": "Unassigned"
+      },
+      {
+        "key": "workspace.routes.bus",
+        "ar": "???????",
+        "en": "Bus"
+      },
+      {
+        "key": "workspace.routes.totalStudents",
+        "ar": "??????",
+        "en": "Students"
+      }
+    ]
+  }
+]

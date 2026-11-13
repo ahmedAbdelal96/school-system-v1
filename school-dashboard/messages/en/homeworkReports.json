@@ -1,0 +1,173 @@
+{
+  "title": "Homework Reports",
+  "description": "School-level homework overview with completion and grading operational visibility.",
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "filters": {
+    "title": "Overview Filters",
+    "description": "Adjust date range and academic dimensions before loading the homework overview report.",
+    "dateFrom": "From",
+    "dateTo": "To",
+    "academicYear": "Academic Year",
+    "allAcademicYears": "All academic years",
+    "term": "Term",
+    "allTerms": "All terms",
+    "gradeLevel": "Grade Level",
+    "allGradeLevels": "All grade levels",
+    "class": "Class",
+    "allClasses": "All classes",
+    "subject": "Subject",
+    "allSubjects": "All subjects",
+    "teacher": "Teacher",
+    "allTeachers": "All teachers",
+    "status": "Status",
+    "allStatuses": "All statuses",
+    "timeGrain": "Trend grain",
+    "sortBy": "Assignments sort"
+  },
+  "timeGrain": {
+    "day": "Daily",
+    "week": "Weekly",
+    "month": "Monthly"
+  },
+  "statuses": {
+    "active": "Active",
+    "overdue": "Overdue",
+    "closed": "Closed"
+  },
+  "kpis": {
+    "totalHomework": "Total Homework",
+    "submissionCompletionRate": "Submission Completion",
+    "gradingProgressRate": "Grading Progress",
+    "lateSubmissionRate": "Late Submission Rate"
+  },
+  "summary": {
+    "title": "Overview Summary",
+    "description": "Homework volume and operational execution summary.",
+    "activeHomework": "Active Homework",
+    "overdueHomework": "Overdue Homework",
+    "closedHomework": "Closed Homework",
+    "pendingGrading": "Pending Grading"
+  },
+  "trend": {
+    "title": "Homework Trend",
+    "description": "Homework volume, submission completion, and grading trend over time.",
+    "homeworkCount": "Homework: {count}",
+    "completionRate": "Completion: {value}",
+    "gradingRate": "Grading: {value}",
+    "lateSubmissions": "Late: {count}"
+  },
+  "breakdown": {
+    "title": "Breakdown",
+    "description": "Homework distribution by class and subject.",
+    "byClass": "By Class",
+    "bySubject": "By Subject"
+  },
+  "sort": {
+    "dueDate": "Due date",
+    "createdAt": "Created date",
+    "title": "Title",
+    "completionRate": "Completion rate",
+    "gradingRate": "Grading rate",
+    "lateSubmissions": "Late submissions"
+  },
+  "table": {
+    "title": "Latest Assignments",
+    "description": "Paged assignment rows with completion and grading status.",
+    "assignment": "Assignment",
+    "dueDate": "Due Date",
+    "status": "Status",
+    "class": "Class",
+    "subject": "Subject",
+    "teacher": "Teacher",
+    "submissions": "Submissions",
+    "grading": "Grading",
+    "createdAtLabel": "Created: {date}",
+    "late": "Late: {count}",
+    "pagination": "Page {page} of {totalPages} ({total} rows)"
+  },
+  "phase2": {
+    "grading": {
+      "title": "Grading Backlog",
+      "description": "Assignments with pending grading workload.",
+      "totalAssignments": "Assignments with pending grading",
+      "totalPending": "Total pending grading",
+      "highBacklog": "High backlog assignments",
+      "pendingCount": "{count} pending",
+      "daysPending": "{count} days pending"
+    },
+    "assignment": {
+      "title": "Assignment Backlog",
+      "description": "Assignments with submission bottlenecks and low completion.",
+      "totalAssignments": "Assignments with backlog",
+      "totalPending": "Total pending submissions",
+      "lowCompletion": "Low completion assignments",
+      "pendingSubmissions": "pending submissions",
+      "completion": "Completion {value}"
+    },
+    "teacher": {
+      "title": "Teacher Drilldown",
+      "description": "Teacher-level execution and grading workload.",
+      "pendingGrading": "pending grading",
+      "completion": "Completion {value}",
+      "gradingRate": "Grading {value}"
+    },
+    "students": {
+      "title": "Student Homework View",
+      "description": "Student-level completion and homework follow-up coverage.",
+      "student": "Student",
+      "class": "Class",
+      "completion": "Completion",
+      "missing": "Missing",
+      "risk": "Risk",
+      "detailTitle": "Student assignment detail",
+      "selectStudent": "Select a student row to load detailed assignment status.",
+      "submissionStatus": {
+        "missing": "Missing submission",
+        "submitted": "Submitted",
+        "late": "Submitted late",
+        "graded": "Graded"
+      }
+    },
+    "risk": {
+      "title": "Risk Follow-up",
+      "description": "Students who require homework follow-up action.",
+      "missingCount": "Missing: {count}",
+      "lateCount": "Late: {count}",
+      "completion": "Completion: {value}",
+      "levels": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      }
+    },
+    "states": {
+      "loadingGradingBacklog": "Loading grading backlog...",
+      "loadingAssignmentBacklog": "Loading assignment backlog...",
+      "loadingTeacherDrilldown": "Loading teacher drilldown...",
+      "loadingStudentSummary": "Loading student summary...",
+      "loadingStudentDetail": "Loading student detail...",
+      "loadingRisk": "Loading risk follow-up...",
+      "emptyGradingBacklog": "No grading backlog rows found.",
+      "emptyAssignmentBacklog": "No assignment backlog rows found.",
+      "emptyTeacherDrilldown": "No teacher drilldown rows found.",
+      "emptyStudentSummary": "No student rows found.",
+      "emptyStudentDetail": "No detailed assignment rows found for selected student.",
+      "emptyRisk": "No risk follow-up rows found."
+    }
+  },
+  "states": {
+    "errorTitle": "Unable to load homework overview report",
+    "errorMessage": "Please review selected filters and try again.",
+    "loadingTrend": "Loading homework trend...",
+    "loadingBreakdown": "Loading homework breakdown...",
+    "loadingAssignments": "Loading assignment rows...",
+    "noTrendData": "No trend data available for selected filters.",
+    "noBreakdownData": "No breakdown data available for selected filters.",
+    "emptyAssignments": "No assignment rows found for selected filters."
+  }
+}

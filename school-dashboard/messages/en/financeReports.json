@@ -1,0 +1,160 @@
+{
+  "title": "Finance Overview Reports",
+  "description": "School-level finance visibility for invoicing, collections, and overdue follow-up.",
+  "kpis": {
+    "totalInvoiced": "Total Invoiced",
+    "totalCollected": "Total Collected (Net)",
+    "outstandingBalance": "Outstanding Balance",
+    "collectionRate": "Collection Rate",
+    "overdueRate": "Overdue Rate"
+  },
+  "filters": {
+    "title": "Filters",
+    "description": "Refine finance overview with bounded date and scope filters.",
+    "dateFrom": "Date From",
+    "dateTo": "Date To",
+    "academicYear": "Academic Year",
+    "allAcademicYears": "All Academic Years",
+    "gradeLevel": "Grade Level",
+    "allGradeLevels": "All Grade Levels",
+    "class": "Class",
+    "allClasses": "All Classes",
+    "feeType": "Fee Type",
+    "feeTypePlaceholder": "e.g. Tuition",
+    "severity": "Severity",
+    "allSeverities": "All Severities",
+    "ageBucket": "Age Bucket",
+    "allAgeBuckets": "All Age Buckets",
+    "timeGrain": "Time Grain",
+    "sortOrder": "Sort Order"
+  },
+  "severity": {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "critical": "Critical"
+  },
+  "timeGrain": {
+    "day": "Day",
+    "week": "Week",
+    "month": "Month"
+  },
+  "sort": {
+    "asc": "Ascending",
+    "desc": "Descending"
+  },
+  "actions": {
+    "applyFilters": "Apply Filters",
+    "resetFilters": "Reset",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "trend": {
+    "title": "Collections Trend",
+    "description": "Gross, reversals, and net collection movement in the selected period.",
+    "grossCollections": "Gross: {value}",
+    "reversals": "Reversals: {value}",
+    "netCollections": "Net: {value}"
+  },
+  "breakdown": {
+    "title": "Payment Method Breakdown",
+    "description": "Collections distribution by payment method.",
+    "count": "{count} payments",
+    "grossAmount": "Gross: {value}",
+    "netAmount": "Net: {value}"
+  },
+  "aging": {
+    "title": "AR Aging Buckets",
+    "description": "Current and overdue receivables split by aging bands.",
+    "invoiceCount": "{count} invoices",
+    "balanceAmount": "Balance: {value}",
+    "bucket": {
+      "current": "Current",
+      "days1To30": "1-30 Days",
+      "days31To60": "31-60 Days",
+      "days61To90": "61-90 Days",
+      "days90Plus": "90+ Days"
+    }
+  },
+  "agingTrend": {
+    "title": "Aging Trend",
+    "description": "Receivables aging distribution over time.",
+    "current": "Current: {value}",
+    "days1To30": "1-30: {value}",
+    "days31To60": "31-60: {value}",
+    "days61To90": "61-90: {value}",
+    "days90Plus": "90+: {value}"
+  },
+  "lifecycle": {
+    "title": "Invoice Lifecycle Trend",
+    "description": "Open/Partial/Paid/Overdue invoice movement trend.",
+    "open": "Open: {count}",
+    "partial": "Partial: {count}",
+    "paid": "Paid: {count}",
+    "overdue": "Overdue: {count}"
+  },
+  "impact": {
+    "title": "Impact Summary",
+    "description": "Reversals, adjustments, and waiver effects on collections.",
+    "totalReversals": "Total Reversals",
+    "totalCreditAdjustments": "Total Credit Adjustments",
+    "totalDebitAdjustments": "Total Debit Adjustments",
+    "totalWaivers": "Total Waivers",
+    "netImpact": "Net Impact"
+  },
+  "followUp": {
+    "title": "Overdue Follow-up Queue",
+    "description": "Actionable queue by overdue severity and aging bucket.",
+    "invoiceNumber": "Invoice #",
+    "student": "Student",
+    "ageBucket": "Age Bucket",
+    "severity": "Severity",
+    "daysOverdue": "Days Overdue",
+    "balance": "Balance",
+    "pagination": "Page {page} of {totalPages} ({total} records)"
+  },
+  "operations": {
+    "title": "Collections Operations Performance",
+    "description": "Operational view from day-close snapshots and payment activity.",
+    "closedDays": "Closed Days",
+    "totalPaymentsCount": "Payments Count",
+    "totalNetMovement": "Net Movement",
+    "dayCloseRows": "Day-Close Snapshots",
+    "methodPerformance": "Method Performance",
+    "cashierPerformance": "Cashier Performance",
+    "countLabel": "Count: {count}",
+    "netMovementLabel": "Net: {value}"
+  },
+  "overdue": {
+    "title": "Overdue Snapshot",
+    "description": "Top overdue balances for immediate finance follow-up.",
+    "invoiceNumber": "Invoice #",
+    "student": "Student",
+    "dueDate": "Due Date",
+    "daysOverdue": "Days Overdue",
+    "balance": "Balance",
+    "pagination": "Page {page} of {totalPages} ({total} records)"
+  },
+  "states": {
+    "errorTitle": "Unable to load finance reports",
+    "errorMessage": "Please retry. If the issue persists, contact your system administrator.",
+    "loadingTrend": "Loading trend...",
+    "loadingBreakdown": "Loading breakdown...",
+    "loadingOverdue": "Loading overdue snapshot...",
+    "loadingAging": "Loading aging buckets...",
+    "loadingAgingTrend": "Loading aging trend...",
+    "loadingLifecycle": "Loading lifecycle trend...",
+    "loadingImpact": "Loading impact summary...",
+    "loadingFollowUp": "Loading follow-up queue...",
+    "loadingOperations": "Loading operations performance...",
+    "emptyTrend": "No trend data found for the selected filters.",
+    "emptyBreakdown": "No payment method data found for the selected filters.",
+    "emptyOverdue": "No overdue records in the selected range.",
+    "emptyAging": "No aging data found for the selected filters.",
+    "emptyAgingTrend": "No aging trend data found for the selected filters.",
+    "emptyLifecycle": "No lifecycle trend data found for the selected filters.",
+    "emptyImpact": "No impact data found for the selected filters.",
+    "emptyFollowUp": "No follow-up records in the selected range.",
+    "emptyOperations": "No operations performance data found for the selected filters."
+  }
+}

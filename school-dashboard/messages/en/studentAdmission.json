@@ -1,0 +1,65 @@
+{
+  "title": "Student admission wizard",
+  "description": "Register a student, link a guardian, and manage academic enrollment and class placement.",
+  "loading": "Loading admission wizard…",
+  "select": "Select option…",
+  "notProvided": "Not provided",
+  "steps": {
+    "profile": "Student profile",
+    "guardian": "Guardian details",
+    "placement": "Academic placement",
+    "review": "Review & submit"
+  },
+  "stepDesc": {
+    "profile": "Basic student details, contact info, and national identifiers.",
+    "guardian": "Link an existing parent account or create a new guardian inline.",
+    "placement": "Select academic year, grade level, and optional class section.",
+    "review": "Review admission details and placement status before confirmation."
+  },
+  "modes": {
+    "title": "Admission & Placement Options",
+    "profileOnly": "Create student profile only (No enrollment)",
+    "enrollLater": "Enroll in year & grade (Assign class later)",
+    "enrollNow": "Enroll and assign class now"
+  },
+  "placementBadges": {
+    "pending": "Pending class placement",
+    "assigned": "Class assigned",
+    "none": "Profile created (No enrollment)"
+  },
+  "fields": {
+    "fullName": "Full name (English)",
+    "nameAr": "Arabic name",
+    "email": "Email address",
+    "phone": "Phone number",
+    "birthDate": "Date of birth",
+    "gender": "Gender",
+    "nationality": "Nationality",
+    "nationalId": "National ID / Iqama",
+    "admissionNumber": "Admission number",
+    "address": "Home address",
+    "guardianName": "Guardian name",
+    "guardianNameAr": "Guardian Arabic name",
+    "guardianEmail": "Guardian email",
+    "guardianPhone": "Guardian phone",
+    "relationship": "Relationship",
+    "academicYear": "Academic year",
+    "gradeLevel": "Grade level",
+    "class": "Class section (Optional)"
+  },
+  "guardian": {
+    "existing": "Link existing parent",
+    "new": "Create new guardian",
+    "search": "Search parents by name or email"
+  },
+  "actions": {
+    "back": "Back",
+    "continue": "Continue",
+    "enroll": "Submit admission"
+  },
+  "validation": {
+    "required": "Please complete all required fields for the selected admission mode.",
+    "duplicate": "A student with matching identifiers already exists.",
+    "failed": "Admission could not be processed. Please check details and try again."
+  }
+}

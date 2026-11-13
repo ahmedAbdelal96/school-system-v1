@@ -1,0 +1,97 @@
+/**
+ * Notifications API Client
+ * Endpoints from: nestjs-school-api-v1/src/modules/notifications/notifications.controller.ts
+ * Access:
+ *   - User endpoints (GET, mark read, delete): all roles
+ *   - Admin endpoints (send, templates): Superadmin, ITSupport, Admin
+ */
+
+import httpClient from './http-client';
+import type {
+  NotificationEntity,
+  NotificationListResponse,
+  NotificationTemplateEntity,
+  NotificationTemplateListResponse,
+  QueryNotificationsDto,
+  QueryNotificationRecipientsDto,
+  QueryNotificationTemplatesDto,
+  NotificationRecipientsResponse,
+  SendNotificationDto,
+  BulkSendNotificationDto,
+  CreateNotificationTemplateDto,
+  UpdateNotificationTemplateDto,
+} from '@/types/notifications';
+
+const BASE_URL = '/notifications';
+
+export const notificationsApi = {
+  // ─── User Notification APIs (all authenticated roles) ───────────────────────
+
+  /** GET /notifications — current user's notifications (paginated) */
+  getMyNotifications: (params?: QueryNotificationsDto) =>
+    httpClient.get<NotificationListResponse>(BASE_URL, { params }),
+
+  /** GET /notifications/unread-count */
+  getUnreadCount: () =>
+    httpClient.get<{ count: number }>(`${BASE_URL}/unread-count`),
+
+  /** GET /notifications/recipients */
+  getRecipients: (params?: QueryNotificationRecipientsDto) =>
+    httpClient.get<NotificationRecipientsResponse>(`${BASE_URL}/recipients`, { params }),
+
+  /** PUT /notifications/:id/read */
+  markAsRead: (id: string) =>
+    httpClient.put<NotificationEntity>(`${BASE_URL}/${id}/read`),
+
+  /** PUT /notifications/mark-all-read */
+  markAllAsRead: () =>
+    httpClient.put<{ message: string; count: number }>(`${BASE_URL}/mark-all-read`),
+
+  /** DELETE /notifications/:id */
+  delete: (id: string) =>
+    httpClient.delete(`${BASE_URL}/${id}`),
+
+  // ─── Admin APIs ──────────────────────────────────────────────────────────────
+
+  /** POST /notifications/send */
+  send: (data: SendNotificationDto) =>
+    httpClient.post<NotificationEntity>(`${BASE_URL}/send`, data),
+
+  /** POST /notifications/bulk-send */
+  bulkSend: (data: BulkSendNotificationDto) =>
+    httpClient.post<{ message: string; count: number }>(`${BASE_URL}/bulk-send`, data),
+
+  /** POST /notifications/schedule */
+  schedule: (data: SendNotificationDto & { scheduledFor: string }) =>
+    httpClient.post<NotificationEntity>(`${BASE_URL}/schedule`, data),
+
+  /** POST /notifications/test */
+  sendTest: () =>
+    httpClient.post<NotificationEntity>(`${BASE_URL}/test`),
+
+  // ─── Template APIs ────────────────────────────────────────────────────────────
+
+  /** GET /notifications/templates */
+  getTemplates: (params?: QueryNotificationTemplatesDto) =>
+    httpClient.get<NotificationTemplateListResponse>(`${BASE_URL}/templates`, { params }),
+
+  /** GET /notifications/templates/:id */
+  getTemplateById: (id: string) =>
+    httpClient.get<NotificationTemplateEntity>(`${BASE_URL}/templates/${id}`),
+
+  /** POST /notifications/templates */
+  createTemplate: (data: CreateNotificationTemplateDto) =>
+    httpClient.post<NotificationTemplateEntity>(`${BASE_URL}/templates`, data),
+
+  /** PUT /notifications/templates/:id */
+  updateTemplate: (id: string, data: UpdateNotificationTemplateDto) =>
+    httpClient.put<NotificationTemplateEntity>(`${BASE_URL}/templates/${id}`, data),
+
+  /** DELETE /notifications/templates/:id */
+  deleteTemplate: (id: string) =>
+    httpClient.delete(`${BASE_URL}/templates/${id}`),
+
+  /** POST /notifications/templates/:id/send */
+  sendFromTemplate: (id: string, body: { userId: string; variables?: Record<string, unknown> }) =>
+    httpClient.post<NotificationEntity>(`${BASE_URL}/templates/${id}/send`, body),
+};

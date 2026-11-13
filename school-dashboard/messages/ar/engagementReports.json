@@ -1,0 +1,93 @@
+{
+  "title": "تقارير المشاركة",
+  "description": "نظرة عامة على المشاركة على مستوى المدرسة عبر الإعلانات والإشعارات ونشاط المراسلة.",
+  "actions": {
+    "applyFilters": "تطبيق الفلاتر",
+    "resetFilters": "إعادة تعيين",
+    "previous": "السابق",
+    "next": "التالي"
+  },
+  "filters": {
+    "title": "نظرة عامة على المرشحات",
+    "description": "اضبط نافذة التاريخ ونطاق القناة قبل تحميل رؤى المشاركة.",
+    "dateFrom": "من تاريخ",
+    "dateTo": "إلى تاريخ",
+    "channel": "قناة",
+    "allChannels": "جميع القنوات",
+    "timeGrain": "المستوى الزمني",
+    "sortBy": "ترتيب حسب",
+    "sortOrder": "نوع الترتيب"
+  },
+  "channels": {
+    "announcements": "إعلانات",
+    "notifications": "إشعارات",
+    "messaging": "المراسلة"
+  },
+  "timeGrain": {
+    "day": "يومي",
+    "week": "أسبوعي",
+    "month": "شهري"
+  },
+  "sort": {
+    "createdAt": "تاريخ الإنشاء",
+    "engagementRate": "معدل المشاركة",
+    "audience": "جمهور",
+    "channel": "قناة",
+    "asc": "تصاعدي",
+    "desc": "تنازلي"
+  },
+  "kpis": {
+    "announcementReadRate": "إعلان قراءة الوصول",
+    "notificationDeliveryRate": "تسليم الإخطار",
+    "notificationReadRate": "معدل قراءة الإخطار",
+    "messagingAdoptionRate": "اعتماد الرسائل"
+  },
+  "summary": {
+    "title": "ملخص المشاركة",
+    "description": "لقطة من مدى وصول الاتصالات، وصحة التسليم، ونشاط المراسلة.",
+    "announcementCount": "إعلانات",
+    "notificationCount": "إشعارات",
+    "messagingChatCount": "الدردشات النشطة",
+    "messagingMessageCount": "رسائل"
+  },
+  "trend": {
+    "title": "اتجاه المشاركة",
+    "description": "الاتجاه اليومي / الأسبوعي / الشهري عبر قنوات المشاركة.",
+    "announcements": "الإعلانات: {count}",
+    "notifications": "الإخطارات: {count}",
+    "messages": "الرسائل: {count}"
+  },
+  "breakdown": {
+    "title": "انهيار المشاركة",
+    "description": "التقسيم حسب أبعاد القناة والنوع والجمهور.",
+    "byChannel": "بواسطة القناة",
+    "byType": "حسب النوع",
+    "byAudience": "حسب الجمهور"
+  },
+  "table": {
+    "title": "عنوان",
+    "description": "قائمة مقسمة إلى صفحات لعناصر المشاركة منخفضة الوصول أو المعلقة التي تحتاج إلى إجراء.",
+    "channel": "قناة",
+    "type": "يكتب",
+    "audience": "جمهور",
+    "engagementRate": "ارتباط",
+    "level": "مستوى",
+    "reason": "سبب",
+    "pagination": "الصفحة {page} من {totalPages} ({total} صفوف)"
+  },
+  "levels": {
+    "info": "معلومات",
+    "warning": "تحذير",
+    "critical": "شديد الأهمية"
+  },
+  "states": {
+    "errorTitle": "غير قادر على تحميل تقرير النظرة العامة على التفاعل",
+    "errorMessage": "يرجى مراجعة عوامل التصفية المحددة والمحاولة مرة أخرى.",
+    "loadingTrend": "جارٍ تحميل اتجاه التفاعل...",
+    "loadingBreakdown": "جارٍ تحميل تفاصيل المشاركة...",
+    "loadingDetails": "جارٍ تحميل صفوف التفاصيل...",
+    "noTrendData": "لا توجد بيانات اتجاه متاحة للمرشحات المحددة.",
+    "noBreakdownData": "لا توجد بيانات تفصيلية متاحة للمرشحات المحددة.",
+    "emptyDetails": "لم يتم العثور على عناصر مشاركة قابلة للتنفيذ للمرشحات المحددة."
+  }
+}

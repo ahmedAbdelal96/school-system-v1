@@ -1,0 +1,1145 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { FinanceOperatingMode, PaymentMethod, Prisma, TransactionType } from '@prisma/client';
+import { PrismaService } from '../../../database/prisma/prisma.service';
+import { resolveSchoolCurrency } from '../../../common/finance/school-currency';
+import { LedgerService } from '../ledger/ledger.service';
+import { DeductWalletDto, RefundWalletTransactionDto, TopUpWalletDto } from './dto';
+import { WalletEntity, WalletTransactionEntity } from './entities';
+
+type WalletRecord = {
+  id: string;
+  schoolId: string | null;
+  studentId: string | null;
+  balance: Prisma.Decimal | number | string | null;
+  isFrozen: boolean;
+  frozenAt: Date | null;
+  frozenReason: string | null;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+};
+
+type LockedWalletRecord = {
+  id: string;
+  schoolId: string;
+  balance: Prisma.Decimal | null;
+};
+
+type WalletTransactionRecord = {
+  id: string;
+  schoolId: string;
+  walletId: string;
+  amount: Prisma.Decimal | number | string;
+  transactionType: TransactionType;
+  paymentMethod: PaymentMethod | null;
+  idempotencyKey: string | null;
+  referenceType: string | null;
+  referenceId: string | null;
+  reversalOfTransactionId: string | null;
+  ledgerJournalId: string | null;
+  note: string | null;
+  balanceBefore: Prisma.Decimal | number | string | null;
+  balanceAfter: Prisma.Decimal | number | string | null;
+  createdBy: string | null;
+  currency: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+@Injectable()
+export class WalletService {
+  private readonly logger = new Logger(WalletService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ledgerService: LedgerService,
+  ) {}
+
+  async getWalletByStudent(schoolId: string, studentId: string): Promise<WalletEntity> {
+    return this.ensureWalletForStudent(studentId, schoolId);
+  }
+
+  async createWalletForStudent(
+    schoolId: string,
+    studentId: string,
+    createdBy?: string,
+  ): Promise<WalletEntity> {
+    return this.ensureWalletForStudent(studentId, schoolId, createdBy);
+  }
+
+  async ensureWalletForStudent(
+    studentId: string,
+    schoolId: string,
+    createdBy?: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<WalletEntity> {
+    return this.ensureWalletForStudentInternal(studentId, schoolId, createdBy, tx);
+  }
+
+  async provisionMissingWalletsForSchool(
+    schoolId: string,
+    createdBy?: string,
+  ): Promise<{ createdCount: number; skippedCount: number; failedCount: number }> {
+    await this.requireSchoolExists(schoolId);
+
+    const [students, existingWallets] = await Promise.all([
+      this.prisma.students.findMany({
+        where: {
+          schoolId,
+          isDeleted: false,
+        },
+        select: {
+          id: true,
+        },
+      }),
+      this.prisma.studentWallets.findMany({
+        where: {
+          schoolId,
+        },
+        select: {
+          studentId: true,
+        },
+      }),
+    ]);
+
+    const existingStudentIds = new Set(
+      existingWallets.map((wallet) => wallet.studentId).filter((id): id is string => Boolean(id)),
+    );
+
+    let createdCount = 0;
+    let skippedCount = 0;
+    let failedCount = 0;
+
+    for (const student of students) {
+      if (existingStudentIds.has(student.id)) {
+        skippedCount++;
+        continue;
+      }
+
+      try {
+        const existingWallet = await this.prisma.studentWallets.findFirst({
+          where: { studentId: student.id },
+          select: { id: true, schoolId: true },
+        });
+
+        if (existingWallet) {
+          skippedCount++;
+          continue;
+        }
+
+        await this.ensureWalletForStudentInternal(student.id, schoolId, createdBy);
+        createdCount++;
+      } catch (error) {
+        failedCount++;
+        this.logger.warn(
+          `Failed to provision wallet for student ${student.id} in school ${schoolId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
+    return { createdCount, skippedCount, failedCount };
+  }
+
+  async freezeWallet(
+    schoolId: string,
+    walletId: string,
+    createdBy?: string,
+  ): Promise<WalletEntity> {
+    const wallet = await this.requireWallet(schoolId, walletId);
+
+    const updated = await this.prisma.studentWallets.update({
+      where: { id: wallet.id },
+      data: {
+        isFrozen: true,
+        frozenAt: new Date(),
+        frozenReason: 'Frozen by admin',
+      },
+    });
+
+    this.logger.log(
+      `Frozen wallet ${walletId} in school ${schoolId}${createdBy ? ` by ${createdBy}` : ''}`,
+    );
+    return this.mapWallet(
+      updated as WalletRecord,
+      await resolveSchoolCurrency(this.prisma, schoolId),
+    );
+  }
+
+  async unfreezeWallet(
+    schoolId: string,
+    walletId: string,
+    createdBy?: string,
+  ): Promise<WalletEntity> {
+    const wallet = await this.requireWallet(schoolId, walletId);
+
+    const updated = await this.prisma.studentWallets.update({
+      where: { id: wallet.id },
+      data: {
+        isFrozen: false,
+        frozenAt: null,
+        frozenReason: null,
+      },
+    });
+
+    this.logger.log(
+      `Unfroze wallet ${walletId} in school ${schoolId}${createdBy ? ` by ${createdBy}` : ''}`,
+    );
+    return this.mapWallet(
+      updated as WalletRecord,
+      await resolveSchoolCurrency(this.prisma, schoolId),
+    );
+  }
+
+  async topUp(
+    schoolId: string,
+    walletId: string,
+    dto: TopUpWalletDto,
+    createdBy?: string,
+  ): Promise<WalletTransactionEntity> {
+    const amount = this.normalizeAmount(dto.amount);
+    const wallet = await this.requireWallet(schoolId, walletId);
+    const paymentMethod = dto.paymentMethod ?? PaymentMethod.Cash;
+    const idempotencyKey = this.normalizeIdempotencyKey(dto.idempotencyKey);
+
+    const transaction = await this.prisma.$transaction(async (tx) => {
+      const schoolCurrency = await resolveSchoolCurrency(tx, schoolId);
+      const walletBefore = await this.lockWallet(tx, schoolId, wallet.id);
+
+      if (idempotencyKey) {
+        const existing = await tx.walletTransactions.findFirst({
+          where: { schoolId, walletId, idempotencyKey },
+        });
+        if (existing) {
+          const existingRecord = existing as WalletTransactionRecord;
+          if (!existingRecord.ledgerJournalId) {
+            const journalId = await this.tryCreateTopUpLedgerJournal(
+              schoolId,
+              existingRecord,
+              wallet.studentId,
+              createdBy ?? null,
+              tx,
+            );
+            if (journalId) {
+              await this.safeAttachLedgerJournal(existingRecord.id, journalId, tx);
+              existingRecord.ledgerJournalId = journalId;
+            }
+          }
+          return existing as WalletTransactionRecord;
+        }
+      }
+
+      const before = this.toNumber(walletBefore.balance);
+      const after = before + amount;
+
+      await tx.studentWallets.update({
+        where: { id: wallet.id },
+        data: {
+          balance: new Prisma.Decimal(after),
+        },
+      });
+
+      const created = await tx.walletTransactions.create({
+        data: {
+          schoolId,
+          walletId: wallet.id,
+          amount: new Prisma.Decimal(amount),
+          transactionType: TransactionType.Credit,
+          paymentMethod,
+          idempotencyKey: idempotencyKey ?? null,
+          referenceType: 'MANUAL_TOP_UP',
+          referenceId: null,
+          reversalOfTransactionId: null,
+          ledgerJournalId: null,
+          note: dto.note ?? null,
+          balanceBefore: new Prisma.Decimal(before),
+          balanceAfter: new Prisma.Decimal(after),
+          createdBy: createdBy ?? null,
+          currency: schoolCurrency,
+        },
+      });
+
+      const journalId = await this.tryCreateTopUpLedgerJournal(
+        schoolId,
+        created as WalletTransactionRecord,
+        wallet.studentId,
+        createdBy ?? null,
+        tx,
+      );
+      if (journalId) {
+        await this.safeAttachLedgerJournal(created.id, journalId, tx);
+        (created as WalletTransactionRecord).ledgerJournalId = journalId;
+      }
+
+      return created as WalletTransactionRecord;
+    });
+    return this.mapTransaction(transaction);
+  }
+
+  async deduct(
+    schoolId: string,
+    walletId: string,
+    dto: DeductWalletDto,
+    createdBy?: string,
+  ): Promise<WalletTransactionEntity> {
+    const amount = this.normalizeAmount(dto.amount);
+    const wallet = await this.requireWallet(schoolId, walletId);
+    const idempotencyKey = this.normalizeIdempotencyKey(dto.idempotencyKey);
+
+    if (wallet.isFrozen) {
+      throw new ConflictException('Frozen wallet cannot be debited');
+    }
+
+    const transaction = await this.prisma.$transaction(async (tx) => {
+      const schoolCurrency = await resolveSchoolCurrency(tx, schoolId);
+      if (idempotencyKey) {
+        const existing = await tx.walletTransactions.findFirst({
+          where: { schoolId, walletId, idempotencyKey },
+        });
+        if (existing) {
+          const existingRecord = existing as WalletTransactionRecord;
+          if (!existingRecord.ledgerJournalId) {
+            const journalId = await this.tryCreateDeductLedgerJournal(
+              schoolId,
+              existingRecord,
+              wallet.studentId,
+              createdBy ?? null,
+              tx,
+            );
+            if (journalId) {
+              await this.safeAttachLedgerJournal(existingRecord.id, journalId, tx);
+              existingRecord.ledgerJournalId = journalId;
+            }
+          }
+          return existing as WalletTransactionRecord;
+        }
+      }
+
+      const walletBefore = await tx.studentWallets.findFirst({
+        where: { id: wallet.id, schoolId },
+      });
+      if (!walletBefore) {
+        throw new NotFoundException('Wallet not found');
+      }
+
+      if (walletBefore.isFrozen) {
+        throw new ConflictException('Frozen wallet cannot be debited');
+      }
+
+      const balanceUpdate = await tx.studentWallets.updateMany({
+        where: {
+          id: wallet.id,
+          schoolId,
+          isFrozen: false,
+          balance: {
+            gte: new Prisma.Decimal(amount),
+          },
+        },
+        data: {
+          balance: {
+            decrement: new Prisma.Decimal(amount),
+          },
+        },
+      });
+
+      if (balanceUpdate.count !== 1) {
+        const latestWallet = await tx.studentWallets.findFirst({
+          where: { id: wallet.id, schoolId },
+          select: { isFrozen: true, balance: true },
+        });
+        if (latestWallet?.isFrozen) {
+          throw new ConflictException('Frozen wallet cannot be debited');
+        }
+        throw new ConflictException('Insufficient wallet balance');
+      }
+
+      const walletAfter = await tx.studentWallets.findFirst({
+        where: { id: wallet.id, schoolId },
+      });
+      if (!walletAfter) {
+        throw new NotFoundException('Wallet not found');
+      }
+
+      const after = this.toNumber(walletAfter.balance);
+      const before = Number((after + amount).toFixed(2));
+
+      const created = await tx.walletTransactions.create({
+        data: {
+          schoolId,
+          walletId: wallet.id,
+          amount: new Prisma.Decimal(amount),
+          transactionType: TransactionType.Debit,
+          paymentMethod: null,
+          idempotencyKey: idempotencyKey ?? null,
+          referenceType: 'MANUAL_DEDUCTION',
+          referenceId: null,
+          reversalOfTransactionId: null,
+          ledgerJournalId: null,
+          note: dto.note ?? null,
+          balanceBefore: new Prisma.Decimal(before),
+          balanceAfter: new Prisma.Decimal(after),
+          createdBy: createdBy ?? null,
+          currency: schoolCurrency,
+        },
+      });
+
+      const journalId = await this.tryCreateDeductLedgerJournal(
+        schoolId,
+        created as WalletTransactionRecord,
+        wallet.studentId,
+        createdBy ?? null,
+        tx,
+      );
+      if (journalId) {
+        await this.safeAttachLedgerJournal(created.id, journalId, tx);
+        (created as WalletTransactionRecord).ledgerJournalId = journalId;
+      }
+
+      return created as WalletTransactionRecord;
+    });
+    return this.mapTransaction(transaction);
+  }
+
+  async refundTransaction(
+    schoolId: string,
+    transactionId: string,
+    dto: RefundWalletTransactionDto,
+    createdBy?: string,
+  ): Promise<WalletTransactionEntity> {
+    const original = await this.requireTransaction(schoolId, transactionId);
+    const wallet = await this.requireWallet(schoolId, original.walletId);
+
+    const idempotencyKey = this.normalizeIdempotencyKey(
+      dto.idempotencyKey ?? `refund:${original.id}`,
+    );
+    const amount = this.toNumber(original.amount);
+    const balanceDelta = original.transactionType === TransactionType.Credit ? -amount : amount;
+
+    const createdRefund = await this.prisma.$transaction(async (tx) => {
+      const schoolCurrency = await resolveSchoolCurrency(tx, schoolId);
+      const existingRefund = await tx.walletTransactions.findFirst({
+        where: {
+          schoolId,
+          walletId: wallet.id,
+          reversalOfTransactionId: original.id,
+        },
+      });
+      if (existingRefund) {
+        return existingRefund as WalletTransactionRecord;
+      }
+
+      if (idempotencyKey) {
+        const existing = await tx.walletTransactions.findFirst({
+          where: { schoolId, walletId: wallet.id, idempotencyKey },
+        });
+        if (existing) {
+          return existing as WalletTransactionRecord;
+        }
+      }
+
+      const currentWallet = await tx.studentWallets.findFirst({
+        where: { id: wallet.id, schoolId },
+      });
+      if (!currentWallet) {
+        throw new NotFoundException('Wallet not found');
+      }
+
+      const currentBalance = this.toNumber(currentWallet.balance);
+      const nextBalance = currentBalance + balanceDelta;
+      if (nextBalance < 0) {
+        throw new ConflictException('Refund would make wallet balance negative');
+      }
+
+      await tx.studentWallets.update({
+        where: { id: wallet.id },
+        data: {
+          balance: new Prisma.Decimal(nextBalance),
+        },
+      });
+
+      const record = await tx.walletTransactions.create({
+        data: {
+          schoolId,
+          walletId: wallet.id,
+          amount: new Prisma.Decimal(amount),
+          transactionType: TransactionType.Refund,
+          paymentMethod: original.paymentMethod,
+          idempotencyKey: idempotencyKey ?? null,
+          referenceType: original.referenceType ?? 'WALLET_TRANSACTION',
+          referenceId: original.referenceId ?? null,
+          reversalOfTransactionId: original.id,
+          ledgerJournalId: null,
+          note: dto.reason,
+          balanceBefore: new Prisma.Decimal(currentBalance),
+          balanceAfter: new Prisma.Decimal(nextBalance),
+          createdBy: createdBy ?? null,
+          currency: schoolCurrency,
+        },
+      });
+
+      const journalId = await this.tryCreateRefundLedgerJournal(
+        schoolId,
+        record as WalletTransactionRecord,
+        original as WalletTransactionRecord,
+        wallet.studentId,
+        dto.reason,
+        createdBy ?? null,
+        tx,
+      );
+      if (journalId) {
+        await this.safeAttachLedgerJournal(record.id, journalId, tx);
+        (record as WalletTransactionRecord).ledgerJournalId = journalId;
+      }
+
+      return record as WalletTransactionRecord;
+    });
+
+    return this.mapTransaction(createdRefund);
+  }
+
+  async listWalletTransactions(
+    schoolId: string,
+    walletId: string,
+  ): Promise<WalletTransactionEntity[]> {
+    await this.requireWallet(schoolId, walletId);
+
+    const transactions = await this.prisma.walletTransactions.findMany({
+      where: { schoolId, walletId },
+      orderBy: [{ createdAt: 'desc' }],
+    });
+
+    return transactions.map((transaction) =>
+      this.mapTransaction(transaction as WalletTransactionRecord),
+    );
+  }
+
+  private async ensureWalletForStudentInternal(
+    studentId: string,
+    schoolId: string,
+    createdBy?: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<WalletEntity> {
+    const db = tx ?? this.prisma;
+    const schoolCurrency = await resolveSchoolCurrency(db, schoolId);
+
+    await this.requireStudent(schoolId, studentId, db);
+
+    const existing = await db.studentWallets.findFirst({
+      where: { studentId },
+    });
+
+    if (existing) {
+      if (existing.schoolId !== schoolId) {
+        const moved = await db.studentWallets.update({
+          where: { id: existing.id },
+          data: {
+            schoolId,
+          },
+        });
+
+        this.logger.log(
+          `Reassigned wallet ${existing.id} from school ${existing.schoolId} to ${schoolId} for student ${studentId}${createdBy ? ` by ${createdBy}` : ''}`,
+        );
+
+        return this.mapWallet(moved as WalletRecord, schoolCurrency);
+      }
+
+      return this.mapWallet(existing as WalletRecord, schoolCurrency);
+    }
+
+    try {
+      const created = await db.studentWallets.create({
+        data: {
+          schoolId,
+          studentId,
+          balance: new Prisma.Decimal(0),
+          isFrozen: false,
+          frozenAt: null,
+          frozenReason: null,
+        },
+      });
+
+      this.logger.log(
+        `Created wallet for student ${studentId} in school ${schoolId}${createdBy ? ` by ${createdBy}` : ''}`,
+      );
+
+      return this.mapWallet(created as WalletRecord, schoolCurrency);
+    } catch (error: any) {
+      if (this.isUniqueConstraintError(error)) {
+        const retry = await db.studentWallets.findFirst({
+          where: { studentId },
+        });
+
+        if (retry) {
+          if (retry.schoolId !== schoolId) {
+            const moved = await db.studentWallets.update({
+              where: { id: retry.id },
+              data: {
+                schoolId,
+              },
+            });
+
+            return this.mapWallet(moved as WalletRecord, schoolCurrency);
+          }
+
+          return this.mapWallet(retry as WalletRecord, schoolCurrency);
+        }
+      }
+
+      throw error;
+    }
+  }
+
+  private async requireStudent(
+    schoolId: string,
+    studentId: string,
+    client: PrismaService | Prisma.TransactionClient = this.prisma,
+  ) {
+    const student = await client.students.findFirst({
+      where: { id: studentId, schoolId, isDeleted: false },
+      select: { id: true, schoolId: true },
+    });
+
+    if (!student) {
+      throw new NotFoundException('Student not found');
+    }
+
+    return student;
+  }
+
+  private async requireWallet(schoolId: string, walletId: string) {
+    const wallet = await this.prisma.studentWallets.findFirst({
+      where: { id: walletId, schoolId },
+    });
+
+    if (!wallet) {
+      throw new NotFoundException('Wallet not found');
+    }
+
+    return wallet as WalletRecord;
+  }
+
+  private async lockWallet(
+    tx: Prisma.TransactionClient,
+    schoolId: string,
+    walletId: string,
+  ): Promise<LockedWalletRecord> {
+    const wallets = await tx.$queryRaw<LockedWalletRecord[]>(Prisma.sql`
+      SELECT "_id" AS "id", "schoolId", "balance"
+      FROM "studentWallets"
+      WHERE "_id" = ${walletId}::uuid
+        AND "schoolId" = ${schoolId}::uuid
+      FOR UPDATE
+    `);
+
+    const wallet = wallets[0];
+    if (!wallet) {
+      throw new NotFoundException('Wallet not found');
+    }
+
+    return wallet;
+  }
+
+  private async requireTransaction(schoolId: string, transactionId: string) {
+    const transaction = await this.prisma.walletTransactions.findFirst({
+      where: { id: transactionId, schoolId },
+    });
+
+    if (!transaction) {
+      throw new NotFoundException('Wallet transaction not found');
+    }
+
+    return transaction as WalletTransactionRecord;
+  }
+
+  private async requireSchoolExists(schoolId: string): Promise<void> {
+    const school = await this.prisma.schools.findFirst({
+      where: { id: schoolId },
+      select: { id: true },
+    });
+
+    if (!school) {
+      throw new NotFoundException('School not found');
+    }
+  }
+
+  private async tryCreateTopUpLedgerJournal(
+    schoolId: string,
+    transaction: WalletTransactionRecord,
+    studentId: string | null | undefined,
+    createdBy?: string | null,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx ?? this.prisma;
+    const debitAccountCode = this.resolveTopUpDebitAccountCode(
+      transaction.paymentMethod ?? PaymentMethod.Cash,
+    );
+    if (!debitAccountCode) {
+      await this.handleLedgerUnavailable(
+        schoolId,
+        'Unsupported payment method for wallet top-up',
+        db,
+      );
+      return null;
+    }
+
+    const missing = await this.findMissingActiveLedgerAccounts(
+      schoolId,
+      [debitAccountCode, '2100'],
+      db,
+    );
+    if (missing.length > 0) {
+      await this.handleLedgerUnavailable(
+        schoolId,
+        `Missing accounts ${missing.join(', ')} for wallet top-up`,
+        db,
+      );
+      return null;
+    }
+
+    try {
+      const journal = await this.ledgerService.createJournal(
+        {
+          schoolId,
+          journalDate: transaction.createdAt,
+          sourceType: 'WalletTransaction',
+          sourceId: transaction.id,
+          sourceEventType: 'CREDIT',
+          description: transaction.note ?? 'Wallet top-up',
+          currency: transaction.currency,
+          sourceIdempotencyKey: `ledger:wallet-top-up:${transaction.id}`,
+          createdBy: createdBy ?? null,
+          lines: [
+            {
+              accountCode: debitAccountCode,
+              direction: 'DEBIT',
+              amount: this.toNumber(transaction.amount),
+              studentId: studentId ?? null,
+              walletId: transaction.walletId,
+              memo: transaction.note ?? 'Wallet top-up',
+            },
+            {
+              accountCode: '2100',
+              direction: 'CREDIT',
+              amount: this.toNumber(transaction.amount),
+              studentId: studentId ?? null,
+              walletId: transaction.walletId,
+              memo: transaction.note ?? 'Wallet top-up',
+            },
+          ],
+        },
+        tx,
+      );
+
+      return journal.id;
+    } catch (error) {
+      this.handleLedgerFailure(
+        schoolId,
+        `Wallet top-up ledger journal failed for ${transaction.id}`,
+        error,
+      );
+      return null;
+    }
+  }
+
+  private async tryCreateDeductLedgerJournal(
+    schoolId: string,
+    transaction: WalletTransactionRecord,
+    studentId: string | null | undefined,
+    createdBy?: string | null,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const db = tx ?? this.prisma;
+    const missing = await this.findMissingActiveLedgerAccounts(schoolId, ['2100', '5200'], db);
+    if (missing.length > 0) {
+      await this.handleLedgerUnavailable(
+        schoolId,
+        `Missing accounts ${missing.join(', ')} for wallet deduction`,
+        db,
+      );
+      return null;
+    }
+
+    try {
+      const journal = await this.ledgerService.createJournal(
+        {
+          schoolId,
+          journalDate: transaction.createdAt,
+          sourceType: 'WalletTransaction',
+          sourceId: transaction.id,
+          sourceEventType: 'DEBIT',
+          description: transaction.note ?? 'Wallet deduction',
+          currency: transaction.currency,
+          sourceIdempotencyKey: `ledger:wallet-deduct:${transaction.id}`,
+          createdBy: createdBy ?? null,
+          lines: [
+            {
+              accountCode: '2100',
+              direction: 'DEBIT',
+              amount: this.toNumber(transaction.amount),
+              studentId: studentId ?? null,
+              walletId: transaction.walletId,
+              memo: transaction.note ?? 'Wallet deduction',
+            },
+            {
+              accountCode: '5200',
+              direction: 'CREDIT',
+              amount: this.toNumber(transaction.amount),
+              studentId: studentId ?? null,
+              walletId: transaction.walletId,
+              memo: transaction.note ?? 'Wallet deduction',
+            },
+          ],
+        },
+        tx,
+      );
+
+      return journal.id;
+    } catch (error) {
+      this.handleLedgerFailure(
+        schoolId,
+        `Wallet deduction ledger journal failed for ${transaction.id}`,
+        error,
+      );
+      return null;
+    }
+  }
+
+  private async tryCreateRefundLedgerJournal(
+    schoolId: string,
+    refund: WalletTransactionRecord,
+    original: WalletTransactionRecord,
+    studentId: string | null | undefined,
+    reason: string,
+    createdBy?: string | null,
+    tx?: Prisma.TransactionClient,
+  ) {
+    if (original.ledgerJournalId) {
+      try {
+        const reversal = await this.ledgerService.reverseJournal(
+          original.ledgerJournalId,
+          reason,
+          createdBy ?? null,
+          tx,
+          {
+            sourceType: 'WalletTransaction',
+            sourceId: refund.id,
+            sourceEventType: 'REFUND',
+            sourceIdempotencyKey: `ledger:wallet-refund:${refund.id}`,
+            description: reason,
+          },
+        );
+
+        return reversal.id;
+      } catch (error) {
+        this.handleLedgerFailure(
+          schoolId,
+          `Wallet refund ledger reversal failed for ${refund.id}`,
+          error,
+        );
+        return null;
+      }
+    }
+
+    if (original.transactionType === TransactionType.Credit) {
+      const debitAccountCode = this.resolveTopUpDebitAccountCode(
+        original.paymentMethod ?? PaymentMethod.Cash,
+      );
+      if (!debitAccountCode) {
+        await this.handleLedgerUnavailable(
+          schoolId,
+          'Unsupported payment method for wallet refund',
+          tx ?? this.prisma,
+        );
+        return null;
+      }
+
+      const missing = await this.findMissingActiveLedgerAccounts(
+        schoolId,
+        [debitAccountCode, '2100'],
+        tx ?? this.prisma,
+      );
+      if (missing.length > 0) {
+        await this.handleLedgerUnavailable(
+          schoolId,
+          `Missing accounts ${missing.join(', ')} for wallet refund`,
+          tx ?? this.prisma,
+        );
+        return null;
+      }
+
+      try {
+        const journal = await this.ledgerService.createJournal(
+          {
+            schoolId,
+            journalDate: refund.createdAt,
+            sourceType: 'WalletTransaction',
+            sourceId: refund.id,
+            sourceEventType: 'REFUND',
+            description: reason,
+            currency: refund.currency,
+            sourceIdempotencyKey: `ledger:wallet-refund:${refund.id}`,
+            createdBy: createdBy ?? null,
+            lines: [
+              {
+                accountCode: debitAccountCode,
+                direction: 'CREDIT',
+                amount: this.toNumber(refund.amount),
+                studentId: studentId ?? null,
+                walletId: refund.walletId,
+                memo: reason,
+              },
+              {
+                accountCode: '2100',
+                direction: 'DEBIT',
+                amount: this.toNumber(refund.amount),
+                studentId: studentId ?? null,
+                walletId: refund.walletId,
+                memo: reason,
+              },
+            ],
+          },
+          tx,
+        );
+
+        return journal.id;
+      } catch (error) {
+        this.handleLedgerFailure(
+          schoolId,
+          `Wallet refund ledger journal failed for ${refund.id}`,
+          error,
+        );
+        return null;
+      }
+    }
+
+    const missing = await this.findMissingActiveLedgerAccounts(
+      schoolId,
+      ['2100', '5200'],
+      tx ?? this.prisma,
+    );
+    if (missing.length > 0) {
+      await this.handleLedgerUnavailable(
+        schoolId,
+        `Missing accounts ${missing.join(', ')} for wallet refund`,
+        tx ?? this.prisma,
+      );
+      return null;
+    }
+
+    try {
+      const journal = await this.ledgerService.createJournal(
+        {
+          schoolId,
+          journalDate: refund.createdAt,
+          sourceType: 'WalletTransaction',
+          sourceId: refund.id,
+          sourceEventType: 'REFUND',
+          description: reason,
+          currency: refund.currency,
+          sourceIdempotencyKey: `ledger:wallet-refund:${refund.id}`,
+          createdBy: createdBy ?? null,
+          lines: [
+            {
+              accountCode: '5200',
+              direction: 'DEBIT',
+              amount: this.toNumber(refund.amount),
+              studentId: studentId ?? null,
+              walletId: refund.walletId,
+              memo: reason,
+            },
+            {
+              accountCode: '2100',
+              direction: 'CREDIT',
+              amount: this.toNumber(refund.amount),
+              studentId: studentId ?? null,
+              walletId: refund.walletId,
+              memo: reason,
+            },
+          ],
+        },
+        tx,
+      );
+
+      return journal.id;
+    } catch (error) {
+      this.handleLedgerFailure(
+        schoolId,
+        `Wallet refund ledger journal failed for ${refund.id}`,
+        error,
+      );
+      return null;
+    }
+  }
+
+  private async safeAttachLedgerJournal(
+    transactionId: string,
+    journalId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    try {
+      const db = tx ?? this.prisma;
+      await db.walletTransactions.update({
+        where: { id: transactionId },
+        data: { ledgerJournalId: journalId },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to attach ledger journal ${journalId} to wallet transaction ${transactionId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      throw new ConflictException(
+        'Wallet operation rolled back because the accounting journal could not be linked',
+      );
+    }
+  }
+
+  private async findMissingActiveLedgerAccounts(
+    schoolId: string,
+    codes: string[],
+    db: PrismaService | Prisma.TransactionClient = this.prisma,
+  ): Promise<string[]> {
+    const accounts = await db.ledgerAccount.findMany({
+      where: {
+        schoolId,
+        code: { in: codes },
+        isActive: true,
+      },
+      select: { code: true },
+    });
+
+    const found = new Set(accounts.map((account) => account.code));
+    return codes.filter((code) => !found.has(code));
+  }
+
+  private async isFullAccounting(
+    db: PrismaService | Prisma.TransactionClient,
+    schoolId: string,
+  ): Promise<boolean> {
+    const delegate = (db as any).schoolSettings;
+    if (!delegate?.findUnique) return false;
+    const settings = await delegate.findUnique({
+      where: { schoolId },
+      select: { financeMode: true },
+    });
+    return settings?.financeMode === FinanceOperatingMode.FullAccounting;
+  }
+
+  private async handleLedgerUnavailable(
+    schoolId: string,
+    reason: string,
+    db: PrismaService | Prisma.TransactionClient,
+  ): Promise<void> {
+    if (await this.isFullAccounting(db, schoolId)) {
+      throw new ConflictException(
+        `Wallet operation blocked: ${reason}. Configure the school's ledger before continuing.`,
+      );
+    }
+    this.logger.warn(`Wallet ledger posting skipped for school ${schoolId}: ${reason}`);
+  }
+
+  private handleLedgerFailure(schoolId: string, reason: string, error: unknown): void {
+    this.logger.error(
+      `${reason} in school ${schoolId}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    throw new ConflictException(
+      'Wallet operation rolled back because the accounting journal could not be posted',
+    );
+  }
+
+  private resolveTopUpDebitAccountCode(method: PaymentMethod | null | undefined): string | null {
+    if (!method || method === PaymentMethod.Cash) {
+      return '1100';
+    }
+
+    if (method === PaymentMethod.BankTransfer) {
+      return '1200';
+    }
+
+    if (method === PaymentMethod.Card || method === PaymentMethod.Online) {
+      return '1300';
+    }
+
+    return null;
+  }
+
+  private normalizeIdempotencyKey(key?: string | null): string | null {
+    const normalized = key?.trim();
+    return normalized ? normalized : null;
+  }
+
+  private isUniqueConstraintError(error: any): boolean {
+    return typeof error?.code === 'string' && error.code === 'P2002';
+  }
+
+  private normalizeAmount(amount: number): number {
+    if (typeof amount !== 'number' || Number.isNaN(amount) || amount <= 0) {
+      throw new ForbiddenException('Amount must be positive');
+    }
+
+    return Number(amount.toFixed(2));
+  }
+
+  private mapWallet(wallet: WalletRecord, currency: string): WalletEntity {
+    return {
+      id: wallet.id,
+      schoolId: wallet.schoolId ?? null,
+      studentId: wallet.studentId ?? null,
+      balance: this.toNumber(wallet.balance),
+      currency,
+      isFrozen: Boolean(wallet.isFrozen),
+      frozenAt: wallet.frozenAt ? wallet.frozenAt.toISOString() : null,
+      frozenReason: wallet.frozenReason ?? null,
+      createdAt: wallet.createdAt ? wallet.createdAt.toISOString() : null,
+      updatedAt: wallet.updatedAt ? wallet.updatedAt.toISOString() : null,
+    };
+  }
+
+  private mapTransaction(transaction: WalletTransactionRecord): WalletTransactionEntity {
+    return {
+      id: transaction.id,
+      schoolId: transaction.schoolId,
+      walletId: transaction.walletId,
+      amount: this.toNumber(transaction.amount),
+      transactionType: transaction.transactionType,
+      paymentMethod: transaction.paymentMethod ?? null,
+      idempotencyKey: transaction.idempotencyKey ?? null,
+      referenceType: transaction.referenceType ?? null,
+      referenceId: transaction.referenceId ?? null,
+      reversalOfTransactionId: transaction.reversalOfTransactionId ?? null,
+      ledgerJournalId: transaction.ledgerJournalId ?? null,
+      note: transaction.note ?? null,
+      balanceBefore:
+        transaction.balanceBefore === null ? null : this.toNumber(transaction.balanceBefore),
+      balanceAfter:
+        transaction.balanceAfter === null ? null : this.toNumber(transaction.balanceAfter),
+      createdBy: transaction.createdBy ?? null,
+      currency: transaction.currency,
+      createdAt: transaction.createdAt.toISOString(),
+      updatedAt: transaction.updatedAt.toISOString(),
+    };
+  }
+
+  private toNumber(value: Prisma.Decimal | number | string | null | undefined): number {
+    if (value === null || value === undefined) {
+      return 0;
+    }
+
+    if (typeof value === 'number') {
+      return value;
+    }
+
+    if (typeof value === 'string') {
+      return Number(value);
+    }
+
+    return value.toNumber();
+  }
+}

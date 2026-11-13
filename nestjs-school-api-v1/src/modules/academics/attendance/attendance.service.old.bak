@@ -1,0 +1,775 @@
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../database/prisma/prisma.service';
+import { AppLoggerService } from '../../logger/logger.service';
+import {
+  CreateAttendanceDto,
+  UpdateAttendanceDto,
+  QueryAttendanceDto,
+  BulkCreateAttendanceDto,
+} from './dto';
+import {
+  AttendanceEntity,
+  AttendanceListResponse,
+  AttendanceStatsEntity,
+  StudentAttendanceSummaryEntity,
+} from './entities';
+import { AttendanceStatus } from '../../shared/constants/attendance-status.enum';
+
+@Injectable()
+export class AttendanceService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly logger: AppLoggerService,
+  ) {
+    this.logger.setContext(AttendanceService.name);
+  }
+
+  /**
+   * Create a new attendance record for a student
+   * @param createDto - The data for creating the attendance record
+   * @param currentUserId - The ID of the user creating the attendance record
+   * @returns The created attendance record
+   */
+  async create(createDto: CreateAttendanceDto, currentUserId: string): Promise<AttendanceEntity> {
+    this.logger.log(`Creating attendance record for student: ${createDto.studentId}`, 'create');
+
+    // Validate student exists and belongs to user's school
+    const student = await this.prisma.students.findUnique({
+      where: { id: createDto.studentId },
+      select: { schoolId: true, userId: true },
+    });
+
+    if (!student) {
+      throw new NotFoundException('Student not found');
+    }
+
+    // Get user's school to validate access
+    const user = await this.prisma.users.findUnique({
+      where: { id: currentUserId },
+      select: { schoolId: true },
+    });
+
+    if (user?.schoolId !== student.schoolId) {
+      throw new BadRequestException('Student does not belong to your school');
+    }
+
+    // Validate device if provided
+    if (createDto.deviceId) {
+      const device = await this.prisma.devices.findFirst({
+        where: {
+          id: createDto.deviceId,
+          schoolId: student.schoolId,
+        },
+      });
+
+      if (!device) {
+        throw new NotFoundException('Device not found or does not belong to school');
+      }
+    }
+
+    // Prevent duplicate attendance records for the same student on the same day
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const existingRecord = await this.prisma.attendance.findFirst({
+      where: {
+        studentId: createDto.studentId,
+        timestamp: {
+          gte: today,
+          lt: tomorrow,
+        },
+        status: createDto.status, // Allow same status multiple times? Or prevent?
+      },
+    });
+
+    if (existingRecord && createDto.status !== AttendanceStatus.Left) {
+      throw new BadRequestException(
+        `Attendance record already exists for this student today with status: ${existingRecord.status}`,
+      );
+    }
+
+    const attendance = await this.prisma.attendance.create({
+      data: {
+        schoolId: student.schoolId,
+        studentId: createDto.studentId,
+        deviceId: createDto.deviceId,
+        timestamp: createDto.timestamp ? new Date(createDto.timestamp) : new Date(),
+        status: createDto.status,
+      },
+      include: {
+        students: {
+          include: {
+            users: {
+              select: {
+                fullName: true,
+                nameAr: true,
+              },
+            },
+            classes: {
+              select: {
+                name: true,
+                nameAr: true,
+              },
+            },
+          },
+        },
+        devices: {
+          select: {
+            locationType: true,
+            locationId: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(`Attendance record created: ${attendance.id}`, 'create');
+
+    return this.mapToEntity(attendance);
+  }
+
+  /**
+   * Create multiple attendance records at once
+   */
+  async createBulk(
+    bulkDto: BulkCreateAttendanceDto,
+    currentUserId: string,
+  ): Promise<AttendanceEntity[]> {
+    this.logger.log(`Creating ${bulkDto.attendances.length} attendance records`, 'createBulk');
+
+    const results: AttendanceEntity[] = [];
+
+    for (const attendanceDto of bulkDto.attendances) {
+      try {
+        const record = await this.create(attendanceDto, currentUserId);
+        results.push(record);
+      } catch (error) {
+        this.logger.error(
+          `Failed to create attendance for student ${attendanceDto.studentId}: ${error.message}`,
+          error.stack,
+        );
+        // Continue with other records, don't fail the entire batch
+      }
+    }
+
+    this.logger.log(
+      `Successfully created ${results.length}/${bulkDto.attendances.length} attendance records`,
+      'createBulk',
+    );
+
+    return results;
+  }
+
+  /**
+   * Get all attendance records with pagination and filtering
+   */
+  async findAll(query: QueryAttendanceDto, schoolId?: string): Promise<AttendanceListResponse> {
+    this.logger.log('Fetching attendance records with filters', 'findAll');
+
+    const {
+      page = 1,
+      limit = 10,
+      studentId,
+      deviceId,
+      status,
+      dateFrom,
+      dateTo,
+      date,
+      sortBy = 'timestamp',
+      sortOrder = 'desc',
+    } = query;
+
+    const skip = (page - 1) * limit;
+
+    // Build where clause
+    const where: any = {};
+    if (schoolId) where.schoolId = schoolId;
+    if (studentId) where.studentId = studentId;
+    if (deviceId) where.deviceId = deviceId;
+    if (status) where.status = status;
+
+    // Handle date filtering
+    if (date) {
+      // Specific date filter
+      const startOfDay = new Date(date);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(date);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      where.timestamp = {
+        gte: startOfDay,
+        lte: endOfDay,
+      };
+    } else if (dateFrom || dateTo) {
+      where.timestamp = {};
+      if (dateFrom) where.timestamp.gte = new Date(dateFrom);
+      if (dateTo) where.timestamp.lte = new Date(dateTo);
+    }
+
+    // Build order by
+    const orderBy: any = {};
+    orderBy[sortBy] = sortOrder;
+
+    const [attendances, total] = await Promise.all([
+      this.prisma.attendance.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy,
+        include: {
+          students: {
+            include: {
+              users: {
+                select: {
+                  fullName: true,
+                  nameAr: true,
+                },
+              },
+              classes: {
+                select: {
+                  name: true,
+                  nameAr: true,
+                },
+              },
+            },
+          },
+          devices: {
+            select: {
+              locationType: true,
+              locationId: true,
+            },
+          },
+        },
+      }),
+      this.prisma.attendance.count({ where }),
+    ]);
+
+    return {
+      data: attendances.map(this.mapToEntity),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  /**
+   * Get a single attendance record by ID
+   */
+  async findOne(id: string, schoolId?: string): Promise<AttendanceEntity> {
+    this.logger.log(`Fetching attendance record: ${id}`, 'findOne');
+
+    const attendance = await this.prisma.attendance.findFirst({
+      where: {
+        id,
+        ...(schoolId && { schoolId }),
+      },
+      include: {
+        students: {
+          include: {
+            users: {
+              select: {
+                fullName: true,
+                nameAr: true,
+              },
+            },
+            classes: {
+              select: {
+                name: true,
+                nameAr: true,
+              },
+            },
+          },
+        },
+        devices: {
+          select: {
+            locationType: true,
+            locationId: true,
+          },
+        },
+      },
+    });
+
+    if (!attendance) {
+      throw new NotFoundException('Attendance record not found');
+    }
+
+    return this.mapToEntity(attendance);
+  }
+
+  /**
+   * Update an attendance record
+   */
+  async update(
+    id: string,
+    updateDto: UpdateAttendanceDto,
+    currentUserId: string,
+    schoolId?: string,
+  ): Promise<AttendanceEntity> {
+    this.logger.log(`Updating attendance record: ${id}`, 'update');
+
+    // Find the record and check permissions
+    const existingRecord = await this.prisma.attendance.findFirst({
+      where: {
+        id,
+        ...(schoolId && { schoolId }),
+      },
+    });
+
+    if (!existingRecord) {
+      throw new NotFoundException('Attendance record not found');
+    }
+
+    // Check if user has permission to update (only admins or the record belongs to their school)
+    const user = await this.prisma.users.findUnique({
+      where: { id: currentUserId },
+      select: { schoolId: true, roleId: true },
+    });
+
+    const role = await this.prisma.roles.findUnique({
+      where: { id: user?.roleId || '' },
+      select: { name: true },
+    });
+
+    if (
+      user?.schoolId !== existingRecord.schoolId &&
+      !['Superadmin', 'ITSupport', 'Admin'].includes(role?.name || '')
+    ) {
+      throw new BadRequestException('You do not have permission to update this attendance record');
+    }
+
+    const updatedRecord = await this.prisma.attendance.update({
+      where: { id },
+      data: {
+        status: updateDto.status,
+        timestamp: updateDto.timestamp ? new Date(updateDto.timestamp) : undefined,
+        deviceId: updateDto.deviceId,
+      },
+      include: {
+        students: {
+          include: {
+            users: {
+              select: {
+                fullName: true,
+                nameAr: true,
+              },
+            },
+            classes: {
+              select: {
+                name: true,
+                nameAr: true,
+              },
+            },
+          },
+        },
+        devices: {
+          select: {
+            locationType: true,
+            locationId: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(`Attendance record updated: ${id}`, 'update');
+
+    return this.mapToEntity(updatedRecord);
+  }
+
+  /**
+   * Delete an attendance record
+   */
+  async remove(id: string, currentUserId: string, schoolId?: string): Promise<void> {
+    this.logger.log(`Deleting attendance record: ${id}`, 'remove');
+
+    // Find the record and check permissions
+    const record = await this.prisma.attendance.findFirst({
+      where: {
+        id,
+        ...(schoolId && { schoolId }),
+      },
+    });
+
+    if (!record) {
+      throw new NotFoundException('Attendance record not found');
+    }
+
+    // Check permissions
+    const user = await this.prisma.users.findUnique({
+      where: { id: currentUserId },
+      select: { schoolId: true, roleId: true },
+    });
+
+    const role = await this.prisma.roles.findUnique({
+      where: { id: user?.roleId || '' },
+      select: { name: true },
+    });
+
+    if (
+      user?.schoolId !== record.schoolId &&
+      !['Superadmin', 'ITSupport', 'Admin'].includes(role?.name || '')
+    ) {
+      throw new BadRequestException('You do not have permission to delete this attendance record');
+    }
+
+    await this.prisma.attendance.delete({
+      where: { id },
+    });
+
+    this.logger.log(`Attendance record deleted: ${id}`, 'remove');
+  }
+
+  /**
+   * Get attendance statistics
+   */
+  async getStats(
+    schoolId?: string,
+    dateFrom?: Date,
+    dateTo?: Date,
+  ): Promise<AttendanceStatsEntity> {
+    this.logger.log('Fetching attendance statistics', 'getStats');
+
+    const where: any = {};
+    if (schoolId) where.schoolId = schoolId;
+
+    // Date range filter
+    if (dateFrom || dateTo) {
+      where.timestamp = {};
+      if (dateFrom) where.timestamp.gte = dateFrom;
+      if (dateTo) where.timestamp.lte = dateTo;
+    }
+
+    const [totalRecords, statusCounts, todaysSummary, weeklyTrend] = await Promise.all([
+      this.prisma.attendance.count({ where }),
+
+      this.prisma.attendance.groupBy({
+        by: ['status'],
+        where,
+        _count: true,
+      }),
+
+      this.getTodaysSummary(schoolId),
+
+      this.getWeeklyTrend(schoolId),
+    ]);
+
+    const presentCount =
+      statusCounts.find((s) => s.status === AttendanceStatus.Present)?._count || 0;
+    const absentCount = statusCounts.find((s) => s.status === AttendanceStatus.Absent)?._count || 0;
+    const lateCount = statusCounts.find((s) => s.status === AttendanceStatus.Late)?._count || 0;
+
+    const attendanceRate = totalRecords > 0 ? ((presentCount + lateCount) / totalRecords) * 100 : 0;
+
+    return {
+      totalRecords,
+      presentCount,
+      absentCount,
+      lateCount,
+      attendanceRate: Math.round(attendanceRate * 10) / 10, // Round to 1 decimal
+      todaysSummary,
+      weeklyTrend,
+    };
+  }
+
+  /**
+   * Get student attendance summary
+   */
+  async getStudentSummary(
+    studentId: string,
+    schoolId?: string,
+    dateFrom?: Date,
+    dateTo?: Date,
+  ): Promise<StudentAttendanceSummaryEntity> {
+    this.logger.log(`Fetching attendance summary for student: ${studentId}`, 'getStudentSummary');
+
+    const where: any = { studentId };
+    if (schoolId) where.schoolId = schoolId;
+
+    if (dateFrom || dateTo) {
+      where.timestamp = {};
+      if (dateFrom) where.timestamp.gte = dateFrom;
+      if (dateTo) where.timestamp.lte = dateTo;
+    }
+
+    const [student, attendances] = await Promise.all([
+      this.prisma.students.findUnique({
+        where: { id: studentId },
+        include: {
+          users: {
+            select: {
+              fullName: true,
+              nameAr: true,
+            },
+          },
+        },
+      }),
+      this.prisma.attendance.findMany({
+        where,
+        orderBy: { timestamp: 'desc' },
+      }),
+    ]);
+
+    if (!student) {
+      throw new NotFoundException('Student not found');
+    }
+
+    // Group by date to avoid counting multiple records per day
+    const uniqueDates = new Set(
+      attendances.map((a) => a.timestamp?.toDateString()).filter(Boolean),
+    );
+
+    const totalDays = uniqueDates.size;
+    const presentDays = attendances.filter((a) => a.status === AttendanceStatus.Present).length;
+    const absentDays = attendances.filter((a) => a.status === AttendanceStatus.Absent).length;
+    const lateDays = attendances.filter((a) => a.status === AttendanceStatus.Late).length;
+
+    const attendancePercentage = totalDays > 0 ? (presentDays / totalDays) * 100 : 0;
+
+    // Calculate current streak (consecutive present days)
+    const currentStreak = this.calculateCurrentStreak(attendances);
+
+    return {
+      studentId,
+      studentName: student.users?.fullName || 'Unknown',
+      totalDays,
+      presentDays,
+      absentDays,
+      lateDays,
+      attendancePercentage: Math.round(attendancePercentage * 10) / 10,
+      currentStreak,
+    };
+  }
+
+  /**
+   * Record NFC-based attendance (simplified for devices)
+   */
+  async recordNFCAttendance(deviceId: string, studentId: string): Promise<AttendanceEntity> {
+    this.logger.log(
+      `Recording NFC attendance for student: ${studentId}, device: ${deviceId}`,
+      'recordNFCAttendance',
+    );
+
+    // Validate device and student
+    const device = await this.prisma.devices.findUnique({
+      where: { id: deviceId },
+      select: { schoolId: true, locationType: true },
+    });
+
+    if (!device) {
+      throw new NotFoundException('Device not found');
+    }
+
+    const student = await this.prisma.students.findUnique({
+      where: { id: studentId },
+      select: { schoolId: true },
+    });
+
+    if (!student || student.schoolId !== device.schoolId) {
+      throw new BadRequestException('Student not found or does not belong to device school');
+    }
+
+    // Determine status based on device location and time
+    const now = new Date();
+    const hour = now.getHours();
+
+    let status: AttendanceStatus;
+    if (device.locationType === 'Bus') {
+      status = AttendanceStatus.Boarded;
+    } else if (hour < 9) {
+      status = AttendanceStatus.Present; // Early arrival
+    } else if (hour > 9) {
+      status = AttendanceStatus.Late; // Late arrival
+    } else {
+      status = AttendanceStatus.Present; // On time
+    }
+
+    // Create attendance record
+    const attendance = await this.prisma.attendance.create({
+      data: {
+        schoolId: device.schoolId,
+        studentId,
+        deviceId,
+        timestamp: now,
+        status,
+      },
+      include: {
+        students: {
+          include: {
+            users: {
+              select: {
+                fullName: true,
+                nameAr: true,
+              },
+            },
+            classes: {
+              select: {
+                name: true,
+                nameAr: true,
+              },
+            },
+          },
+        },
+        devices: {
+          select: {
+            locationType: true,
+            locationId: true,
+          },
+        },
+      },
+    });
+
+    this.logger.log(
+      `NFC attendance recorded: ${attendance.id} with status ${status}`,
+      'recordNFCAttendance',
+    );
+
+    return this.mapToEntity(attendance);
+  }
+
+  /**
+   * Get today's attendance summary
+   */
+  private async getTodaysSummary(schoolId?: string): Promise<{
+    present: number;
+    absent: number;
+    late: number;
+    total: number;
+  }> {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const where: any = {
+      timestamp: {
+        gte: today,
+        lt: tomorrow,
+      },
+    };
+
+    if (schoolId) where.schoolId = schoolId;
+
+    const [present, absent, late] = await Promise.all([
+      this.prisma.attendance.count({
+        where: { ...where, status: AttendanceStatus.Present },
+      }),
+      this.prisma.attendance.count({
+        where: { ...where, status: AttendanceStatus.Absent },
+      }),
+      this.prisma.attendance.count({
+        where: { ...where, status: AttendanceStatus.Late },
+      }),
+    ]);
+
+    return {
+      present,
+      absent,
+      late,
+      total: present + absent + late,
+    };
+  }
+
+  /**
+   * Get weekly attendance trend
+   */
+  private async getWeeklyTrend(schoolId?: string): Promise<
+    Array<{
+      date: string;
+      rate: number;
+    }>
+  > {
+    const results: Array<{ date: string; rate: number }> = [];
+
+    for (let i = 6; i >= 0; i--) {
+      const date = new Date();
+      date.setDate(date.getDate() - i);
+      date.setHours(0, 0, 0, 0);
+
+      const nextDay = new Date(date);
+      nextDay.setDate(nextDay.getDate() + 1);
+
+      const where: any = {
+        timestamp: {
+          gte: date,
+          lt: nextDay,
+        },
+      };
+
+      if (schoolId) where.schoolId = schoolId;
+
+      const [total, present, late] = await Promise.all([
+        this.prisma.attendance.count({ where }),
+        this.prisma.attendance.count({
+          where: { ...where, status: AttendanceStatus.Present },
+        }),
+        this.prisma.attendance.count({
+          where: { ...where, status: AttendanceStatus.Late },
+        }),
+      ]);
+
+      const rate = total > 0 ? ((present + late) / total) * 100 : 0;
+
+      results.push({
+        date: date.toISOString().split('T')[0],
+        rate: Math.round(rate * 10) / 10,
+      });
+    }
+
+    return results;
+  }
+
+  /**
+   * Calculate current attendance streak for a student
+   */
+  private calculateCurrentStreak(attendances: any[]): number {
+    if (!attendances.length) return 0;
+
+    // Sort by date descending
+    const sorted = attendances.sort((a, b) => b.timestamp - a.timestamp);
+
+    let streak = 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    for (const record of sorted) {
+      const recordDate = new Date(record.timestamp);
+      recordDate.setHours(0, 0, 0, 0);
+
+      // Check if this is consecutive day
+      const expectedDate = new Date(today);
+      expectedDate.setDate(today.getDate() - streak);
+
+      if (
+        recordDate.getTime() === expectedDate.getTime() &&
+        record.status === AttendanceStatus.Present
+      ) {
+        streak++;
+      } else if (recordDate.getTime() < expectedDate.getTime()) {
+        // Gap in attendance, stop counting
+        break;
+      }
+    }
+
+    return streak;
+  }
+
+  /**
+   * Map Prisma model to Entity
+   */
+  private mapToEntity(attendance: any): AttendanceEntity {
+    return new AttendanceEntity({
+      id: attendance.id,
+      schoolId: attendance.schoolId,
+      studentId: attendance.studentId,
+      deviceId: attendance.deviceId,
+      timestamp: attendance.timestamp,
+      status: attendance.status,
+      createdAt: attendance.createdAt,
+      updatedAt: attendance.updatedAt,
+      studentName: attendance.students?.users?.fullName,
+      studentNameAr: attendance.students?.users?.nameAr,
+      studentClass: attendance.students?.classes?.name,
+      deviceLocation: attendance.devices?.locationType || 'Unknown',
+    });
+  }
+}

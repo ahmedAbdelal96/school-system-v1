@@ -1,0 +1,147 @@
+{
+  "page": {
+    "title": "NFC Identity",
+    "description": "Manage student NFC cards, lifecycle, and usage across the school"
+  },
+  "breadcrumb": {
+    "admin": "Admin",
+    "tags": "NFC Tags",
+    "usage": "NFC Usage",
+    "students": "Students"
+  },
+  "tags": {
+    "listTitle": "NFC Tags",
+    "detailsTitle": "Tag Details",
+    "newTitle": "Register NFC Tag",
+    "empty": "No NFC tags found",
+    "emptyDescription": "Register a card UID to begin tracking student identity.",
+    "searchPlaceholder": "Search by tag UID",
+    "student": "Student",
+    "studentId": "Student ID",
+    "previousStudentId": "Previous Student ID",
+    "uid": "Tag UID",
+    "status": "Status",
+    "issuedAt": "Issued At",
+    "assignedAt": "Assigned At",
+    "activatedAt": "Activated At",
+    "updatedAt": "Updated At",
+    "createdAt": "Created At"
+  },
+  "studentCard": {
+    "title": "Student Current Card",
+    "historyTitle": "Card History",
+    "usageTitle": "Card Usage",
+    "empty": "This student does not have an active NFC card.",
+    "emptyHistory": "No card lifecycle history available.",
+    "emptyUsage": "No NFC usage records found for this card.",
+    "currentCard": "Current Card",
+    "currentStatus": "Current Status"
+  },
+  "usage": {
+    "title": "NFC Usage Timeline",
+    "empty": "No NFC usage records found",
+    "emptyDescription": "All gate and cafeteria card usage appears here.",
+    "usageType": "Usage Type",
+    "location": "Location",
+    "device": "Device",
+    "student": "Student",
+    "tag": "Tag",
+    "occurredAt": "Occurred At"
+  },
+  "history": {
+    "title": "Lifecycle Timeline",
+    "empty": "No lifecycle events found",
+    "emptyDescription": "Assignment, activation, replacement, and status changes appear here.",
+    "eventType": "Event",
+    "eventAt": "Event At",
+    "reason": "Reason"
+  },
+  "status": {
+    "unassigned": "Unassigned",
+    "active": "Active",
+    "inactive": "Inactive",
+    "lost": "Lost",
+    "stolen": "Stolen",
+    "broken": "Broken",
+    "replaced": "Replaced"
+  },
+  "usageType": {
+    "gate_entry": "Gate Entry",
+    "gate_exit": "Gate Exit",
+    "cafeteria_purchase": "Cafeteria Purchase"
+  },
+  "eventType": {
+    "issued": "Issued",
+    "assigned": "Assigned",
+    "activated": "Activated",
+    "deactivated": "Deactivated",
+    "lost": "Lost",
+    "stolen": "Stolen",
+    "broken": "Broken",
+    "replaced": "Replaced"
+  },
+  "actions": {
+    "addNew": "Register Tag",
+    "view": "View Details",
+    "edit": "Edit Tag",
+    "assign": "Assign",
+    "replace": "Replace",
+    "activate": "Activate",
+    "deactivate": "Deactivate",
+    "lost": "Mark Lost",
+    "stolen": "Mark Stolen",
+    "broken": "Mark Broken",
+    "unassign": "Unassign",
+    "backToList": "Back to NFC Tags",
+    "search": "Search"
+  },
+  "messages": {
+    "createSuccess": "NFC tag registered successfully",
+    "createError": "Failed to register NFC tag",
+    "updateSuccess": "NFC tag updated successfully",
+    "updateError": "Failed to update NFC tag",
+    "assignSuccess": "NFC tag assigned successfully",
+    "assignError": "Failed to assign NFC tag",
+    "unassignSuccess": "NFC tag unassigned successfully",
+    "replaceSuccess": "NFC tag replaced successfully",
+    "replaceError": "Failed to replace NFC tag",
+    "statusUpdated": "NFC tag status updated successfully",
+    "notFound": "NFC tag not found",
+    "studentCardNotFound": "No active NFC card found for this student",
+    "confirmDelete": "Are you sure you want to remove this NFC card assignment?",
+    "error": "Something went wrong while loading NFC data"
+  },
+  "validation": {
+    "tagUidRequired": "Tag UID is required",
+    "tagUidMin": "Tag UID must be at least 2 characters",
+    "tagUidMax": "Tag UID must be 100 characters or less",
+    "newTagUidRequired": "Replacement tag UID is required",
+    "newTagUidMin": "Replacement tag UID must be at least 2 characters",
+    "newTagUidMax": "Replacement tag UID must be 100 characters or less",
+    "studentRequired": "Please select a student",
+    "studentIdInvalid": "Invalid student ID"
+  },
+  "form": {
+    "createTitle": "Register NFC Tag",
+    "editTitle": "Update NFC Tag",
+    "tagUid": "Tag UID",
+    "tagUidPlaceholder": "CARD-2026-0001",
+    "newTagUid": "New Tag UID",
+    "newTagUidPlaceholder": "CARD-2026-0002"
+  },
+  "common": {
+    "loading": "Loading...",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving...",
+    "close": "Close",
+    "actions": "Actions",
+    "optional": "optional",
+    "select": "Select"
+  },
+  "table": {
+    "empty": "No NFC tags found",
+    "emptyDescription": "Try changing the search or register a new card.",
+    "actions": "Actions"
+  }
+}

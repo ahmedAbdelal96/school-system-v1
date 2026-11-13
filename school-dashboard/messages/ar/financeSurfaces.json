@@ -1,0 +1,115 @@
+{
+  "breadcrumb": {
+    "parentDashboard": "لوحة ولي الأمر",
+    "studentDashboard": "لوحة الطالب"
+  },
+  "readOnly": {
+    "title": "عرض مالي للقراءة فقط",
+    "message": "هذه الصفحة مخصصة للعرض فقط. لا تتوفر إجراءات دفع في هذه المرحلة."
+  },
+  "parentOverview": {
+    "title": "نظرة مالية على الأبناء",
+    "subtitle": "متابعة الأرصدة وحالات التأخر للأبناء المرتبطين.",
+    "student": "الطالب"
+  },
+  "childFinance": {
+    "title": "تفاصيل مالية للطالب"
+  },
+  "studentFinance": {
+    "title": "حالتي المالية"
+  },
+  "summary": {
+    "title": "ملخص الرصيد",
+    "totalAmount": "إجمالي المبلغ",
+    "paidAmount": "المبلغ المسدد",
+    "balanceAmount": "الرصيد المستحق",
+    "overdueInvoicesCount": "عدد الفواتير المتأخرة"
+  },
+  "invoices": {
+    "title": "الفواتير",
+    "invoiceNumber": "رقم الفاتورة",
+    "status": "الحالة",
+    "total": "الإجمالي",
+    "balance": "الرصيد"
+  },
+  "invoiceDetails": {
+    "title": "تفاصيل الفاتورة",
+    "selected": "الفاتورة المحددة",
+    "empty": "اختر فاتورة لعرض الأقساط."
+  },
+  "installments": {
+    "title": "الأقساط"
+  },
+  "payments": {
+    "title": "سجل المدفوعات"
+  },
+  "ledger": {
+    "title": "الجدول الزمني للحركة"
+  },
+  "payment": {
+    "title": "عرض مالي قابل للدفع",
+    "subtitle": "يمكنك دفع العناصر المستحقة الخاصة بك في هذه المرحلة عبر تدفق نية دفع من خطوتين.",
+    "statusTitle": "حالة تنفيذ الدفع",
+    "payNow": "ادفع الآن",
+    "amount": "مبلغ الدفع",
+    "maxPayable": "الحد الأقصى القابل للدفع",
+    "installmentSelection": "اختياري: اختر أقساطًا محددة. اتركها فارغة للتوزيع من رصيد الفاتورة.",
+    "createIntent": "إنشاء نية دفع",
+    "creatingIntent": "جارٍ إنشاء نية الدفع...",
+    "confirmTitle": "تأكيد الدفع",
+    "confirmMessage": "يرجى تأكيد إتمام عملية الدفع. سيتم تسجيل الدفع والتوزيعات.",
+    "confirm": "تأكيد الدفع",
+    "confirming": "جارٍ التأكيد...",
+    "cancel": "إلغاء",
+    "methods": {
+      "online": "أونلاين",
+      "cash": "نقدي"
+    },
+    "states": {
+      "missingSelection": "يرجى اختيار فاتورة قابلة للدفع أولاً.",
+      "invalidAmount": "يرجى إدخال مبلغ دفع صحيح.",
+      "nonPayableInvoice": "الفاتورة المختارة غير قابلة للدفع في حالتها الحالية.",
+      "overpayBlocked": "مبلغ الدفع يتجاوز الرصيد القابل للدفع حاليًا.",
+      "intentCreated": "تم إنشاء نية الدفع. يرجى التأكيد للإتمام.",
+      "intentCreateFailed": "تعذر إنشاء نية الدفع.",
+      "intentMissing": "نية الدفع غير موجودة.",
+      "confirmSuccess": "تم تأكيد الدفع بنجاح.",
+      "confirmFailed": "فشل تأكيد الدفع."
+    }
+  },
+  "common": {
+    "status": "الحالة",
+    "actions": "الإجراءات",
+    "view": "عرض"
+  },
+  "states": {
+    "loadingTitle": "جارٍ تحميل البيانات المالية",
+    "loadingMessage": "يرجى الانتظار حتى يتم تحميل البيانات المالية.",
+    "errorTitle": "تعذر تحميل البيانات المالية",
+    "empty": "لا توجد بيانات للفلاتر الحالية."
+  },
+  "digitalCheckout": {
+    "buttonLabel": "السداد الرقمي بضغطة واحدة",
+    "modalTitle": "السداد الرقمي الفوري للمصروفات",
+    "modalSubtitle": "سداد فوري وآمن للمصروفات عبر Apple Pay أو البطاقات البنكية أو بوابات الدفع الإلكترونية.",
+    "selectedInvoices": "الفواتير المحددة للسداد",
+    "singleInvoice": "فاتورة رقم #{number}",
+    "totalPayable": "إجمالي المبلغ المطلوب سداده",
+    "paymentMethod": "طريقة الدفع",
+    "card": "بطاقة بنكية (فيزا / ماستركارد)",
+    "applePay": "Apple Pay",
+    "onlineGateway": "بوابة دفع إلكترونية (مدى / ميزة / باي موب)",
+    "secure3dsHint": "محمي بتشفير 256 بت والتحقق الأمني 3D Secure.",
+    "initiateButton": "سداد {amount} {currency}",
+    "processing": "جارٍ الاتصال ببوابة الدفع الآمنة...",
+    "receiptTitle": "تم السداد بنجاح!",
+    "receiptSubtitle": "تم تأكيد عملية سداد المصروفات وتحديث رصيد الحساب المالي بنجاح.",
+    "receiptNumber": "رقم الإيصال",
+    "paymentDate": "تاريخ السداد",
+    "downloadReceipt": "تحميل الإيصال الإلكتروني",
+    "close": "تم",
+    "errorTitle": "خطأ في عملية السداد",
+    "openGateway": "الانتقال إلى بوابة الدفع"
+  }
+}
+

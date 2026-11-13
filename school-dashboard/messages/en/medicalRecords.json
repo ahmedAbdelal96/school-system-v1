@@ -1,0 +1,120 @@
+{
+  "admin": {
+    "title": "Medical Records",
+    "description": "Track and manage student health records"
+  },
+  "parent": {
+    "title": "Child's Medical Records",
+    "description": "View your child's health and visit history",
+    "visitHistory": "Visit History",
+    "totalRecords": "records"
+  },
+  "form": {
+    "createTitle": "Add Medical Record",
+    "editTitle": "Edit Medical Record",
+    "sections": {
+      "patient": "Patient",
+      "medicalInfo": "Medical Information",
+      "doctor": "Doctor & Visit Date"
+    },
+    "fields": {
+      "studentId": "Student ID",
+      "diagnosis": "Diagnosis",
+      "treatment": "Treatment / Prescription",
+      "doctorName": "Doctor Name (English)",
+      "doctorNameAr": "Doctor Name (Arabic)",
+      "date": "Visit Date"
+    },
+    "placeholders": {
+      "studentId": "Enter student UUID",
+      "diagnosis": "e.g. Seasonal flu, Fever...",
+      "treatment": "e.g. Paracetamol 500mg twice daily...",
+      "doctorName": "Dr. John Smith",
+      "doctorNameAr": "د. محمد علي"
+    },
+    "hints": {
+      "studentId": "The unique identifier of the student (UUID format)",
+      "date": "Defaults to today if left empty"
+    },
+    "submit": "Save Record",
+    "update": "Update Record",
+    "cancel": "Cancel",
+    "saving": "Saving..."
+  },
+  "columns": {
+    "student": "Student",
+    "diagnosis": "Diagnosis",
+    "treatment": "Treatment",
+    "doctor": "Doctor",
+    "date": "Visit Date",
+    "actions": "Actions"
+  },
+  "filters": {
+    "search": "Search diagnosis, treatment, doctor, or student...",
+    "filters": "Filters",
+    "student": "Student",
+    "allStudents": "All Students",
+    "startDate": "From Date",
+    "endDate": "To Date",
+    "doctor": "Doctor",
+    "doctorPlaceholder": "Filter by doctor name...",
+    "sortBy": "Sort By",
+    "createdDate": "Created Date",
+    "sortOrder": "Sort",
+    "newest": "Newest First",
+    "oldest": "Oldest First",
+    "clear": "Clear Filters"
+  },
+  "kpi": {
+    "total": "Total Records",
+    "students": "Students with Records",
+    "thisMonth": "This Month",
+    "emergency": "Emergency Cases"
+  },
+  "stats": {
+    "commonDiagnoses": "Common Diagnoses"
+  },
+  "summary": {
+    "totalRecords": "Total Records",
+    "lastVisit": "Last Visit",
+    "never": "Never",
+    "chronicConditions": "Chronic Conditions",
+    "currentMedications": "Current Medications",
+    "none": "None recorded"
+  },
+  "actions": {
+    "new": "Add Record",
+    "edit": "Edit",
+    "delete": "Delete",
+    "view": "View"
+  },
+  "empty": {
+    "noRecords": "No medical records found"
+  },
+  "pagination": {
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "errors": {
+    "notFound": "Medical record not found",
+    "loadFailed": "Failed to load medical records",
+    "saveFailed": "Failed to save record",
+    "deleteFailed": "Failed to delete record"
+  },
+  "success": {
+    "created": "Medical record added successfully",
+    "updated": "Medical record updated successfully",
+    "deleted": "Medical record deleted successfully"
+  },
+  "confirm": {
+    "deleteTitle": "Delete Medical Record",
+    "delete": "Are you sure you want to delete this medical record? This action cannot be undone."
+  },
+  "validation": {
+    "diagnosisRequired": "Diagnosis is required",
+    "studentIdInvalid": "Student ID must be a valid UUID"
+  },
+  "breadcrumb": {
+    "dashboard": "Dashboard"
+  }
+}

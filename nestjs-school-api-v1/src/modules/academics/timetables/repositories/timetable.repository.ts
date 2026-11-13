@@ -1,0 +1,341 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../../database/prisma/prisma.service';
+import { Prisma } from '@prisma/client';
+
+/**
+ * Prisma Transaction Type - shared across all timetable services
+ */
+export type PrismaTransaction = Parameters<Parameters<PrismaService['$transaction']>[0]>[0];
+
+@Injectable()
+export class TimetableRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // =========================================================================
+  // STANDARD INCLUDES
+  // =========================================================================
+
+  private defaultIncludes(): Prisma.TimetablesInclude {
+    return {
+      schools: { select: { id: true, name: true, nameAr: true } },
+      classes: { select: { id: true, name: true, nameAr: true, gradeLevelId: true } },
+      subjects: { select: { id: true, name: true, nameAr: true } },
+      users: { select: { id: true, fullName: true, nameAr: true, email: true } },
+      academicYears: { select: { id: true, name: true, status: true } },
+    };
+  }
+
+  // =========================================================================
+  // CREATE
+  // =========================================================================
+
+  async create(data: Prisma.TimetablesUncheckedCreateInput, tx?: PrismaTransaction) {
+    const client = tx || this.prisma;
+    return client.timetables.create({
+      data,
+      include: this.defaultIncludes(),
+    });
+  }
+
+  async createMany(
+    data: Prisma.TimetablesCreateManyInput[],
+    tx?: PrismaTransaction,
+  ): Promise<{ count: number }> {
+    const client = tx || this.prisma;
+    return client.timetables.createMany({
+      data,
+      skipDuplicates: true,
+    });
+  }
+
+  // =========================================================================
+  // READ - Single
+  // =========================================================================
+
+  async findById(id: string, tx?: PrismaTransaction) {
+    const client = tx || this.prisma;
+    return client.timetables.findUnique({
+      where: { id },
+      include: this.defaultIncludes(),
+    });
+  }
+
+  async findByIdRaw(id: string, tx?: PrismaTransaction) {
+    const client = tx || this.prisma;
+    return client.timetables.findUnique({ where: { id } });
+  }
+
+  // =========================================================================
+  // READ - Multiple
+  // =========================================================================
+
+  async findMany(
+    where: Prisma.TimetablesWhereInput,
+    options?: {
+      skip?: number;
+      take?: number;
+      orderBy?:
+        | Prisma.TimetablesOrderByWithRelationInput
+        | Prisma.TimetablesOrderByWithRelationInput[];
+    },
+    tx?: PrismaTransaction,
+  ) {
+    const client = tx || this.prisma;
+    return client.timetables.findMany({
+      where,
+      skip: options?.skip,
+      take: options?.take,
+      orderBy: options?.orderBy,
+      include: this.defaultIncludes(),
+    });
+  }
+
+  async count(where: Prisma.TimetablesWhereInput, tx?: PrismaTransaction): Promise<number> {
+    const client = tx || this.prisma;
+    return client.timetables.count({ where });
+  }
+
+  // =========================================================================
+  // CONFLICT QUERIES - Optimized for conflict detection
+  // =========================================================================
+
+  /**
+   * Find timetables that could conflict on a given day
+   * Returns minimal data needed for time-overlap checking
+   */
+  async findPotentialConflicts(
+    schoolId: string,
+    dayOfWeek: string,
+    filters: {
+      classId?: string;
+      teacherId?: string;
+      location?: string;
+      excludeId?: string;
+      academicYearId?: string;
+      termId?: string;
+    },
+    tx?: PrismaTransaction,
+  ) {
+    const client = tx || this.prisma;
+
+    const baseWhere: Prisma.TimetablesWhereInput = {
+      schoolId,
+      dayOfWeek,
+      status: 'active',
+      ...(filters.excludeId && { NOT: { id: filters.excludeId } }),
+      ...(filters.academicYearId && { academicYearId: filters.academicYearId }),
+      ...(filters.termId && { termId: filters.termId }),
+    };
+
+    // Build OR conditions for class, teacher, and room conflicts in ONE query
+    const orConditions: Prisma.TimetablesWhereInput[] = [];
+
+    if (filters.classId) {
+      orConditions.push({ classId: filters.classId });
+    }
+    if (filters.teacherId) {
+      orConditions.push({ teacherId: filters.teacherId });
+    }
+    if (filters.location) {
+      orConditions.push({ location: { equals: filters.location, mode: 'insensitive' } });
+    }
+
+    if (orConditions.length === 0) return [];
+
+    return client.timetables.findMany({
+      where: {
+        ...baseWhere,
+        OR: orConditions,
+      },
+      include: {
+        classes: { select: { id: true, name: true } },
+        subjects: { select: { id: true, name: true } },
+        users: { select: { id: true, fullName: true } },
+      },
+    });
+  }
+
+  // =========================================================================
+  // WEEKLY TIMETABLE QUERIES
+  // =========================================================================
+
+  async findClassWeekly(classId: string, academicYearId?: string, termId?: string) {
+    const where: Prisma.TimetablesWhereInput = {
+      classId,
+      status: 'active',
+      ...(academicYearId && { academicYearId }),
+      ...(termId && { termId }),
+    };
+
+    return this.prisma.timetables.findMany({
+      where,
+      include: this.defaultIncludes(),
+      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+    });
+  }
+
+  async findTeacherWeekly(teacherId: string, academicYearId?: string, termId?: string) {
+    const where: Prisma.TimetablesWhereInput = {
+      teacherId,
+      status: 'active',
+      ...(academicYearId && { academicYearId }),
+      ...(termId && { termId }),
+    };
+
+    return this.prisma.timetables.findMany({
+      where,
+      include: this.defaultIncludes(),
+      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+    });
+  }
+
+  async findRoomWeekly(
+    schoolId: string,
+    location: string,
+    academicYearId?: string,
+    termId?: string,
+  ) {
+    const where: Prisma.TimetablesWhereInput = {
+      schoolId,
+      location: { equals: location, mode: 'insensitive' },
+      status: 'active',
+      ...(academicYearId && { academicYearId }),
+      ...(termId && { termId }),
+    };
+
+    return this.prisma.timetables.findMany({
+      where,
+      include: this.defaultIncludes(),
+      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+    });
+  }
+
+  async findSchoolFull(schoolId: string, academicYearId?: string, termId?: string) {
+    const where: Prisma.TimetablesWhereInput = {
+      schoolId,
+      status: 'active',
+      ...(academicYearId && { academicYearId }),
+      ...(termId && { termId }),
+    };
+
+    return this.prisma.timetables.findMany({
+      where,
+      include: this.defaultIncludes(),
+      orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
+    });
+  }
+
+  // =========================================================================
+  // UPDATE
+  // =========================================================================
+
+  async update(id: string, data: Prisma.TimetablesUncheckedUpdateInput, tx?: PrismaTransaction) {
+    const client = tx || this.prisma;
+    return client.timetables.update({
+      where: { id },
+      data,
+      include: this.defaultIncludes(),
+    });
+  }
+
+  async updateMany(
+    where: Prisma.TimetablesWhereInput,
+    data: Prisma.TimetablesUncheckedUpdateManyInput,
+    tx?: PrismaTransaction,
+  ): Promise<{ count: number }> {
+    const client = tx || this.prisma;
+    return client.timetables.updateMany({ where, data });
+  }
+
+  // =========================================================================
+  // DELETE (Hard delete - no soft delete fields in schema)
+  // =========================================================================
+
+  async delete(id: string, tx?: PrismaTransaction) {
+    const client = tx || this.prisma;
+    return client.timetables.delete({ where: { id } });
+  }
+
+  async deleteMany(
+    where: Prisma.TimetablesWhereInput,
+    tx?: PrismaTransaction,
+  ): Promise<{ count: number }> {
+    const client = tx || this.prisma;
+    return client.timetables.deleteMany({ where });
+  }
+
+  // =========================================================================
+  // STATISTICS / AGGREGATION
+  // =========================================================================
+
+  async countByTeacher(schoolId: string, academicYearId?: string) {
+    const where: Prisma.TimetablesWhereInput = {
+      schoolId,
+      status: 'active',
+      teacherId: { not: null },
+      ...(academicYearId && { academicYearId }),
+    };
+
+    return this.prisma.timetables.groupBy({
+      by: ['teacherId'],
+      where,
+      _count: true,
+    });
+  }
+
+  async countByDay(schoolId: string, academicYearId?: string) {
+    const where: Prisma.TimetablesWhereInput = {
+      schoolId,
+      status: 'active',
+      ...(academicYearId && { academicYearId }),
+    };
+
+    return this.prisma.timetables.groupBy({
+      by: ['dayOfWeek'],
+      where,
+      _count: true,
+    });
+  }
+
+  async countBySubject(schoolId: string, academicYearId?: string) {
+    const where: Prisma.TimetablesWhereInput = {
+      schoolId,
+      status: 'active',
+      ...(academicYearId && { academicYearId }),
+    };
+
+    return this.prisma.timetables.groupBy({
+      by: ['subjectId'],
+      where,
+      _count: true,
+    });
+  }
+
+  async getDistinctLocations(schoolId: string): Promise<string[]> {
+    const results = await this.prisma.timetables.findMany({
+      where: { schoolId, status: 'active', location: { not: null } },
+      select: { location: true },
+      distinct: ['location'],
+      orderBy: { location: 'asc' },
+    });
+
+    return results.map((r) => r.location).filter(Boolean) as string[];
+  }
+
+  async findSubstitutions(schoolId: string, options?: { from?: Date; to?: Date }) {
+    const where: Prisma.TimetablesWhereInput = {
+      schoolId,
+      status: 'substituted',
+      ...(options?.from &&
+        options?.to && {
+          substitutionDate: { gte: options.from, lte: options.to },
+        }),
+    };
+
+    return this.prisma.timetables.findMany({
+      where,
+      include: this.defaultIncludes(),
+      orderBy: { substitutionDate: 'desc' },
+    });
+  }
+}

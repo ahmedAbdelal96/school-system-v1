@@ -1,0 +1,31 @@
+# Jest Coverage Configuration
+# This file defines coverage thresholds and reporting
+
+[coverage]
+# Branches to track
+branches = true
+
+# Minimum coverage thresholds (fail if below)
+fail_under = 50
+
+# Report formats
+formats = text,html,lcov,json
+
+# Exclude patterns
+omit =
+    */node_modules/*
+    */dist/*
+    */coverage/*
+    */test/*
+    */.vscode/*
+    */prisma/migrations/*
+    *.spec.ts
+    *.e2e-spec.ts
+    */main.ts
+    */*.module.ts
+    */*.interface.ts
+    */*.dto.ts
+    */*.entity.ts
+    */*.enum.ts
+    */*.config.ts
+    */index.ts

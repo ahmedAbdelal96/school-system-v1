@@ -1,0 +1,160 @@
+{
+  "title": "إدارة النقل",
+  "dashboard": "لوحة المعلومات",
+  "buses": {
+    "title": "الحافلات",
+    "subTitle": "إدارة أسطول الحافلات المدرسية",
+    "list": "قائمة الحافلات",
+    "add": "إضافة حافلة جديدة",
+    "edit": "تعديل بيانات الحافلة",
+    "details": "تفاصيل الحافلة",
+    "fields": {
+      "busNumber": "رقم الحافلة",
+      "plateNumber": "رقم اللوحة",
+      "capacity": "السعة الاستيعابية",
+      "driver": "السائق",
+      "supervisor": "المشرف",
+      "status": "الحالة",
+      "notes": "ملاحظات"
+    },
+    "status": {
+      "active": "نشطة",
+      "inactive": "غير نشطة",
+      "maintenance": "في الصيانة"
+    }
+  },
+  "routes": {
+    "title": "خطوط السير",
+    "add": "إضافة خط سير",
+    "edit": "تعديل خط السير",
+    "description": "قم بتحديد اتجاه الخط، وربط الحافلة والسائق، وترتيب المحطات.",
+    "stopsDescription": "رتب المحطات وحدد الزمن المتوقع لكل محطة بالنسبة لبداية الرحلة.",
+    "fields": {
+      "name": "اسم الخط",
+      "direction": "الاتجاه",
+      "defaultBus": "الحافلة الافتراضية",
+      "defaultDriver": "السائق الافتراضي",
+      "order": "الترتيب",
+      "stopName": "اسم المحطة",
+      "offset": "الفارق الزمني (دقيقة)",
+      "description": "الوصف",
+      "stops": "المحطات",
+      "estimatedTime": "وقت الرحلة المتوقع (دقيقة)",
+      "distance": "المسافة (كم)"
+    },
+    "directions": {
+      "inbound": "ذهاب إلى المدرسة",
+      "outbound": "عودة إلى المنزل",
+      "activity": "خط نشاط"
+    },
+    "actions": {
+      "addStop": "إضافة محطة",
+      "save": "حفظ خط السير",
+      "saving": "جاري الحفظ...",
+      "cancel": "إلغاء"
+    },
+    "placeholders": {
+      "routeName": "خط الصباح أ",
+      "direction": "اختر الاتجاه",
+      "defaultBus": "اختر الحافلة",
+      "defaultDriver": "اختر السائق",
+      "stopName": "البوابة الرئيسية",
+      "offset": "0"
+    }
+  },
+  "trips": {
+    "title": "الرحلات اليومية",
+    "start": "بدء رحلة",
+    "end": "إنهاء رحلة",
+    "liveTracking": "تتبع حي",
+    "log": "سجل الطلاب",
+    "startTrip": "بدء رحلة",
+    "status": {
+      "scheduled": "مجدولة",
+      "inProgress": "قيد التنفيذ",
+      "completed": "مكتملة",
+      "cancelled": "ملغاة",
+      "delayed": "متأخرة"
+    },
+    "live": {
+      "mockStops": {
+        "schoolGate": "بوابة المدرسة",
+        "mainSquare": "الميدان الرئيسي",
+        "cityCenter": "وسط المدينة"
+      },
+      "title": "تتبع الرحلة المباشر",
+      "tripNotFound": "الرحلة غير موجودة",
+      "detailsTitle": "تفاصيل الرحلة",
+      "route": "الخط",
+      "driver": "السائق",
+      "startedAt": "وقت البدء",
+      "notStarted": "لم تبدأ بعد",
+      "stopsStatus": "حالة المحطات",
+      "visited": "تمت الزيارة",
+      "pending": "قيد الانتظار",
+      "mapTitle": "تتبع مباشر: الرحلة #{id}",
+      "socketConnected": "الاتصال نشط",
+      "connecting": "جارٍ الاتصال...",
+      "busLabel": "الحافلة",
+      "waitingForSignal": "في انتظار إشارة الموقع...",
+      "hint": "(ابدأ الرحلة من <b>محاكي السائق</b> وفعّل GPS لرؤية الحركة)"
+    }
+  },
+  "validation": {
+    "busNumberRequired": "رقم الحافلة مطلوب",
+    "plateNumberRequired": "رقم اللوحة مطلوب",
+    "capacityMin": "السعة يجب أن تكون 1 على الأقل",
+    "driverRequired": "يرجى تعيين سائق",
+    "statusRequired": "حالة الحافلة مطلوبة",
+    "stopNameRequired": "اسم المحطة مطلوب",
+    "routeNameRequired": "اسم خط السير مطلوب",
+    "directionRequired": "الاتجاه مطلوب",
+    "minStopsRequired": "يجب إضافة محطتين على الأقل"
+  },
+  "messages": {
+    "error": "حدث خطأ",
+    "createBusSuccess": "تم إنشاء الحافلة بنجاح",
+    "updateBusSuccess": "تم تحديث الحافلة بنجاح",
+    "deleteBusSuccess": "تم حذف الحافلة بنجاح",
+    "createRouteSuccess": "تم إنشاء خط السير بنجاح",
+    "updateRouteSuccess": "تم تحديث خط السير بنجاح",
+    "deleteRouteSuccess": "تم حذف خط السير بنجاح",
+    "tripStarted": "تم بدء الرحلة بنجاح",
+    "createSuccess": "تم الإنشاء بنجاح",
+    "updateSuccess": "تم التحديث بنجاح"
+  },
+  "errors": {
+    "createError": "حدث خطأ أثناء إنشاء الحافلة",
+    "updateError": "حدث خطأ أثناء تحديث الحافلة",
+    "deleteError": "حدث خطأ أثناء حذف الحافلة",
+    "deleteConfirm": "هل أنت متأكد من حذف هذه الحافلة؟"
+  },
+  "common": {
+    "actions": "الإجراءات"
+  },
+  "workspace": {
+    "all": "الكل",
+    "sortBy": "ترتيب حسب",
+    "order": "الترتيب",
+    "asc": "تصاعدي",
+    "desc": "تنازلي",
+    "createdDate": "تاريخ الإنشاء",
+    "updatedDate": "تاريخ التحديث",
+    "reset": "إعادة تعيين",
+    "buses": {
+      "searchPlaceholder": "ابحث برقم الحافلة، أو اللوحة، أو الموديل، أو السائق، أو الهاتف",
+      "assignment": "تعيين السائق",
+      "assigned": "معينة لسائق",
+      "unassigned": "غير معينة",
+      "totalStudents": "إجمالي الطلاب"
+    },
+    "routes": {
+      "searchPlaceholder": "ابحث باسم المسار أو الوصف",
+      "assignment": "تعيين الحافلة",
+      "assigned": "معين لحافلة",
+      "unassigned": "غير معين",
+      "bus": "الحافلة",
+      "totalStudents": "الطلاب"
+    }
+  }
+}

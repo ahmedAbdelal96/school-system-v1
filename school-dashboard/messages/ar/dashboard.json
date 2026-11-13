@@ -1,0 +1,190 @@
+{
+  "welcome": "مرحباً بعودتك، {name}",
+  "schoolOverview": "لوحة القيادة التنفيذية",
+  "executiveSubtitle": "مؤشرات الأداء المؤسسي الشامل، الموقف المالي، والذكاء التشغيلي اللحظي",
+  "stats": {
+    "students": "الطلاب المقيدون",
+    "teachers": "الكادر التعليمي",
+    "classes": "الفصول الدراسية",
+    "users": "إجمالي الحسابات",
+    "todayAttendance": "حضور الحرم المدرسي",
+    "academicAvg": "المعدل الأكاديمي العام",
+    "tuitionCollected": "المتحصلات الدراسية",
+    "newAdmissions": "قبول جديد هذا الشهر",
+    "absences": "الغياب اليوم",
+    "passingRate": "نسبة النجاح",
+    "collectionRate": "نسبة التحصيل",
+    "pendingPlacements": "بانتظار التسكين",
+    "overdueTuition": "الرسوم المتأخرة"
+  },
+  "executive": {
+    "title": "لوحة القيادة التنفيذية",
+    "header": {
+      "academicYear": "العام الدراسي",
+      "term": "الفصل الدراسي",
+      "today": "اليوم",
+      "criticalAlerts": "تنبيهات عاجلة",
+      "allSystemsNominal": "كافة العمليات منتظمة"
+    },
+    "actions": {
+      "newAdmission": "تسجيل طالب",
+      "issueInvoice": "إصدار فاتورة",
+      "newAnnouncement": "بث إشعار عام",
+      "academicCalendar": "التقويم والمواعيد",
+      "quickNav": "وصول سريع"
+    },
+    "financial": {
+      "title": "الذكاء المالي وسرعة التحصيل",
+      "subtitle": "الفواتير المصدرة، المتحصلات، وتحليل أعمار الديون المتأخرة",
+      "totalBilled": "إجمالي المفوتر",
+      "collected": "الإيرادات المحصلة",
+      "outstanding": "الرصيد المتبقي",
+      "overdueAging": "أعمار الديون المتأخرة",
+      "under30Days": "أقل من 30 يوم",
+      "between30And60": "30 - 60 يوم",
+      "over60Days": "أكثر من 60 يوم",
+      "collectionVelocity": "سرعة وكفاءة التحصيل",
+      "dayClose": "مطابقة الإقفال اليومي",
+      "reconciled": "مطابق ومغلق",
+      "pending": "بانتظار المطابقة",
+      "discrepancy": "يوجد فارق تسوية",
+      "viewLedger": "فتح دفتر الأستاذ العام",
+      "maskedNotice": "البيانات المالية محجوبة لهذا الدور الوظيفي"
+    },
+    "academic": {
+      "title": "الذكاء الأكاديمي ومستويات التحصيل",
+      "subtitle": "ترتيب المراحل الدراسية ومنحنى توزيع الدرجات والتقييمات",
+      "gradeLevelRanking": "الأداء حسب المراحل الدراسية",
+      "gradeDistribution": "منحنى توزيع الدرجات",
+      "excellent": "ممتاز (≥ 90%)",
+      "veryGood": "جيد جداً (80 - 89%)",
+      "good": "جيد (65 - 79%)",
+      "needsSupport": "بحاجة لدعم (< 65%)",
+      "average": "المعدل",
+      "students": "طالب",
+      "viewGradebook": "فتح سجل الدرجات السريع"
+    },
+    "operations": {
+      "title": "المؤشرات التشغيلية وحركة الحرم المدرسي",
+      "subtitle": "الكثافة الصفية، نصاب المعلمين، والأحداث الأكاديمية القادمة",
+      "classUtilization": "استيعاب الفصول",
+      "avgClassSize": "متوسط طلاب الفصل",
+      "teacherRatio": "نسبة الطلاب لكل معلم",
+      "activeClasses": "الفصول النشطة",
+      "faculty": "المعلمون والمعلمات",
+      "upcomingMilestones": "المحطات الأكاديمية القادمة"
+    },
+    "risks": {
+      "title": "مركز إدارة المخاطر والإجراءات الفورية",
+      "subtitle": "سجل فوري بالمخاطر العاجلة والعوائق التشغيلية المطلوب معالجتها",
+      "noRisks": "لا توجد أي مخاطر حرجة مسجلة في عمليات المدرسة حالياً",
+      "critical": "حرج",
+      "warning": "تحذير",
+      "info": "ملاحظة",
+      "resolve": "معالجة الإجراء",
+      "complete": "إكمال الحل",
+      "assign": "إسناد المسؤول",
+      "escalate": "تصعيد للإدارة",
+      "overdue": "متجاوز للمهلة",
+      "allItems": "كافة العناصر",
+      "criticalTab": "عاجل وحرج",
+      "warningsTab": "تحذيرات",
+      "opportunitiesTab": "فرص وإمكانيات",
+      "viewOpportunity": "عرض الفرصة",
+      "statusNew": "جديد",
+      "statusAssigned": "مسند",
+      "statusInProgress": "قيد المعالجة",
+      "statusCompleted": "مكتمل",
+      "statusEscalated": "مُصعّد",
+      "outcomeSuccess": "ناجح بالكامل",
+      "outcomePartialSuccess": "ناجح جزئياً",
+      "outcomeFailed": "لم ينجح",
+      "outcomeNoImpact": "بدون أثر",
+      "outcomeEscalated": "مُصعّد للإدارة",
+      "effectiveness": "معدل الفاعلية",
+      "successProbability": "نسبة النجاح المتوقعة",
+      "historicalOutcome": "النتائج التاريخية السابقة"
+    },
+    "brief": {
+      "campusHealth": "المؤشر الصحي للمدرسة",
+      "critical": "حرج",
+      "warnings": "تحذيرات",
+      "opportunities": "فرص",
+      "financialStatus": "الموقف المالي",
+      "academicPosture": "المؤشر الأكاديمي",
+      "campusAttendance": "حضور الحرم المدرسي",
+      "familyAndCohort": "العائلات والطلاب"
+    },
+    "management": {
+      "title": "ذكاء الإدارة",
+      "subtitle": "مؤشرات تشغيلية من سجلات المدرسة الحالية وفق الصلاحيات",
+      "noData": "لا توجد مؤشرات إدارية متاحة.",
+      "status": {
+        "healthy": "سليم",
+        "attention": "يحتاج متابعة",
+        "critical": "حرج",
+        "unavailable": "غير متاح",
+        "partial": "جزئي",
+        "restricted": "مقيّد",
+        "not_configured": "غير مهيأ"
+      },
+      "indicators": {
+        "complaints": "الشكاوى",
+        "staff_operations": "عمليات العاملين",
+        "partners": "الشركاء",
+        "complaints_open": "الشكاوى المفتوحة",
+        "complaints_oldest_open_age": "عمر أقدم شكوى مفتوحة",
+        "complaints_recent_activity": "نشاط الشكاوى الأخير",
+        "complaints_sla_policy": "سياسة مهلة الشكاوى",
+        "staff_timetable_coverage": "تغطية جدول العاملين",
+        "staff_pending_requests": "طلبات العاملين المعلقة",
+        "partner_settlements_pending_approval": "تسويات الشركاء بانتظار الاعتماد",
+        "partner_settlements_approved_unpaid": "تسويات معتمدة غير مدفوعة",
+        "partner_settlements_paid_30d": "التسويات المدفوعة خلال 30 يوماً",
+        "health_finance_overdue_60d": "ملخص المتأخرات المالية",
+        "health_attendance_today": "حضور اليوم",
+        "health_academic_risk_students": "طلاب بحاجة لدعم أكاديمي"
+      }
+    },
+    "errors": {
+      "calendarUnavailable": "تعذر تحميل التقويم الأكاديمي حالياً.",
+      "dashboardUnavailable": "لوحة القيادة غير متاحة مؤقتاً",
+      "dashboardUnavailableDescription": "تعذر تحميل مؤشرات لوحة القيادة. لم يتم عرض بيانات قديمة أو قيم افتراضية.",
+      "retry": "حاول مرة أخرى"
+    }
+  },
+  "calendar": {
+    "title": "التقويم الأكاديمي",
+    "upcomingEvents": "الأحداث القادمة",
+    "noEvents": "لا توجد أحداث قادمة مجدولة",
+    "addEvent": "إضافة حدث",
+    "types": {
+      "Holiday": "عطلة",
+      "Exam": "اختبار",
+      "Event": "حدث",
+      "Activity": "نشاط",
+      "Meeting": "اجتماع"
+    }
+  },
+  "governance": {
+    "title": "سجل الحوكمة والقرارات التشغيلية",
+    "subtitle": "سجل غير قابل للتعديل لكافة الإجراءات والقرارات والتصعيدات المؤسسية",
+    "slaCompliance": "الالتزام باتفاقية مستوى الخدمة",
+    "auditTrail": "سجل التدقيق",
+    "decisionContext": "سياق القرار والمبررات",
+    "allEvents": "كافة السجلات",
+    "finance": "المالية",
+    "students": "الطلاب",
+    "complaints": "الشكاوى",
+    "operations": "العمليات",
+    "diff": "التغيير",
+    "reason": "المبرر",
+    "actor": "المسجل بواسطة"
+  },
+  "page": {
+    "title": "لوحة التحكم التنفيذية",
+    "description": "نظرة تشغيلية وتنفيذية على المدرسة والإجراءات الأساسية",
+    "heading": "لوحة التحكم التنفيذية",
+    "subheading": "متابعة صحة المدرسة، مؤشرات الأداء، والأولويات التشغيلية الحرجة"
+  }
+}

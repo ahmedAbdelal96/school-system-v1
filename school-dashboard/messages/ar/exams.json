@@ -1,0 +1,200 @@
+{
+    "page":  {
+                 "title":  "إدارة الامتحانات",
+                 "description":  "جدولة وتصحيح الامتحانات",
+                 "heading":  "الامتحانات"
+             },
+    "title":  "نتائج الامتحان",
+    "actions":  {
+                    "addNew":  "إضافة امتحان",
+                    "edit":  "تعديل",
+                    "delete":  "حذف",
+                    "back":  "رجوع",
+                    "viewDetails":  "عرض التفاصيل",
+                    "view":  "عرض",
+                    "results":  "النتائج"
+                },
+    "delete":  {
+                   "confirm":  "هل أنت متأكد من حذف هذا الامتحان؟"
+               },
+    "teacher":  {
+                    "myExams":  "امتحاناتي",
+                    "examsSubtitle":  "إدارة الامتحانات والنتائج",
+                    "title":  "امتحانات المعلم",
+                    "subtitle":  "متابعة الامتحانات المجدولة وحالة التصحيح والاستعداد",
+                    "createTitle":  "إنشاء امتحان"
+                },
+    "workspace": {
+                    "searchPlaceholder": "ابحث باسم الامتحان أو المادة أو الفصل أو التعليمات",
+                    "allTypes": "كل الأنواع",
+                    "allSubjects": "كل المواد",
+                    "allClasses": "كل الفصول",
+                    "allSchedule": "كل المواعيد",
+                    "upcomingOnly": "القادمة فقط",
+                    "scheduleScope": "نطاق الجدولة",
+                    "fromDate": "من تاريخ",
+                    "toDate": "إلى تاريخ",
+                    "sortBy": "الترتيب حسب",
+                    "sortOrder": "اتجاه الترتيب",
+                    "pageSize": "عدد الصفوف",
+                    "reset": "إعادة ضبط",
+                    "sort": {
+                      "examDate": "تاريخ الامتحان",
+                      "name": "اسم الامتحان",
+                      "createdAt": "تاريخ الإنشاء",
+                      "totalMarks": "إجمالي الدرجات"
+                    },
+                    "order": {
+                      "asc": "تصاعدي",
+                      "desc": "تنازلي"
+                    },
+                    "examType": {
+                      "CheckTest": "اختبار قصير",
+                      "MidTerm": "امتحان منتصف الترم",
+                      "Final": "امتحان نهائي",
+                      "Quiz": "اختبار"
+                    }
+                  },
+    "student":  {
+                    "myExams":  "امتحاناتي",
+                    "examsSubtitle":  "متابعة الامتحانات القادمة والمكتملة",
+                    "upcoming":  "قادم",
+                    "history":  "السجل",
+                    "today":  "اليوم",
+                    "completed":  "مكتمل",
+                    "daysLeft":  "{count, plural, =0 {اليوم} one {متبقي يوم واحد} other {متبقي # أيام}}",
+                    "noUpcoming":  "لا توجد امتحانات قادمة",
+                    "noUpcomingDesc":  "ستظهر الامتحانات الجديدة هنا عند جدولتها.",
+                    "noHistory":  "لا يوجد سجل امتحانات حتى الآن",
+                    "examDetails":  "تفاصيل الامتحان",
+                    "title":  "امتحانات الطالب",
+                    "subtitle":  "عرض الامتحانات القادمة ومتابعة التقدم"
+                },
+    "status":  {
+                   "pendingResult":  "انتظار النتيجة",
+                   "upcoming":  "قادم"
+               },
+    "table":  {
+                  "name":  "اسم الامتحان",
+                  "type":  "النوع",
+                  "subject":  "المادة",
+                  "class":  "الفصل",
+                  "date":  "التاريخ والوقت",
+                  "marks":  "الدرجة الكلية",
+                  "status":  "الحالة",
+                  "actions":  "الإجراءات",
+                  "empty":  "لا توجد امتحانات",
+                  "emptyDescription":  "لم يتم جدولة أي امتحانات بعد"
+              },
+    "form":  {
+                 "create":  {
+                                "title":  "جدولة امتحان جديد"
+                            },
+                 "edit":  {
+                              "title":  "تعديل الامتحان"
+                          },
+                 "generalInfo":  "بيانات عامة",
+                 "schedule":  "الموعد والمكان",
+                 "grading":  "الدرجات والتقييم",
+                 "name":  "اسم الامتحان (إنجليزي)",
+                 "namePlaceholder":  "مثال: Mathematics Midterm",
+                 "nameAr":  "اسم الامتحان (عربي)",
+                 "nameArPlaceholder":  "مثال: امتحان نصف الترم - رياضيات",
+                 "type":  "نوع الامتحان",
+                 "typePlaceholder":  "اختر نوع الامتحان",
+                 "subject":  "المادة",
+                 "subjectPlaceholder":  "اختر المادة",
+                 "class":  "الفصل",
+                 "classPlaceholder":  "اختر الفصل",
+                 "date":  "تاريخ الامتحان",
+                 "startTime":  "وقت البدء",
+                 "endTime":  "وقت الانتهاء",
+                 "duration":  "المدة (دقائق)",
+                 "minutes":  "دقيقة",
+                 "totalMarks":  "الدرجة الكلية",
+                 "passingMarks":  "درجة النجاح",
+                 "gradingScale":  "نظام التقديرات (اختياري)",
+                 "gradingScalePlaceholder":  "افتراضي المدرسة",
+                 "room":  "القاعة / المكان",
+                 "roomPlaceholder":  "مثال: قاعة 101",
+                 "instructions":  "تعليمات",
+                 "instructionsPlaceholder":  "تعليمات خاصة للطلاب...",
+                 "cancel":  "إلغاء",
+                 "save":  "حفظ الامتحان",
+                 "update":  "تحديث البيانات"
+             },
+    "results":  {
+                    "title":  "نتائج الامتحان",
+                    "singleEntry":  "إدخال فردي",
+                    "bulkEntry":  "إدخال مجمع",
+                    "student":  "الطالب",
+                    "score":  "الدرجة",
+                    "grade":  "التقدير",
+                    "status":  {
+                                   "passed":  "ناجح",
+                                   "failed":  "راسب"
+                               },
+                    "remarks":  "ملاحظات",
+                    "saveResult":  "حفظ النتيجة",
+                    "saveAll":  "حفظ كل النتائج",
+                    "save":  "حفظ النتائج",
+                    "summary":  "ملخص النتائج",
+                    "submitted":  "تم التسليم",
+                    "passed":  "ناجح",
+                    "failed":  "راسب",
+                    "average":  "المتوسط",
+                    "highest":  "الأعلى",
+                    "lowest":  "الأقل",
+                    "passRate":  "نسبة النجاح",
+                    "export":  "تصدير CSV",
+                    "viewResult":  "عرض النتيجة",
+                    "yourResult":  "نتيجتك",
+                    "notAvailable":  "النتيجة غير متاحة حاليًا",
+                    "waitingForGrade":  "تم تسليم الامتحان، جاري انتظار التصحيح.",
+                    "examNotTaken":  "لم يبدأ هذا الامتحان بعد.",
+                    "validation":  {
+                                       "scoreMin":  "الدرجة لا يمكن أن تكون سلبية"
+                                   }
+                },
+    "validation":  {
+                       "nameMin":  "الاسم يجب أن يكون 3 أحرف على الأقل",
+                       "nameMax":  "الاسم طويل جدًا (حد أقصى 255 حرف)",
+                       "examTypeRequired":  "يرجى اختيار نوع الامتحان",
+                       "subjectRequired":  "المادة مطلوبة",
+                       "classRequired":  "الفصل مطلوب",
+                       "dateInvalid":  "يرجى اختيار تاريخ صحيح",
+                       "timeInvalid":  "صيغة الوقت غير صحيحة. استخدم HH:mm أو HH:mm:ss",
+                       "durationMin":  "المدة يجب أن تكون دقيقة واحدة على الأقل",
+                       "durationMax":  "المدة لا يمكن أن تتجاوز 480 دقيقة",
+                       "totalMarksMin":  "الدرجة الكلية يجب أن تكون 1 على الأقل",
+                       "totalMarksMax":  "الدرجة الكلية لا يمكن أن تتجاوز 1000",
+                       "passingMarksMin":  "درجة النجاح لا يمكن أن تكون سلبية",
+                       "passingLessTotal":  "درجة النجاح لا يمكن أن تتجاوز الدرجة الكلية",
+                       "roomMax":  "اسم القاعة طويل جدًا",
+                       "studentRequired":  "يرجى اختيار الطالب",
+                       "scoreMin":  "الدرجة لا يمكن أن تكون سلبية",
+                       "scoreMax":  "الدرجة لا يمكن أن تتجاوز الدرجة الكلية ({max})",
+                       "remarksMax":  "الملاحظات طويلة جدًا",
+                       "resultsRequired":  "لا توجد نتائج للإرسال",
+                       "endTimeAfterStartTime":  "يجب أن يكون وقت النهاية بعد وقت البداية"
+                   },
+    "messages":  {
+                     "createSuccess":  "تم جدولة الامتحان بنجاح",
+                     "createError":  "فشل في جدولة الامتحان",
+                     "updateSuccess":  "تم تحديث الامتحان بنجاح",
+                     "updateError":  "فشل في تحديث الامتحان",
+                     "deleteSuccess":  "تم حذف الامتحان بنجاح",
+                     "deleteError":  "فشل في حذف الامتحان",
+                     "resultRecorded":  "تم تسجيل النتيجة بنجاح",
+                     "resultError":  "فشل في تسجيل النتيجة",
+                     "bulkResultsSuccess":  "تم حفظ {success} نتيجة بنجاح",
+                     "bulkResultsError":  "فشل في حفظ النتائج المجمعة",
+                     "error":  "حدث خطأ",
+                     "errorLoadingExam":  "فشل تحميل بيانات الامتحان"
+                 },
+    "errors":  {
+                   "cannotDeleteWithResults":  "لا يمكن حذف الامتحان لوجود نتائج مسجلة بالفعل",
+                   "error":  "خطأ",
+                   "notFound":  "لم يتم العثور على الامتحان أو أنه غير متاح"
+               }
+}

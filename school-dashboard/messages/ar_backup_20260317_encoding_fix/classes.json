@@ -1,0 +1,92 @@
+{
+  "page": {
+    "title": "إدارة الفصول",
+    "description": "عرض وإدارة جميع الفصول الدراسية في المدرسة",
+    "detailsTitle": "تفاصيل الفصل"
+  },
+  "table": {
+    "name": "اسم الفصل",
+    "nameAr": "الاسم بالعربية",
+    "gradeLevel": "المستوى الدراسي",
+    "students": "عدد الطلاب",
+    "capacity": "السعة",
+    "status": "الحالة",
+    "filterByGrade": "تصفية حسب المستوى",
+    "allGradeLevels": "جميع المستويات",
+    "emptyTitle": "لا توجد فصول",
+    "emptyDescription": "ابدأ بإضافة فصل جديد إلى النظام."
+  },
+  "actions": {
+    "addNew": "إضافة فصل جديد",
+    "edit": "تعديل",
+    "view": "عرض التفاصيل",
+    "delete": "حذف",
+    "restore": "استعادة",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "saving": "جاري الحفظ..."
+  },
+  "form": {
+    "createTitle": "إضافة فصل جديد",
+    "editTitle": "تعديل الفصل",
+    "basicInfo": "المعلومات الأساسية",
+    "createDescription": "إضافة فصل دراسي جديد للمدرسة.",
+    "editDescription": "تحديث بيانات الفصل الدراسي.",
+    "name": "اسم الفصل (إنجليزي)",
+    "namePlaceholder": "مثال: Class 1-A",
+    "nameAr": "اسم الفصل (عربي)",
+    "nameArPlaceholder": "مثال: الصف 1-أ",
+    "gradeLevel": "المستوى الدراسي",
+    "gradeLevelPlaceholder": "اختر المستوى الدراسي",
+    "capacitySettings": "إعدادات السعة",
+    "maxStudents": "الحد الأقصى للطلاب",
+    "maxStudentsPlaceholder": "35",
+    "minStudents": "الحد الأدنى للطلاب",
+    "minStudentsPlaceholder": "10",
+    "optional": "اختياري"
+  },
+  "details": {
+    "overview": "نظرة عامة",
+    "students": "الطلاب",
+    "capacity": "السعة",
+    "currentStudents": "الطلاب الحاليون",
+    "availableSlots": "المقاعد المتاحة",
+    "isFull": "الفصل ممتلئ",
+    "meetsMinimum": "يحقق الحد الأدنى",
+    "yes": "نعم",
+    "no": "لا"
+  },
+  "messages": {
+    "createSuccess": "تم إنشاء الفصل بنجاح",
+    "createError": "فشل إنشاء الفصل",
+    "updateSuccess": "تم تحديث الفصل بنجاح",
+    "updateError": "فشل تحديث الفصل",
+    "deleteSuccess": "تم حذف الفصل بنجاح",
+    "deleteError": "فشل حذف الفصل",
+    "restoreSuccess": "تم استعادة الفصل بنجاح",
+    "restoreError": "فشل استعادة الفصل",
+    "confirmDelete": "هل أنت متأكد من حذف هذا الفصل؟ لا يمكن التراجع عن هذا الإجراء."
+  },
+  "validation": {
+    "nameMin": "اسم الفصل يجب أن يكون حرفين على الأقل",
+    "nameMax": "اسم الفصل طويل جداً (الحد الأقصى 100 حرف)",
+    "schoolIdInvalid": "معرف المدرسة غير صحيح",
+    "gradeLevelIdInvalid": "يجب اختيار المستوى الدراسي",
+    "maxStudentsInt": "الحد الأقصى للطلاب يجب أن يكون رقماً صحيحاً",
+    "maxStudentsMin": "الحد الأقصى للطلاب يجب أن يكون 1 على الأقل",
+    "minStudentsInt": "الحد الأدنى للطلاب يجب أن يكون رقماً صحيحاً",
+    "minStudentsMin": "الحد الأدنى للطلاب لا يمكن أن يكون سالباً",
+    "minMaxStudentsInvalid": "الحد الأدنى للطلاب يجب أن يكون أقل من أو يساوي الحد الأقصى"
+  },
+  "errors": {
+    "nameExists": "اسم الفصل مستخدم بالفعل في هذه المدرسة",
+    "gradeLevelNotFound": "المستوى الدراسي غير موجود",
+    "capacityExceeded": "تم تجاوز السعة القصوى للفصل"
+  },
+  "status": {
+    "active": "نشط",
+    "inactive": "غير نشط",
+    "full": "ممتلئ",
+    "available": "متاح"
+  }
+}

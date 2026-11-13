@@ -1,0 +1,67 @@
+{
+  "title": "Academic Years",
+  "terms": "Academic Terms",
+  "new": "New Academic Year",
+  "edit": "Edit Academic Year",
+  "form": {
+    "basicInfo": "Basic Information",
+    "name": "Name (English)",
+    "namePlaceholder": "e.g., 2024-2025",
+    "nameAr": "Name (Arabic)",
+    "nameArPlaceholder": "e.g., ٢٠٢٤-٢٠٢٥",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "school": "School"
+  },
+  "table": {
+    "name": "Name",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "status": "Status",
+    "actions": "Actions"
+  },
+  "status": {
+    "active": "Active",
+    "future": "Future",
+    "past": "Past"
+  },
+  "details": {
+    "description": "View and manage academic year details and terms.",
+    "basicInfo": "Basic Information",
+    "terms": "Academic Terms"
+  },
+  "placeholders": {
+    "name": "e.g., Term 1",
+    "nameAr": "e.g., الفصل الأول"
+  },
+  "fields": {
+    "name": "Name (English)",
+    "nameAr": "Name (Arabic)",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "status": "Status"
+  },
+  "actions": {
+    "create": "Create Academic Year",
+    "save": "Save Changes",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "saving": "Saving...",
+    "addTerm": "Add Term",
+    "saveChanges": "Save Changes"
+  },
+  "messages": {
+    "confirmDelete": "Are you sure you want to delete this academic year? This action cannot be undone.",
+    "createSuccess": "Academic Year created successfully",
+    "updateSuccess": "Academic Year updated successfully",
+    "deleteSuccess": "Academic Year deleted successfully",
+    "noTerms": "No terms found for this academic year."
+  },
+  "validation": {
+    "required": "This field is required",
+    "endDateAfterStartDate": "End date must be after start date",
+    "yearEndedEditLocked": "This academic year has ended and cannot be modified.",
+    "yearStartedStartDateLocked": "Start date cannot be modified after the academic year has started."
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "page": {
+    "title": "الجداول الدراسية",
+    "description": "عرض وإدارة الجداول الدراسية للفصول والمعلمين",
+    "heading": "الجداول الدراسية",
+    "classTimetables": "جداول الفصول",
+    "teacherTimetables": "جداول المعلمين",
+    "newTimetable": "إضافة جدول جديد"
+  },
+  "grid": {
+    "days": {
+      "Monday": "الاثنين",
+      "Tuesday": "الثلاثاء",
+      "Wednesday": "الأربعاء",
+      "Thursday": "الخميس",
+      "Friday": "الجمعة",
+      "Saturday": "السبت",
+      "Sunday": "الأحد"
+    },
+    "noData": "لا توجد حصص مجدولة لهذا اليوم",
+    "period": "الحصة",
+    "room": "القاعة",
+    "teacher": "المعلم",
+    "subject": "المادة",
+    "class": "الفصل"
+  },
+  "form": {
+    "title": "إضافة حصة جديدة",
+    "editTitle": "تعديل حصة",
+    "dayOfWeek": "اليوم",
+    "academicYear": "العام الدراسي",
+    "term": "الفصل الدراسي",
+    "startTime": "وقت البدء",
+    "endTime": "وقت الانتهاء",
+    "subject": "المادة",
+    "teacher": "المعلم",
+    "class": "الفصل",
+    "location": "الموقع/القاعة",
+    "periodNumber": "رقم الحصة",
+    "submit": "حفظ",
+    "cancel": "إلغاء",
+    "loading": "جاري الحفظ...",
+    "placeholders": {
+      "selectDay": "اختر اليوم",
+      "selectAcademicYear": "اختر العام الدراسي",
+      "selectTerm": "اختر الفصل الدراسي",
+      "selectSubject": "اختر المادة",
+      "selectTeacher": "اختر المعلم",
+      "selectClass": "اختر الفصل",
+      "enterLocation": "مثال: القاعة 101"
+    },
+    "validation": {
+      "schoolRequired": "المدرسة مطلوبة",
+      "classRequired": "يرجى اختيار الفصل",
+      "subjectRequired": "يرجى اختيار المادة",
+      "dayRequired": "يرجى اختيار اليوم",
+      "startTimeRequired": "وقت البدء مطلوب",
+      "endTimeRequired": "وقت الانتهاء مطلوب",
+      "timeRangeError": "وقت الانتهاء يجب أن يكون بعد وقت البد"
+    }
+  },
+  "filters": {
+    "selectClass": "اختر الفصل لعرض الجدول",
+    "selectTeacher": "اختر المعلم لعرض الجدول",
+    "academicYear": "العام الدراسي",
+    "term": "الفصل الدراسي"
+  },
+  "messages": {
+    "createSuccess": "تمت إضافة الحصة بنجاح",
+    "createError": "حدث خطأ أثناء إضافة الحصة",
+    "updateSuccess": "تم تحديث الحصة بنجاح",
+    "updateError": "حدث خطأ أثناء تحديث الحصة",
+    "deleteSuccess": "تم حذف الحصة بنجاح",
+    "deleteError": "حدث خطأ أثناء حذف الحصة",
+    "bulkCreateSuccess": "تمت إضافة {count} حصص بنجاح",
+    "conflictFound": "يوجد تعارض في هذا الوقت"
+  },
+  "status": {
+    "active": "نشط",
+    "cancelled": "ملغي",
+    "substituted": "مستبدل",
+    "rescheduled": "معاد جدولته"
+  }
+}

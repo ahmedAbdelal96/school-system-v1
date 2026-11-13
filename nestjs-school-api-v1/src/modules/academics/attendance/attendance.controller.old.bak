@@ -1,0 +1,345 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  ParseUUIDPipe,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery } from '@nestjs/swagger';
+import { AttendanceService } from './attendance.service';
+import {
+  CreateAttendanceDto,
+  UpdateAttendanceDto,
+  QueryAttendanceDto,
+  BulkCreateAttendanceDto,
+} from './dto';
+import {
+  AttendanceEntity,
+  AttendanceListResponse,
+  AttendanceStatsEntity,
+  StudentAttendanceSummaryEntity,
+} from './entities';
+import { CurrentUser } from '../../modules/auth/decorators/current-user.decorator';
+import { Auth } from '../auth/decorators/auth.decorator';
+
+@ApiTags('Daily Attendance Management')
+@Controller('attendance')
+export class AttendanceController {
+  constructor(private readonly attendanceService: AttendanceService) {}
+
+  /**
+   * @desc Create a new attendance record
+   * @param createAttendanceDto - The data for creating the attendance record
+   * @param userId - The ID of the user creating the attendance record
+   * @returns The created attendance record
+   */
+  @Post()
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Create a new attendance record',
+    description: 'Record student attendance manually or through NFC devices',
+  })
+  @ApiResponse({
+    status: 201,
+    type: AttendanceEntity,
+    description: 'Attendance record created successfully',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid input or duplicate record',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Student or device not found',
+  })
+  create(
+    @Body() createAttendanceDto: CreateAttendanceDto,
+    @CurrentUser('id') userId: string,
+  ): Promise<AttendanceEntity> {
+    return this.attendanceService.create(createAttendanceDto, userId);
+  }
+
+  /**
+   * @desc Create multiple attendance records
+   * @param bulkCreateAttendanceDto - The data for creating the bulk attendance records
+   * @param userId - The ID of the user creating the bulk attendance records
+   * @returns The created bulk attendance records
+   */
+
+  @Post('bulk')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Create multiple attendance records',
+    description: 'Bulk create attendance records for efficiency',
+  })
+  @ApiResponse({
+    status: 201,
+    type: [AttendanceEntity],
+    description: 'Attendance records created successfully',
+  })
+  createBulk(
+    @Body() bulkCreateAttendanceDto: BulkCreateAttendanceDto,
+    @CurrentUser('id') userId: string,
+  ): Promise<AttendanceEntity[]> {
+    return this.attendanceService.createBulk(bulkCreateAttendanceDto, userId);
+  }
+
+  /**
+   * @desc Record NFC-based attendance
+   * @param deviceId - The ID of the NFC device
+   * @param studentId - The ID of the student
+   * @returns The recorded attendance record
+   */
+  @Post('nfc/:deviceId/:studentId')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Record NFC-based attendance',
+    description: 'Automatically record attendance when student uses NFC device',
+  })
+  @ApiResponse({
+    status: 201,
+    type: AttendanceEntity,
+    description: 'NFC attendance recorded successfully',
+  })
+  @ApiParam({ name: 'deviceId', description: 'NFC Device ID' })
+  @ApiParam({ name: 'studentId', description: 'Student ID' })
+  recordNFCAttendance(
+    @Param('deviceId', ParseUUIDPipe) deviceId: string,
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+  ): Promise<AttendanceEntity> {
+    return this.attendanceService.recordNFCAttendance(deviceId, studentId);
+  }
+
+  /**
+   * @desc Get all attendance records with pagination and filtering
+   * @param query - The query parameters
+   * @param schoolId - The ID of the school
+   * @returns The attendance records
+   */
+  @Get()
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Get all attendance records with pagination and filtering',
+    description: 'Retrieve attendance records with advanced filtering options',
+  })
+  @ApiResponse({
+    status: 200,
+    type: AttendanceListResponse,
+    description: 'Paginated attendance records',
+  })
+  @ApiQuery({ name: 'studentId', required: false, description: 'Filter by student ID' })
+  @ApiQuery({ name: 'deviceId', required: false, description: 'Filter by device ID' })
+  @ApiQuery({ name: 'status', required: false, description: 'Filter by attendance status' })
+  @ApiQuery({ name: 'date', required: false, description: 'Filter by specific date' })
+  @ApiQuery({ name: 'dateFrom', required: false, description: 'Filter by date from' })
+  @ApiQuery({ name: 'dateTo', required: false, description: 'Filter by date to' })
+  findAll(
+    @Query() query: QueryAttendanceDto,
+    @CurrentUser('schoolId') schoolId?: string,
+  ): Promise<AttendanceListResponse> {
+    return this.attendanceService.findAll(query, schoolId);
+  }
+
+  /**
+   * @desc Get attendance statistics
+   * @param dateFrom - The start date
+   * @param dateTo - The end date
+   * @param schoolId - The ID of the school
+   * @returns The attendance statistics
+   */
+  @Get('stats')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Get attendance statistics',
+    description: 'Retrieve comprehensive attendance statistics and analytics',
+  })
+  @ApiResponse({
+    status: 200,
+    type: AttendanceStatsEntity,
+    description: 'Attendance statistics',
+  })
+  @ApiQuery({ name: 'dateFrom', required: false, description: 'Start date for statistics' })
+  @ApiQuery({ name: 'dateTo', required: false, description: 'End date for statistics' })
+  getStats(
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+    @CurrentUser('schoolId') schoolId?: string,
+  ): Promise<AttendanceStatsEntity> {
+    const fromDate = dateFrom ? new Date(dateFrom) : undefined;
+    const toDate = dateTo ? new Date(dateTo) : undefined;
+    return this.attendanceService.getStats(schoolId, fromDate, toDate);
+  }
+
+  /**
+   * @desc Get student attendance summary
+   * @param studentId - The ID of the student
+   * @param dateFrom - The start date
+   * @param dateTo - The end date
+   * @param schoolId - The ID of the school
+   * @returns The student attendance summary
+   */
+  @Get('student/:studentId/summary')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Get student attendance summary',
+    description: 'Get detailed attendance summary for a specific student',
+  })
+  @ApiResponse({
+    status: 200,
+    type: StudentAttendanceSummaryEntity,
+    description: 'Student attendance summary',
+  })
+  @ApiParam({ name: 'studentId', description: 'Student ID' })
+  @ApiQuery({ name: 'dateFrom', required: false, description: 'Start date for summary' })
+  @ApiQuery({ name: 'dateTo', required: false, description: 'End date for summary' })
+  getStudentSummary(
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+    @CurrentUser('schoolId') schoolId?: string,
+  ): Promise<StudentAttendanceSummaryEntity> {
+    const fromDate = dateFrom ? new Date(dateFrom) : undefined;
+    const toDate = dateTo ? new Date(dateTo) : undefined;
+    return this.attendanceService.getStudentSummary(studentId, schoolId, fromDate, toDate);
+  }
+
+  /**
+   * @desc Get a single attendance record by ID
+   * @param id - The ID of the attendance record
+   * @param schoolId - The ID of the school
+   * @returns The attendance record
+   */
+  @Get(':id')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Get a single attendance record by ID',
+    description: 'Retrieve detailed information about a specific attendance record',
+  })
+  @ApiResponse({
+    status: 200,
+    type: AttendanceEntity,
+    description: 'Attendance record details',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Attendance record not found',
+  })
+  @ApiParam({ name: 'id', description: 'Attendance record ID' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('schoolId') schoolId?: string,
+  ): Promise<AttendanceEntity> {
+    return this.attendanceService.findOne(id, schoolId);
+  }
+
+  /**
+   * @desc Update an attendance record
+   * @param id - The ID of the attendance record
+   * @param updateAttendanceDto - The data for updating the attendance record
+   * @param userId - The ID of the user updating the attendance record
+   * @param schoolId - The ID of the school
+   * @returns The updated attendance record
+   */
+  @Patch(':id')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Update an attendance record',
+    description: 'Update attendance status or timestamp. Requires admin permissions.',
+  })
+  @ApiResponse({
+    status: 200,
+    type: AttendanceEntity,
+    description: 'Attendance record updated successfully',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Insufficient permissions',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Attendance record not found',
+  })
+  @ApiParam({ name: 'id', description: 'Attendance record ID' })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() updateAttendanceDto: UpdateAttendanceDto,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('schoolId') schoolId?: string,
+  ): Promise<AttendanceEntity> {
+    return this.attendanceService.update(id, updateAttendanceDto, userId, schoolId);
+  }
+
+  /**
+   * @desc Delete an attendance record
+   * @param id - The ID of the attendance record
+   * @param userId - The ID of the user deleting the attendance record
+   * @param schoolId - The ID of the school
+   * @returns The deleted attendance record
+   */
+  @Delete(':id')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    //permissions: ['VIEW_STUDENT_ATTENDANCE'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Delete an attendance record',
+    description: 'Delete an attendance record. Requires admin permissions.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Attendance record deleted successfully',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Insufficient permissions',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Attendance record not found',
+  })
+  @ApiParam({ name: 'id', description: 'Attendance record ID' })
+  remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+    @CurrentUser('schoolId') schoolId?: string,
+  ): Promise<void> {
+    return this.attendanceService.remove(id, userId, schoolId);
+  }
+}

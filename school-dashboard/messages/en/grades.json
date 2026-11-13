@@ -1,0 +1,170 @@
+{
+  "titles": {
+    "list": "Grades",
+    "create": "Add Grade",
+    "edit": "Edit Grade",
+    "details": "Grade Details",
+    "gradebook": "Gradebook",
+    "settings": "Grading Scales",
+    "reports": "Grade Reports",
+    "filters": "Filters",
+    "gradeDistribution": "Grade Distribution",
+    "classPerformance": "Class Performance"
+  },
+  "fields": {
+    "student": "Student",
+    "subject": "Subject",
+    "class": "Class",
+    "academicYear": "Academic Year",
+    "status": "Status",
+    "gradeType": "Grade Type",
+    "score": "Score",
+    "maxScore": "Max Score",
+    "gradeLabel": "Grade Label",
+    "gpaValue": "GPA Value",
+    "remarks": "Remarks",
+    "teacher": "Evaluated By",
+    "defaultScale": "Default"
+  },
+  "types": {
+    "exam": "Exam",
+    "midterm": "Midterm",
+    "quiz": "Quiz",
+    "homework": "Homework",
+    "project": "Project",
+    "participation": "Participation"
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "edit": "Edit",
+    "view": "View",
+    "create": "Create",
+    "bulkEntry": "Bulk Entry"
+  },
+  "placeholders": {
+    "selectStudent": "Select student",
+    "selectSubject": "Select subject",
+    "selectClass": "Select class",
+    "selectAcademicYear": "Select academic year",
+    "selectType": "Select type",
+    "enterScore": "Enter score",
+    "enterRemarks": "Enter remarks"
+  },
+  "scaleForm": {
+    "titles": {
+      "create": "Create Grading Scale",
+      "edit": "Edit Grading Scale",
+      "subtitle": "Configure how grades are calculated and displayed",
+      "section": "Scale Details"
+    },
+    "actions": {
+      "create": "Create Scale",
+      "save": "Save Changes",
+      "cancel": "Cancel",
+      "back": "Back"
+    },
+    "fields": {
+      "name": "Name",
+      "nameAr": "Name (Arabic)",
+      "description": "Description",
+      "descriptionAr": "Description (Arabic)",
+      "isDefault": "Set as default scale"
+    },
+    "placeholders": {
+      "name": "Main Grading Scale",
+      "nameAr": "Primary grading scale",
+      "description": "Optional description for this grading scale",
+      "descriptionAr": "Optional Arabic description for this grading scale"
+    },
+    "messages": {
+      "schoolContextMissing": "School context is missing",
+      "createFailed": "Failed to create grading scale",
+      "updateFailed": "Failed to update grading scale",
+      "notFound": "Grading scale not found"
+    },
+    "validation": {
+      "nameMax": "Name must be at most 50 characters",
+      "nameArMax": "Arabic name must be at most 50 characters",
+      "descriptionMax": "Description must be at most 500 characters"
+    }
+  },
+  "messages": {
+    "confirmDelete": "Are you sure you want to delete this grade record?",
+    "noGradesFound": "No grades found for the selected criteria.",
+    "noScalesFound": "No grading scales found. Create one to get started.",
+    "selectClassAndSubject": "Please select a class and subject to view grades.",
+    "selectFiltersToViewReports": "Select filters to view detailed reports.",
+    "loadError": "Unable to load grade data. Please try again."
+  },
+  "workspace": {
+    "gradebookDescription": "Operational workspace for grade entry, review, and filtering.",
+    "recordsTitle": "Grade Records",
+    "search": "Search",
+    "searchPlaceholder": "Search by student, subject, class, grade type, or notes",
+    "statusLabel": "Status",
+    "locked": "Locked",
+    "lockedOnly": "Locked only",
+    "unlockedOnly": "Unlocked only",
+    "sortBy": "Sort by",
+    "order": "Order",
+    "reset": "Reset",
+    "asc": "Ascending",
+    "desc": "Descending",
+    "createdAt": "Created at",
+    "all": "All",
+    "yes": "Yes",
+    "no": "No",
+    "entered": "Entered",
+    "unentered": "Unentered",
+    "entrySearchPlaceholder": "Search students by name",
+    "entrySummary": "{entered} of {total} students have entered grades",
+    "teacherContextMissing": "Teacher context is missing. Please sign in again before saving grades.",
+    "emptyDescription": "No grade records match the current filters.",
+    "status": {
+      "pending_approval": "Pending approval",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    }
+  },
+  "stats": {
+    "totalGrades": "Total Grades",
+    "averageScore": "Average Score",
+    "averageGPA": "Average GPA",
+    "classAverage": "Class Average",
+    "totalStudents": "Total Students",
+    "highPerformers": "High Performers (GPA >= 3.5)",
+    "lowPerformers": "Low Performers (GPA < 2.0)"
+  },
+  "validation": {
+    "scoreRequired": "Score is required",
+    "scoreMin": "Score cannot be negative",
+    "scoreMax": "Score cannot exceed max score",
+    "maxScoreRequired": "Max score is required",
+    "studentRequired": "Student is required",
+    "subjectRequired": "Subject is required",
+    "required": "This field is required",
+    "itemsRequired": "At least one grading item is required"
+  },
+  "matrix": {
+    "title": "Lightning Gradebook Matrix",
+    "subtitle": "High-speed multi-assessment spreadsheet with instant keyboard navigation",
+    "shortcutsGuide": "Shortcuts: [Enter] Move Down • [Tab] Move Right • [Shift+Enter/Tab] Reverse • [Ctrl+S] Save All",
+    "unsavedChanges": "{count} unsaved changes",
+    "allSaved": "All grades saved",
+    "saveAll": "Save All Changes",
+    "discard": "Discard",
+    "saveSuccess": "Successfully saved {count} grades",
+    "total": "Total",
+    "average": "Average",
+    "completion": "Completion",
+    "highest": "Highest",
+    "lowest": "Lowest",
+    "studentRoster": "Student Name",
+    "invalidScore": "Score cannot exceed {max}",
+    "maxPoints": "Max: {max}",
+    "noStudentsFound": "No students found in this class.",
+    "batchSaveFailed": "Failed to save some grades. Please review errors."
+  }
+}

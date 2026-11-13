@@ -1,0 +1,90 @@
+{
+  "page": {
+    "title": "Teachers Management",
+    "description": "Manage and view all teachers in the system",
+    "detailsTitle": "Teacher Profile"
+  },
+  "table": {
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "status": "Status",
+    "emptyTitle": "No teachers found",
+    "emptyDescription": "Get started by adding a new teacher to the system.",
+    "actions": "Actions"
+  },
+  "actions": {
+    "addNew": "Add New Teacher",
+    "edit": "Edit Teacher",
+    "view": "View Profile",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "saving": "Saving..."
+  },
+  "form": {
+    "personalInfo": "Personal Information",
+    "createDescription": "Add a new teacher to the system. This will create a user account for them.",
+    "editDescription": "Update teacher information.",
+    "fullName": "Full Name (English)",
+    "nameAr": "Full Name (Arabic)",
+    "email": "Email Address",
+    "phone": "Phone Number",
+    "password": "Password",
+    "passwordHint": "Leave blank to keep existing password",
+    "autoGenerateHint": "Leave blank to auto-generate",
+    "optional": "Optional",
+    "notification": {
+      "title": "Credential Notification",
+      "sendCredentials": "Send login credentials after creation",
+      "channels": "Delivery Channels",
+      "language": "Notification Language",
+      "channelOptions": {
+        "sms": "SMS",
+        "email": "Email",
+        "whatsapp": "WhatsApp"
+      },
+      "languageOptions": {
+        "ar": "Arabic",
+        "en": "English"
+      }
+    }
+  },
+  "messages": {
+    "createSuccess": "Teacher created successfully",
+    "createError": "Failed to create teacher",
+    "updateSuccess": "Teacher updated successfully",
+    "updateError": "Failed to update teacher",
+    "deleteSuccess": "Teacher deleted successfully",
+    "deleteError": "Failed to delete teacher",
+    "confirmDelete": "Are you sure you want to delete this teacher? This action cannot be undone."
+  },
+  "errors": {
+    "emailExists": "This email is already registered",
+    "phoneExists": "This phone number is already registered"
+  },
+  "validation": {
+    "nameMin": "Name must be at least 2 characters",
+    "nameMax": "Name is too long",
+    "emailInvalid": "Invalid email address",
+    "phoneInvalid": "Invalid phone number",
+    "passwordMin": "Password must be at least 8 characters",
+    "passwordComplexity": "Password must contain at least one uppercase letter, one lowercase letter, and one number",
+    "schoolIdInvalid": "Invalid School ID",
+    "notificationChannelRequired": "Please select at least one notification channel"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "workspace": {
+    "searchPlaceholder": "Search by teacher name, email, phone",
+    "all": "All",
+    "sortBy": "Sort by",
+    "createdDate": "Created Date",
+    "updatedDate": "Updated Date",
+    "order": "Order",
+    "desc": "Desc",
+    "asc": "Asc",
+    "reset": "Reset"
+  }
+}

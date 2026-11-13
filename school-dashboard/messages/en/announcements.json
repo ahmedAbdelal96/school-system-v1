@@ -1,0 +1,89 @@
+{
+  "title": "Announcements",
+  "description": "Manage school-wide announcements and notifications",
+  "actions": {
+    "actions": "Actions",
+    "create": "Create Announcement",
+    "search": "Search",
+    "edit": "Edit",
+    "delete": "Delete",
+    "view": "View Details",
+    "pin": "Pin",
+    "unpin": "Unpin",
+    "archive": "Archive",
+    "restore": "Restore",
+    "publish": "Publish",
+    "cancel": "Cancel"
+  },
+  "fields": {
+    "title": "Title",
+    "titleAr": "Arabic Title",
+    "content": "Content",
+    "contentAr": "Arabic Content",
+    "summary": "Summary",
+    "type": "Type",
+    "priority": "Priority",
+    "status": "Status",
+    "audience": "Target Audience",
+    "publishAt": "Publish Date",
+    "expireAt": "Expiration Date",
+    "attachments": "Attachments",
+    "author": "Author",
+    "createdAt": "Created At",
+    "views": "Views"
+  },
+  "filters": {
+    "search": "Search announcements...",
+    "type": "All Types",
+    "priority": "All Priorities",
+    "status": "All Statuses"
+  },
+  "tabs": {
+    "all": "All",
+    "published": "Published",
+    "drafts": "Drafts",
+    "archived": "Archived"
+  },
+  "messages": {
+    "created": "Announcement created successfully",
+    "updated": "Announcement updated successfully",
+    "deleted": "Announcement deleted successfully",
+    "archived": "Announcement archived",
+    "restored": "Announcement restored",
+    "pinned": "Announcement pinned to top",
+    "unpinned": "Announcement unpinned",
+    "confirmDelete": "Are you sure you want to delete this announcement?"
+  },
+  "validation": {
+    "titleRequired": "Title is required",
+    "contentRequired": "Content is required",
+    "typeRequired": "Please select a type",
+    "priorityRequired": "Please select a priority"
+  },
+  "errors": {
+    "createFailed": "Failed to create announcement",
+    "updateFailed": "Failed to update announcement",
+    "deleteFailed": "Failed to delete announcement",
+    "loadFailed": "Failed to load announcements"
+  },
+  "enums": {
+    "type": {
+      "General": "General",
+      "Academic": "Academic",
+      "Administrative": "Administrative",
+      "Emergency": "Emergency",
+      "Event": "Event"
+    },
+    "priority": {
+      "Low": "Low",
+      "Medium": "Medium",
+      "High": "High",
+      "Urgent": "Urgent"
+    },
+    "status": {
+      "Draft": "Draft",
+      "Published": "Published",
+      "Archived": "Archived"
+    }
+  }
+}

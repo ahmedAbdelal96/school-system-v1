@@ -1,0 +1,88 @@
+{
+  "page": {
+    "title": "Grade Levels",
+    "description": "Manage educational stages and grade levels",
+    "createTitle": "Add Grade Level",
+    "editTitle": "Edit Grade Level"
+  },
+  "table": {
+    "displayOrder": "Order",
+    "name": "Name (English)",
+    "nameAr": "Name (Arabic)",
+    "code": "Code",
+    "stage": "Stage",
+    "status": "Status",
+    "actions": "Actions",
+    "emptyTitle": "No grade levels found",
+    "emptyDescription": "Get started by adding a new grade level to your school."
+  },
+  "form": {
+    "basicInfo": "Basic Information",
+    "name": "Name (English)",
+    "namePlaceholder": "e.g. Grade 1",
+    "nameAr": "Name (Arabic)",
+    "nameArPlaceholder": "e.g. الصف الأول",
+    "code": "Code",
+    "codePlaceholder": "e.g. GR-01",
+    "stage": "Educational Stage",
+    "stagePlaceholder": "Select a stage",
+    "description": "Description",
+    "descriptionPlaceholder": "Optional description for this grade level",
+    "displayOrder": "Display Order",
+    "displayOrderPlaceholder": "e.g. 1"
+  },
+  "actions": {
+    "add": "Add Grade Level",
+    "create": "Create Grade Level",
+    "edit": "Edit",
+    "delete": "Delete",
+    "restore": "Restore",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving..."
+  },
+  "messages": {
+    "createSuccess": "Grade level created successfully",
+    "createError": "Failed to create grade level",
+    "updateSuccess": "Grade level updated successfully",
+    "updateError": "Failed to update grade level",
+    "deleteSuccess": "Grade level deleted successfully",
+    "deleteError": "Failed to delete grade level",
+    "restoreSuccess": "Grade level restored successfully",
+    "restoreError": "Failed to restore grade level",
+    "reorderSuccess": "Order updated successfully",
+    "reorderError": "Failed to update order",
+    "confirmDelete": "Are you sure you want to delete this grade level? This action cannot be undone."
+  },
+  "validation": {
+    "schoolIdRequired": "School ID is required",
+    "nameRequired": "Name is required",
+    "nameMin": "Name must be at least 2 characters",
+    "nameMax": "Name must be less than 100 characters",
+    "codeRequired": "Code is required",
+    "codeMin": "Code must be at least 2 characters",
+    "codeMax": "Code must be less than 20 characters",
+    "stageRequired": "Educational stage is required",
+    "displayOrderRequired": "Display order is required",
+    "displayOrderMin": "Display order must be at least 1"
+  },
+  "errors": {
+    "codeExists": "Grade level code already exists",
+    "nameExists": "Grade level name already exists",
+    "hasActiveRelations": "Cannot delete grade level with active classes or students"
+  },
+  "stages": {
+    "Kindergarten": "Kindergarten",
+    "PrePrimary": "Pre-Primary",
+    "Primary": "Primary",
+    "MiddleSchool": "Middle School",
+    "HighSchool": "High School",
+    "Secondary": "Secondary",
+    "Tertiary": "Tertiary",
+    "Other": "Other"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Inactive"
+  }
+}

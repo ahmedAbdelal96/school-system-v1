@@ -1,0 +1,158 @@
+{
+  "title": "Transport Management",
+  "dashboard": "Dashboard",
+  "buses": {
+    "title": "Buses",
+    "subTitle": "Manage School Bus Fleet",
+    "list": "Bus List",
+    "add": "Add New Bus",
+    "edit": "Edit Bus Details",
+    "details": "Bus Details",
+    "fields": {
+      "busNumber": "Bus Number",
+      "plateNumber": "Plate Number",
+      "capacity": "Capacity",
+      "driver": "Driver",
+      "supervisor": "Supervisor",
+      "status": "Status",
+      "notes": "Notes"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "maintenance": "Maintenance"
+    }
+  },
+  "routes": {
+    "title": "Routes",
+    "add": "Add Route",
+    "edit": "Edit Route",
+    "description": "Configure route direction, bus assignment, and stop sequence.",
+    "stopsDescription": "Set the ordered stops and estimated offset for each point on the route.",
+    "fields": {
+      "name": "Route Name",
+      "direction": "Direction",
+      "defaultBus": "Default Bus",
+      "defaultDriver": "Default Driver",
+      "order": "Order",
+      "stopName": "Stop Name",
+      "offset": "Offset (min)",
+      "description": "Description",
+      "stops": "Stops",
+      "estimatedTime": "Estimated Time (min)",
+      "distance": "Distance (km)"
+    },
+    "directions": {
+      "inbound": "Inbound (To School)",
+      "outbound": "Outbound (To Home)",
+      "activity": "Activity Route"
+    },
+    "actions": {
+      "addStop": "Add Stop",
+      "save": "Save Route",
+      "saving": "Saving...",
+      "cancel": "Cancel"
+    },
+    "placeholders": {
+      "routeName": "Morning Route A",
+      "direction": "Select direction",
+      "defaultBus": "Select bus",
+      "defaultDriver": "Select driver",
+      "stopName": "Main gate",
+      "offset": "0"
+    }
+  },
+  "trips": {
+    "title": "Daily Trips",
+    "startTrip": "Start Trip",
+    "start": "Start Trip",
+    "end": "End Trip",
+    "liveTracking": "Live Tracking",
+    "log": "Student Log",
+    "status": {
+      "scheduled": "Scheduled",
+      "inProgress": "In Progress",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "delayed": "Delayed"
+    },
+    "live": {
+      "mockStops": {
+        "schoolGate": "School Gate",
+        "mainSquare": "Main Square",
+        "cityCenter": "City Center"
+      },
+      "title": "Live Trip Tracking",
+      "tripNotFound": "Trip not found",
+      "detailsTitle": "Trip Details",
+      "route": "Route",
+      "driver": "Driver",
+      "startedAt": "Started At",
+      "notStarted": "Not started",
+      "stopsStatus": "Stops Status",
+      "visited": "Visited",
+      "pending": "Pending",
+      "mapTitle": "Live Tracking: Trip #{id}",
+      "socketConnected": "Socket connected",
+      "connecting": "Connecting...",
+      "busLabel": "Bus",
+      "waitingForSignal": "Waiting for location signal...",
+      "hint": "(Start the trip in <b>Driver Simulator</b> and enable GPS to see movement)"
+    }
+  },
+  "common": {
+    "actions": "Actions"
+  },
+  "validation": {
+    "busNumberRequired": "Bus number is required",
+    "plateNumberRequired": "Plate number is required",
+    "capacityMin": "Capacity must be at least 1",
+    "driverRequired": "Driver assignment is required",
+    "statusRequired": "Bus status is required",
+    "stopNameRequired": "Stop name is required",
+    "routeNameRequired": "Route name is required",
+    "directionRequired": "Direction is required",
+    "minStopsRequired": "At least two stops are required"
+  },
+  "messages": {
+    "error": "An error occurred",
+    "createBusSuccess": "Bus created successfully",
+    "updateBusSuccess": "Bus updated successfully",
+    "deleteBusSuccess": "Bus deleted successfully",
+    "createRouteSuccess": "Route created successfully",
+    "updateRouteSuccess": "Route updated successfully",
+    "deleteRouteSuccess": "Route deleted successfully",
+    "tripStarted": "Trip started successfully"
+  },
+  "errors": {
+    "createError": "Error creating bus",
+    "updateError": "Error updating bus",
+    "deleteError": "Error deleting bus",
+    "deleteConfirm": "Are you sure you want to delete this bus?"
+  },
+  "workspace": {
+    "all": "All",
+    "sortBy": "Sort by",
+    "order": "Order",
+    "asc": "Ascending",
+    "desc": "Descending",
+    "createdDate": "Created date",
+    "updatedDate": "Updated date",
+    "reset": "Reset",
+    "buses": {
+      "searchPlaceholder": "Search by bus number, plate, model, driver, or phone",
+      "assignment": "Driver assignment",
+      "assigned": "Assigned to driver",
+      "unassigned": "Unassigned",
+      "totalStudents": "Total students"
+    },
+    "routes": {
+      "searchPlaceholder": "Search by route name or description",
+      "assignment": "Bus assignment",
+      "assigned": "Assigned to bus",
+      "unassigned": "Unassigned",
+      "bus": "Bus",
+      "totalStudents": "Students"
+    }
+  }
+}

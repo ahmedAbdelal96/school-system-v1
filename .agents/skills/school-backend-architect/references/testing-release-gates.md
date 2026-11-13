@@ -36,3 +36,11 @@ Record exact command, environment/DB class, exit status, passed/failed/skipped t
 - NOT VERIFIED: implementation or code reviewed without actual execution.
 
 Use `../assets/completion-report.template.md`. Do not declare full module done solely from freshly written unit tests.
+
+## Destructive-test isolation (non-negotiable)
+
+Before any migration, integration fixture, or cleanup: assert the exact configured database is a disposable test target (not merely `NODE_ENV=test`), using explicit allowlisted name/host and an affirmative test-only flag. Reject missing/ambiguous `DATABASE_URL`. Never run shared database `TRUNCATE`, `DROP`, `migrate reset`, or migration rehearsal without this guard and authorized environment. Put file fixtures in a unique OS temporary directory and recursively remove **only the directory created by that test run**; never remove shared `uploads/documents`, `uploads/schools` or user data folders. Always make cleanup robust under a failed `beforeAll`.
+
+## End-to-end security evidence
+
+A real HTTP integration suite must distinguish (a) test-module tests with overridden JWT/guards from (b) actual application bootstrap using its global guards, middleware and public/static routing. Mocked principal injection can validate policy, but cannot prove real authentication or remove a static bypass. Verify generated metadata URLs return correct bytes over real routes (public/private/thumbnail), with `FILE_BASE_URL` and API prefix variants. Include new-user permission provisioning, unrelated same-school entity, public branding revocation, malformed multipart/oversized content, and cleanup failure cases. Record what was actually executed.

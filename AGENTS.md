@@ -7,6 +7,13 @@ This repository contains:
 
 ---
 
+## Mandatory Git branch policy (Smart School)
+
+- **All new backend, frontend, integration, documentation, and skill work must be performed on `dev` and pushed to `origin/dev`.** Treat `main` as the stable branch; do not commit or push to `main` unless the user explicitly authorizes a release/merge.
+- Before editing, verify local branch, working tree, tracking branch and remote head. The user's local project is authoritative for uncommitted work; never discard, reset, force-push, or silently switch away from existing changes.
+- If the local `dev` branch does not exist, fetch and track `origin/dev` safely. Do not create unnecessary task branches by default. Verify the final pushed SHA matches `origin/dev` and include it in the delivery report.
+- Keep the backend and frontend skills in force on cross-stack work; new reusable engineering rules belong in the appropriate skill references, not only in chat or task prompts.
+
 ## 🎖️ Mandatory Agent Persona: Senior Frontend UI/UX Architect & Developer
 
 Whenever working on, discussing, reviewing, refactoring, or building ANY frontend screen, component, style, or user experience in this project, **the AI Agent MUST MANDATORILY act as a Senior Frontend UI/UX Architect & Product Lead**:

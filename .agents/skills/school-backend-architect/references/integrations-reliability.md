@@ -30,3 +30,12 @@
 - Performance: bounded collections, selective fields, grouped query rather than per-row N+1, representative EXPLAIN ANALYZE on test data, correct school-filter indexes. Never remove auth for speed.
 - Graceful shutdown drains or safely releases workers, sockets and database; liveness read-only, readiness validates dependencies without mutating.
 - UTC timestamps persisted; school-local date/academic calendar context explicitly handled. Cache is not source of truth.
+
+## File-access implementation invariants (post-hardening review)
+
+- Upload creation/association must verify the actor's authority over the **specific related entity**, not just that a user/student/school ID is in the same tenant. Public logo/avatar publishing requires deliberate ownership or administrative capability, never generic `uploads:upload`.
+- A public branding object's URL must stop being publicly accessible if the authoritative entity no longer links to that file (replacement, unlink, inactivation, or revocation), subject to a documented cache/revocation policy.
+- File delivery URLs and thumbnail parameters must map to real controller routes with integration tests; test both relative and absolute `FILE_BASE_URL` and custom `API_PREFIX`. Browser clients must not get unusable /https:// links.
+- Reject oversized multipart requests at the request parser/streaming boundary **before** fully buffering; enforce file format/magic/type, and ensure any image conversion updates filename extension and MIME consistently with emitted bytes.
+- Physical storage deletion and DB metadata/counters must not silently diverge. Use auditable, retryable cleanup workflow or a deliberate state machine; test provider and database failures.
+- All file integration fixtures must use a per-run unique temp root and a hard-guarded disposable test database; never delete or truncate a developer's unrelated school uploads or DB records.

@@ -39,3 +39,7 @@
 - Reject oversized multipart requests at the request parser/streaming boundary **before** fully buffering; enforce file format/magic/type, and ensure any image conversion updates filename extension and MIME consistently with emitted bytes.
 - Physical storage deletion and DB metadata/counters must not silently diverge. Use auditable, retryable cleanup workflow or a deliberate state machine; test provider and database failures.
 - All file integration fixtures must use a per-run unique temp root and a hard-guarded disposable test database; never delete or truncate a developer's unrelated school uploads or DB records.
+
+## Untrusted file preview and active content
+
+Uploaded file bytes and MIME declarations are attacker-controlled even from authenticated staff/parents. For categories such as Other, Video, and Audio, do not allow arbitrary `text/html`, SVG, XML, or script-bearing active content to become an inline or same-origin `blob:` preview. Enforce category-aware MIME and validated content allowlists, safe `Content-Disposition` (attachment for unknown/active formats), `X-Content-Type-Options: nosniff`, appropriate private cache control, and a sandboxed, origin-isolated viewer if active formats must be supported. Browser E2E must verify a harmless active-content test file does not execute script under the dashboard origin; ensure supported image/PDF previews still function.

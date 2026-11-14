@@ -48,3 +48,7 @@ A real HTTP integration suite must distinguish (a) test-module tests with overri
 ## Identity / permission-change regression
 
 For every change touching account create/update, role assignment, permissions, or migrations: run **real HTTP authorization checks** for ordinary users attempting role/status/school/another-user changes, and ensure no persisted mutation. Exercise explicit allow and deny precedence before/after role changes and permission-assignment operations, new and existing users, and migrations of non-default exceptions. Successful unit tests that explicitly encode unconditional permission replacement do not prove correct least-privilege governance.
+
+## Existing-data permission upgrade rehearsal
+
+For permission provenance or precedence migrations, **new synthetic user tests are not enough**. Seed a representative DB at the prior migration version, including automatically provisioned legacy role grants, known explicit denies/custom exceptions, and school membership. Apply forward migrations in a disposable DB. Test privilege downgrade (Admin/Manager -> Teacher/Parent), revoked and reissued tokens, access to unrelated same-school private documents, role restoration, and user/tenant permission reports. Verify migrated-row provenance is correctly classified: a defaulted flag must not convert an old automatically provisioned elevated permission into an irrevocable explicit override. Distinguish what cannot be inferred from historical rows and use least-privilege audited remediation. Keep all destructive tests isolated.

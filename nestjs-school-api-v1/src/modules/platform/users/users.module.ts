@@ -6,6 +6,7 @@ import { UsersController } from './users.controller';
 import { UserService } from './services/user.service';
 import { UserQueryService } from './services/user-query.service';
 import { UserValidationService } from './services/user-validation.service';
+import { UserManagementAuthorizationService } from './services/user-management-authorization.service';
 
 // Repository
 import { UserRepository } from './repositories/user.repository';
@@ -69,6 +70,7 @@ import { CountersModule } from '../counters/counters.module';
 
     // Services
     UserValidationService,
+    UserManagementAuthorizationService,
     UserService,
     UserQueryService,
   ],
@@ -77,6 +79,7 @@ import { CountersModule } from '../counters/counters.module';
     UserService,
     UserQueryService,
     UserValidationService,
+    UserManagementAuthorizationService,
     UserRepository,
   ],
 })

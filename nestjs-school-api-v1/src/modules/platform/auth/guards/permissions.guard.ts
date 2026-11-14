@@ -3,7 +3,7 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@
 import { Reflector } from '@nestjs/core';
 import { AuthUserContext } from '../interface/auth-user-context.interface';
 
-const PLATFORM_PERMISSION_BYPASS_ROLES = new Set(['SUPERADMIN', 'ITSUPPORT']);
+const COMPANY_OPERATOR_ROLES = new Set(['SUPERADMIN', 'ITSUPPORT']);
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
@@ -23,9 +23,13 @@ export class PermissionGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user as AuthUserContext;
 
-    // Only company-level platform operators bypass explicit permissions. School roles,
-    // including Admin and Manager, must receive the declared permission.
-    if (user?.roles?.some((role) => PLATFORM_PERMISSION_BYPASS_ROLES.has(role.toUpperCase()))) {
+    // Permission snapshots are resolved centrally at login time. Even company
+    // operators must honor an explicit persisted denial; the snapshot falls
+    // back to the complete catalog only when no explicit decisions exist.
+    if (
+      user?.roles?.some((role) => COMPANY_OPERATOR_ROLES.has(role.toUpperCase())) &&
+      !user.permissionsAreExplicit
+    ) {
       return true;
     }
 

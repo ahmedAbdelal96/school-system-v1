@@ -25,6 +25,7 @@ import { SchoolsService } from '../../src/modules/platform/schools/schools.servi
 import { UploadsService } from '../../src/modules/operations/uploads/uploads.service';
 import { UserService } from '../../src/modules/platform/users/services/user.service';
 import { UserQueryService } from '../../src/modules/platform/users/services/user-query.service';
+import { UserManagementAuthorizationService } from '../../src/modules/platform/users/services/user-management-authorization.service';
 import { AppLoggerService } from '../../src/logger/logger.service';
 import { GradeService } from '../../src/modules/academics/grades/services/grade.service';
 import { GradeQueryService } from '../../src/modules/academics/grades/services/grade-query.service';
@@ -129,6 +130,12 @@ class TestJwtGuard implements CanActivate {
           data: [],
           meta: { total: 0, page: 1, limit: 10, totalPages: 0 },
         }),
+      },
+    },
+    {
+      provide: UserManagementAuthorizationService,
+      useValue: {
+        assertCanManageTarget: jest.fn(),
       },
     },
     {

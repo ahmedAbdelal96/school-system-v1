@@ -53,9 +53,9 @@ export const usersApi = {
   assignPermissions: (id: string, data: AssignPermissionsDto) =>
     httpClient.post(`${BASE_URL}/${id}/permissions`, data),
 
-  // PATCH change password (by admin)
-  changePassword: (id: string, currentPassword: string, newPassword: string) =>
-    httpClient.patch(`${BASE_URL}/${id}/password`, { currentPassword, newPassword }),
+  // PATCH change my password (the API intentionally does not accept a target id)
+  changeMyPassword: (currentPassword: string, newPassword: string) =>
+    httpClient.patch(`${BASE_URL}/me/password`, { currentPassword, newPassword }),
 
   // POST reset password (superadmin)
   resetPassword: (id: string, newPassword: string) =>

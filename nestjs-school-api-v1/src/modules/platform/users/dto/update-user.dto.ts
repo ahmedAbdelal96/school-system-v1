@@ -1,36 +1,40 @@
-import { PartialType } from '@nestjs/swagger';
-import { CreateUserDto } from './create-user.dto';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsEmail, IsString } from 'class-validator';
-import { UserStatus } from '@prisma/client';
+import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Transform } from 'class-transformer';
 
-/**
- * DTO لتحديث بيانات مستخدم
- * Partial type of CreateUserDto + status field + avatar field
- */
-export class UpdateUserDto extends PartialType(CreateUserDto) {
-  @ApiPropertyOptional({
-    description: 'حالة المستخدم',
-    enum: UserStatus,
-    example: UserStatus.Active,
-  })
+/** Safe general profile fields. Identity and lifecycle mutations use dedicated commands. */
+export class UpdateUserDto {
+  @ApiPropertyOptional({ description: 'Full name', maxLength: 255 })
   @IsOptional()
-  @IsEnum(UserStatus)
-  status?: UserStatus;
+  @IsString()
+  @MaxLength(255)
+  @Transform(({ value }) => value?.trim())
+  fullName?: string;
+
+  @ApiPropertyOptional({ description: 'Arabic full name', maxLength: 255 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  @Transform(({ value }) => value?.trim())
+  nameAr?: string;
 
   @ApiPropertyOptional({
-    description: 'البريد الإلكتروني',
+    description: 'Email address',
     example: 'user@school.com',
   })
   @IsOptional()
   @IsEmail()
+  @MaxLength(255)
+  @Transform(({ value }) => value?.trim().toLowerCase())
   email?: string;
 
   @ApiPropertyOptional({
-    description: 'رابط صورة المستخدم',
-    example: 'http://localhost:8000/api/v1/uploads/{upload-id}/public',
+    description: 'Phone number',
+    maxLength: 20,
   })
   @IsOptional()
   @IsString()
-  avatar?: string;
+  @MaxLength(20)
+  @Transform(({ value }) => value?.trim())
+  phone?: string;
 }

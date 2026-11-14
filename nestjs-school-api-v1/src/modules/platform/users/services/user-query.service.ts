@@ -48,14 +48,6 @@ const CACHE_PREFIX = {
 };
 
 const ELEVATED_PERMISSION_FALLBACK_ROLES = new Set(['Superadmin', 'ITSupport']);
-const UPLOAD_PERMISSION_NAMES = new Set([
-  'uploads:read',
-  'uploads:upload',
-  'uploads:manage',
-  'uploads:restore',
-  'uploads:hard-delete',
-]);
-
 @Injectable()
 export class UserQueryService {
   private static readonly MIN_PAGE = 1;
@@ -379,14 +371,14 @@ export class UserQueryService {
         .map((permission) => permission.permissions?.name)
         .filter(Boolean) as string[],
     );
-    for (const permissionName of UPLOAD_PERMISSION_NAMES) {
-      const explicit = explicitRows.find(
-        (permission) => permission.permissions?.name === permissionName,
-      );
-      if (explicit) {
-        if (explicit.granted) effectivePermissions.add(permissionName);
-        else effectivePermissions.delete(permissionName);
-      }
+    // Explicit user decisions override role-derived defaults for every
+    // permission. This is intentionally generic; upload permissions retain
+    // the same precedence without a special-case authorization path.
+    for (const explicit of explicitRows) {
+      const permissionName = explicit.permissions?.name;
+      if (!permissionName) continue;
+      if (explicit.granted) effectivePermissions.add(permissionName);
+      else effectivePermissions.delete(permissionName);
     }
 
     const permissions =
@@ -401,6 +393,7 @@ export class UserQueryService {
       personas,
       activePersona,
       permissions,
+      permissionsAreExplicit: explicitRows.length > 0,
       tokenVersion: user.tokenVersion,
     };
   }

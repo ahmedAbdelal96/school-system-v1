@@ -138,4 +138,38 @@ describe('UserQueryService pagination guards', () => {
     expect(snapshot?.permissions).toContain('uploads:read');
     expect(snapshot?.permissions).not.toContain('uploads:hard-delete');
   });
+
+  it('lets an explicit identity-management denial override an Admin default', async () => {
+    const cacheManagerMock = {
+      get: jest.fn().mockResolvedValue(undefined),
+      set: jest.fn().mockResolvedValue(undefined),
+      del: jest.fn().mockResolvedValue(undefined),
+    };
+    const repositoryMock = {
+      findForAuth: jest.fn().mockResolvedValue({
+        id: 'admin-id',
+        tokenVersion: 4,
+        schoolId: 'school-id',
+        roles: { id: 'role-id', name: 'Admin' },
+        userPermissions: [
+          { granted: true, isRoleDefault: true, permissions: { name: 'DELETE_USERS' } },
+          { granted: false, isRoleDefault: false, permissions: { name: 'DELETE_USERS' } },
+          { granted: true, isRoleDefault: true, permissions: { name: 'UPDATE_USERS' } },
+        ],
+        userPersonas: [],
+      }),
+    };
+    const service = new UserQueryService(
+      {} as any,
+      repositoryMock as any,
+      loggerMock as any,
+      cacheManagerMock as any,
+    );
+
+    const snapshot = await service.getAuthSnapshot('admin-id');
+
+    expect(snapshot?.permissions).toContain('UPDATE_USERS');
+    expect(snapshot?.permissions).not.toContain('DELETE_USERS');
+    expect(snapshot?.permissionsAreExplicit).toBe(true);
+  });
 });

@@ -143,6 +143,9 @@ export interface AuthUserContext {
    */
   permissions?: string[];
 
+  /** True when explicit user permission rows exist and must not be bypassed. */
+  permissionsAreExplicit?: boolean;
+
   /**
    * Token Version (Security & Revocation)
    *

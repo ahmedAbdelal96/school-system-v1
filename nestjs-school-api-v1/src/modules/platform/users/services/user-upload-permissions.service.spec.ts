@@ -1,4 +1,5 @@
 import { UserService } from './user.service';
+import { UserManagementAuthorizationService } from './user-management-authorization.service';
 
 describe('UserService upload permission provisioning', () => {
   const tx = {
@@ -8,6 +9,7 @@ describe('UserService upload permission provisioning', () => {
     users: { findUnique: jest.fn() },
   };
   const prisma = {
+    permissions: { findMany: jest.fn() },
     $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
   };
   const repository = {
@@ -35,14 +37,30 @@ describe('UserService upload permission provisioning', () => {
       callback(tx),
     );
     validation.validateCreate.mockResolvedValue({ normalizedEmail: 'user@test.local' });
-    tx.permissions.findMany.mockResolvedValue([
+    tx.permissions.findMany.mockImplementation((args: { where?: { name?: { in?: string[] } } }) => {
+      const names = args.where?.name?.in ?? [];
+      if (!names.some((name) => name.startsWith('uploads:'))) return [];
+      return [
+        { id: 'read-id', name: 'uploads:read' },
+        { id: 'upload-id', name: 'uploads:upload' },
+        { id: 'manage-id', name: 'uploads:manage' },
+        { id: 'restore-id', name: 'uploads:restore' },
+        { id: 'hard-delete-id', name: 'uploads:hard-delete' },
+      ];
+    });
+    prisma.permissions.findMany.mockResolvedValue([
       { id: 'read-id', name: 'uploads:read' },
-      { id: 'upload-id', name: 'uploads:upload' },
       { id: 'manage-id', name: 'uploads:manage' },
-      { id: 'restore-id', name: 'uploads:restore' },
-      { id: 'hard-delete-id', name: 'uploads:hard-delete' },
     ]);
     tx.roles.findUnique.mockResolvedValue({ name: 'Admin' });
+    validation.validateExists.mockResolvedValue({
+      id: 'user-id',
+      schoolId: 'school-id',
+      status: 'Active',
+      isDeleted: false,
+      roles: { name: 'Teacher' },
+    });
+    validation.validateRoleExists.mockResolvedValue({ name: 'Teacher' });
     repository.create.mockResolvedValue({
       id: 'user-id',
       schoolId: 'school-id',
@@ -56,6 +74,7 @@ describe('UserService upload permission provisioning', () => {
       query as never,
       logger as never,
       counters as never,
+      new UserManagementAuthorizationService(),
     );
   });
 
@@ -99,7 +118,15 @@ describe('UserService upload permission provisioning', () => {
     repository.assignRole.mockResolvedValue({ id: 'user-id', schoolId: 'school-id' });
     tx.roles.findUnique.mockResolvedValue({ name: 'Teacher' });
 
-    await service.assignRole('user-id', 'teacher-role', 'admin-id');
+    await service.assignRole('user-id', 'teacher-role', 'admin-id', {
+      sub: 'admin-id',
+      schoolId: 'school-id',
+      roles: ['Superadmin'],
+      personas: [],
+      activePersona: '',
+      permissions: ['MANAGE_USERS'],
+      tokenVersion: 0,
+    });
 
     expect(tx.userPermissions.deleteMany).toHaveBeenCalledWith({
       where: {
@@ -118,7 +145,15 @@ describe('UserService upload permission provisioning', () => {
     tx.users.findUnique.mockResolvedValue({ roleId: 'teacher-role', schoolId: 'school-id' });
     tx.roles.findUnique.mockResolvedValue({ name: 'Teacher' });
 
-    await service.assignPermissions('user-id', ['read-id', 'manage-id'], 'admin-id');
+    await service.assignPermissions('user-id', ['read-id', 'manage-id'], 'admin-id', {
+      sub: 'admin-id',
+      schoolId: 'school-id',
+      roles: ['Superadmin'],
+      personas: [],
+      activePersona: '',
+      permissions: ['MANAGE_USERS'],
+      tokenVersion: 0,
+    });
 
     expect(tx.userPermissions.createMany).toHaveBeenCalledWith({
       data: [

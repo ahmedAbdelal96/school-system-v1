@@ -5,3 +5,5 @@ export * from './query-users.dto';
 export * from './change-password.dto';
 export * from './assign-role.dto';
 export * from './assign-permissions.dto';
+export * from './update-user-status.dto';
+export * from './reset-password.dto';

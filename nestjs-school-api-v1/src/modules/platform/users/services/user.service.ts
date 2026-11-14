@@ -12,6 +12,11 @@ import { UserValidationService } from './user-validation.service';
 import { UserQueryService } from './user-query.service';
 import { UserStatus } from '@prisma/client';
 import { CountersService } from '../../counters/counters.service';
+import { AuthUserContext } from '../../auth/interface/auth-user-context.interface';
+import {
+  ManagedUserTarget,
+  UserManagementAuthorizationService,
+} from './user-management-authorization.service';
 import * as bcrypt from 'bcrypt';
 
 const UPLOAD_PERMISSION_NAMES = [
@@ -22,6 +27,13 @@ const UPLOAD_PERMISSION_NAMES = [
   'uploads:hard-delete',
 ] as const;
 const UPLOAD_MANAGEMENT_ROLES = new Set(['Admin', 'Manager']);
+const USER_MANAGEMENT_PERMISSION_NAMES = [
+  'VIEW_USERS',
+  'CREATE_USERS',
+  'UPDATE_USERS',
+  'DELETE_USERS',
+  'MANAGE_USERS',
+] as const;
 
 /**
  * ============================================================================
@@ -54,6 +66,7 @@ export class UserService {
     private readonly queryService: UserQueryService,
     private readonly logger: AppLoggerService,
     private readonly countersService: CountersService,
+    private readonly authorizationService: UserManagementAuthorizationService,
   ) {
     this.logger.setContext(UserService.name);
   }
@@ -68,20 +81,30 @@ export class UserService {
    * **Important**: This creates a User account ONLY.
    * To create Student/Teacher/Parent profiles, use their respective modules.
    */
-  async create(data: {
-    fullName: string;
-    email: string;
-    password: string;
-    nameAr?: string;
-    phone?: string;
-    avatar?: string;
-    roleId?: string;
-    schoolId?: string;
-    status?: UserStatus;
-    createdBy?: string;
-    mustChangePassword?: boolean;
-  }) {
+  async create(
+    data: {
+      fullName: string;
+      email: string;
+      password: string;
+      nameAr?: string;
+      phone?: string;
+      avatar?: string;
+      roleId?: string;
+      schoolId?: string;
+      status?: UserStatus;
+      createdBy?: string;
+      mustChangePassword?: boolean;
+    },
+    actor?: AuthUserContext,
+  ) {
     this.logger.log(`Creating user: ${data.email}`);
+
+    if (actor) {
+      const requestedRole = data.roleId
+        ? await this.prisma.roles.findUnique({ where: { id: data.roleId }, select: { name: true } })
+        : undefined;
+      this.authorizationService.assertCanCreate(actor, data.schoolId, requestedRole?.name);
+    }
 
     // Validate all requirements
     const createValidation = await this.validationService.validateCreate({
@@ -130,6 +153,7 @@ export class UserService {
         );
 
         await this.syncUploadPermissions(tx, created.id, data.roleId, created.schoolId);
+        await this.syncUserManagementPermissions(tx, created.id, data.roleId);
       }
 
       return created;
@@ -157,14 +181,18 @@ export class UserService {
       nameAr?: string;
       email?: string;
       phone?: string;
-      avatar?: string;
-      roleId?: string;
-      schoolId?: string;
-      status?: UserStatus;
       updatedBy?: string;
     },
+    actor: AuthUserContext,
   ) {
     this.logger.log(`Updating user: ${id}`);
+
+    const existing = await this.validationService.validateExists(id);
+    this.authorizationService.assertCanManageTarget(
+      actor,
+      this.toManagedTarget(existing),
+      'profile-update',
+    );
 
     // Validate update
     const { user: existingUser, normalizedEmail } = await this.validationService.validateUpdate(
@@ -185,10 +213,6 @@ export class UserService {
           nameAr: data.nameAr,
           email: normalizedEmail ?? data.email,
           phone: data.phone,
-          avatar: data.avatar,
-          roleId: data.roleId,
-          schoolId: data.schoolId,
-          status: data.status,
           updatedBy: data.updatedBy,
         },
         tx,
@@ -238,6 +262,48 @@ export class UserService {
     return this.toResponse(user);
   }
 
+  async updateStatus(id: string, status: UserStatus, actor: AuthUserContext, updatedBy: string) {
+    const existing = await this.validationService.validateExists(id);
+    this.authorizationService.assertCanManageTarget(
+      actor,
+      this.toManagedTarget(existing),
+      'status-update',
+    );
+    this.validationService.validateStatusTransition(existing.status ?? UserStatus.Active, status);
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      const updated = await this.repository.update(id, { status, updatedBy }, tx);
+      await this.repository.incrementTokenVersion(id, tx);
+      if (updated.schoolId && existing.status !== status) {
+        await this.countersService.transitionStatus(
+          updated.schoolId,
+          'users',
+          String(existing.status).toLowerCase(),
+          String(status).toLowerCase(),
+          'list',
+          tx as any,
+        );
+      }
+      return updated;
+    });
+
+    await this.queryService.clearCache(id, existing.schoolId || undefined);
+    return this.toResponse(user);
+  }
+
+  async updateAvatar(id: string, avatar: string, actor: AuthUserContext) {
+    const existing = await this.validationService.validateExists(id);
+    this.authorizationService.assertCanManageTarget(
+      actor,
+      this.toManagedTarget(existing),
+      'avatar-update',
+    );
+
+    const user = await this.repository.update(id, { avatar, updatedBy: actor.sub });
+    await this.queryService.clearCache(id, existing.schoolId || undefined);
+    return this.toResponse(user);
+  }
+
   // =========================================================================
   // DELETE OPERATIONS
   // =========================================================================
@@ -245,13 +311,14 @@ export class UserService {
   /**
    * Soft delete user
    */
-  async remove(id: string, deletedBy: string) {
+  async remove(id: string, deletedBy: string, actor: AuthUserContext) {
     this.logger.log(`Soft deleting user: ${id}`);
 
     // Validate can delete
     await this.validationService.validateCanDelete(id);
 
     const user = await this.validationService.validateExists(id);
+    this.authorizationService.assertCanManageTarget(actor, this.toManagedTarget(user), 'delete');
 
     // Soft delete in transaction
     await this.prisma.$transaction(async (tx) => {
@@ -284,11 +351,16 @@ export class UserService {
   /**
    * Restore soft-deleted user
    */
-  async restore(id: string) {
+  async restore(id: string, actor: AuthUserContext) {
     this.logger.log(`Restoring user: ${id}`);
 
     // Validate can restore
     const deletedUser = await this.validationService.validateCanRestore(id);
+    this.authorizationService.assertCanManageTarget(
+      actor,
+      this.toManagedTarget(deletedUser),
+      'restore',
+    );
 
     // Restore in transaction
     const user = await this.prisma.$transaction(async (tx) => {
@@ -321,11 +393,16 @@ export class UserService {
   /**
    * Hard delete user (GDPR compliance)
    */
-  async hardDelete(id: string) {
+  async hardDelete(id: string, actor: AuthUserContext) {
     this.logger.warn(`Hard deleting user: ${id}`);
 
     // Validate exists (can be deleted)
     const user = await this.validationService.validateExists(id, true);
+    this.authorizationService.assertCanManageTarget(
+      actor,
+      this.toManagedTarget(user),
+      'hard-delete',
+    );
 
     // Hard delete
     await this.prisma.$transaction(async (tx) => {
@@ -365,7 +442,12 @@ export class UserService {
   /**
    * Change user password
    */
-  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+    actor: AuthUserContext,
+  ) {
     this.logger.log(`Changing password for user: ${userId}`);
 
     // Get user with password
@@ -377,6 +459,14 @@ export class UserService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+
+    this.authorizationService.assertCanChangePassword(actor, {
+      id: user.id,
+      schoolId: user.schoolId,
+      roleName: null,
+      status: UserStatus.Active,
+      isDeleted: false,
+    });
 
     // Verify current password
     const isValid = await bcrypt.compare(currentPassword, user.passwordHash);
@@ -404,10 +494,20 @@ export class UserService {
   /**
    * Reset user password (admin action)
    */
-  async resetPassword(userId: string, newPassword: string, resetBy: string) {
+  async resetPassword(
+    userId: string,
+    newPassword: string,
+    resetBy: string,
+    actor: AuthUserContext,
+  ) {
     this.logger.log(`Resetting password for user: ${userId} by ${resetBy}`);
 
-    await this.validationService.validateExists(userId);
+    const target = await this.validationService.validateExists(userId);
+    this.authorizationService.assertCanManageTarget(
+      actor,
+      this.toManagedTarget(target),
+      'password-reset',
+    );
     this.validationService.validatePasswordStrength(newPassword);
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
@@ -429,15 +529,17 @@ export class UserService {
   /**
    * Assign role to user
    */
-  async assignRole(userId: string, roleId: string, assignedBy: string) {
+  async assignRole(userId: string, roleId: string, assignedBy: string, actor: AuthUserContext) {
     this.logger.log(`Assigning role ${roleId} to user ${userId}`);
 
-    await this.validationService.validateExists(userId);
-    await this.validationService.validateRoleExists(roleId);
+    const target = await this.validationService.validateExists(userId);
+    const role = await this.validationService.validateRoleExists(roleId);
+    this.authorizationService.assertCanAssignRole(actor, this.toManagedTarget(target), role.name);
 
     const user = await this.prisma.$transaction(async (tx) => {
       const updated = await this.repository.assignRole(userId, roleId, tx);
       await this.syncUploadPermissions(tx, userId, roleId, updated.schoolId);
+      await this.syncUserManagementPermissions(tx, userId, roleId);
       // Invalidate sessions to force re-authentication
       await this.repository.incrementTokenVersion(userId, tx);
       return updated;
@@ -453,15 +555,30 @@ export class UserService {
   /**
    * Assign permissions to user
    */
-  async assignPermissions(userId: string, permissionIds: string[], assignedBy: string) {
+  async assignPermissions(
+    userId: string,
+    permissionIds: string[],
+    assignedBy: string,
+    actor: AuthUserContext,
+  ) {
     this.logger.log(`Assigning ${permissionIds.length} permissions to user ${userId}`);
 
-    await this.validationService.validateExists(userId);
+    const target = await this.validationService.validateExists(userId);
     await this.validationService.validatePermissionsExist(permissionIds);
+    const permissions = await this.prisma.permissions.findMany({
+      where: { id: { in: permissionIds } },
+      select: { name: true },
+    });
+    this.authorizationService.assertCanAssignPermissions(
+      actor,
+      this.toManagedTarget(target),
+      permissions.map((permission) => permission.name),
+    );
 
     const count = await this.prisma.$transaction(async (tx) => {
       const result = await this.repository.assignPermissions(userId, permissionIds, tx);
       await this.persistExplicitUploadDecisions(tx, userId, permissionIds);
+      await this.persistExplicitUserManagementDecisions(tx, userId, permissionIds);
       await this.repository.incrementTokenVersion(userId, tx);
       return result;
     });
@@ -553,6 +670,65 @@ export class UserService {
     });
   }
 
+  private async syncUserManagementPermissions(tx: any, userId: string, roleId?: string | null) {
+    const permissions = await tx.permissions.findMany({
+      where: { name: { in: [...USER_MANAGEMENT_PERMISSION_NAMES] } },
+      select: { id: true, name: true },
+    });
+    if (!permissions.length) return;
+
+    await tx.userPermissions.deleteMany({
+      where: {
+        userId,
+        permissionId: { in: permissions.map((permission: { id: string }) => permission.id) },
+        isRoleDefault: true,
+      },
+    });
+
+    const role = roleId
+      ? await tx.roles.findUnique({ where: { id: roleId }, select: { name: true } })
+      : null;
+    if (!UPLOAD_MANAGEMENT_ROLES.has(String(role?.name))) return;
+
+    await tx.userPermissions.createMany({
+      data: permissions.map((permission: { id: string }) => ({
+        userId,
+        permissionId: permission.id,
+        granted: true,
+        isRoleDefault: true,
+      })),
+    });
+  }
+
+  private async persistExplicitUserManagementDecisions(
+    tx: any,
+    userId: string,
+    permissionIds: string[],
+  ): Promise<void> {
+    const permissions = await tx.permissions.findMany({
+      where: { name: { in: [...USER_MANAGEMENT_PERMISSION_NAMES] } },
+      select: { id: true },
+    });
+    if (!permissions.length) return;
+
+    const grantedIds = new Set(permissionIds);
+    await tx.userPermissions.deleteMany({
+      where: {
+        userId,
+        permissionId: { in: permissions.map((permission: { id: string }) => permission.id) },
+        isRoleDefault: false,
+      },
+    });
+    await tx.userPermissions.createMany({
+      data: permissions.map((permission: { id: string }) => ({
+        userId,
+        permissionId: permission.id,
+        granted: grantedIds.has(permission.id),
+        isRoleDefault: false,
+      })),
+    });
+  }
+
   // =========================================================================
   // BULK OPERATIONS
   // =========================================================================
@@ -560,7 +736,7 @@ export class UserService {
   /**
    * Bulk delete users
    */
-  async bulkDelete(ids: string[], deletedBy: string) {
+  async bulkDelete(ids: string[], deletedBy: string, actor: AuthUserContext) {
     this.logger.log(`Bulk deleting ${ids.length} users`);
 
     // Validate all exist
@@ -568,8 +744,19 @@ export class UserService {
 
     const users = await this.prisma.users.findMany({
       where: { id: { in: ids }, isDeleted: false },
-      select: { schoolId: true, status: true },
+      select: {
+        id: true,
+        schoolId: true,
+        status: true,
+        isDeleted: true,
+        roles: { select: { name: true } },
+      },
     });
+    this.authorizationService.assertCanBulkManage(
+      actor,
+      users.map((user) => this.toManagedTarget(user)),
+      'delete',
+    );
 
     const count = await this.prisma.$transaction(async (tx) => {
       const deletedCount = await this.repository.bulkSoftDelete(ids, deletedBy, tx);
@@ -601,15 +788,34 @@ export class UserService {
   /**
    * Bulk update status
    */
-  async bulkUpdateStatus(ids: string[], status: UserStatus, updatedBy: string) {
+  async bulkUpdateStatus(
+    ids: string[],
+    status: UserStatus,
+    updatedBy: string,
+    actor: AuthUserContext,
+  ) {
     this.logger.log(`Bulk updating status to ${status} for ${ids.length} users`);
 
     await this.validationService.validateMultipleExist(ids);
 
     const currentUsers = await this.prisma.users.findMany({
       where: { id: { in: ids }, isDeleted: false },
-      select: { schoolId: true, status: true },
+      select: {
+        id: true,
+        schoolId: true,
+        status: true,
+        isDeleted: true,
+        roles: { select: { name: true } },
+      },
     });
+    this.authorizationService.assertCanBulkManage(
+      actor,
+      currentUsers.map((user) => this.toManagedTarget(user)),
+      'status-update',
+    );
+    for (const user of currentUsers) {
+      this.validationService.validateStatusTransition(user.status ?? UserStatus.Active, status);
+    }
 
     const count = await this.prisma.$transaction(async (tx) => {
       const updatedCount = await this.repository.bulkUpdateStatus(ids, status, tx);
@@ -653,5 +859,21 @@ export class UserService {
   private toResponse(user: any) {
     const { passwordHash, twoFactorSecret, backupCodes, ...safeUser } = user;
     return safeUser;
+  }
+
+  private toManagedTarget(user: {
+    id: string;
+    schoolId: string | null;
+    status: UserStatus | null;
+    isDeleted: boolean | null;
+    roles?: { name: string } | null;
+  }): ManagedUserTarget {
+    return {
+      id: user.id,
+      schoolId: user.schoolId,
+      roleName: user.roles?.name ?? null,
+      status: user.status,
+      isDeleted: user.isDeleted ?? false,
+    };
   }
 }

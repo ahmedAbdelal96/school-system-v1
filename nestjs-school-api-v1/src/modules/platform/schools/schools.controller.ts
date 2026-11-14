@@ -24,7 +24,7 @@ import {
   ApiConsumes,
   ApiBody,
 } from '@nestjs/swagger';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { UploadFileInterceptor } from '../../operations/uploads/upload-file.interceptor';
 import { SchoolsService } from './schools.service';
 import {
   CreateSchoolDto,
@@ -98,7 +98,7 @@ export class SchoolsController {
    */
   @Post('with-logo')
   @Auth({ roles: ['Superadmin', 'ITSupport'], schoolScoped: false })
-  @UseInterceptors(FileInterceptor('logo'))
+  @UseInterceptors(UploadFileInterceptor('logo'))
   @HttpCode(HttpStatus.CREATED)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
@@ -300,7 +300,7 @@ export class SchoolsController {
    */
   @Patch(':id/logo')
   @Auth({ roles: ['Superadmin', 'Admin'] })
-  @UseInterceptors(FileInterceptor('logo'))
+  @UseInterceptors(UploadFileInterceptor('logo'))
   @HttpCode(HttpStatus.OK)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({

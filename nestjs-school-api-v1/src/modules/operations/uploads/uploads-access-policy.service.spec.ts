@@ -100,7 +100,11 @@ describe('UploadsAccessPolicyService', () => {
   });
 
   it('allows public delivery only for explicitly linked school branding', async () => {
-    prisma.schools.findFirst.mockResolvedValue({ id: 'school-a' });
+    prisma.schools.findFirst.mockResolvedValue({
+      id: 'school-a',
+      logo: 'legacy-logo-url',
+      status: 'Active',
+    });
 
     await expect(
       policy.assertPublicDelivery({
@@ -109,6 +113,7 @@ describe('UploadsAccessPolicyService', () => {
         category: FileCategory.Logo,
         relatedEntity: 'schools',
         relatedEntityId: 'school-a',
+        url: 'legacy-logo-url',
       } as never),
     ).resolves.toBeUndefined();
 
@@ -119,6 +124,143 @@ describe('UploadsAccessPolicyService', () => {
         category: FileCategory.Document,
         relatedEntity: 'students',
         relatedEntityId: 'student-a',
+      } as never),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('rejects a generic uploader from publishing an unrelated user avatar', async () => {
+    prisma.users.findFirst.mockResolvedValue({ id: 'user-b' });
+    await expect(
+      policy.assertCanAssociate(
+        {
+          sub: 'parent-a',
+          schoolId: 'school-a',
+          roles: ['Parent'],
+          permissions: ['uploads:upload'],
+        } as never,
+        {
+          category: FileCategory.Avatar,
+          accessLevel: FileAccessLevel.Public,
+          relatedEntity: 'users',
+          relatedEntityId: 'user-b',
+        },
+        'school-a',
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('allows self avatar publication but requires management authority for another user', async () => {
+    prisma.users.findFirst.mockResolvedValue({ id: 'user-a' });
+    await expect(
+      policy.assertCanAssociate(
+        {
+          sub: 'user-a',
+          schoolId: 'school-a',
+          roles: ['Teacher'],
+          permissions: ['uploads:upload'],
+        } as never,
+        {
+          category: FileCategory.Avatar,
+          accessLevel: FileAccessLevel.Public,
+          relatedEntity: 'users',
+          relatedEntityId: 'user-a',
+        },
+        'school-a',
+      ),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      policy.assertCanAssociate(
+        {
+          sub: 'admin-a',
+          schoolId: 'school-a',
+          roles: ['Admin'],
+          permissions: ['uploads:upload', 'uploads:manage'],
+        } as never,
+        {
+          category: FileCategory.Avatar,
+          accessLevel: FileAccessLevel.Public,
+          relatedEntity: 'users',
+          relatedEntityId: 'user-b',
+        },
+        'school-a',
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('requires school management authority to publish a school logo', async () => {
+    prisma.schools.findFirst.mockResolvedValue({ id: 'school-a', status: 'Active' });
+    await expect(
+      policy.assertCanAssociate(
+        {
+          sub: 'teacher-a',
+          schoolId: 'school-a',
+          roles: ['Teacher'],
+          permissions: ['uploads:upload'],
+        } as never,
+        {
+          category: FileCategory.Logo,
+          accessLevel: FileAccessLevel.Public,
+          relatedEntity: 'schools',
+          relatedEntityId: 'school-a',
+        },
+        'school-a',
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    await expect(
+      policy.assertCanAssociate(
+        {
+          sub: 'admin-a',
+          schoolId: 'school-a',
+          roles: ['Admin'],
+          permissions: ['uploads:upload', 'uploads:manage'],
+        } as never,
+        {
+          category: FileCategory.Logo,
+          accessLevel: FileAccessLevel.Public,
+          relatedEntity: 'schools',
+          relatedEntityId: 'school-a',
+        },
+        'school-a',
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('revokes public delivery after the official logo is replaced or unlinked', async () => {
+    prisma.schools.findFirst.mockResolvedValue({
+      id: 'school-a',
+      logo: 'new-logo-url',
+      status: 'Active',
+    });
+
+    await expect(
+      policy.assertPublicDelivery({
+        ...upload,
+        accessLevel: FileAccessLevel.Public,
+        category: FileCategory.Logo,
+        relatedEntity: 'schools',
+        relatedEntityId: 'school-a',
+        url: 'old-logo-url',
+      } as never),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('revokes public delivery when the owning school is inactive', async () => {
+    prisma.schools.findFirst.mockResolvedValue({
+      id: 'school-a',
+      logo: 'legacy-logo-url',
+      status: 'Inactive',
+    });
+
+    await expect(
+      policy.assertPublicDelivery({
+        ...upload,
+        accessLevel: FileAccessLevel.Public,
+        category: FileCategory.Logo,
+        relatedEntity: 'schools',
+        relatedEntityId: 'school-a',
+        url: 'legacy-logo-url',
       } as never),
     ).rejects.toBeInstanceOf(NotFoundException);
   });

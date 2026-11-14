@@ -16,10 +16,11 @@ export function useUploadsList(params?: QueryUploadsDto) {
     queryKey: uploadsStorageKeys.listWithFilters(params || {}),
     queryFn: async () => {
       const response = await uploadsStorageApi.getUploads(params);
-      const payload: any = (response.data as any)?.data ?? response.data;
+      const responseBody: any = response.data;
+      const payload: any = responseBody?.data?.data ? responseBody.data : responseBody;
 
       return {
-        data: Array.isArray(payload?.data) ? payload.data : [],
+        data: Array.isArray(payload?.data) ? payload.data : Array.isArray(payload) ? payload : [],
         meta: payload?.meta || {
           total: 0,
           page: params?.page ?? 1,

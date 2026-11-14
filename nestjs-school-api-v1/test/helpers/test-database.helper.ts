@@ -15,13 +15,56 @@ import { promisify } from 'util';
 const execAsync = promisify(exec);
 
 export class TestDatabaseHelper {
-  private static prisma: PrismaClient;
+  private static prisma: PrismaClient | undefined;
   private static isInitialized = false;
+
+  /**
+   * Destructive integration tests are only allowed against the dedicated,
+   * local disposable database. A missing opt-in must fail closed.
+   */
+  static assertDisposableEnvironment(): void {
+    if (process.env.RUN_DB_INTEGRATION !== 'true') {
+      throw new Error('RUN_DB_INTEGRATION=true is required for database integration tests');
+    }
+    if (process.env.ALLOW_DESTRUCTIVE_TEST_DB !== 'true') {
+      throw new Error(
+        'ALLOW_DESTRUCTIVE_TEST_DB=true is required for destructive test database operations',
+      );
+    }
+
+    const rawUrl = process.env.DATABASE_URL;
+    if (!rawUrl) throw new Error('DATABASE_URL is required for database integration tests');
+
+    let databaseUrl: URL;
+    try {
+      databaseUrl = new URL(rawUrl);
+    } catch {
+      throw new Error('DATABASE_URL must be a valid PostgreSQL URL');
+    }
+
+    const allowedHosts = new Set(['localhost', '127.0.0.1', '::1']);
+    const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\//, ''));
+    if (
+      databaseUrl.protocol !== 'postgresql:' ||
+      !allowedHosts.has(databaseUrl.hostname) ||
+      (databaseUrl.port && databaseUrl.port !== '5432') ||
+      databaseName !== 'smart_school_system_test'
+    ) {
+      throw new Error(
+        'Destructive integration tests require local PostgreSQL database smart_school_system_test on port 5432',
+      );
+    }
+  }
+
+  static isReady(): boolean {
+    return this.isInitialized;
+  }
 
   /**
    * Get Prisma client instance for tests
    */
   static getPrismaClient(): PrismaClient {
+    this.assertDisposableEnvironment();
     if (!this.prisma) {
       this.prisma = new PrismaClient({
         datasources: {
@@ -41,6 +84,7 @@ export class TestDatabaseHelper {
    * - Sets up initial schema
    */
   static async initialize(): Promise<void> {
+    this.assertDisposableEnvironment();
     if (this.isInitialized) {
       return;
     }
@@ -69,12 +113,11 @@ export class TestDatabaseHelper {
    * Useful for resetting state between tests
    */
   static async cleanup(): Promise<void> {
+    this.assertDisposableEnvironment();
+    if (!this.isInitialized) return;
     const prisma = this.getPrismaClient();
 
     try {
-      // Disable foreign key checks temporarily
-      await prisma.$executeRawUnsafe('SET session_replication_role = replica;');
-
       // Get all table names
       const tables = await prisma.$queryRawUnsafe<Array<{ tablename: string }>>(
         `SELECT tablename FROM pg_tables WHERE schemaname = 'public';`,
@@ -83,12 +126,10 @@ export class TestDatabaseHelper {
       // Truncate all tables except migrations
       for (const { tablename } of tables) {
         if (tablename !== '_prisma_migrations') {
-          await prisma.$executeRawUnsafe(`TRUNCATE TABLE "public"."${tablename}" CASCADE;`);
+          const safeTableName = tablename.replace(/"/g, '""');
+          await prisma.$executeRawUnsafe(`TRUNCATE TABLE "public"."${safeTableName}" CASCADE;`);
         }
       }
-
-      // Re-enable foreign key checks
-      await prisma.$executeRawUnsafe('SET session_replication_role = DEFAULT;');
 
       console.log('🧹 Database cleaned successfully');
     } catch (error) {
@@ -217,6 +258,7 @@ export class TestDatabaseHelper {
   static async disconnect(): Promise<void> {
     if (this.prisma) {
       await this.prisma.$disconnect();
+      this.prisma = undefined;
       this.isInitialized = false;
       console.log('🔌 Database disconnected');
     }

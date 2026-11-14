@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ChangeEvent } from 'react';
 import { useTranslations } from 'next-intl';
 import { Download, Eye, Trash2, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
@@ -157,6 +157,10 @@ export default function UploadsStoragePage({ locale }: UploadsStoragePageProps) 
   const isUploading = uploadMutation.isPending;
   const isActionPending = deleteMutation.isPending || hardDeleteMutation.isPending || restoreMutation.isPending;
 
+  const handleFileSelection = (event: ChangeEvent<HTMLInputElement>) => {
+    setSelectedFile(event.currentTarget.files?.[0] || null);
+  };
+
   const openUpload = async (upload: UploadEntity, download: boolean) => {
     try {
       await openAuthenticatedUpload(upload.id, upload.originalName, download);
@@ -199,7 +203,8 @@ export default function UploadsStoragePage({ locale }: UploadsStoragePageProps) 
             <input
               id="uploads-storage-file-input"
               type="file"
-              onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+              onChange={handleFileSelection}
+              onInput={handleFileSelection}
               className="h-11 w-full rounded-xl border border-border-strong bg-surface-primary px-4 py-2 text-sm text-text-primary file:me-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-white"
             />
           </div>

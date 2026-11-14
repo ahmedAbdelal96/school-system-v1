@@ -13,7 +13,6 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -31,6 +30,7 @@ import { Public } from '../../platform/auth/decorators/public.decorator';
 import { CurrentUser } from '../../platform/auth/decorators/current-user.decorator';
 import { CurrentSchool } from '../../platform/auth/decorators/current-school.decorator';
 import { UploadActor, UPLOAD_PERMISSIONS } from './uploads-access-policy.service';
+import { UploadFileInterceptor } from './upload-file.interceptor';
 
 @ApiTags('Uploads')
 @Controller('uploads')
@@ -43,7 +43,7 @@ export class UploadsController {
   @Auth({
     permissions: [UPLOAD_PERMISSIONS.upload],
   })
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(UploadFileInterceptor('file'))
   @ApiOperation({ summary: 'Upload a file' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({

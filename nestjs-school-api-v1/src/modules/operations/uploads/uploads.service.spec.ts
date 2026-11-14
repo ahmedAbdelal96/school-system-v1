@@ -5,6 +5,8 @@ import { CountersService } from '../../platform/counters/counters.service';
 import { StorageService } from '../storage/storage.service';
 import { UploadsService } from './uploads.service';
 import { UploadsAccessPolicyService } from './uploads-access-policy.service';
+import { FileCategory } from './dto/upload-file.dto';
+import sharp from 'sharp';
 
 describe('UploadsService', () => {
   const prisma = {
@@ -85,5 +87,126 @@ describe('UploadsService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
 
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('builds a valid private delivery URL for an absolute base URL and custom prefix', () => {
+    configService.get.mockImplementation((key: string, fallback: unknown) => {
+      if (key === 'FILE_BASE_URL') return 'https://files.example.test/gateway/';
+      if (key === 'API_PREFIX') return '/api/custom/';
+      return fallback;
+    });
+    service = new UploadsService(
+      prisma as unknown as PrismaService,
+      storageService,
+      configService,
+      countersService,
+      accessPolicy as unknown as UploadsAccessPolicyService,
+    );
+
+    const response = (service as any).toSafeResponse({
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      schoolId: 'school-1',
+      fileName: 'private.pdf',
+      originalName: 'private.pdf',
+      mimeType: 'application/pdf',
+      size: 10,
+      extension: 'pdf',
+      path: 'documents/private.pdf',
+      url: 'https://storage.invalid/private.pdf',
+      storageProvider: 'local',
+      category: 'Document',
+      accessLevel: 'Private',
+      relatedEntity: null,
+      relatedEntityId: null,
+      width: null,
+      height: null,
+      thumbnailPath: 'documents/thumb_private.pdf',
+      thumbnailUrl: 'https://storage.invalid/thumb_private.pdf',
+      uploadedBy: 'user-1',
+      uploadedAt: new Date(),
+      isDeleted: false,
+      deletedAt: null,
+      deletedBy: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    expect(response.url).toBe(
+      'https://files.example.test/gateway/api/custom/uploads/550e8400-e29b-41d4-a716-446655440000/content',
+    );
+    expect(response.thumbnailUrl).toBe(
+      'https://files.example.test/gateway/api/custom/uploads/550e8400-e29b-41d4-a716-446655440000/content?thumbnail=true',
+    );
+  });
+
+  it('builds a public thumbnail URL on the public route with the thumbnail query', () => {
+    accessPolicy.isPublicBranding.mockReturnValue(true);
+    const response = (service as any).toSafeResponse({
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      schoolId: 'school-1',
+      fileName: 'logo.jpg',
+      originalName: 'logo.png',
+      mimeType: 'image/jpeg',
+      size: 10,
+      extension: 'jpg',
+      path: 'schools/logo.jpg',
+      url: 'https://storage.invalid/logo.jpg',
+      storageProvider: 'local',
+      category: 'Logo',
+      accessLevel: 'Public',
+      relatedEntity: 'schools',
+      relatedEntityId: 'school-1',
+      width: 100,
+      height: 100,
+      thumbnailPath: 'schools/thumb_logo.jpg',
+      thumbnailUrl: 'https://storage.invalid/thumb_logo.jpg',
+      uploadedBy: 'user-1',
+      uploadedAt: new Date(),
+      isDeleted: false,
+      deletedAt: null,
+      deletedBy: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    expect(response.url).toBe('/api/v1/uploads/550e8400-e29b-41d4-a716-446655440001/public');
+    expect(response.thumbnailUrl).toBe(
+      '/api/v1/uploads/550e8400-e29b-41d4-a716-446655440001/public?thumbnail=true',
+    );
+  });
+
+  it('rejects corrupt image bytes even when the multipart MIME claims JPEG', async () => {
+    await expect(
+      (service as any).validateFile(
+        {
+          mimetype: 'image/jpeg',
+          size: 12,
+          buffer: Buffer.from('not-an-image'),
+        },
+        FileCategory.Avatar,
+      ),
+    ).rejects.toThrow('File content does not match the declared JPEG type');
+  });
+
+  it('accepts a real PNG and rejects a MIME-mismatched PNG payload', async () => {
+    const png = await sharp({
+      create: { width: 2, height: 2, channels: 4, background: { r: 30, g: 60, b: 90, alpha: 1 } },
+    })
+      .png()
+      .toBuffer();
+
+    await expect(
+      (service as any).validateFile(
+        { mimetype: 'image/png', size: png.length, buffer: png },
+        FileCategory.Image,
+      ),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      (service as any).validateFile(
+        { mimetype: 'image/jpeg', size: png.length, buffer: png },
+        FileCategory.Image,
+      ),
+    ).rejects.toThrow('File content does not match the declared JPEG type');
   });
 });

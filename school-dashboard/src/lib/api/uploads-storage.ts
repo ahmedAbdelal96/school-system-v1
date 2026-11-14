@@ -9,26 +9,36 @@ import type {
 const BASE_URL = '/uploads';
 
 export async function openAuthenticatedUpload(id: string, fileName: string, download = false) {
-  const previewWindow = download ? null : window.open('', '_blank', 'noopener,noreferrer');
-  const response = await uploadsStorageApi.downloadFile(id);
-  const objectUrl = URL.createObjectURL(response.data);
+  const previewWindow = download ? null : window.open('', '_blank');
 
-  if (download) {
-    const link = document.createElement('a');
-    link.href = objectUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  } else {
-    if (previewWindow) {
+  if (previewWindow) {
+    // Preserve the new-tab UX without leaving an opener relationship behind.
+    previewWindow.opener = null;
+  }
+
+  try {
+    const response = await uploadsStorageApi.downloadFile(id);
+    const objectUrl = URL.createObjectURL(response.data);
+
+    if (download) {
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } else if (previewWindow) {
       previewWindow.location.href = objectUrl;
     } else {
       window.location.href = objectUrl;
     }
-  }
 
-  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+  } catch (error) {
+    // Do not leave a blank tab behind when authorization or transport fails.
+    previewWindow?.close();
+    throw error;
+  }
 }
 
 export const uploadsStorageApi = {

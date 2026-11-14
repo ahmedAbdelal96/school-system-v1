@@ -15,6 +15,7 @@ import { UploadActor, UploadsAccessPolicyService } from './uploads-access-policy
 import * as path from 'path';
 import { Prisma } from '@prisma/client';
 import { StorageReadResult } from '../storage/interfaces/storage-provider.interface';
+import sharp from 'sharp';
 
 type UploadRecord = Prisma.UploadsGetPayload<Record<string, never>>;
 
@@ -66,8 +67,9 @@ export class UploadsService {
     if (!schoolId) throw new ForbiddenException('A valid school context is required');
     if (actor) this.accessPolicy.assertCanUpload(actor, schoolId);
 
-    this.validateFile(file, uploadDto.category);
+    await this.validateFile(file, uploadDto.category);
     await this.assertRelatedEntity(uploadDto, schoolId);
+    if (actor) await this.accessPolicy.assertCanAssociate(actor, uploadDto, schoolId);
 
     if (
       uploadDto.accessLevel === FileAccessLevel.Public &&
@@ -91,9 +93,9 @@ export class UploadsService {
             schoolId,
             fileName: uploadResult.fileName,
             originalName: file.originalname,
-            mimeType: file.mimetype,
+            mimeType: uploadResult.mimeType,
             size: uploadResult.size,
-            extension: path.extname(file.originalname).substring(1).toLowerCase(),
+            extension: path.extname(uploadResult.fileName).substring(1).toLowerCase(),
             path: uploadResult.path,
             url: uploadResult.url,
             storageProvider: uploadResult.provider,
@@ -293,19 +295,12 @@ export class UploadsService {
     });
     if (!upload) throw new NotFoundException('Upload not found');
     await this.accessPolicy.assertCanMutate(upload, actor, 'hard-delete', schoolId);
+
+    await this.markStorageCleanupPending(upload, actor, schoolId);
+    await this.deletePhysicalFiles(upload);
     await this.prisma.$transaction(async (tx) => {
       await tx.uploads.delete({ where: { id } });
-      if (!upload.isDeleted) {
-        await this.countersService.incrementCounters(
-          schoolId as string,
-          'uploads',
-          { total: -1 },
-          'list',
-          tx as any,
-        );
-      }
     });
-    await this.storageService.delete(upload.path);
     this.logger.log(`Upload permanently deleted: ${id}`);
     return { message: 'Upload permanently deleted' };
   }
@@ -316,30 +311,90 @@ export class UploadsService {
     schoolId?: string | null,
   ): Promise<void> {
     if (!fileUrl) return;
-    try {
-      const uploadId = this.extractUploadId(fileUrl);
-      const upload = uploadId
-        ? await this.prisma.uploads.findFirst({ where: { id: uploadId } })
-        : await this.prisma.uploads.findFirst({ where: { url: fileUrl } });
-      if (!upload) return;
-      if (!actor)
-        throw new ForbiddenException('An authenticated actor is required for file cleanup');
-      await this.accessPolicy.assertCanMutate(
-        upload,
-        actor,
-        'soft-delete',
-        schoolId ?? upload.schoolId,
-      );
-      await this.storageService.delete(upload.path);
-      await this.prisma.uploads.updateMany({
-        where: { id: upload.id, isDeleted: false },
-        data: { isDeleted: true, deletedAt: new Date(), deletedBy: actor.sub },
+    const uploadId = this.extractUploadId(fileUrl);
+    const upload = uploadId
+      ? await this.prisma.uploads.findFirst({
+          where: { id: uploadId, ...(schoolId ? { schoolId } : {}) },
+        })
+      : await this.prisma.uploads.findFirst({
+          where: { url: fileUrl, ...(schoolId ? { schoolId } : {}) },
+        });
+    if (!upload) return;
+    if (!actor) throw new ForbiddenException('An authenticated actor is required for file cleanup');
+    await this.accessPolicy.assertCanMutate(
+      upload,
+      actor,
+      'soft-delete',
+      schoolId ?? upload.schoolId,
+    );
+
+    await this.markStorageCleanupPending(upload, actor, schoolId ?? upload.schoolId);
+    await this.deletePhysicalFiles(upload);
+  }
+
+  private async markStorageCleanupPending(
+    upload: UploadRecord,
+    actor: UploadActor,
+    schoolId?: string | null,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.uploads.updateMany({
+        where: {
+          id: upload.id,
+          schoolId: schoolId ?? upload.schoolId,
+          ...(upload.isDeleted ? {} : { isDeleted: false }),
+        },
+        data: {
+          isDeleted: true,
+          deletedAt: upload.deletedAt ?? new Date(),
+          deletedBy: upload.deletedBy ?? actor.sub,
+          storageCleanupPending: true,
+          storageCleanupAttempts: { increment: 1 },
+          storageCleanupLastError: null,
+          storageCleanupCompletedAt: null,
+        },
       });
+      if (result.count !== 1) throw new NotFoundException('Upload not found');
+      if (!upload.isDeleted) {
+        await this.countersService.incrementCounters(
+          upload.schoolId as string,
+          'uploads',
+          { total: -1 },
+          'list',
+          tx as any,
+        );
+      }
+    });
+  }
+
+  private async deletePhysicalFiles(upload: UploadRecord): Promise<void> {
+    try {
+      await this.storageService.delete(upload.path);
+      if (upload.thumbnailPath && upload.thumbnailPath !== upload.path) {
+        await this.storageService.delete(upload.thumbnailPath);
+      }
     } catch (error) {
-      this.logger.warn(
-        `Upload cleanup skipped: ${error instanceof Error ? error.message : 'unknown error'}`,
-      );
+      await this.prisma.uploads
+        .update({
+          where: { id: upload.id },
+          data: {
+            storageCleanupPending: true,
+            storageCleanupLastError:
+              error instanceof Error ? error.message : 'Storage cleanup failed',
+          },
+        })
+        .catch(() => undefined);
+      throw error;
     }
+
+    await this.prisma.uploads.update({
+      where: { id: upload.id },
+      data: {
+        storageCleanupPending: false,
+        storageCleanupLastError: null,
+        storageCleanupCompletedAt: new Date(),
+      },
+    });
   }
 
   /**
@@ -409,9 +464,20 @@ export class UploadsService {
   }
 
   private getDeliveryUrl(id: string, isPublic: boolean, thumbnail: boolean): string {
-    const suffix = isPublic ? 'public' : thumbnail ? 'thumbnail' : 'content';
-    const prefix = [this.fileBaseUrl, this.apiPrefix].filter(Boolean).join('/');
-    return `${prefix ? `/${prefix}` : ''}/uploads/${id}/${suffix}`;
+    const route = isPublic ? 'public' : 'content';
+    const base = this.fileBaseUrl;
+    const prefix = this.apiPrefix ? `/${this.apiPrefix}` : '';
+    let deliveryPrefix: string;
+
+    if (/^[a-z][a-z\d+.-]*:\/\//i.test(base)) {
+      deliveryPrefix = `${base}${prefix}`;
+    } else {
+      const relativeBase = base ? `/${base.replace(/^\/+|\/+$/g, '')}` : '';
+      deliveryPrefix = `${relativeBase}${prefix}`;
+    }
+
+    const query = thumbnail ? '?thumbnail=true' : '';
+    return `${deliveryPrefix}/uploads/${id}/${route}${query}`;
   }
 
   private extractUploadId(fileUrl: string): string | null {
@@ -448,7 +514,7 @@ export class UploadsService {
     }
   }
 
-  private validateFile(file: Express.Multer.File, category: FileCategory): void {
+  private async validateFile(file: Express.Multer.File, category: FileCategory): Promise<void> {
     if (!file) throw new BadRequestException('No file provided');
     let maxSize = this.maxFileSize;
     if (category === FileCategory.Avatar || category === FileCategory.Logo)
@@ -489,6 +555,38 @@ export class UploadsService {
     if (mimeType === 'image/jpeg' || mimeType === 'image/jpg') {
       if (file.buffer.subarray(0, 3).toString('hex') !== 'ffd8ff') {
         throw new BadRequestException('File content does not match the declared JPEG type');
+      }
+    }
+
+    if (
+      [FileCategory.Avatar, FileCategory.Logo, FileCategory.Image].includes(category) &&
+      this.allowedImageTypes.includes(mimeType)
+    ) {
+      let metadata: sharp.Metadata;
+      try {
+        metadata = await sharp(file.buffer).metadata();
+      } catch {
+        throw new BadRequestException('File content is not a valid image');
+      }
+
+      const expectedFormat = mimeType === 'image/jpg' ? 'jpeg' : mimeType.slice('image/'.length);
+      if (metadata.format !== expectedFormat) {
+        throw new BadRequestException('File content does not match the declared image type');
+      }
+    }
+
+    if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+      const isZip = file.buffer.subarray(0, 4).toString('hex') === '504b0304';
+      const containsContentTypes = file.buffer.includes(Buffer.from('[Content_Types].xml'));
+      if (!isZip || !containsContentTypes) {
+        throw new BadRequestException('File content does not match the declared DOCX type');
+      }
+    }
+
+    if (mimeType === 'application/msword') {
+      const oleHeader = file.buffer.subarray(0, 8).toString('hex') === 'd0cf11e0a1b11ae1';
+      if (!oleHeader) {
+        throw new BadRequestException('File content does not match the declared DOC type');
       }
     }
   }

@@ -20,7 +20,16 @@ export type UploadPolicyRecord = {
   category: string;
   relatedEntity: string | null;
   relatedEntityId: string | null;
+  url?: string | null;
+  thumbnailUrl?: string | null;
   isDeleted: boolean;
+};
+
+export type UploadAssociationInput = {
+  category: string;
+  accessLevel?: string;
+  relatedEntity?: string;
+  relatedEntityId?: string;
 };
 
 export type UploadMutation = 'upload' | 'soft-delete' | 'restore' | 'hard-delete';
@@ -110,9 +119,58 @@ export class UploadsAccessPolicyService {
 
   assertCanUpload(actor: UploadActor, effectiveSchoolId?: string | null): void {
     const schoolId = this.assertEffectiveSchool(actor, effectiveSchoolId);
-    if (!schoolId || !this.hasPermission(actor, UPLOAD_PERMISSIONS.upload)) {
+    if (
+      !schoolId ||
+      (!this.isPlatformOperator(actor) && !this.hasPermission(actor, UPLOAD_PERMISSIONS.upload))
+    ) {
       throw new ForbiddenException('You are not authorized to upload files');
     }
+  }
+
+  async assertCanAssociate(
+    actor: UploadActor,
+    association: UploadAssociationInput,
+    effectiveSchoolId?: string | null,
+  ): Promise<void> {
+    const schoolId = this.assertEffectiveSchool(actor, effectiveSchoolId);
+    const relatedEntity = association.relatedEntity;
+    const relatedEntityId = association.relatedEntityId;
+    if (!relatedEntity || !relatedEntityId) return;
+
+    if (relatedEntity === 'users') {
+      const user = await this.prisma.users.findFirst({
+        where: { id: relatedEntityId, schoolId, isDeleted: false },
+        select: { id: true },
+      });
+      if (!user) throw new NotFoundException('Related user not found');
+      if (actor.sub === relatedEntityId || this.hasManagementAuthority(actor)) return;
+      throw new ForbiddenException('You are not authorized to associate this user file');
+    }
+
+    if (relatedEntity === 'schools') {
+      if (relatedEntityId !== schoolId) {
+        throw new NotFoundException('Related school not found');
+      }
+      const school = await this.prisma.schools.findFirst({
+        where: { id: relatedEntityId, isDeleted: false },
+        select: { id: true, status: true },
+      });
+      if (!school) throw new NotFoundException('Related school not found');
+      if (this.isPlatformOperator(actor) || this.hasManagementAuthority(actor)) return;
+      throw new ForbiddenException('You are not authorized to associate school branding');
+    }
+
+    if (this.hasManagementAuthority(actor)) return;
+
+    if (relatedEntity === 'students') {
+      const parentLink = await this.prisma.parentStudents.findFirst({
+        where: { parentId: actor.sub, studentId: relatedEntityId, schoolId },
+        select: { parentId: true },
+      });
+      if (parentLink) return;
+    }
+
+    throw new ForbiddenException('You are not authorized to associate this file with the entity');
   }
 
   async assertPublicDelivery(upload: UploadPolicyRecord): Promise<void> {
@@ -133,16 +191,30 @@ export class UploadsAccessPolicyService {
               schoolId: upload.schoolId,
               isDeleted: false,
             },
-            select: { id: true },
+            select: { id: true, avatar: true, status: true },
           })
         : upload.relatedEntityId !== upload.schoolId
           ? null
           : await this.prisma.schools.findFirst({
-              where: { id: upload.relatedEntityId },
-              select: { id: true },
+              where: { id: upload.relatedEntityId, isDeleted: false },
+              select: { id: true, logo: true, status: true },
             });
 
-    if (!exists) throw new NotFoundException('Upload not found');
+    if (!exists || String(exists.status) !== 'Active') {
+      throw new NotFoundException('Upload not found');
+    }
+
+    const currentReference =
+      upload.relatedEntity === 'users'
+        ? 'avatar' in exists
+          ? exists.avatar
+          : null
+        : 'logo' in exists
+          ? exists.logo
+          : null;
+    if (!this.referencesUpload(currentReference, upload)) {
+      throw new NotFoundException('Upload not found');
+    }
   }
 
   isPublicBranding(category: string, relatedEntity: string | null): boolean {
@@ -257,10 +329,31 @@ export class UploadsAccessPolicyService {
   }
 
   private hasPermission(actor: UploadActor, permission: string): boolean {
-    return actor.permissions?.includes(permission) ?? false;
+    return actor.permissions?.includes(permission) || actor.permissions?.includes('*') || false;
   }
 
   private hasAnyPermission(actor: UploadActor, permissions: string[]): boolean {
     return permissions.some((permission) => this.hasPermission(actor, permission));
+  }
+
+  private isPlatformOperator(actor: UploadActor): boolean {
+    return actor.roles.some((role) => ['SUPERADMIN', 'ITSUPPORT'].includes(role.toUpperCase()));
+  }
+
+  private hasManagementAuthority(actor: UploadActor): boolean {
+    return (
+      this.isPlatformOperator(actor) ||
+      (actor.roles.some((role) => ['ADMIN', 'MANAGER'].includes(role.toUpperCase())) &&
+        this.hasPermission(actor, UPLOAD_PERMISSIONS.manage))
+    );
+  }
+
+  private referencesUpload(value: string | null | undefined, upload: UploadPolicyRecord): boolean {
+    if (!value) return false;
+    if (value === upload.url || value === upload.thumbnailUrl) return true;
+    const escapedId = upload.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`/uploads/${escapedId}/(?:public|content)(?:\\?thumbnail=true)?$`, 'i').test(
+      value,
+    );
   }
 }

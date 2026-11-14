@@ -15,7 +15,7 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { UploadFileInterceptor } from '../../operations/uploads/upload-file.interceptor';
 import {
   ApiTags,
   ApiOperation,
@@ -84,7 +84,7 @@ export class UsersController {
    */
   @Post()
   @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
-  @UseInterceptors(FileInterceptor('avatar'))
+  @UseInterceptors(UploadFileInterceptor('avatar'))
   @ApiOperation({
     summary: 'Create User Account',
     description: `
@@ -238,7 +238,7 @@ export class UsersController {
    * Update Current User Avatar
    */
   @Patch('me/avatar')
-  @UseInterceptors(FileInterceptor('avatar'))
+  @UseInterceptors(UploadFileInterceptor('avatar'))
   @HttpCode(HttpStatus.OK)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Update My Avatar' })
@@ -291,7 +291,7 @@ export class UsersController {
    */
   @Patch(':id/avatar')
   @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
-  @UseInterceptors(FileInterceptor('avatar'))
+  @UseInterceptors(UploadFileInterceptor('avatar'))
   @HttpCode(HttpStatus.OK)
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Update User Avatar (Admin)' })

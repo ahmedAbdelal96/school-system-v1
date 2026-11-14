@@ -81,7 +81,6 @@ export class StorageService {
    * @returns True if deletion was successful
    */
   async delete(filePath: string): Promise<boolean> {
-    this.logger.log(`Deleting file: ${filePath}`);
     return await this.provider.delete(filePath);
   }
 

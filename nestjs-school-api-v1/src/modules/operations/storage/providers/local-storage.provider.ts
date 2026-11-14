@@ -53,8 +53,13 @@ export class LocalStorageProvider implements IStorageProvider {
    */
   async upload(file: Express.Multer.File, options: UploadOptions): Promise<UploadResult> {
     try {
+      const convertToJpeg = Boolean(options.compress && this.isImage(file.mimetype));
       // Generate a unique filename to avoid conflicts
-      const uniqueFileName = this.generateUniqueFileName(file.originalname, options.originalName);
+      const uniqueFileName = this.generateUniqueFileName(
+        file.originalname,
+        options.originalName,
+        convertToJpeg ? '.jpg' : undefined,
+      );
 
       // Construct the full folder path
       const folderPath = path.join(this.uploadDir, options.folder);
@@ -74,6 +79,7 @@ export class LocalStorageProvider implements IStorageProvider {
       let height: number | undefined;
       let thumbnailPath: string | undefined;
       let thumbnailUrl: string | undefined;
+      let outputMimeType = file.mimetype;
 
       // If it's an image, process it
       if (this.isImage(file.mimetype)) {
@@ -87,6 +93,7 @@ export class LocalStorageProvider implements IStorageProvider {
           processedBuffer = await sharp(file.buffer)
             .jpeg({ quality }) // Convert to JPEG and compress
             .toBuffer();
+          outputMimeType = 'image/jpeg';
 
           this.logger.log(`Compressed image: ${uniqueFileName}`);
         }
@@ -97,7 +104,7 @@ export class LocalStorageProvider implements IStorageProvider {
             this.configService.get<string>('THUMBNAIL_SIZE', '200'),
             10,
           );
-          const thumbnailFileName = `thumb_${uniqueFileName}`;
+          const thumbnailFileName = `thumb_${path.basename(uniqueFileName, path.extname(uniqueFileName))}.jpg`;
           thumbnailPath = path.join(folderPath, thumbnailFileName);
 
           await sharp(file.buffer)
@@ -131,7 +138,7 @@ export class LocalStorageProvider implements IStorageProvider {
         path: filePath,
         url,
         size: processedBuffer.length,
-        mimeType: file.mimetype,
+        mimeType: outputMimeType,
         provider: 'local',
         thumbnailPath,
         thumbnailUrl,
@@ -151,21 +158,14 @@ export class LocalStorageProvider implements IStorageProvider {
     const absolutePath = await this.assertContainedPath(filePath, false);
 
     try {
-      this.logger.log(`🗑️ Attempting to delete file: ${filePath}`);
-      this.logger.log(`📂 Absolute path: ${absolutePath}`);
-
       // Check if file exists
       const exists = await this.fileExists(filePath);
       if (!exists) {
-        this.logger.warn(`❌ File not found for deletion: ${filePath} (${absolutePath})`);
         return false;
       }
 
-      this.logger.log(`✅ File exists, proceeding with deletion`);
-
       // Delete the file
       await fs.unlink(absolutePath);
-      this.logger.log(`✅ Main file deleted: ${filePath}`);
 
       // Also delete thumbnail if exists
       const thumbnailPath = this.getThumbnailPath(filePath);
@@ -173,14 +173,14 @@ export class LocalStorageProvider implements IStorageProvider {
       if (thumbnailExists) {
         const safeThumbnailPath = await this.assertContainedPath(thumbnailPath, false);
         await fs.unlink(safeThumbnailPath);
-        this.logger.log(`✅ Thumbnail deleted: ${thumbnailPath}`);
       }
 
-      this.logger.log(`✅ File deletion completed successfully: ${filePath}`);
       return true;
     } catch (error) {
-      this.logger.error(`❌ Failed to delete file: ${error.message}`, error.stack);
-      return false;
+      this.logger.error(
+        `Storage deletion failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      throw error;
     }
   }
 
@@ -224,12 +224,16 @@ export class LocalStorageProvider implements IStorageProvider {
    * Generate a unique filename using UUID and timestamp
    * Format: prefix-uuid-timestamp.extension
    */
-  private generateUniqueFileName(originalName: string, preferredName?: string): string {
+  private generateUniqueFileName(
+    originalName: string,
+    preferredName?: string,
+    forcedExtension?: string,
+  ): string {
     // Use preferred name if provided, otherwise use original name
     const baseName = preferredName || originalName;
 
     // Extract file extension
-    const ext = path.extname(baseName).toLowerCase();
+    const ext = forcedExtension || path.extname(baseName).toLowerCase();
 
     // Get name without extension
     const nameWithoutExt = path.basename(baseName, ext);

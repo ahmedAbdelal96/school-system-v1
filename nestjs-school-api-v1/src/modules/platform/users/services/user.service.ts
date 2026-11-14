@@ -14,6 +14,15 @@ import { UserStatus } from '@prisma/client';
 import { CountersService } from '../../counters/counters.service';
 import * as bcrypt from 'bcrypt';
 
+const UPLOAD_PERMISSION_NAMES = [
+  'uploads:read',
+  'uploads:upload',
+  'uploads:manage',
+  'uploads:restore',
+  'uploads:hard-delete',
+] as const;
+const UPLOAD_MANAGEMENT_ROLES = new Set(['Admin', 'Manager']);
+
 /**
  * ============================================================================
  * USER SERVICE (CRUD Operations)
@@ -120,26 +129,7 @@ export class UserService {
           tx as any,
         );
 
-        const uploadPermission = await tx.permissions.findUnique({
-          where: { name: 'uploads:upload' },
-          select: { id: true },
-        });
-        if (uploadPermission) {
-          await tx.userPermissions.upsert({
-            where: {
-              userId_permissionId: {
-                userId: created.id,
-                permissionId: uploadPermission.id,
-              },
-            },
-            update: { granted: true },
-            create: {
-              userId: created.id,
-              permissionId: uploadPermission.id,
-              granted: true,
-            },
-          });
-        }
+        await this.syncUploadPermissions(tx, created.id, data.roleId, created.schoolId);
       }
 
       return created;
@@ -447,6 +437,7 @@ export class UserService {
 
     const user = await this.prisma.$transaction(async (tx) => {
       const updated = await this.repository.assignRole(userId, roleId, tx);
+      await this.syncUploadPermissions(tx, userId, roleId, updated.schoolId);
       // Invalidate sessions to force re-authentication
       await this.repository.incrementTokenVersion(userId, tx);
       return updated;
@@ -470,6 +461,11 @@ export class UserService {
 
     const count = await this.prisma.$transaction(async (tx) => {
       const result = await this.repository.assignPermissions(userId, permissionIds, tx);
+      const target = await tx.users.findUnique({
+        where: { id: userId },
+        select: { roleId: true, schoolId: true },
+      });
+      await this.syncUploadPermissions(tx, userId, target?.roleId, target?.schoolId);
       await this.repository.incrementTokenVersion(userId, tx);
       return result;
     });
@@ -479,6 +475,53 @@ export class UserService {
     this.logger.log(`${count} permissions assigned to user ${userId}`);
 
     return { message: `${count} permissions assigned successfully`, count };
+  }
+
+  /**
+   * Keep attachment permissions derived from the user's role and school
+   * membership. This is intentionally centralized so create, role changes,
+   * and manual permission assignment cannot drift into different policies.
+   */
+  private async syncUploadPermissions(
+    tx: any,
+    userId: string,
+    roleId?: string | null,
+    schoolId?: string | null,
+  ) {
+    const permissions = await tx.permissions.findMany({
+      where: { name: { in: [...UPLOAD_PERMISSION_NAMES] } },
+      select: { id: true, name: true },
+    });
+    const permissionIds = permissions.map((permission: { id: string }) => permission.id);
+
+    if (permissionIds.length) {
+      await tx.userPermissions.deleteMany({
+        where: { userId, permissionId: { in: permissionIds } },
+      });
+    }
+
+    if (!schoolId || !permissions.length) return;
+
+    const role = roleId
+      ? await tx.roles.findUnique({ where: { id: roleId }, select: { name: true } })
+      : null;
+    const requiredNames = UPLOAD_MANAGEMENT_ROLES.has(String(role?.name))
+      ? [...UPLOAD_PERMISSION_NAMES]
+      : ['uploads:upload'];
+    const permissionByName = new Map(
+      permissions.map((permission: { id: string; name: string }) => [
+        permission.name,
+        permission.id,
+      ]),
+    );
+    const data = requiredNames
+      .map((name) => permissionByName.get(name))
+      .filter((permissionId): permissionId is string => Boolean(permissionId))
+      .map((permissionId) => ({ userId, permissionId, granted: true }));
+
+    if (data.length) {
+      await tx.userPermissions.createMany({ data });
+    }
   }
 
   // =========================================================================

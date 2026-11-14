@@ -1,0 +1,5 @@
+ALTER TABLE "uploads"
+  ADD COLUMN IF NOT EXISTS "storageCleanupPending" BOOLEAN NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS "storageCleanupAttempts" INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS "storageCleanupLastError" TEXT,
+  ADD COLUMN IF NOT EXISTS "storageCleanupCompletedAt" TIMESTAMP(6);

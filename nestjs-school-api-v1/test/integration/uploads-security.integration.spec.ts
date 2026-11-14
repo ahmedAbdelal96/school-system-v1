@@ -9,6 +9,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { PrismaClient } from '@prisma/client';
 import { promises as fs } from 'fs';
 import * as path from 'path';
+import * as os from 'os';
 import request from 'supertest';
 
 import { ConfigModule } from '@nestjs/config';
@@ -67,6 +68,8 @@ describeDbIntegration('Uploads HTTP security integration', () => {
   let privateUploadId: string;
 
   beforeAll(async () => {
+    testRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'smart-school-upload-http-'));
+    process.env.UPLOAD_DIR = testRoot;
     await TestDatabaseHelper.initialize();
     await TestDatabaseHelper.cleanup();
     prisma = TestDatabaseHelper.getPrismaClient();
@@ -122,29 +125,14 @@ describeDbIntegration('Uploads HTTP security integration', () => {
       },
     });
 
-    testRoot = path.resolve(process.env.UPLOAD_DIR || 'uploads');
     await fs.mkdir(testRoot, { recursive: true });
-    const privatePath = path.join(
-      process.env.UPLOAD_DIR || 'uploads',
-      'documents',
-      'security-private.pdf',
-    );
-    const privateThumbnailPath = path.join(
-      process.env.UPLOAD_DIR || 'uploads',
-      'documents',
-      'thumb_security-private.pdf',
-    );
-    const publicPath = path.join(process.env.UPLOAD_DIR || 'uploads', 'schools', 'logo.png');
+    const privatePath = path.join(testRoot, 'documents', 'security-private.pdf');
+    const privateThumbnailPath = path.join(testRoot, 'documents', 'thumb_security-private.jpg');
+    const publicPath = path.join(testRoot, 'schools', 'logo.png');
     await fs.mkdir(path.join(testRoot, 'documents'), { recursive: true });
     await fs.mkdir(path.join(testRoot, 'schools'), { recursive: true });
-    await fs.writeFile(
-      path.join(testRoot, 'documents', 'security-private.pdf'),
-      '%PDF-test-private',
-    );
-    await fs.writeFile(
-      path.join(testRoot, 'documents', 'thumb_security-private.pdf'),
-      '%PDF-test-thumb',
-    );
+    await fs.writeFile(privatePath, '%PDF-1.7\nprivate');
+    await fs.writeFile(privateThumbnailPath, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
     await fs.writeFile(
       path.join(testRoot, 'schools', 'logo.png'),
       Buffer.from([0x89, 0x50, 0x4e, 0x47]),
@@ -188,6 +176,7 @@ describeDbIntegration('Uploads HTTP security integration', () => {
       },
     });
     publicLogoId = publicUpload.id;
+    await prisma.schools.update({ where: { id: schoolA.id }, data: { logo: publicUpload.url } });
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [UploadsSecurityTestModule],
@@ -249,11 +238,12 @@ describeDbIntegration('Uploads HTTP security integration', () => {
   afterAll(async () => {
     if (app) await app.close();
     if (testRoot) {
-      await fs.rm(path.join(testRoot, 'documents'), { recursive: true, force: true });
-      await fs.rm(path.join(testRoot, 'schools'), { recursive: true, force: true });
+      await fs.rm(testRoot, { recursive: true, force: true });
     }
-    await TestDatabaseHelper.cleanup();
-    await TestDatabaseHelper.disconnect();
+    if (TestDatabaseHelper.isReady()) {
+      await TestDatabaseHelper.cleanup();
+      await TestDatabaseHelper.disconnect();
+    }
   });
 
   it('denies a same-school wrong owner even when the file id is known', async () => {

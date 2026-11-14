@@ -251,6 +251,41 @@ export async function seedOperationalRequestPermissionsForUsers(
   });
 }
 
+export async function seedUploadPermissionsForUsers(prisma: PrismaClient): Promise<void> {
+  const permissions = await prisma.permissions.findMany({
+    where: {
+      name: {
+        in: ['uploads:read', 'uploads:upload', 'uploads:manage', 'uploads:restore', 'uploads:hard-delete'],
+      },
+    },
+    select: { id: true, name: true },
+  });
+  const users = await prisma.users.findMany({
+    where: {
+      schoolId: { not: null },
+      isDeleted: false,
+    },
+    select: {
+      id: true,
+      roles: { select: { name: true } },
+    },
+  });
+
+  const managementRoles = new Set(['Admin', 'Manager']);
+  const data = users.flatMap((user) => {
+    const allowed = managementRoles.has(user.roles?.name ?? '')
+      ? permissions
+      : permissions.filter((permission) => permission.name === 'uploads:upload');
+    return allowed.map((permission) => ({
+      userId: user.id,
+      permissionId: permission.id,
+      granted: true,
+    }));
+  });
+
+  await prisma.userPermissions.createMany({ data, skipDuplicates: true });
+}
+
 export async function seedSuperAdmins(
   prisma: PrismaClient,
   passwordHash: string,

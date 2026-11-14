@@ -134,3 +134,10 @@
 Fontsource المحلية المرخصة بترخيص OFL لخطّي `Inter` و`Noto Kufi Arabic`، مع
 تطبيق العائلة المناسبة حسب `lang` و`dir` في الجذر. يحافظ ذلك على الخط العربي
 والإنجليزي وثبات التخطيط في بيئات CI أو البيئات المغلقة دون تعطيل RTL/LTR.
+
+## Smart School CI and password-path review — 2026-11-14
+
+- The `ea6122d` Fontsource transition removes build-time `next/font/google` use in root layout and the agent reports local frontend production build 287/287 routes PASS; remote CI is NOT PASS.
+- GitHub Actions push run [43631119013](https://github.com/ahmedAbdelal96/school-system-v1/actions/runs/43631119013) for `ea6122d` is **completed/failure**; Frontend checks, Backend checks and Backend PostgreSQL integration each failed ~2 seconds after start and have zero exposed steps in the GitHub jobs API. Failure is **pre-step / startup-like by evidence**; do not assume that Node/npm/Prisma/frontend source failed, and do not claim a runner/billing cause without reading the exact run failure banner. Confirm Actions availability/repository settings and use logs/UI to identify the error before changing application code.
+- `school-dashboard/scripts/password-browser-e2e.mjs` tests the **forced first-password change** UI/route (`/auth/force-change-password`), including wrong current password, mismatched confirmation, session revocation, re-login, ar/en direction and mobile overflow. This is valuable coverage, but **does not prove ordinary self-service `PATCH /users/me/password` in Chromium**. Add a proportionate real-browser smoke for the ordinary change path when that workflow is used.
+- Frontend `http-client.ts` bypasses 401-refresh/logout only for `/auth/force-change-password`; a wrong current password on ordinary `/users/me/password` still enters refresh logic and may log out if the refresh fails or no refresh token exists. Treat 401 wrong-credential on both forms as recoverable only while independently detecting revoked/expired auth; test no accidental logout and genuine revocation handling.

@@ -25,3 +25,16 @@ Inspect `nestjs-school-api-v1/prisma/schema.prisma` and all related SQL migratio
 
 ## Safe DB verification
 From `nestjs-school-api-v1`: `npx prisma validate`, `npx prisma generate`, `npx prisma migrate status`. Only in isolated authorized DB run `npx prisma migrate deploy`. Inspect EXPLAIN plans/indexes for costly tenant-scoped queries. Avoid logging sensitive rows or credentials.
+
+## Environment data classification — development seed-only (user-confirmed 2026-11-14)
+
+**Project-specific current fact, not an eternal global assumption:** The project owner confirms that **all data presently in the Smart School development database is seed/test data, not real customer or production data.** This applies to the current development stage only; verify the actual connection/database identity before any write, and re-confirm the assumption whenever the deployment/environment changes.
+
+Engineering implications:
+1. Favor **clean schema design, trustworthy migrations, deterministic seed scripts, and reproducible fresh-database bootstrapping** over complex legacy-customer data preservation or speculative production migration machinery. Do not spend time constructing elaborate historical customer backfills when there are no customer records.
+2. For a problematic permission migration, an authorized **isolated throwaway DB** may be recreated and seeded to verify a clean migration chain, seed correctness, and role/permission behavior. Fix the schema/migration chain coherently with the existing release state rather than making many overlapping corrective migrations merely to simulate a live customer migration.
+3. Existing development seed data may still contain useful test fixtures and developer changes; **seed-only does not itself authorize destructive operations**. Before resetting any named development DB or deleting files, obtain explicit authorization for that exact target, verify host/name/connection, and confirm its data can be regenerated. An isolated temporary DB can be created/rebuilt under the existing guarded test contract.
+4. Never assume that a different staging, shared, or future production database is seed-only. Once the first non-test customer data exists, apply full non-destructive forward-only migration and preservation requirements. Mark the transition explicitly in project documentation.
+5. Acceptance for current seed-only phase: zero-to-ready **fresh migrate + seed + login + school/role/tenant/permission tests**, plus an upgrade check only where it represents an actual supported state. Prioritize meaningful end-to-end behavior over contrived migration archaeology.
+
+This environment-specific exception does not weaken authorization, tenant isolation, ledger integrity, security, or test isolation.

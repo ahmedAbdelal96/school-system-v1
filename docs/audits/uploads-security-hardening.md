@@ -3,7 +3,7 @@
 **Business task:** P0 private-file delivery, upload authorization, tenant isolation, path containment, bounded pagination, and affected frontend workflow hardening.
 **Baseline branch/SHA:** `dev` / `489132bdbe0520dcb06ce70f0be2060d21df00fc`
 **Implementation commit:** `b94da22` (`fix uploads authorization and secure file delivery`)
-**Delivery evidence commit:** recorded after the final documentation commit
+**Delivery evidence commit:** `a819bad` (`docs: record uploads security verification`)
 **Scope:** `nestjs-school-api-v1` uploads/storage/auth call sites, complaint/partner attachment association, dashboard consumers, upload permissions/migration, and skill risk watchlist.
 
 ## Implemented contract

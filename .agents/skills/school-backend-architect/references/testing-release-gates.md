@@ -44,3 +44,7 @@ Before any migration, integration fixture, or cleanup: assert the exact configur
 ## End-to-end security evidence
 
 A real HTTP integration suite must distinguish (a) test-module tests with overridden JWT/guards from (b) actual application bootstrap using its global guards, middleware and public/static routing. Mocked principal injection can validate policy, but cannot prove real authentication or remove a static bypass. Verify generated metadata URLs return correct bytes over real routes (public/private/thumbnail), with `FILE_BASE_URL` and API prefix variants. Include new-user permission provisioning, unrelated same-school entity, public branding revocation, malformed multipart/oversized content, and cleanup failure cases. Record what was actually executed.
+
+## Identity / permission-change regression
+
+For every change touching account create/update, role assignment, permissions, or migrations: run **real HTTP authorization checks** for ordinary users attempting role/status/school/another-user changes, and ensure no persisted mutation. Exercise explicit allow and deny precedence before/after role changes and permission-assignment operations, new and existing users, and migrations of non-default exceptions. Successful unit tests that explicitly encode unconditional permission replacement do not prove correct least-privilege governance.

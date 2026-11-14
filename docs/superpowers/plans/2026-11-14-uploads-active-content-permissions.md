@@ -79,7 +79,7 @@
 - [ ] Run backend typecheck/build, focused tests, guarded real HTTP suites, Prisma validation, frontend checks, and actual Chromium workflow.
 - [x] Review the full diff for secrets, unrelated changes, migration safety, and `main` immutability.
 - [x] Record the active-content browser gate and residual cloud-storage/build risks honestly; do not mark the browser portion closed without execution evidence.
-- [ ] Commit documentation and push only to `origin/dev`.
+- [x] Commit documentation and push only to `origin/dev`.
 
 ## Final Verification
 

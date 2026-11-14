@@ -71,3 +71,24 @@ Residual watch: cloud storage adapters must implement the new authenticated `rea
 | P2 UX | Frontend `openAuthenticatedUpload` uses `window.open(...,'noopener,noreferrer')` then can fall back to current-tab object URL; preview behavior needs browser E2E proof. | Verify valid new-tab preview, errors, download and revocation in Chromium, no disruption to school session. |
 
 **Rule:** An old closure mark may mean a previous narrow case passed, not that the entire security invariant is closed. Revise watchlist statuses only with executable regression proof. No assertion of real exploitation or production compromise is made here.
+
+### Corrective verification — 2026-11-14, `dev` after `489132b`, implementation `b94da22`
+
+The independent review findings above were re-checked and corrected. The following evidence uses both focused unit tests and real HTTP requests; the legacy overridden-guard suite remains labeled separately from the real-auth suite.
+
+| Finding | Verified correction | Regression evidence | Status |
+|---|---|---|---|
+| Entity/publication authorization | `UploadsAccessPolicyService.assertCanAssociate` now requires self ownership or management authority for user avatars, and school management authority for school logos; public delivery checks the authoritative current avatar/logo, active status, tenant, and upload link. | `uploads-access-policy.service.spec.ts` parent/teacher misuse, admin allowance, replacement/unlink, inactive-school revocation; real HTTP public bytes. | CLOSED — `b94da22` |
+| Destructive test safety | `TestDatabaseHelper` requires `RUN_DB_INTEGRATION=true`, `ALLOW_DESTRUCTIVE_TEST_DB=true`, local host, port 5432, and exact `smart_school_system_test`; fixtures use unique OS temp roots and cleanup is failure-safe. | `test-database.helper.spec.ts`; both upload integration suites run against the guarded disposable DB. | CLOSED — `b94da22` |
+| Delivery URL/thumbnail contract | URL construction preserves absolute bases, normalizes relative bases, honors custom prefixes, and maps thumbnails to `content/public?thumbnail=true`. | service URL tests plus real HTTP byte checks in `uploads-real-auth.integration.spec.ts`. | CLOSED — `b94da22` |
+| Permission lifecycle | New users, role changes, and manual permission assignment use one role-derived sync; a migration reconciles existing accounts and removes ordinary management grants. | `user-upload-permissions.service.spec.ts` plus real admin/teacher guard behavior. | CLOSED — `b94da22` |
+| Deletion/recovery consistency | Cleanup is marked durably before provider deletion, provider failures are surfaced and recorded, missing objects are retry-safe, and hard-delete removes metadata only after physical cleanup. | `uploads-deletion-reliability.service.spec.ts` provider and final DB failure cases. | CLOSED — `b94da22` |
+| Multipart/content validation | Shared interceptor applies a 10 MiB parser limit; PDF/image/doc magic/content checks run before storage; image conversion updates bytes, extension, and MIME together. | real HTTP corrupt/oversized requests; service/provider PNG/JPEG and thumbnail tests. | CLOSED — `b94da22` |
+| Real auth/evidence | Full focused test module imports `AuthModule` and exercises actual JWT strategy plus global role/persona/permission/school guards; no guard override is used there. | `uploads-real-auth.integration.spec.ts` 4 tests; legacy overridden suite is reported separately. | CLOSED — `b94da22` |
+| Frontend preview/download | Authenticated blob preview/download closes failed tabs, preserves session, revokes object URLs; browser script covers en/ar and localized error behavior. | `scripts/uploads-browser-e2e.mjs`; real local Chrome execution passed with seeded Admin credentials: preview, download, revocation, failure cleanup, and RTL/LTR. | CLOSED — `b94da22` |
+
+Residual watch: the frontend production build is currently blocked by the existing Next 16 Google Fonts/Turbopack resolution/network failure; cloud storage remains disabled until its authenticated `read`/cleanup contract is implemented and tested.
+
+### Seed/runtime permission alignment — 2026-11-14
+
+Fresh production-like Egypt seeds previously recreated users without the upload permission rows that the runtime provisioning service now derives. `seedUploadPermissionsForUsers` was added so disposable and staging-like seed data grants `uploads:upload` to active school users and all upload-management capabilities only to `Admin`/`Manager`, matching the runtime baseline. The dashboard Chrome workflow passed after reseeding.

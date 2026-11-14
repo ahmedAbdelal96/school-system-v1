@@ -453,20 +453,21 @@ export class UserService {
     // Get user with password
     const user = await this.prisma.users.findUnique({
       where: { id: userId },
-      select: { id: true, passwordHash: true, schoolId: true },
+      select: {
+        id: true,
+        passwordHash: true,
+        schoolId: true,
+        status: true,
+        isDeleted: true,
+        roles: { select: { name: true } },
+      },
     });
 
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    this.authorizationService.assertCanChangePassword(actor, {
-      id: user.id,
-      schoolId: user.schoolId,
-      roleName: null,
-      status: UserStatus.Active,
-      isDeleted: false,
-    });
+    this.authorizationService.assertCanChangePassword(actor, this.toManagedTarget(user));
 
     // Verify current password
     const isValid = await bcrypt.compare(currentPassword, user.passwordHash);
@@ -502,12 +503,8 @@ export class UserService {
   ) {
     this.logger.log(`Resetting password for user: ${userId} by ${resetBy}`);
 
-    const target = await this.validationService.validateExists(userId);
-    this.authorizationService.assertCanManageTarget(
-      actor,
-      this.toManagedTarget(target),
-      'password-reset',
-    );
+    const target = await this.validationService.validateExists(userId, true);
+    this.authorizationService.assertCanResetPassword(actor, this.toManagedTarget(target));
     this.validationService.validatePasswordStrength(newPassword);
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
@@ -758,8 +755,9 @@ export class UserService {
       'delete',
     );
 
+    const managedIds = users.map((user) => user.id);
     const count = await this.prisma.$transaction(async (tx) => {
-      const deletedCount = await this.repository.bulkSoftDelete(ids, deletedBy, tx);
+      const deletedCount = await this.repository.bulkSoftDelete(managedIds, deletedBy, tx);
 
       const changesBySchool = users.reduce<Record<string, Record<string, number>>>((acc, item) => {
         if (!item.schoolId) return acc;
@@ -782,7 +780,7 @@ export class UserService {
 
     this.logger.log(`Bulk deleted ${count} users`);
 
-    return { message: `${count} users deleted successfully`, count, ids };
+    return { message: `${count} users deleted successfully`, count, ids: managedIds };
   }
 
   /**
@@ -817,8 +815,9 @@ export class UserService {
       this.validationService.validateStatusTransition(user.status ?? UserStatus.Active, status);
     }
 
+    const managedIds = currentUsers.map((user) => user.id);
     const count = await this.prisma.$transaction(async (tx) => {
-      const updatedCount = await this.repository.bulkUpdateStatus(ids, status, tx);
+      const updatedCount = await this.repository.bulkUpdateStatus(managedIds, status, tx);
 
       const nextStatus = String(status).toLowerCase();
       const changesBySchool = currentUsers.reduce<Record<string, Record<string, number>>>(

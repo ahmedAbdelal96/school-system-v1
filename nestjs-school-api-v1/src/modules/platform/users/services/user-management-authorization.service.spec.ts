@@ -101,4 +101,34 @@ describe('UserManagementAuthorizationService', () => {
       ),
     ).not.toThrow();
   });
+
+  it('keeps current-password changes self-service and active-only', () => {
+    expect(() =>
+      service.assertCanChangePassword(actor(), target()),
+    ).toThrow('self-service only');
+    expect(() =>
+      service.assertCanChangePassword(
+        actor({ sub: 'target-id' }),
+        target({ status: UserStatus.Inactive }),
+      ),
+    ).toThrow('active accounts');
+    expect(() =>
+      service.assertCanChangePassword(
+        actor({ sub: 'target-id' }),
+        target({ isDeleted: true }),
+      ),
+    ).toThrow('active accounts');
+  });
+
+  it('keeps administrative password reset behind target lifecycle and management policy', () => {
+    expect(() =>
+      service.assertCanResetPassword(actor(), target({ status: UserStatus.Inactive })),
+    ).toThrow('active accounts');
+    expect(() =>
+      service.assertCanResetPassword(actor(), target({ roleName: 'Admin' })),
+    ).toThrow('equal or higher');
+    expect(() =>
+      service.assertCanResetPassword(actor(), target({ schoolId: 'school-b' })),
+    ).toThrow('Cross-school');
+  });
 });

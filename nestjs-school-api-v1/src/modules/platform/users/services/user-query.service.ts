@@ -351,7 +351,7 @@ export class UserQueryService {
    */
   async getAuthSnapshot(userId: string): Promise<AuthUserContext | null> {
     const user = await this.repository.findForAuth(userId);
-    if (!user) return null;
+    if (!user || user.isDeleted || user.status !== UserStatus.Active) return null;
 
     const roleName = user.roles ? String(user.roles.name) : null;
 

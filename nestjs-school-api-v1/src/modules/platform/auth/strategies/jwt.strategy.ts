@@ -30,7 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
     const snapshot = await this.userQueryService.getAuthSnapshot(payload.sub);
     if (!snapshot) {
-      throw new UnauthorizedException('User no longer exists');
+      throw new UnauthorizedException('User is inactive, deleted, or no longer exists');
     }
 
     if (payload.tokenVersion !== snapshot.tokenVersion) {

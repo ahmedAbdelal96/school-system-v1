@@ -102,7 +102,7 @@ export class AuthService {
     // ============================================
     // 5. ACCOUNT STATUS CHECKS
     // ============================================
-    if (user.status !== 'Active') {
+    if (user.isDeleted || user.status !== 'Active') {
       throw new UnauthorizedException(`Account ${(user.status || 'unknown').toLowerCase()}`);
     }
 

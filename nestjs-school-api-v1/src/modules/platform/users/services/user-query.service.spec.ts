@@ -70,6 +70,8 @@ describe('UserQueryService pagination guards', () => {
       findForAuth: jest.fn().mockResolvedValue({
         id: 'user-1',
         schoolId: 'school-1',
+        status: 'Active',
+        isDeleted: false,
         tokenVersion: 0,
         roles: { name: 'Superadmin' },
         userPermissions: [],
@@ -117,6 +119,8 @@ describe('UserQueryService pagination guards', () => {
         id: 'admin-id',
         tokenVersion: 4,
         schoolId: 'school-id',
+        status: 'Active',
+        isDeleted: false,
         roles: { id: 'role-id', name: 'Admin' },
         userPermissions: [
           { granted: true, isRoleDefault: true, permissions: { name: 'uploads:hard-delete' } },
@@ -150,6 +154,8 @@ describe('UserQueryService pagination guards', () => {
         id: 'admin-id',
         tokenVersion: 4,
         schoolId: 'school-id',
+        status: 'Active',
+        isDeleted: false,
         roles: { id: 'role-id', name: 'Admin' },
         userPermissions: [
           { granted: true, isRoleDefault: true, permissions: { name: 'DELETE_USERS' } },

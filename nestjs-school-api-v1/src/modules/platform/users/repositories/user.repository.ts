@@ -409,8 +409,8 @@ export class UserRepository {
       })
     | null
   > {
-    return this.prisma.users.findUnique({
-      where: { id: userId },
+    return this.prisma.users.findFirst({
+      where: { id: userId, isDeleted: false, status: UserStatus.Active },
       include: {
         roles: {
           select: {
@@ -549,11 +549,12 @@ export class UserRepository {
     const client = tx || this.prisma;
 
     const result = await client.users.updateMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, isDeleted: false },
       data: {
         isDeleted: true,
         updatedBy: deletedBy,
         status: UserStatus.Inactive,
+        tokenVersion: { increment: 1 },
       },
     });
 
@@ -571,8 +572,11 @@ export class UserRepository {
     const client = tx || this.prisma;
 
     const result = await client.users.updateMany({
-      where: { id: { in: ids } },
-      data: { status },
+      where: { id: { in: ids }, isDeleted: false },
+      data: {
+        status,
+        tokenVersion: { increment: 1 },
+      },
     });
 
     return result.count;

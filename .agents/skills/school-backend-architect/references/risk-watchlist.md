@@ -112,6 +112,16 @@ Fresh production-like Egypt seeds previously recreated users without the upload 
 |---|---|---|---|
 | **P0 — corrective verification** | **UPLOADS-ACTIVE-CONTENT** | Corrected on `dev`: category MIME allowlists and media signatures reject unsupported/active content; legacy unsafe records are forced to `application/octet-stream` attachment delivery; private responses send `nosniff`, `private, no-store`, and CSP sandbox headers; frontend previews only server-approved PDF/JPEG/PNG/WebP responses. | Unit and real-auth HTTP evidence covers rejection, legacy delivery headers, authorization, and preserved PDF/image bytes. Chromium active-content execution proof remains an environment-gated check if the live dashboard/API cannot be started; do not mark the browser portion closed without that executable result. |
 
+### Users & identity corrective verification — 2026-11-14
+
+| Finding | Correction | Evidence | Status |
+|---|---|---|---|
+| Bulk lifecycle revocation | Bulk status and soft-delete use atomic `updateMany` operations that increment `tokenVersion`; active-only auth snapshots and login checks reject inactive/soft-deleted accounts; caches are cleared after bulk mutations. | Full `AppModule` PostgreSQL HTTP suite: stale JWT 401 after bulk inactive/delete, fresh login rejected, restore/reactivation allows a new session, unrelated user remains authorized; 9/9 integration tests. | CLOSED — verified on `dev`, final SHA recorded in delivery report |
+| Password route collision | Removed the ambiguous current-password `PATCH /users/:id/password` route; self-service uses `PATCH /users/me/password`, while administrative reset uses `POST /users/:id/reset-password`. | Real HTTP request against full Nest application proves the exact frontend URL succeeds and the dynamic legacy URL is 404. | CLOSED — verified on `dev`, final SHA recorded in delivery report |
+| Password ownership/state | Self-service authorization requires actor/target identity and actual active/non-deleted state; admin reset loads the real target role, school, lifecycle state and effective permissions, including inactive/deleted rejection. | Policy tests 14/14 plus real HTTP wrong-current-password, cross-school, equal/higher-role, inactive-target and session-invalidation cases. | CLOSED — verified on `dev`, final SHA recorded in delivery report |
+
+Reusable rule: lifecycle commands that disable or delete accounts must increment `tokenVersion` in the same database transaction, and authentication must re-read active/non-deleted state rather than relying on token-version matching alone. Current-password changes are self-service only; administrative resets must remain a distinct command with real target authorization data.
+
 ### Upload permission precedence correction — 2026-11-14 (`dev@5ab86f7e`)
 
 | Priority | Probe | Code observation | Required acceptance |

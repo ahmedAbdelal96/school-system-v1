@@ -458,26 +458,9 @@ export class UsersController {
   // =========================================================================
 
   /**
-   * Change User Password
+   * Current-password changes are intentionally self-service only. Administrative
+   * resets use POST /users/:id/reset-password to keep the contracts distinct.
    */
-  @Patch(':id/password')
-  @Auth({ schoolScoped: false })
-  @ApiOperation({ summary: 'Change User Password' })
-  @ApiParam({ name: 'id', description: 'User ID' })
-  @ApiResponse({ status: 200, description: 'Password changed' })
-  async changePassword(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() changePasswordDto: ChangePasswordDto,
-    @CurrentUser() actor: AuthUserContext,
-  ) {
-    return this.userService.changePassword(
-      id,
-      changePasswordDto.currentPassword,
-      changePasswordDto.newPassword,
-      actor,
-    );
-  }
-
   @Patch('me/password')
   @Auth()
   @ApiOperation({ summary: 'Change My Password' })

@@ -175,7 +175,18 @@ export class UserManagementAuthorizationService {
   }
 
   assertCanChangePassword(actor: AuthUserContext, target: ManagedUserTarget): void {
-    if (actor.sub === target.id) return;
+    if (actor.sub !== target.id) {
+      throw new ForbiddenException('Current-password changes are self-service only');
+    }
+    if (target.isDeleted || target.status !== UserStatus.Active) {
+      throw new ForbiddenException('Only active accounts can change their password');
+    }
+  }
+
+  assertCanResetPassword(actor: AuthUserContext, target: ManagedUserTarget): void {
+    if (target.isDeleted || target.status !== UserStatus.Active) {
+      throw new ForbiddenException('Only active accounts can receive a password reset');
+    }
     this.assertCanManageTarget(actor, target, 'password-reset');
   }
 

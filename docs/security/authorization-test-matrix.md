@@ -4,7 +4,7 @@
 |---|---|---|---|---|---|
 | REST school-scoped guard | Allow | Reject | Allow after explicit target | Reject | `tenant-authorization.service.spec.ts`, `school-scope.guard.spec.ts` |
 | REST permissions | Explicit permissions allow | N/A | Superadmin/ITSupport bypass | Admin/Manager without permission reject | `permissions.guard.spec.ts` |
-| JWT request | Fresh active snapshot | Token school cannot override request | Fresh active snapshot | Inactive/deleted/version mismatch reject | Strategy implementation; integration coverage still needed |
+| JWT request | Fresh active snapshot | Token school cannot override request | Fresh active snapshot | Inactive/deleted/version mismatch reject | `user-identity-authz.integration.spec.ts` real HTTP lifecycle coverage |
 | Attendance websocket | Own school/class allow | Reject | Explicit school target | Invalid token/class/school reject | Gateway code; focused gateway integration test still needed |
 | Transport websocket | Own school room | Reject | Explicit school target | Missing target/auth reject | Gateway code; trip ownership test blocked by incomplete trip model |
 | Upload hard delete | Own upload allow | Reject | Through validated effective target | Missing effective school reject | Service/controller code; focused upload regression test still needed |

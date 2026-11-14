@@ -90,6 +90,7 @@ export interface AssignPermissionsDto {
 export interface ChangePasswordDto {
   currentPassword: string;
   newPassword: string;
+  confirmPassword: string;
 }
 
 export interface ResetPasswordDto {

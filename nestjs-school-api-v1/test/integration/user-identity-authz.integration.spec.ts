@@ -24,22 +24,34 @@ describeDbIntegration('User identity authorization', () => {
   let targetId: string;
   let foreignTargetId: string;
   let passwordTargetId: string;
+  let lifecycleAdminId: string;
+  let statusTargetId: string;
+  let deleteTargetId: string;
+  let selfPasswordTargetId: string;
+  let protectedTargetId: string;
   const tokenCache = new Map<string, string>();
+  let loginSequence = 0;
 
   const password = 'Password123!';
 
-  async function login(email: string) {
-    const cached = tokenCache.get(email);
+  async function login(email: string, loginPassword = password) {
+    const cacheKey = `${email}|${loginPassword}`;
+    const cached = tokenCache.get(cacheKey);
     if (cached) return cached;
     // The global Jest setup uses a deterministic uuid mock. Remove persisted
     // refresh-token fixtures so repeated real logins remain independent.
     await prisma.refreshTokens.deleteMany();
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
-      .send({ email, password })
+      .set('X-Forwarded-For', `10.1.0.${loginSequence + 1}`)
+      .send({
+        email,
+        password: loginPassword,
+        ipAddress: `10.1.0.${++loginSequence}`,
+      })
       .expect(200);
     const token = response.body.accessToken as string;
-    tokenCache.set(email, token);
+    tokenCache.set(cacheKey, token);
     return token;
   }
 
@@ -110,7 +122,17 @@ describeDbIntegration('User identity authorization', () => {
       roleId: adminRoleId,
       schoolId,
     });
-    const [teacher, target, foreignTarget, passwordTarget] = await Promise.all([
+    const [
+      teacher,
+      target,
+      foreignTarget,
+      passwordTarget,
+      lifecycleAdmin,
+      statusTarget,
+      deleteTarget,
+      selfPasswordTarget,
+      protectedTarget,
+    ] = await Promise.all([
       createUser({
         email: 'identity-teacher@test.local',
         fullName: 'Baseline Teacher',
@@ -135,11 +157,46 @@ describeDbIntegration('User identity authorization', () => {
         roleId: teacherRoleId,
         schoolId,
       }),
+      createUser({
+        email: 'identity-lifecycle-admin@test.local',
+        fullName: 'Lifecycle Admin',
+        roleId: adminRoleId,
+        schoolId,
+      }),
+      createUser({
+        email: 'identity-status-target@test.local',
+        fullName: 'Status Target',
+        roleId: teacherRoleId,
+        schoolId,
+      }),
+      createUser({
+        email: 'identity-delete-target@test.local',
+        fullName: 'Delete Target',
+        roleId: teacherRoleId,
+        schoolId,
+      }),
+      createUser({
+        email: 'identity-self-password@test.local',
+        fullName: 'Self Password Target',
+        roleId: teacherRoleId,
+        schoolId,
+      }),
+      createUser({
+        email: 'identity-protected@test.local',
+        fullName: 'Protected Admin Target',
+        roleId: adminRoleId,
+        schoolId,
+      }),
     ]);
     teacherId = teacher.id;
     targetId = target.id;
     foreignTargetId = foreignTarget.id;
     passwordTargetId = passwordTarget.id;
+    lifecycleAdminId = lifecycleAdmin.id;
+    statusTargetId = statusTarget.id;
+    deleteTargetId = deleteTarget.id;
+    selfPasswordTargetId = selfPasswordTarget.id;
+    protectedTargetId = protectedTarget.id;
 
     const userManagementPermissions = await prisma.permissions.findMany({
       where: {
@@ -168,6 +225,14 @@ describeDbIntegration('User identity authorization', () => {
         isRoleDefault: false,
       },
     });
+    await prisma.userPermissions.createMany({
+      data: userManagementPermissions.map((permission) => ({
+        userId: lifecycleAdminId,
+        permissionId: permission.id,
+        granted: true,
+        isRoleDefault: true,
+      })),
+    });
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -177,6 +242,7 @@ describeDbIntegration('User identity authorization', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
+    app.getHttpAdapter().getInstance().set('trust proxy', true);
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
@@ -290,6 +356,172 @@ describeDbIntegration('User identity authorization', () => {
       .get('/api/v1/auth/me')
       .set('Authorization', `Bearer ${targetToken}`)
       .expect(401);
+  });
+
+  it('invalidates bulk-suspended and bulk-deleted sessions, rejects fresh login, and restores only the target', async () => {
+    const lifecycleAdminToken = await login('identity-lifecycle-admin@test.local');
+    const statusToken = await login('identity-status-target@test.local');
+    const unrelatedToken = await login('identity-teacher@test.local');
+    const statusBefore = await prisma.users.findUnique({ where: { id: statusTargetId } });
+    const unrelatedBefore = await prisma.users.findUnique({ where: { id: teacherId } });
+
+    await request(app.getHttpServer())
+      .post('/api/v1/users/bulk-update-status')
+      .set('Authorization', `Bearer ${lifecycleAdminToken}`)
+      .send({ ids: [statusTargetId], status: 'Inactive' })
+      .expect(200);
+    const statusAfterSuspend = await prisma.users.findUnique({
+      where: { id: statusTargetId },
+    });
+    expect(statusAfterSuspend?.tokenVersion).toBe((statusBefore?.tokenVersion ?? 0) + 1);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${statusToken}`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', '10.2.0.21')
+      .send({
+        email: 'identity-status-target@test.local',
+        password,
+        ipAddress: '10.0.0.21',
+      })
+      .expect(401);
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${unrelatedToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/users/bulk-update-status')
+      .set('Authorization', `Bearer ${lifecycleAdminToken}`)
+      .send({ ids: [statusTargetId], status: 'Active' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', '10.2.0.22')
+      .send({
+        email: 'identity-status-target@test.local',
+        password,
+        ipAddress: '10.0.0.22',
+      })
+      .expect(200);
+
+    const deleteToken = await login('identity-delete-target@test.local');
+    const deleteBefore = await prisma.users.findUnique({ where: { id: deleteTargetId } });
+    await request(app.getHttpServer())
+      .post('/api/v1/users/bulk-delete')
+      .set('Authorization', `Bearer ${lifecycleAdminToken}`)
+      .send({ ids: [deleteTargetId] })
+      .expect(200);
+    const deleteAfter = await prisma.users.findUnique({ where: { id: deleteTargetId } });
+    expect(deleteAfter?.tokenVersion).toBe((deleteBefore?.tokenVersion ?? 0) + 1);
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${deleteToken}`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', '10.2.0.23')
+      .send({
+        email: 'identity-delete-target@test.local',
+        password,
+        ipAddress: '10.0.0.23',
+      })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/users/${deleteTargetId}/restore`)
+      .set('Authorization', `Bearer ${lifecycleAdminToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .set('X-Forwarded-For', '10.2.0.24')
+      .send({
+        email: 'identity-delete-target@test.local',
+        password,
+        ipAddress: '10.0.0.24',
+      })
+      .expect(200);
+
+    const statusRecord = await prisma.users.findUnique({ where: { id: statusTargetId } });
+    const deleteRecord = await prisma.users.findUnique({ where: { id: deleteTargetId } });
+    const unrelatedAfter = await prisma.users.findUnique({ where: { id: teacherId } });
+    expect(statusRecord).toMatchObject({ status: 'Active', isDeleted: false });
+    expect(deleteRecord).toMatchObject({ status: 'Active', isDeleted: false });
+    expect(statusRecord?.tokenVersion).toBe((statusBefore?.tokenVersion ?? 0) + 2);
+    expect(unrelatedAfter?.tokenVersion).toBe(unrelatedBefore?.tokenVersion);
+  });
+
+  it('routes the exact frontend self-service password URL and invalidates only that account session', async () => {
+    const selfToken = await login('identity-self-password@test.local');
+
+    await request(app.getHttpServer())
+      .patch('/api/v1/users/me/password')
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({
+        currentPassword: 'WrongPassword123!',
+        newPassword: 'SelfChanged123!',
+        confirmPassword: 'SelfChanged123!',
+      })
+      .expect(401);
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${selfToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .patch('/api/v1/users/me/password')
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({
+        currentPassword: password,
+        newPassword: 'SelfChanged123!',
+        confirmPassword: 'SelfChanged123!',
+      })
+      .expect(200);
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${selfToken}`)
+      .expect(401);
+    await login('identity-self-password@test.local', 'SelfChanged123!');
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/users/${selfPasswordTargetId}/password`)
+      .set('Authorization', `Bearer ${await login('identity-teacher@test.local')}`)
+      .send({
+        currentPassword: 'SelfChanged123!',
+        newPassword: 'ShouldNotApply123!',
+        confirmPassword: 'ShouldNotApply123!',
+      })
+      .expect(404);
+  });
+
+  it('enforces actual password target ownership, school, role, lifecycle, and permission state', async () => {
+    const adminToken = await login('identity-admin@test.local');
+    const lifecycleAdminToken = await login('identity-lifecycle-admin@test.local');
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/users/${foreignTargetId}/reset-password`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ newPassword: 'ForeignReset123!' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .post(`/api/v1/users/${protectedTargetId}/reset-password`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ newPassword: 'ProtectedReset123!' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/users/bulk-update-status')
+      .set('Authorization', `Bearer ${lifecycleAdminToken}`)
+      .send({ ids: [statusTargetId], status: 'Inactive' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post(`/api/v1/users/${statusTargetId}/reset-password`)
+      .set('Authorization', `Bearer ${lifecycleAdminToken}`)
+      .send({ newPassword: 'InactiveReset123!' })
+      .expect(403);
   });
 
   it('honors an explicit management denial even when the actor role is Admin', async () => {

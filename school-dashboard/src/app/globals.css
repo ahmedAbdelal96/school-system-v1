@@ -6,6 +6,9 @@
    SEMANTIC THEME COLORS - Light Mode (Default)
    ============================================ */
 :root {
+  --font-app-ar: "Noto Kufi Arabic Variable", "Noto Kufi Arabic", sans-serif;
+  --font-app-en: "Inter Variable", Inter, sans-serif;
+
   /* Brand: Academic Blue */
   --primary: #265dbf;
   --primary-hover: #1f4eab;
@@ -44,6 +47,14 @@
   --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.25rem;
+}
+
+.font-app-ar {
+  font-family: var(--font-app-ar);
+}
+
+.font-app-en {
+  font-family: var(--font-app-en);
 }
 /* ============================================
    SEMANTIC THEME COLORS - Dark Mode

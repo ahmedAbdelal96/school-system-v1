@@ -122,6 +122,13 @@ Fresh production-like Egypt seeds previously recreated users without the upload 
 
 Reusable rule: lifecycle commands that disable or delete accounts must increment `tokenVersion` in the same database transaction, and authentication must re-read active/non-deleted state rather than relying on token-version matching alone. Current-password changes are self-service only; administrative resets must remain a distinct command with real target authorization data.
 
+### Frontend stabilization and password contract — 2026-11-14
+
+| Finding | Correction | Evidence | Status |
+|---|---|---|---|
+| Production font build dependency | Replaced `next/font/google` runtime build resolution with local OFL Fontsource variable fonts for Inter and Noto Kufi Arabic; retained locale-specific typography and RTL/LTR metadata. | Frontend production build completed with 287/287 routes; localization/navigation gates passed. | VERIFIED LOCALLY; CI workflow added, GitHub execution pending |
+| Password confirmation drift | Self-service and force-change services now reject mismatched `confirmPassword`; frontend Server Action carries `mustChangePassword`, the form sends explicit confirmation, and the API client does not silently default it. | Real HTTP identity suite 9/9 plus Chromium `password-browser-e2e.mjs` 8/8 on disposable PostgreSQL fixture, including old-session 401 and new-login 200. | VERIFIED LOCALLY; CI workflow added, GitHub execution pending |
+
 ### Upload permission precedence correction — 2026-11-14 (`dev@5ab86f7e`)
 
 | Priority | Probe | Code observation | Required acceptance |

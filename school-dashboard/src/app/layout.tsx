@@ -1,4 +1,5 @@
-import { Noto_Kufi_Arabic, Inter } from "next/font/google";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/noto-kufi-arabic";
 import "./globals.css";
 import "flatpickr/dist/flatpickr.css";
 import { QueryProvider } from "@/providers/query-provider";
@@ -7,20 +8,6 @@ import { ThemeHydration } from "@/components/providers/ThemeHydration";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { routing } from "@/i18n/routing";
-
-// خط Cairo للعربي
-const appArabic = Noto_Kufi_Arabic({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-app-ar",
-});
-
-// خط Inter للإنجليزي
-const appEnglish = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-app-en",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -49,7 +36,7 @@ export default async function RootLayout({ children }: Props) {
   return (
     <html lang={locale} dir={dir} suppressHydrationWarning>
       <body
-        className={`${locale === "ar" ? appArabic.className : appEnglish.className} ${appArabic.variable} ${appEnglish.variable} min-h-screen bg-surface text-text-primary antialiased`}
+        className={`${locale === "ar" ? "font-app-ar" : "font-app-en"} min-h-screen bg-surface text-text-primary antialiased`}
       >
         <QueryProvider>
           <ThemeHydration />

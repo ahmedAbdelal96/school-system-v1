@@ -13,7 +13,8 @@
     "schoolId": "school UUID or null",
     "roles": ["Admin"],
     "personas": [],
-    "activePersona": ""
+    "activePersona": "",
+    "mustChangePassword": false
   },
   "accessToken": "JWT",
   "refreshToken": "JWT",
@@ -25,6 +26,11 @@
 The tokens are generated from the server-side authorization snapshot. The
 Frontend must not infer permissions or school scope from form input; protected
 API requests remain authorized by the JWT and backend guards.
+
+When `mustChangePassword` is true, the dashboard routes the authenticated user
+to the temporary-password change screen. The form must send all three fields:
+`currentPassword`, `newPassword`, and `confirmPassword`; the backend rejects a
+mismatched confirmation before changing the credential.
 
 `POST /api/v1/auth/refresh` returns the refreshed token payload under `data`:
 

@@ -57,7 +57,7 @@ export const usersApi = {
   changeMyPassword: (
     currentPassword: string,
     newPassword: string,
-    confirmPassword = newPassword,
+    confirmPassword: string,
   ) =>
     httpClient.patch(`${BASE_URL}/me/password`, {
       currentPassword,

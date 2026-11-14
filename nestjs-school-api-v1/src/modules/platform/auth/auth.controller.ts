@@ -123,7 +123,12 @@ export class AuthController {
       throw new BadRequestException('Passwords do not match');
     }
 
-    return this.authService.forceChangePassword(userId, dto.currentPassword, dto.newPassword);
+    return this.authService.forceChangePassword(
+      userId,
+      dto.currentPassword,
+      dto.newPassword,
+      dto.confirmPassword,
+    );
   }
 
   // ------------------------------------------------------------------

@@ -154,6 +154,12 @@ export function AuthProvider({
           setUser(result.data.user);
           setTenant(result.data.tenant);
 
+          if (result.data.user.mustChangePassword) {
+            router.push("/force-change-password");
+            router.refresh();
+            return result as ActionResult<{ user: AuthUser; tenant: AuthTenant }>;
+          }
+
           // Get callback URL or redirect to dashboard
           const searchParams = new URLSearchParams(window.location.search);
           const callbackUrl = searchParams.get("callbackUrl");

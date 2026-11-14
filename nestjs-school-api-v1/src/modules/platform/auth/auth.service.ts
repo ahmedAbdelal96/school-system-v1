@@ -174,6 +174,7 @@ export class AuthService {
         roles: snapshot.roles,
         personas: snapshot.personas,
         activePersona: snapshot.activePersona,
+        mustChangePassword: user.mustChangePassword,
       },
       ...tokens,
     };
@@ -349,7 +350,12 @@ export class AuthService {
    * @throws UnauthorizedException if current password is wrong
    * @throws BadRequestException if passwords don't meet requirements
    */
-  async forceChangePassword(userId: string, currentPassword: string, newPassword: string) {
+  async forceChangePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+    confirmPassword: string,
+  ) {
     // ============================================
     // 1. FETCH USER
     // ============================================
@@ -365,6 +371,10 @@ export class AuthService {
 
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    if (newPassword !== confirmPassword) {
+      throw new BadRequestException('Passwords do not match');
     }
 
     // ============================================

@@ -220,8 +220,19 @@ httpClient.interceptors.response.use(
       );
     }
 
+    // A wrong current password is a recoverable validation error for the
+    // password-change form. Do not clear the otherwise valid session or
+    // redirect to sign-in before the form can render its field error.
+    const isPasswordChangeRequest = originalRequest.url?.includes(
+      "/auth/force-change-password",
+    );
+
     // Handle 401 Unauthorized - Token Refresh
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      !isPasswordChangeRequest &&
+      !originalRequest._retry
+    ) {
       originalRequest._retry = true;
 
       try {

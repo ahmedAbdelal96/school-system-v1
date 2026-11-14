@@ -50,6 +50,7 @@ interface APILoginResponse {
     roles: string[];
     personas: string[];
     activePersona: string;
+    mustChangePassword?: boolean;
   };
 }
 
@@ -82,6 +83,7 @@ interface ProcessedUser {
   firstName: string;
   lastName: string;
   role: string;
+  mustChangePassword?: boolean;
 }
 
 interface ProcessedTenant {
@@ -101,6 +103,7 @@ function toProcessedUser(
     firstName: "",
     lastName: "",
     role: user.roles[0] || user.activePersona || "Guest",
+    mustChangePassword: user.mustChangePassword,
   };
 }
 

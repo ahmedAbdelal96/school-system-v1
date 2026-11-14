@@ -472,6 +472,7 @@ export class UsersController {
       actor.sub,
       changePasswordDto.currentPassword,
       changePasswordDto.newPassword,
+      changePasswordDto.confirmPassword,
       actor,
     );
   }

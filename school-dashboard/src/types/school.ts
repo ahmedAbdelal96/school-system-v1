@@ -471,6 +471,7 @@ export interface AuthUser {
   schoolId?: string;
   schoolName?: string;
   permissions?: string[];
+  mustChangePassword?: boolean;
 }
 
 /**

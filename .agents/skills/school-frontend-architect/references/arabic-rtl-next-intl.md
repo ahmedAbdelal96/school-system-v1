@@ -127,3 +127,10 @@
   npm --prefix school-dashboard run check:ar-text
   npm --prefix school-dashboard run fix:ar-text
   ```
+
+## 6. خطوط الإنتاج المحلية
+
+لا تعتمد عملية البناء على جلب خطوط Google أثناء build. تستخدم الواجهة حزم
+Fontsource المحلية المرخصة بترخيص OFL لخطّي `Inter` و`Noto Kufi Arabic`، مع
+تطبيق العائلة المناسبة حسب `lang` و`dir` في الجذر. يحافظ ذلك على الخط العربي
+والإنجليزي وثبات التخطيط في بيئات CI أو البيئات المغلقة دون تعطيل RTL/LTR.

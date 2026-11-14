@@ -461,6 +461,20 @@ describeDbIntegration('User identity authorization', () => {
       .patch('/api/v1/users/me/password')
       .set('Authorization', `Bearer ${selfToken}`)
       .send({
+        currentPassword: password,
+        newPassword: 'SelfChanged123!',
+        confirmPassword: 'DifferentPassword123!',
+      })
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${selfToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .patch('/api/v1/users/me/password')
+      .set('Authorization', `Bearer ${selfToken}`)
+      .send({
         currentPassword: 'WrongPassword123!',
         newPassword: 'SelfChanged123!',
         confirmPassword: 'SelfChanged123!',

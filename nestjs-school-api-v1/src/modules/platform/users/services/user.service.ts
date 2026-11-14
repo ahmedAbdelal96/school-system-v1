@@ -2,6 +2,7 @@ import {
   Injectable,
   Inject,
   forwardRef,
+  BadRequestException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -446,6 +447,7 @@ export class UserService {
     userId: string,
     currentPassword: string,
     newPassword: string,
+    confirmPassword: string,
     actor: AuthUserContext,
   ) {
     this.logger.log(`Changing password for user: ${userId}`);
@@ -468,6 +470,10 @@ export class UserService {
     }
 
     this.authorizationService.assertCanChangePassword(actor, this.toManagedTarget(user));
+
+    if (newPassword !== confirmPassword) {
+      throw new BadRequestException('New password and confirmation do not match');
+    }
 
     // Verify current password
     const isValid = await bcrypt.compare(currentPassword, user.passwordHash);

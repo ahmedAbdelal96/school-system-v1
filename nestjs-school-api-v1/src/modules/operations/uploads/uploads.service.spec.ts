@@ -212,7 +212,9 @@ describe('UploadsService', () => {
 
   it('rejects active HTML and SVG payloads regardless of the client MIME value', async () => {
     const html = Buffer.from('<!doctype html><script>window.pwned=true</script>');
-    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+    );
 
     await expect(
       (service as any).validateFile(
@@ -252,7 +254,10 @@ describe('UploadsService', () => {
       expect.objectContaining({ disposition: 'inline', responseMimeType: 'application/pdf' }),
     );
     expect((service as any).getDeliveryPolicy(FileCategory.Other, 'text/html')).toEqual(
-      expect.objectContaining({ disposition: 'attachment', responseMimeType: 'application/octet-stream' }),
+      expect.objectContaining({
+        disposition: 'attachment',
+        responseMimeType: 'application/octet-stream',
+      }),
     );
   });
 });

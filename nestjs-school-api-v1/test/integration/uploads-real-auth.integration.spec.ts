@@ -1,6 +1,9 @@
 import { promises as fs } from 'fs';
+import { createHash, randomUUID } from 'crypto';
+import { execFile } from 'child_process';
 import * as os from 'os';
 import * as path from 'path';
+import { promisify } from 'util';
 
 import { INestApplication, Module, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -21,6 +24,8 @@ import { TestDatabaseHelper } from '../helpers/test-database.helper';
 
 const runDbIntegration = process.env.RUN_DB_INTEGRATION === 'true';
 const describeDbIntegration = runDbIntegration ? describe : describe.skip;
+const execFileAsync = promisify(execFile);
+jest.setTimeout(120_000);
 
 @Module({
   imports: [
@@ -44,6 +49,7 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
   let root: string;
   let prefix: string;
   let privateId: string;
+  let managerPrivateId: string;
   let publicId: string;
   let activeContentId: string;
   let ownerId: string;
@@ -52,6 +58,9 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
   let teacherId: string;
   let adminId: string;
   let adminRoleId: string;
+  let controllerId: string;
+  let legacyAdminId: string;
+  let legacyManagerId: string;
   let privateBytes: Buffer;
   let privateThumbnailBytes: Buffer;
   let publicBytes: Buffer;
@@ -79,7 +88,11 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
     const schoolB = await prisma.schools.create({
       data: { name: 'Real Uploads B', nameAr: 'ب', status: 'Active' },
     });
+    const superadminRole = await prisma.roles.create({
+      data: { name: 'Superadmin', isSystem: true },
+    });
     const adminRole = await prisma.roles.create({ data: { name: 'Admin', isSystem: true } });
+    const managerRole = await prisma.roles.create({ data: { name: 'Manager', isSystem: true } });
     const parentRole = await prisma.roles.create({ data: { name: 'Parent', isSystem: true } });
     const teacherRole = await prisma.roles.create({ data: { name: 'Teacher', isSystem: true } });
     adminRoleId = adminRole.id;
@@ -121,11 +134,32 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
       teacherRole.id,
     );
     const admin = await createUser('Real Admin', 'real-admin@test.local', schoolA.id, adminRole.id);
+    const controller = await createUser(
+      'Real Superadmin Controller',
+      'real-superadmin@test.local',
+      schoolA.id,
+      superadminRole.id,
+    );
+    const legacyAdmin = await createUser(
+      'Legacy Admin',
+      'legacy-admin@test.local',
+      schoolA.id,
+      adminRole.id,
+    );
+    const legacyManager = await createUser(
+      'Legacy Manager',
+      'legacy-manager@test.local',
+      schoolA.id,
+      managerRole.id,
+    );
     ownerId = owner.id;
     strangerId = stranger.id;
     crossSchoolId = crossSchool.id;
     teacherId = teacher.id;
     adminId = admin.id;
+    controllerId = controller.id;
+    legacyAdminId = legacyAdmin.id;
+    legacyManagerId = legacyManager.id;
 
     for (const name of [
       'uploads:read',
@@ -178,6 +212,82 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
       });
     }
 
+    const permissionByName = new Map(
+      uploadPermissions.map((permission) => [permission.name, permission.id]),
+    );
+    const deterministicLegacyId = (userId: string, permissionId: string) => {
+      const hex = createHash('md5').update(`${userId}${permissionId}`).digest('hex');
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    };
+    const legacyRows = (userId: string, names: string[]) =>
+      names.map((name) => {
+        const permissionId = permissionByName.get(name);
+        if (!permissionId) throw new Error(`Missing upload permission ${name}`);
+        return {
+          id: deterministicLegacyId(userId, permissionId),
+          userId,
+          permissionId,
+          granted: true,
+          isRoleDefault: false,
+        };
+      });
+    await prisma.userPermissions.createMany({
+      data: [
+        ...legacyRows(legacyAdmin.id, [...permissionByName.keys()]),
+        ...legacyRows(
+          legacyManager.id,
+          [...permissionByName.keys()].filter((name) => name !== 'uploads:read'),
+        ),
+        {
+          id: randomUUID(),
+          userId: legacyManager.id,
+          permissionId: permissionByName.get('uploads:read')!,
+          granted: true,
+          isRoleDefault: false,
+        },
+      ],
+    });
+
+    const databaseUrl = new URL(process.env.DATABASE_URL!);
+    const psql =
+      process.env.PSQL_BIN ??
+      (process.platform === 'win32' ? 'C:\\Program Files\\PostgreSQL\\17\\bin\\psql.exe' : 'psql');
+    const migrationPaths = [
+      path.join(
+        __dirname,
+        '../../prisma/migrations/20261114013000_reconcile_legacy_upload_permission_provenance/migration.sql',
+      ),
+      path.join(
+        __dirname,
+        '../../prisma/migrations/20261114014000_enforce_legacy_upload_least_privilege/migration.sql',
+      ),
+    ];
+    const migrationArgs = [
+      '-h',
+      databaseUrl.hostname,
+      '-p',
+      databaseUrl.port || '5432',
+      '-U',
+      decodeURIComponent(databaseUrl.username),
+      '-d',
+      decodeURIComponent(databaseUrl.pathname.replace(/^\//, '')),
+      '-v',
+      'ON_ERROR_STOP=1',
+    ];
+    const migrationEnv = { ...process.env, PGPASSWORD: decodeURIComponent(databaseUrl.password) };
+    for (const migrationPath of migrationPaths) {
+      await execFileAsync(psql, [...migrationArgs, '-f', migrationPath], {
+        env: migrationEnv,
+        timeout: 20_000,
+      });
+    }
+    for (const migrationPath of migrationPaths) {
+      await execFileAsync(psql, [...migrationArgs, '-f', migrationPath], {
+        env: migrationEnv,
+        timeout: 20_000,
+      });
+    }
+
     privateBytes = Buffer.from('%PDF-1.7\nprivate-real-content');
     privateThumbnailBytes = await sharp({
       create: { width: 3, height: 3, channels: 3, background: { r: 200, g: 30, b: 30 } },
@@ -226,6 +336,23 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
       },
     });
     privateId = privateUpload.id;
+    const managerPrivateUpload = await prisma.uploads.create({
+      data: {
+        schoolId: schoolA.id,
+        fileName: 'manager-private.pdf',
+        originalName: 'manager-private.pdf',
+        mimeType: 'application/pdf',
+        size: privateBytes.length,
+        extension: 'pdf',
+        path: privatePath,
+        url: '/legacy/manager-private.pdf',
+        storageProvider: 'local',
+        category: 'Document',
+        accessLevel: 'Private',
+        uploadedBy: legacyManager.id,
+      },
+    });
+    managerPrivateId = managerPrivateUpload.id;
 
     const publicUpload = await prisma.uploads.create({
       data: {
@@ -412,7 +539,7 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
       .post(`/${prefix}/users/${teacherId}/role`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ roleId: adminRoleId })
-      .expect(200);
+      .expect(201);
 
     await request(app.getHttpServer())
       .get(`/${prefix}/uploads`)
@@ -437,7 +564,7 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
       .post(`/${prefix}/users/${adminId}/permissions`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ permissionIds: uploadPermissionRows.map((permission) => permission.id) })
-      .expect(200);
+      .expect(201);
 
     await request(app.getHttpServer())
       .get(`/${prefix}/uploads`)
@@ -457,5 +584,148 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
       .delete(`/${prefix}/uploads/${privateId}/hard`)
       .set('Authorization', `Bearer ${refreshedAdminToken}`)
       .expect(403);
+  });
+
+  it('removes proven legacy Admin and Manager defaults on downgrade while preserving explicit reviewable grants', async () => {
+    const controller = await prisma.users.findUniqueOrThrow({
+      where: { id: controllerId },
+      select: { tokenVersion: true },
+    });
+    const controllerToken = await tokenFor(controllerId, controller.tokenVersion);
+    const legacyAdminToken = await tokenFor(legacyAdminId);
+    const legacyManagerToken = await tokenFor(legacyManagerId);
+
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${legacyAdminToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${legacyManagerToken}`)
+      .expect(200);
+
+    const reviewCount = await prisma.auditLogs.count({
+      where: {
+        action: 'UPLOAD_PERMISSION_PROVENANCE_REVIEW_REQUIRED',
+        resourceType: 'UserPermission',
+      },
+    });
+    expect(reviewCount).toBe(1);
+    expect(
+      await prisma.userPermissions.count({
+        where: { userId: legacyAdminId, isRoleDefault: true, granted: true },
+      }),
+    ).toBe(5);
+    expect(
+      await prisma.userPermissions.count({
+        where: { userId: legacyManagerId, isRoleDefault: true, granted: true },
+      }),
+    ).toBe(5);
+
+    const readPermission = await prisma.permissions.findUniqueOrThrow({
+      where: { name: 'uploads:read' },
+      select: { id: true },
+    });
+    await request(app.getHttpServer())
+      .post(`/${prefix}/users/${legacyManagerId}/permissions`)
+      .set('Authorization', `Bearer ${controllerToken}`)
+      .send({ permissionIds: [readPermission.id] })
+      .expect(201);
+    const reapprovedRead = await prisma.userPermissions.findFirstOrThrow({
+      where: {
+        userId: legacyManagerId,
+        permissionId: readPermission.id,
+        isRoleDefault: false,
+      },
+      select: { granted: true, isRoleDefault: true },
+    });
+    expect(reapprovedRead).toEqual({ granted: true, isRoleDefault: false });
+
+    await request(app.getHttpServer())
+      .post(`/${prefix}/users/${legacyAdminId}/role`)
+      .set('Authorization', `Bearer ${controllerToken}`)
+      .send({ roleId: (await prisma.roles.findUniqueOrThrow({ where: { name: 'Teacher' } })).id })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/${prefix}/users/${legacyManagerId}/role`)
+      .set('Authorization', `Bearer ${controllerToken}`)
+      .send({ roleId: (await prisma.roles.findUniqueOrThrow({ where: { name: 'Teacher' } })).id })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${legacyAdminToken}`)
+      .expect(401);
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${legacyManagerToken}`)
+      .expect(401);
+
+    const [legacyAdmin, legacyManager] = await Promise.all([
+      prisma.users.findUniqueOrThrow({
+        where: { id: legacyAdminId },
+        select: { tokenVersion: true },
+      }),
+      prisma.users.findUniqueOrThrow({
+        where: { id: legacyManagerId },
+        select: { tokenVersion: true },
+      }),
+    ]);
+    const freshLegacyAdminToken = await tokenFor(legacyAdminId, legacyAdmin.tokenVersion);
+    const freshLegacyManagerToken = await tokenFor(legacyManagerId, legacyManager.tokenVersion);
+
+    for (const action of [
+      (token: string) =>
+        request(app.getHttpServer())
+          .get(`/${prefix}/uploads`)
+          .set('Authorization', `Bearer ${token}`),
+      (token: string) =>
+        request(app.getHttpServer())
+          .get(`/${prefix}/uploads/${privateId}/content`)
+          .set('Authorization', `Bearer ${token}`),
+      (token: string) =>
+        request(app.getHttpServer())
+          .patch(`/${prefix}/uploads/${privateId}/restore`)
+          .set('Authorization', `Bearer ${token}`),
+      (token: string) =>
+        request(app.getHttpServer())
+          .delete(`/${prefix}/uploads/${privateId}`)
+          .set('Authorization', `Bearer ${token}`),
+      (token: string) =>
+        request(app.getHttpServer())
+          .delete(`/${prefix}/uploads/${privateId}/hard`)
+          .set('Authorization', `Bearer ${token}`),
+    ]) {
+      await action(freshLegacyAdminToken).expect(403);
+    }
+
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${freshLegacyManagerToken}`)
+      .expect(403);
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads/${managerPrivateId}/content`)
+      .set('Authorization', `Bearer ${freshLegacyManagerToken}`)
+      .expect(200);
+    for (const action of [
+      (token: string) =>
+        request(app.getHttpServer())
+          .get(`/${prefix}/uploads/${privateId}/content`)
+          .set('Authorization', `Bearer ${token}`),
+      (token: string) =>
+        request(app.getHttpServer())
+          .patch(`/${prefix}/uploads/${privateId}/restore`)
+          .set('Authorization', `Bearer ${token}`),
+      (token: string) =>
+        request(app.getHttpServer())
+          .delete(`/${prefix}/uploads/${privateId}`)
+          .set('Authorization', `Bearer ${token}`),
+      (token: string) =>
+        request(app.getHttpServer())
+          .delete(`/${prefix}/uploads/${privateId}/hard`)
+          .set('Authorization', `Bearer ${token}`),
+    ]) {
+      await action(freshLegacyManagerToken).expect(403);
+    }
   });
 });

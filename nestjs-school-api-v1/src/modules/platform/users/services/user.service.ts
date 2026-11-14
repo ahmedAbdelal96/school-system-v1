@@ -512,7 +512,12 @@ export class UserService {
     const data = requiredNames
       .map((name) => permissionByName.get(name))
       .filter((permissionId): permissionId is string => Boolean(permissionId))
-      .map((permissionId) => ({ userId, permissionId, granted: true, isRoleDefault: true }));
+      .map((permissionId) => ({
+        userId,
+        permissionId,
+        granted: true,
+        isRoleDefault: true,
+      }));
 
     if (data.length) {
       await tx.userPermissions.createMany({ data });

@@ -79,10 +79,12 @@ describe('UserQueryService pagination guards', () => {
 
     const prismaMock = {
       permissions: {
-        findMany: jest.fn().mockResolvedValue([
-          { name: 'transport:buses:manage' },
-          { name: 'transport:attendance:manage' },
-        ]),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { name: 'transport:buses:manage' },
+            { name: 'transport:attendance:manage' },
+          ]),
       },
     };
 
@@ -112,16 +114,16 @@ describe('UserQueryService pagination guards', () => {
     };
     const repositoryMock = {
       findForAuth: jest.fn().mockResolvedValue({
-      id: 'admin-id',
-      tokenVersion: 4,
-      schoolId: 'school-id',
-      roles: { id: 'role-id', name: 'Admin' },
-      userPermissions: [
-        { granted: true, isRoleDefault: true, permissions: { name: 'uploads:hard-delete' } },
-        { granted: false, isRoleDefault: false, permissions: { name: 'uploads:hard-delete' } },
-        { granted: true, isRoleDefault: true, permissions: { name: 'uploads:read' } },
-      ],
-      userPersonas: [],
+        id: 'admin-id',
+        tokenVersion: 4,
+        schoolId: 'school-id',
+        roles: { id: 'role-id', name: 'Admin' },
+        userPermissions: [
+          { granted: true, isRoleDefault: true, permissions: { name: 'uploads:hard-delete' } },
+          { granted: false, isRoleDefault: false, permissions: { name: 'uploads:hard-delete' } },
+          { granted: true, isRoleDefault: true, permissions: { name: 'uploads:read' } },
+        ],
+        userPersonas: [],
       }),
     };
     const service = new UserQueryService(

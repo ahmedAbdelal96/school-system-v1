@@ -390,9 +390,7 @@ export class UserQueryService {
     }
 
     const permissions =
-      explicitRows.length > 0 ||
-      !roleName ||
-      !ELEVATED_PERMISSION_FALLBACK_ROLES.has(roleName)
+      explicitRows.length > 0 || !roleName || !ELEVATED_PERMISSION_FALLBACK_ROLES.has(roleName)
         ? [...effectivePermissions]
         : await this.getAllPermissionNames();
 

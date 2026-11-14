@@ -127,7 +127,20 @@ try {
   await page.getByText(/الرفع والتخزين/).waitFor({ state: 'visible', timeout: 20_000 });
   await assertLocale('ar', 'rtl');
 
-  console.log(JSON.stringify({ status: 'PASS', checks: ['preview-new-tab', 'download', 'object-url-revocation', 'error-tab-cleanup', 'en-ltr', 'ar-rtl'] }));
+  console.log(
+    JSON.stringify({
+      status: 'PASS',
+      checks: [
+        'preview-new-tab',
+        'download',
+        'object-url-revocation',
+        'active-content-download-no-execution',
+        'error-tab-cleanup',
+        'en-ltr',
+        'ar-rtl',
+      ],
+    }),
+  );
 } finally {
   await browser.close();
 }

@@ -46,7 +46,7 @@
 - [x] Run the tests and confirm the active-content execution contract fails on current code.
 - [x] Implement server-side category/signature validation and safe response headers/disposition.
 - [x] Update the frontend helper to preview only safe response types and download unsafe/unsupported content without same-origin execution.
-- [ ] Run focused unit, real HTTP, and Chromium tests, including a harmless script marker proving no dashboard-origin execution.
+- [x] Run focused unit, real HTTP, and Chromium tests, including a harmless script marker proving no dashboard-origin execution.
 - [x] Commit the task changes.
 
 ### Task 2: Permission precedence and durable reconciliation
@@ -76,9 +76,9 @@
 - Modify: `docs/audits/uploads-security-hardening.md`
 - Modify: `.superpowers/sdd/2026-11-14-uploads-active-content-permissions/progress.md`
 
-- [ ] Run backend typecheck/build, focused tests, guarded real HTTP suites, Prisma validation, frontend checks, and actual Chromium workflow.
+- [x] Run backend typecheck/build, focused tests, guarded real HTTP suites, Prisma validation, frontend checks, and actual Chromium workflow.
 - [x] Review the full diff for secrets, unrelated changes, migration safety, and `main` immutability.
-- [x] Record the active-content browser gate and residual cloud-storage/build risks honestly; do not mark the browser portion closed without execution evidence.
+- [x] Mark both findings closed with executable evidence and record residual cloud-storage risks honestly.
 - [x] Commit documentation and push only to `origin/dev`.
 
 ## Final Verification

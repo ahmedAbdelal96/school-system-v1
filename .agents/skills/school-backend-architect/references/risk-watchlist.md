@@ -130,3 +130,11 @@ Fresh production-like Egypt seeds previously recreated users without the upload 
 **Required proof/repair:** Rehearse migration upgrade from realistic `11000` state, perform Admin->Teacher demotion under the real HTTP/JWT guard chain, verify old tokens invalidated and fresh tokens cannot read unrelated private student/guardian documents. Define a safe, audited classification strategy for ambiguous old rows (explicit grants vs migration-created defaults) without silently treating all inherited privileges as personal exceptions. Use forward-only repair migration when needed; preserve truly explicit denies and authorized grants with evidence. Add both DB and HTTP regression tests. Block release on a reproduced privilege leak.
 
 **Release evidence gaps still open:** post-change backend/frontend build/typecheck and Chromium active-content proof were not executed in the submitting agent session; source code and previously passing tests do not substitute for them. Next.js/Google Fonts issue should be diagnosed separately rather than assumed to explain every local startup hang.
+
+### Legacy upload permission migration closure — 2026-11-14 (`dev` corrective work)
+
+| Probe | Corrective evidence | Status |
+|---|---|---|
+| UPLOAD-PERMISSION-PRECEDENCE | `20261114013000_reconcile_legacy_upload_permission_provenance` uses the deterministic key from `20261114011000` to prove role defaults and writes an audit review record for ambiguous historical grants. `20261114014000_enforce_legacy_upload_least_privilege` converts remaining historical grants to role-derived rows and removes elevated defaults from ordinary roles without touching explicit denials. | CLOSED |
+| LEGACY-ADMIN-DOWNGRADE | Real PostgreSQL + HTTP suite: migrated-shaped Admin and Manager rows, migration replay twice, stale JWT rejection, fresh Admin/Manager -> Teacher downgrade, unrelated private content, list/content/restore/delete/hard-delete checks, and explicit read reapproval. | CLOSED |
+| BUILD-AND-BROWSER-GATES | Backend/frontend typechecks and builds passed; compiled Nest + production Next were exercised in Chromium with safe PDF preview, download fallback for HTML, no dashboard-origin script execution, object URL revocation, authorization-tab cleanup, and en/ar direction checks. | CLOSED |

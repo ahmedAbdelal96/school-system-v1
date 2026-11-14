@@ -9,8 +9,8 @@ Ruling: Preserve the existing private/public upload policy and add only content-
 Implementation evidence:
 - RED baseline reproduced active HTML/SVG acceptance, arbitrary Video MIME acceptance, missing delivery policy, and destructive upload-permission reconciliation.
 - Focused unit suites passed after implementation: 3 suites / 17 tests.
-- Guarded real-auth PostgreSQL integration passed: 1 suite / 5 tests, including legacy active-content attachment headers, upload rejection, role-switch token invalidation, explicit upload denial, and hard-delete HTTP denial.
-- Forward migration `20261114012000_upload_permission_precedence` was applied only to `smart_school_system_test`; the test helper cleans that disposable database. No development/production reset or destructive migration was used.
-- Browser script now contains an active-content route fixture that must prove download fallback and no dashboard-origin script execution. Fresh Chromium execution is still pending because local Nest/Next startup became non-responsive before binding ports.
+- Guarded real-auth PostgreSQL integration passed: 1 suite / 7 tests, including legacy-shaped Admin/Manager rows, replay of both remediation SQL files, downgrade, stale JWT invalidation, explicit grant reapproval, active-content delivery, unrelated private-file authorization, and list/content/restore/delete/hard-delete checks.
+- Forward migrations `20261114013000_reconcile_legacy_upload_permission_provenance` and `20261114014000_enforce_legacy_upload_least_privilege` were rehearsed and replayed only on `smart_school_system_test`; no development/production reset or destructive operation was used.
+- Backend typecheck/build and frontend typecheck/build passed. Chromium passed against the compiled Nest API and production Next server with safe PDF preview, download fallback for mocked HTML, no dashboard-origin script execution, object URL revocation, error-tab cleanup, and en/ar direction.
 
-Status: implementation complete; delivery evidence is READY FOR REVIEW, not DONE, until the Chromium active-content check and fresh typecheck/build gates execute successfully.
+Status: DONE for the assigned corrective scope; residual risk is limited to cloud storage adapters not enabled in this deployment and the separately scoped users PATCH authorization finding.

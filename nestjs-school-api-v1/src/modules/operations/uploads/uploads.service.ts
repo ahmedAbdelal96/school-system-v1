@@ -677,7 +677,8 @@ export class UploadsService {
       thumbnail ||
       ([FileCategory.Avatar, FileCategory.Logo, FileCategory.Image, FileCategory.Document].includes(
         category,
-      ) && SAFE_INLINE_MIME_TYPES.has(normalizedMimeType));
+      ) &&
+        SAFE_INLINE_MIME_TYPES.has(normalizedMimeType));
     const responseMimeType = inline
       ? thumbnail
         ? 'image/jpeg'
@@ -689,7 +690,9 @@ export class UploadsService {
     return {
       disposition: inline ? 'inline' : 'attachment',
       responseMimeType,
-      cacheControl: isPublic ? 'public, max-age=60, must-revalidate' : 'private, no-store, max-age=0',
+      cacheControl: isPublic
+        ? 'public, max-age=60, must-revalidate'
+        : 'private, no-store, max-age=0',
       contentSecurityPolicy: "default-src 'none'; sandbox",
     };
   }
@@ -697,14 +700,21 @@ export class UploadsService {
   private containsActiveContent(buffer: Buffer, mimeType: string): boolean {
     const normalizedMimeType = mimeType.toLowerCase().split(';', 1)[0].trim();
     if (
-      ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml'].includes(
-        normalizedMimeType,
-      )
+      [
+        'text/html',
+        'application/xhtml+xml',
+        'image/svg+xml',
+        'text/xml',
+        'application/xml',
+      ].includes(normalizedMimeType)
     ) {
       return true;
     }
 
-    const sample = buffer.subarray(0, 16 * 1024).toString('utf8').replace(/^\uFEFF/, '');
+    const sample = buffer
+      .subarray(0, 16 * 1024)
+      .toString('utf8')
+      .replace(/^\uFEFF/, '');
     return /<(?:!doctype\s+html|html\b|svg\b|script\b|iframe\b|object\b|embed\b|base\b)/i.test(
       sample,
     );
@@ -719,7 +729,10 @@ export class UploadsService {
       );
     }
     if (mimeType === 'audio/mpeg') {
-      return buffer.subarray(0, 3).toString('ascii') === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0);
+      return (
+        buffer.subarray(0, 3).toString('ascii') === 'ID3' ||
+        (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)
+      );
     }
     if (mimeType === 'audio/ogg' || mimeType === 'video/ogg') {
       return buffer.subarray(0, 4).toString('ascii') === 'OggS';

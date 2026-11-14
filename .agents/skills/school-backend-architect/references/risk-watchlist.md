@@ -117,3 +117,16 @@ Fresh production-like Egypt seeds previously recreated users without the upload 
 | Priority | Probe | Code observation | Required acceptance |
 |---|---|---|---|
 | **P0 — deliberate decisions** | **UPLOAD-PERMISSION-PRECEDENCE** | Role synchronization previously deleted all upload rows, silently restoring denied capabilities and removing custom grants. The corrective migration adds `isRoleDefault`; role defaults and explicit per-user decisions are persisted separately, explicit decisions override defaults, and assignment invalidates the token version. | Forward migration, permission lifecycle tests, and real-auth HTTP tests must prove account creation, role switching, explicit grant/revoke, stale-token invalidation, and hard-delete denial. |
+
+### Independent review of upload permission migration — 2026-11-14 (`dev@106e10d3`)
+
+**Status: P0 SECURITY — UNSAFE LEGACY PERMISSION CLASSIFICATION (source-proven sequence; requires real migrated-data HTTP verification).** This is a **new** gap in the `20261114012000_upload_permission_precedence` transition, not the previous resolved new-account permission precedence issue.
+
+- Earlier `20261114011000_reconcile_upload_permissions` populated `userPermissions` with automatic role-based uploads management grants for existing Admin/Manager users, but did not store their provenance.
+- The newer `20261114012000_upload_permission_precedence` adds `isRoleDefault BOOLEAN NOT NULL DEFAULT false` without a selective backfill, so those auto-granted historical rows are all classified as **explicit user decisions**.
+- `UserService.syncUploadPermissions` removes only `isRoleDefault=true` rows on role change; `UserQueryService.getAuthSnapshot` treats the historical `false` rows as explicit grants. Demoting an existing Admin to a normal role may therefore leave `uploads:manage` effective. `UploadsAccessPolicyService.assertCanRead` checks that permission without requiring an Admin role, so same-school private file access may persist after demotion even if list/hard-delete routes have role guards.
+- The 5 real-auth tests exercise new test fixtures and a freshly assigned explicit denial, not an **upgraded historical Admin -> Teacher** record with permissions inserted by the earlier migration.
+
+**Required proof/repair:** Rehearse migration upgrade from realistic `11000` state, perform Admin->Teacher demotion under the real HTTP/JWT guard chain, verify old tokens invalidated and fresh tokens cannot read unrelated private student/guardian documents. Define a safe, audited classification strategy for ambiguous old rows (explicit grants vs migration-created defaults) without silently treating all inherited privileges as personal exceptions. Use forward-only repair migration when needed; preserve truly explicit denies and authorized grants with evidence. Add both DB and HTTP regression tests. Block release on a reproduced privilege leak.
+
+**Release evidence gaps still open:** post-change backend/frontend build/typecheck and Chromium active-content proof were not executed in the submitting agent session; source code and previously passing tests do not substitute for them. Next.js/Google Fonts issue should be diagnosed separately rather than assumed to explain every local startup hang.

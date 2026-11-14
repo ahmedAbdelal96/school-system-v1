@@ -66,3 +66,7 @@ Historical migration collision scenarios should be assessed for actual reachable
 ## Bulk revocation and route precedence regression
 
 For identity lifecycle tasks, test one **real logged-in session before and after both individual and bulk** suspend/delete/status changes. A 200 from the bulk endpoint is not proof sessions were revoked. Require stale JWT rejection (401), disabled/deleted-user login rejection, no unauthorized write, and actual persistence/tokenVersion checks. Exercise self-password route with concrete HTTP method/path against full AppModule (test route precedence; use actual frontend client URL); confirm current-password change is self-only and admin reset a distinct privileged operation. Avoid substituting policy unit tests for runtime route matches. When a final edit follows a PASS, re-run impacted build/typecheck, or report as NOT RUN.
+
+## Password confirmation and frontend release journey
+
+When an API DTO exposes `confirmPassword`, choose an explicit contract: either server-side equality check against `newPassword`, or presentation-only confirmation with no DTO requirement. Never require a field and silently ignore its mismatch, and do not default a missing confirmation to the password inside API clients. Real HTTP tests should verify mismatch rejection where applicable. For password UI changes, verify the actual browser journey with the expected 401 on revoked sessions; absence of Chromium/browser proof is a frontend acceptance gap, distinct from proven backend authorization regression.

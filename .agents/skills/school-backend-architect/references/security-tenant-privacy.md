@@ -35,3 +35,9 @@ Do not log secrets, JWTs, verification codes, national IDs, medical notes, guard
 - Restrict self-service profile edits to explicitly allowed fields. Role/school reassignment requires privileged dedicated operations, checks of target organization and role scope, audit, session invalidation and relevant dependent permission/tenant provisioning.
 - Treat permissions as policy decisions, not simply a role-name projection. Define precedence for role defaults versus explicit individual grants/denials; role-sync must NOT silently erase a deliberate authorization decision. Migration and seed updates must preserve or deliberately migrate custom exceptions with measured pre/post evidence, and tests must verify a denied capability stays denied after role changes or unrelated permission operations.
 - Negative HTTP acceptance must cover ordinary school users attempting self/other role escalation, status/school changes, cross-school resources, restricted field edits, revoked grants and permission recomputation.
+
+## Account state and password-route invariants
+
+- Authentication must reject **inactive, suspended, locked, and soft-deleted accounts** according to the canonical account lifecycle, independently of token-version matching. Single and bulk disable/delete must consistently invalidate outstanding sessions in the **same transaction**, plus affected cached identity state.
+- Self-service change-password requires `actor.sub === target.id`, correct current password and real live target state; the dedicated admin reset-password workflow handles other accounts with explicit target-role/school checks. Never fabricate a target role/status for an authorization decision.
+- Static self-service paths such as `/users/me/password` must be tested against dynamic `/:id/password` routes in the actual NestJS router. Place unambiguous static routes first or remove conflicting patterns; API clients and a live HTTP test must agree.

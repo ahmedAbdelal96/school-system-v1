@@ -7,6 +7,18 @@ import type {
 } from '@/types/uploads-storage';
 
 const BASE_URL = '/uploads';
+const PREVIEWABLE_CONTENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);
+
+function triggerBlobDownload(blob: Blob, fileName: string) {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
 
 export async function openAuthenticatedUpload(id: string, fileName: string, download = false) {
   const previewWindow = download ? null : window.open('', '_blank');
@@ -18,22 +30,29 @@ export async function openAuthenticatedUpload(id: string, fileName: string, down
 
   try {
     const response = await uploadsStorageApi.downloadFile(id);
-    const objectUrl = URL.createObjectURL(response.data);
+    const contentType = String(response.headers['content-type'] || '')
+      .split(';', 1)[0]
+      .trim()
+      .toLowerCase();
 
-    if (download) {
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-    } else if (previewWindow) {
-      previewWindow.location.href = objectUrl;
-    } else {
-      window.location.href = objectUrl;
+    if (!download && !PREVIEWABLE_CONTENT_TYPES.has(contentType)) {
+      previewWindow?.close();
+      triggerBlobDownload(response.data, fileName);
+      return;
     }
 
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    if (download) {
+      triggerBlobDownload(response.data, fileName);
+      return;
+    } else if (previewWindow) {
+      const objectUrl = URL.createObjectURL(response.data);
+      previewWindow.location.href = objectUrl;
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    } else {
+      const objectUrl = URL.createObjectURL(response.data);
+      window.location.href = objectUrl;
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    }
   } catch (error) {
     // Do not leave a blank tab behind when authorization or transport fails.
     previewWindow?.close();

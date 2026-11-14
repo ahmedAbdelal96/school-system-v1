@@ -39,6 +39,14 @@
 | Legacy overridden HTTP regression | `$env:RUN_DB_INTEGRATION='true'; $env:ALLOW_DESTRUCTIVE_TEST_DB='true'; npm test -- --runInBand test/integration/uploads-security.integration.spec.ts` | PASS | 5 tests: ownership, tenant, direct URL, public branding, thumbnail, malicious entity and pagination boundaries |
 | Frontend browser workflow | `UPLOADS_E2E_BROWSER_EXECUTABLE='C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'; npm run test:e2e:uploads` with live local API/dashboard and seeded Admin credentials | PASS | preview new tab, authenticated download, object-URL revocation, error-tab cleanup, and en/ltr + ar/rtl all passed |
 
+## Corrective review — active content and permission precedence (2026-11-14)
+
+- Active content: `Other`, `Audio`, and `Video` now use explicit MIME allowlists; audio/video also require matching container signatures. HTML, SVG, XML, and content-signature markers are rejected at upload validation. Existing unsafe records are delivered as `application/octet-stream` attachments with `nosniff`, private no-store caching for private files, and a sandbox CSP.
+- Frontend preview: `openAuthenticatedUpload` previews only server-approved PDF/JPEG/PNG/WebP responses. Unsupported or active responses close the blank preview tab and use a download flow, preventing a same-origin Blob preview.
+- Permission precedence: migration `20261114012000_upload_permission_precedence` adds `isRoleDefault` and a three-column unique key. Explicit per-user grants/denials override role defaults; role synchronization changes only derived rows; explicit assignment persists all upload decisions and increments token version.
+- Corrective real-auth integration evidence: the isolated PostgreSQL suite passed 5 tests, including legacy active-content attachment headers/rejection and role-switch plus explicit-denial HTTP authorization. Focused unit evidence passed 17 tests across delivery policy and effective permission resolution.
+- Chromium active-content proof was added to `school-dashboard/scripts/uploads-browser-e2e.mjs` but was not independently re-run in this session because the local Nest/Next dev processes became non-responsive before binding their ports. It remains a release-gate check, not a claimed pass.
+
 ## Remaining risk / rollback
 
 - Existing legacy records retain their physical `path` and old `url` columns for compatibility, but API responses do not expose them. Their content is served only through policy routes after the record is addressed by upload ID.
@@ -46,4 +54,4 @@
 - Cleanup failures leave an auditable soft-deleted upload with retry state (`storageCleanupPending`, attempts, last error, completion time). A future worker/reconciler can retry these rows without re-opening access.
 - Rollback is forward-compatible at the database layer: the permission migration is additive and existing upload columns remain intact. Reverting application code without restoring the previous static route is intentionally not recommended because it would reopen the P0 exposure.
 
-**Verdict:** VERIFIED — corrective implementation and scoped regression evidence are complete on `dev`. The only open delivery-environment item is the unrelated Next/Google-Fonts production build failure documented above; the actual upload workflow passed through the real dashboard in Chrome.
+**Verdict:** READY FOR REVIEW — corrective backend implementation and isolated real-auth evidence are complete; Chromium active-content execution proof and fresh post-change build/typecheck runs remain blocked by the local dev toolchain hanging before server startup. No failure was masked as a pass.

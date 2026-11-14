@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
@@ -21,6 +22,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { UploadsService } from './uploads.service';
 import { UploadFileDto } from './dto/upload-file.dto';
 import { QueryUploadsDto } from './dto/query-uploads.dto';
@@ -108,12 +110,14 @@ export class UploadsController {
   async getPublicContent(
     @Param('id', ParseUUIDPipe) id: string,
     @Query('thumbnail') thumbnail?: string,
+    @Res({ passthrough: true }) response?: Response,
   ) {
     const content = await this.uploadsService.getPublicContent(id, thumbnail === 'true');
+    this.applyDeliveryHeaders(response, content);
     return new StreamableFile(content.stream, {
       type: content.mimeType,
       length: content.size,
-      disposition: `inline; filename*=UTF-8''${encodeURIComponent(content.fileName)}`,
+      disposition: `${content.disposition}; filename*=UTF-8''${encodeURIComponent(content.fileName)}`,
     });
   }
 
@@ -125,13 +129,24 @@ export class UploadsController {
     @Query('thumbnail') thumbnail: string | undefined,
     @CurrentUser() actor: UploadActor,
     @CurrentSchool() schoolId: string,
+    @Res({ passthrough: true }) response?: Response,
   ) {
     const content = await this.uploadsService.getContent(id, actor, schoolId, thumbnail === 'true');
+    this.applyDeliveryHeaders(response, content);
     return new StreamableFile(content.stream, {
       type: content.mimeType,
       length: content.size,
-      disposition: `inline; filename*=UTF-8''${encodeURIComponent(content.fileName)}`,
+      disposition: `${content.disposition}; filename*=UTF-8''${encodeURIComponent(content.fileName)}`,
     });
+  }
+
+  private applyDeliveryHeaders(
+    response: Response | undefined,
+    content: { cacheControl: string; contentSecurityPolicy: string },
+  ): void {
+    response?.setHeader('X-Content-Type-Options', 'nosniff');
+    response?.setHeader('Cache-Control', content.cacheControl);
+    response?.setHeader('Content-Security-Policy', content.contentSecurityPolicy);
   }
 
   @Get(':id')

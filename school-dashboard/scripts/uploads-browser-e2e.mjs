@@ -95,6 +95,26 @@ try {
   }
 
   await page.route('**/uploads/*/content**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      headers: { 'Content-Disposition': 'inline' },
+      body: '<!doctype html><script>window.__dashboardUploadPwned=true</script>',
+    });
+  });
+  const activePagesBefore = context.pages().length;
+  const activeDownloadPromise = page.waitForEvent('download');
+  await page.locator('button[title="View"], button[title="عرض"]').first().click();
+  const activeDownload = await activeDownloadPromise;
+  if (!activeDownload.suggestedFilename()) throw new Error('Active content did not fall back to download');
+  await page.waitForTimeout(250);
+  if (context.pages().length !== activePagesBefore) throw new Error('Active content opened a preview tab');
+  if (await page.evaluate(() => Boolean(window.__dashboardUploadPwned))) {
+    throw new Error('Active content executed under the dashboard origin');
+  }
+  await page.unroute('**/uploads/*/content**');
+
+  await page.route('**/uploads/*/content**', async (route) => {
     await route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
   });
   const pagesBeforeError = context.pages().length;

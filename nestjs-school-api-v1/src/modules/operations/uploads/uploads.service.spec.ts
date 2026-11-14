@@ -209,4 +209,50 @@ describe('UploadsService', () => {
       ),
     ).rejects.toThrow('File content does not match the declared JPEG type');
   });
+
+  it('rejects active HTML and SVG payloads regardless of the client MIME value', async () => {
+    const html = Buffer.from('<!doctype html><script>window.pwned=true</script>');
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+
+    await expect(
+      (service as any).validateFile(
+        { mimetype: 'application/octet-stream', size: html.length, buffer: html },
+        FileCategory.Other,
+      ),
+    ).rejects.toThrow('Active content is not allowed');
+
+    await expect(
+      (service as any).validateFile(
+        { mimetype: 'image/svg+xml', size: svg.length, buffer: svg },
+        FileCategory.Other,
+      ),
+    ).rejects.toThrow('Active content is not allowed');
+  });
+
+  it('accepts supported media signatures but rejects arbitrary category MIME values', async () => {
+    const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVEfmt ')]);
+
+    await expect(
+      (service as any).validateFile(
+        { mimetype: 'audio/wav', size: wav.length, buffer: wav },
+        FileCategory.Audio,
+      ),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      (service as any).validateFile(
+        { mimetype: 'text/html', size: 12, buffer: Buffer.from('plain bytes') },
+        FileCategory.Video,
+      ),
+    ).rejects.toThrow('Active content is not allowed');
+  });
+
+  it('classifies active and safe content delivery without trusting stored MIME alone', () => {
+    expect((service as any).getDeliveryPolicy(FileCategory.Document, 'application/pdf')).toEqual(
+      expect.objectContaining({ disposition: 'inline', responseMimeType: 'application/pdf' }),
+    );
+    expect((service as any).getDeliveryPolicy(FileCategory.Other, 'text/html')).toEqual(
+      expect.objectContaining({ disposition: 'attachment', responseMimeType: 'application/octet-stream' }),
+    );
+  });
 });

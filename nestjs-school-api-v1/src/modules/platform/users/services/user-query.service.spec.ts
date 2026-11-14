@@ -103,4 +103,37 @@ describe('UserQueryService pagination guards', () => {
       'transport:attendance:manage',
     ]);
   });
+
+  it('lets an explicit upload denial override a role-derived upload default', async () => {
+    const cacheManagerMock = {
+      get: jest.fn().mockResolvedValue(undefined),
+      set: jest.fn().mockResolvedValue(undefined),
+      del: jest.fn().mockResolvedValue(undefined),
+    };
+    const repositoryMock = {
+      findForAuth: jest.fn().mockResolvedValue({
+      id: 'admin-id',
+      tokenVersion: 4,
+      schoolId: 'school-id',
+      roles: { id: 'role-id', name: 'Admin' },
+      userPermissions: [
+        { granted: true, isRoleDefault: true, permissions: { name: 'uploads:hard-delete' } },
+        { granted: false, isRoleDefault: false, permissions: { name: 'uploads:hard-delete' } },
+        { granted: true, isRoleDefault: true, permissions: { name: 'uploads:read' } },
+      ],
+      userPersonas: [],
+      }),
+    };
+    const service = new UserQueryService(
+      {} as any,
+      repositoryMock as any,
+      loggerMock as any,
+      cacheManagerMock as any,
+    );
+
+    const snapshot = await service.getAuthSnapshot('admin-id');
+
+    expect(snapshot?.permissions).toContain('uploads:read');
+    expect(snapshot?.permissions).not.toContain('uploads:hard-delete');
+  });
 });

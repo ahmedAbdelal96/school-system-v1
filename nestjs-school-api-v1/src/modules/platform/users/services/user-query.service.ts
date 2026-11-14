@@ -48,6 +48,13 @@ const CACHE_PREFIX = {
 };
 
 const ELEVATED_PERMISSION_FALLBACK_ROLES = new Set(['Superadmin', 'ITSupport']);
+const UPLOAD_PERMISSION_NAMES = new Set([
+  'uploads:read',
+  'uploads:upload',
+  'uploads:manage',
+  'uploads:restore',
+  'uploads:hard-delete',
+]);
 
 @Injectable()
 export class UserQueryService {
@@ -364,17 +371,29 @@ export class UserQueryService {
     const activePersona = primaryPersona ? String(primaryPersona.type) : personas[0] || '';
 
     // Build AuthUserContext
-    const explicitPermissions =
-      (user.userPermissions
-        ?.filter((p) => p.granted)
-        .map((p) => p.permissions?.name)
-        .filter(Boolean) as string[]) || [];
+    const permissionRows = user.userPermissions ?? [];
+    const explicitRows = permissionRows.filter((permission) => !permission.isRoleDefault);
+    const effectivePermissions = new Set(
+      permissionRows
+        .filter((permission) => permission.granted)
+        .map((permission) => permission.permissions?.name)
+        .filter(Boolean) as string[],
+    );
+    for (const permissionName of UPLOAD_PERMISSION_NAMES) {
+      const explicit = explicitRows.find(
+        (permission) => permission.permissions?.name === permissionName,
+      );
+      if (explicit) {
+        if (explicit.granted) effectivePermissions.add(permissionName);
+        else effectivePermissions.delete(permissionName);
+      }
+    }
 
     const permissions =
-      explicitPermissions.length > 0 ||
+      explicitRows.length > 0 ||
       !roleName ||
       !ELEVATED_PERMISSION_FALLBACK_ROLES.has(roleName)
-        ? explicitPermissions
+        ? [...effectivePermissions]
         : await this.getAllPermissionNames();
 
     return {

@@ -70,11 +70,11 @@ describe('UserService upload permission provisioning', () => {
 
     expect(tx.userPermissions.createMany).toHaveBeenCalledWith({
       data: [
-        { userId: 'user-id', permissionId: 'read-id', granted: true },
-        { userId: 'user-id', permissionId: 'upload-id', granted: true },
-        { userId: 'user-id', permissionId: 'manage-id', granted: true },
-        { userId: 'user-id', permissionId: 'restore-id', granted: true },
-        { userId: 'user-id', permissionId: 'hard-delete-id', granted: true },
+        { userId: 'user-id', permissionId: 'read-id', granted: true, isRoleDefault: true },
+        { userId: 'user-id', permissionId: 'upload-id', granted: true, isRoleDefault: true },
+        { userId: 'user-id', permissionId: 'manage-id', granted: true, isRoleDefault: true },
+        { userId: 'user-id', permissionId: 'restore-id', granted: true, isRoleDefault: true },
+        { userId: 'user-id', permissionId: 'hard-delete-id', granted: true, isRoleDefault: true },
       ],
     });
   });
@@ -91,7 +91,7 @@ describe('UserService upload permission provisioning', () => {
     });
 
     expect(tx.userPermissions.createMany).toHaveBeenCalledWith({
-      data: [{ userId: 'user-id', permissionId: 'upload-id', granted: true }],
+      data: [{ userId: 'user-id', permissionId: 'upload-id', granted: true, isRoleDefault: true }],
     });
   });
 
@@ -105,22 +105,29 @@ describe('UserService upload permission provisioning', () => {
       where: {
         userId: 'user-id',
         permissionId: { in: ['read-id', 'upload-id', 'manage-id', 'restore-id', 'hard-delete-id'] },
+        isRoleDefault: true,
       },
     });
     expect(tx.userPermissions.createMany).toHaveBeenCalledWith({
-      data: [{ userId: 'user-id', permissionId: 'upload-id', granted: true }],
+      data: [{ userId: 'user-id', permissionId: 'upload-id', granted: true, isRoleDefault: true }],
     });
   });
 
-  it('reapplies the least-privilege upload baseline after manual permission assignment', async () => {
+  it('persists explicit upload grants and denials without deleting role defaults', async () => {
     repository.assignPermissions.mockResolvedValue(1);
     tx.users.findUnique.mockResolvedValue({ roleId: 'teacher-role', schoolId: 'school-id' });
     tx.roles.findUnique.mockResolvedValue({ name: 'Teacher' });
 
-    await service.assignPermissions('user-id', ['read-id'], 'admin-id');
+    await service.assignPermissions('user-id', ['read-id', 'manage-id'], 'admin-id');
 
     expect(tx.userPermissions.createMany).toHaveBeenCalledWith({
-      data: [{ userId: 'user-id', permissionId: 'upload-id', granted: true }],
+      data: [
+        { userId: 'user-id', permissionId: 'read-id', granted: true, isRoleDefault: false },
+        { userId: 'user-id', permissionId: 'upload-id', granted: false, isRoleDefault: false },
+        { userId: 'user-id', permissionId: 'manage-id', granted: true, isRoleDefault: false },
+        { userId: 'user-id', permissionId: 'restore-id', granted: false, isRoleDefault: false },
+        { userId: 'user-id', permissionId: 'hard-delete-id', granted: false, isRoleDefault: false },
+      ],
     });
   });
 });

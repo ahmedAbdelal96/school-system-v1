@@ -19,6 +19,48 @@ import sharp from 'sharp';
 
 type UploadRecord = Prisma.UploadsGetPayload<Record<string, never>>;
 
+export interface UploadDeliveryPolicy {
+  disposition: 'inline' | 'attachment';
+  responseMimeType: string;
+  cacheControl: string;
+  contentSecurityPolicy: string;
+}
+
+const SAFE_INLINE_MIME_TYPES = new Set([
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+const SAFE_ATTACHMENT_MIME_TYPES = new Set([
+  'application/octet-stream',
+  'application/json',
+  'application/zip',
+  'text/plain',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/wav',
+  'audio/webm',
+  'video/mp4',
+  'video/ogg',
+  'video/webm',
+]);
+const ALLOWED_AUDIO_TYPES = new Set([
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/wav',
+  'audio/webm',
+]);
+const ALLOWED_VIDEO_TYPES = new Set(['video/mp4', 'video/ogg', 'video/webm']);
+const ALLOWED_OTHER_TYPES = new Set([
+  'application/json',
+  'application/octet-stream',
+  'application/zip',
+  'text/plain',
+]);
+
 @Injectable()
 export class UploadsService {
   private readonly logger = new Logger(UploadsService.name);
@@ -205,7 +247,7 @@ export class UploadsService {
     actor: UploadActor,
     schoolId: string | null | undefined,
     thumbnail = false,
-  ): Promise<StorageReadResult & { mimeType: string; fileName: string }> {
+  ): Promise<StorageReadResult & UploadDeliveryPolicy & { mimeType: string; fileName: string }> {
     const upload = await this.prisma.uploads.findFirst({
       where: { id, schoolId: schoolId as string, isDeleted: false },
     });
@@ -214,9 +256,16 @@ export class UploadsService {
     const filePath = thumbnail ? upload.thumbnailPath : upload.path;
     if (!filePath) throw new NotFoundException('Upload content not found');
     const stored = await this.storageService.read(filePath);
+    const delivery = this.getDeliveryPolicy(
+      upload.category as FileCategory,
+      thumbnail ? 'image/jpeg' : upload.mimeType,
+      false,
+      thumbnail,
+    );
     return {
       ...stored,
-      mimeType: thumbnail ? 'image/jpeg' : upload.mimeType,
+      ...delivery,
+      mimeType: delivery.responseMimeType,
       fileName: upload.originalName,
     };
   }
@@ -224,7 +273,7 @@ export class UploadsService {
   async getPublicContent(
     id: string,
     thumbnail = false,
-  ): Promise<StorageReadResult & { mimeType: string; fileName: string }> {
+  ): Promise<StorageReadResult & UploadDeliveryPolicy & { mimeType: string; fileName: string }> {
     const upload = await this.prisma.uploads.findFirst({
       where: { id, isDeleted: false, accessLevel: FileAccessLevel.Public },
     });
@@ -233,9 +282,16 @@ export class UploadsService {
     const filePath = thumbnail ? upload.thumbnailPath : upload.path;
     if (!filePath) throw new NotFoundException('Upload content not found');
     const stored = await this.storageService.read(filePath);
+    const delivery = this.getDeliveryPolicy(
+      upload.category as FileCategory,
+      thumbnail ? 'image/jpeg' : upload.mimeType,
+      true,
+      thumbnail,
+    );
     return {
       ...stored,
-      mimeType: thumbnail ? 'image/jpeg' : upload.mimeType,
+      ...delivery,
+      mimeType: delivery.responseMimeType,
       fileName: upload.originalName,
     };
   }
@@ -527,6 +583,9 @@ export class UploadsService {
     }
 
     const mimeType = file.mimetype.toLowerCase();
+    if (this.containsActiveContent(file.buffer, mimeType)) {
+      throw new BadRequestException('Active content is not allowed');
+    }
     if (
       [FileCategory.Avatar, FileCategory.Logo, FileCategory.Image].includes(category) &&
       !this.allowedImageTypes.includes(mimeType)
@@ -539,6 +598,15 @@ export class UploadsService {
       throw new BadRequestException(
         `Invalid file type. Allowed types: ${this.allowedDocumentTypes.join(', ')}`,
       );
+    }
+    if (category === FileCategory.Audio && !ALLOWED_AUDIO_TYPES.has(mimeType)) {
+      throw new BadRequestException('Invalid file type for audio uploads');
+    }
+    if (category === FileCategory.Video && !ALLOWED_VIDEO_TYPES.has(mimeType)) {
+      throw new BadRequestException('Invalid file type for video uploads');
+    }
+    if (category === FileCategory.Other && !ALLOWED_OTHER_TYPES.has(mimeType)) {
+      throw new BadRequestException('Invalid file type for other uploads');
     }
     if (
       mimeType === 'application/pdf' &&
@@ -589,6 +657,80 @@ export class UploadsService {
         throw new BadRequestException('File content does not match the declared DOC type');
       }
     }
+
+    if (
+      (category === FileCategory.Audio || category === FileCategory.Video) &&
+      !this.matchesMediaSignature(file.buffer, mimeType)
+    ) {
+      throw new BadRequestException('File content does not match the declared media type');
+    }
+  }
+
+  getDeliveryPolicy(
+    category: FileCategory,
+    mimeType: string,
+    isPublic = false,
+    thumbnail = false,
+  ): UploadDeliveryPolicy {
+    const normalizedMimeType = mimeType.toLowerCase().split(';', 1)[0].trim();
+    const inline =
+      thumbnail ||
+      ([FileCategory.Avatar, FileCategory.Logo, FileCategory.Image, FileCategory.Document].includes(
+        category,
+      ) && SAFE_INLINE_MIME_TYPES.has(normalizedMimeType));
+    const responseMimeType = inline
+      ? thumbnail
+        ? 'image/jpeg'
+        : normalizedMimeType
+      : SAFE_ATTACHMENT_MIME_TYPES.has(normalizedMimeType)
+        ? normalizedMimeType
+        : 'application/octet-stream';
+
+    return {
+      disposition: inline ? 'inline' : 'attachment',
+      responseMimeType,
+      cacheControl: isPublic ? 'public, max-age=60, must-revalidate' : 'private, no-store, max-age=0',
+      contentSecurityPolicy: "default-src 'none'; sandbox",
+    };
+  }
+
+  private containsActiveContent(buffer: Buffer, mimeType: string): boolean {
+    const normalizedMimeType = mimeType.toLowerCase().split(';', 1)[0].trim();
+    if (
+      ['text/html', 'application/xhtml+xml', 'image/svg+xml', 'text/xml', 'application/xml'].includes(
+        normalizedMimeType,
+      )
+    ) {
+      return true;
+    }
+
+    const sample = buffer.subarray(0, 16 * 1024).toString('utf8').replace(/^\uFEFF/, '');
+    return /<(?:!doctype\s+html|html\b|svg\b|script\b|iframe\b|object\b|embed\b|base\b)/i.test(
+      sample,
+    );
+  }
+
+  private matchesMediaSignature(buffer: Buffer, mimeType: string): boolean {
+    if (mimeType === 'audio/wav') {
+      return (
+        buffer.length >= 12 &&
+        buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WAVE'
+      );
+    }
+    if (mimeType === 'audio/mpeg') {
+      return buffer.subarray(0, 3).toString('ascii') === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0);
+    }
+    if (mimeType === 'audio/ogg' || mimeType === 'video/ogg') {
+      return buffer.subarray(0, 4).toString('ascii') === 'OggS';
+    }
+    if (mimeType === 'audio/webm' || mimeType === 'video/webm') {
+      return buffer.subarray(0, 4).toString('hex') === '1a45dfa3';
+    }
+    if (mimeType === 'audio/mp4' || mimeType === 'video/mp4') {
+      return buffer.length >= 8 && buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+    }
+    return false;
   }
 
   private getFolderPath(category: FileCategory, relatedEntity?: string): string {

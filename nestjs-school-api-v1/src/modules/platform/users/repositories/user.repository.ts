@@ -37,6 +37,7 @@ export type UserWithRelations = Users & {
   userPermissions?: Array<{
     permissions?: { id: string; name: string } | null;
     granted: boolean | null;
+    isRoleDefault: boolean;
     [key: string]: any;
   }>;
   userPersonas?: Array<{
@@ -366,9 +367,10 @@ export class UserRepository {
   ): Promise<number> {
     const client = tx || this.prisma;
 
-    // Delete existing permissions
+    // Replace only explicit user decisions. Role-derived upload defaults remain
+    // intact and are resolved below explicit decisions by the auth snapshot.
     await client.userPermissions.deleteMany({
-      where: { userId },
+      where: { userId, isRoleDefault: false },
     });
 
     // Create new permissions
@@ -377,6 +379,7 @@ export class UserRepository {
         userId,
         permissionId,
         granted: true,
+        isRoleDefault: false,
       })),
     });
 
@@ -395,6 +398,7 @@ export class UserRepository {
         roles: { id: string; name: string } | null;
         userPermissions: Array<{
           granted: boolean | null;
+          isRoleDefault: boolean;
           permissions: { name: string } | null;
         }>;
         userPersonas: Array<{

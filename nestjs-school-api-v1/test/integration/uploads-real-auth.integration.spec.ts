@@ -45,18 +45,21 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
   let prefix: string;
   let privateId: string;
   let publicId: string;
+  let activeContentId: string;
   let ownerId: string;
   let strangerId: string;
   let crossSchoolId: string;
   let teacherId: string;
   let adminId: string;
+  let adminRoleId: string;
   let privateBytes: Buffer;
   let privateThumbnailBytes: Buffer;
   let publicBytes: Buffer;
   let publicThumbnailBytes: Buffer;
+  let activeContentBytes: Buffer;
 
-  async function tokenFor(userId: string): Promise<string> {
-    return app.get(JwtService).signAsync({ sub: userId, tokenVersion: 0 });
+  async function tokenFor(userId: string, tokenVersion = 0): Promise<string> {
+    return app.get(JwtService).signAsync({ sub: userId, tokenVersion });
   }
 
   beforeAll(async () => {
@@ -79,6 +82,7 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
     const adminRole = await prisma.roles.create({ data: { name: 'Admin', isSystem: true } });
     const parentRole = await prisma.roles.create({ data: { name: 'Parent', isSystem: true } });
     const teacherRole = await prisma.roles.create({ data: { name: 'Teacher', isSystem: true } });
+    adminRoleId = adminRole.id;
 
     const createUser = (fullName: string, email: string, schoolId: string, roleId: string) =>
       prisma.users.create({
@@ -155,6 +159,7 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
         userId: admin.id,
         permissionId: permission.id,
         granted: true,
+        isRoleDefault: true,
       })),
       skipDuplicates: true,
     });
@@ -167,6 +172,7 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
           userId: user.id,
           permissionId: uploadPermission.id,
           granted: true,
+          isRoleDefault: true,
         })),
         skipDuplicates: true,
       });
@@ -184,17 +190,23 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
       .png()
       .toBuffer();
     publicThumbnailBytes = await sharp(publicBytes).resize(2, 2).jpeg().toBuffer();
+    activeContentBytes = Buffer.from(
+      '<!doctype html><script>window.__dashboardUploadPwned=true</script>',
+    );
 
     const privatePath = path.join(root, 'documents', 'private.pdf');
     const privateThumbnailPath = path.join(root, 'documents', 'thumb_private.jpg');
     const publicPath = path.join(root, 'schools', 'logo.png');
     const publicThumbnailPath = path.join(root, 'schools', 'thumb_logo.jpg');
+    const activeContentPath = path.join(root, 'other', 'legacy.html');
     await fs.mkdir(path.dirname(privatePath), { recursive: true });
     await fs.mkdir(path.dirname(publicPath), { recursive: true });
+    await fs.mkdir(path.dirname(activeContentPath), { recursive: true });
     await fs.writeFile(privatePath, privateBytes);
     await fs.writeFile(privateThumbnailPath, privateThumbnailBytes);
     await fs.writeFile(publicPath, publicBytes);
     await fs.writeFile(publicThumbnailPath, publicThumbnailBytes);
+    await fs.writeFile(activeContentPath, activeContentBytes);
 
     const privateUpload = await prisma.uploads.create({
       data: {
@@ -237,6 +249,24 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
     });
     publicId = publicUpload.id;
     await prisma.schools.update({ where: { id: schoolA.id }, data: { logo: publicUpload.url } });
+
+    const activeContentUpload = await prisma.uploads.create({
+      data: {
+        schoolId: schoolA.id,
+        fileName: 'legacy.html',
+        originalName: 'legacy.html',
+        mimeType: 'text/html',
+        size: activeContentBytes.length,
+        extension: 'html',
+        path: activeContentPath,
+        url: '/legacy/legacy.html',
+        storageProvider: 'local',
+        category: 'Other',
+        accessLevel: 'Private',
+        uploadedBy: owner.id,
+      },
+    });
+    activeContentId = activeContentUpload.id;
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [RealUploadsAuthTestModule],
@@ -348,5 +378,84 @@ describeDbIntegration('Uploads HTTP integration with the real auth chain', () =>
           throw new Error(`Expected multipart rejection, received ${response.status}`);
         }
       });
+  });
+
+  it('delivers legacy active content as an inert attachment and rejects new active uploads', async () => {
+    const ownerToken = await tokenFor(ownerId);
+    const response = await request(app.getHttpServer())
+      .get(`/${prefix}/uploads/${activeContentId}/content`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .expect(200);
+
+    expect(response.body).toEqual(activeContentBytes);
+    expect(response.headers['content-type']).toContain('application/octet-stream');
+    expect(response.headers['content-disposition']).toMatch(/^attachment;/i);
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.headers['cache-control']).toContain('private');
+    expect(response.headers['cache-control']).toContain('no-store');
+    expect(response.headers['content-security-policy']).toContain("default-src 'none'");
+
+    await request(app.getHttpServer())
+      .post(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .field('category', 'Other')
+      .field('accessLevel', 'Private')
+      .attach('file', activeContentBytes, 'new-active.html')
+      .expect(400);
+  });
+
+  it('invalidates sessions on role changes and preserves explicit upload denials', async () => {
+    const adminToken = await tokenFor(adminId);
+    const teacherToken = await tokenFor(teacherId);
+
+    await request(app.getHttpServer())
+      .post(`/${prefix}/users/${teacherId}/role`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ roleId: adminRoleId })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(401);
+
+    const changedRoleUser = await prisma.users.findUnique({
+      where: { id: teacherId },
+      select: { tokenVersion: true },
+    });
+    const refreshedTeacherToken = await tokenFor(teacherId, changedRoleUser?.tokenVersion ?? 0);
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${refreshedTeacherToken}`)
+      .expect(200);
+
+    const uploadPermissionRows = await prisma.permissions.findMany({
+      where: { name: { in: ['uploads:read', 'uploads:upload'] } },
+      select: { id: true },
+    });
+    await request(app.getHttpServer())
+      .post(`/${prefix}/users/${adminId}/permissions`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ permissionIds: uploadPermissionRows.map((permission) => permission.id) })
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(401);
+
+    const changedPermissionUser = await prisma.users.findUnique({
+      where: { id: adminId },
+      select: { tokenVersion: true },
+    });
+    const refreshedAdminToken = await tokenFor(adminId, changedPermissionUser?.tokenVersion ?? 0);
+    await request(app.getHttpServer())
+      .get(`/${prefix}/uploads`)
+      .set('Authorization', `Bearer ${refreshedAdminToken}`)
+      .expect(200);
+    await request(app.getHttpServer())
+      .delete(`/${prefix}/uploads/${privateId}/hard`)
+      .set('Authorization', `Bearer ${refreshedAdminToken}`)
+      .expect(403);
   });
 });

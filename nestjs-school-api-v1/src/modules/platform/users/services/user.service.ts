@@ -461,11 +461,7 @@ export class UserService {
 
     const count = await this.prisma.$transaction(async (tx) => {
       const result = await this.repository.assignPermissions(userId, permissionIds, tx);
-      const target = await tx.users.findUnique({
-        where: { id: userId },
-        select: { roleId: true, schoolId: true },
-      });
-      await this.syncUploadPermissions(tx, userId, target?.roleId, target?.schoolId);
+      await this.persistExplicitUploadDecisions(tx, userId, permissionIds);
       await this.repository.incrementTokenVersion(userId, tx);
       return result;
     });
@@ -478,9 +474,8 @@ export class UserService {
   }
 
   /**
-   * Keep attachment permissions derived from the user's role and school
-   * membership. This is intentionally centralized so create, role changes,
-   * and manual permission assignment cannot drift into different policies.
+   * Keep role-derived upload defaults separate from explicit user decisions.
+   * Explicit false rows override these defaults in UserQueryService.
    */
   private async syncUploadPermissions(
     tx: any,
@@ -496,7 +491,7 @@ export class UserService {
 
     if (permissionIds.length) {
       await tx.userPermissions.deleteMany({
-        where: { userId, permissionId: { in: permissionIds } },
+        where: { userId, permissionId: { in: permissionIds }, isRoleDefault: true },
       });
     }
 
@@ -517,11 +512,40 @@ export class UserService {
     const data = requiredNames
       .map((name) => permissionByName.get(name))
       .filter((permissionId): permissionId is string => Boolean(permissionId))
-      .map((permissionId) => ({ userId, permissionId, granted: true }));
+      .map((permissionId) => ({ userId, permissionId, granted: true, isRoleDefault: true }));
 
     if (data.length) {
       await tx.userPermissions.createMany({ data });
     }
+  }
+
+  private async persistExplicitUploadDecisions(
+    tx: any,
+    userId: string,
+    permissionIds: string[],
+  ): Promise<void> {
+    const uploadPermissions = await tx.permissions.findMany({
+      where: { name: { in: [...UPLOAD_PERMISSION_NAMES] } },
+      select: { id: true },
+    });
+    if (!uploadPermissions.length) return;
+
+    const grantedIds = new Set(permissionIds);
+    await tx.userPermissions.deleteMany({
+      where: {
+        userId,
+        permissionId: { in: uploadPermissions.map((permission: { id: string }) => permission.id) },
+        isRoleDefault: false,
+      },
+    });
+    await tx.userPermissions.createMany({
+      data: uploadPermissions.map((permission: { id: string }) => ({
+        userId,
+        permissionId: permission.id,
+        granted: grantedIds.has(permission.id),
+        isRoleDefault: false,
+      })),
+    });
   }
 
   // =========================================================================

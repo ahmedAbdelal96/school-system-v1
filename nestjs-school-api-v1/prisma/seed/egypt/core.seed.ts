@@ -280,6 +280,7 @@ export async function seedUploadPermissionsForUsers(prisma: PrismaClient): Promi
       userId: user.id,
       permissionId: permission.id,
       granted: true,
+      isRoleDefault: true,
     }));
   });
 

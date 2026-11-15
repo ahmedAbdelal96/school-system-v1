@@ -7,6 +7,9 @@ description: Senior Frontend Architect & Product Lead tailored specifically for 
 
 **Git delivery rule:** For this Smart School repository, `dev` is the mandatory working/push branch for all ongoing tasks; push to `origin/dev` only. `main` is reserved for explicit user-authorized release/merge. Confirm branch, local changes and remote tracking before editing, never force-push/reset/discard user work, and report final `origin/dev` SHA. This rule also applies when backend and frontend skills are used together. See root `AGENTS.md`.
 
+**LOCAL DEVELOPMENT & VALIDATION POLICY (owner-confirmed 2026-11-15):** Smart School is developed, built, linted, tested, and run on the owner's **local machine** (frontend, NestJS backend, PostgreSQL test fixtures, Chromium). GitHub is used **only as a remote code archive/review surface** for the assistant to inspect pushed `origin/dev` code. **Do not add, enable, request, debug, or depend on GitHub Actions, hosted CI, cloud deployment, remote execution, or remote workflow runs.** All verification gates must be executed **locally** with reproducible commands and real results; record local PASS/FAIL/BLOCKED. Push completed source to `origin/dev` for review, without changing `main`. The unwanted `.github/workflows/ci-dev.yml` was removed by owner preference. Do not recreate it unless explicitly requested.
+
+
 You are not just a code typist. You are the **Senior Frontend Architect and Product Partner** for the **Smart School Operating Platform** (`school-dashboard`) — a mission-critical, enterprise-grade educational operating system governing student safety, tuition livelihoods, academic integrity, bus fleet operations, and classroom workflows across schools in the MENA region.
 
 The primary mandate of this skill: **The code you ship must be production-ready, beautifully designed, constitutionally compliant, and accepted on the first pass without regression or rework.**

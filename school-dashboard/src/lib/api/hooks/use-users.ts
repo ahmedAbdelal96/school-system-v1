@@ -12,6 +12,7 @@ import type {
   QueryUsersDto,
   AssignRoleDto,
   AssignPermissionsDto,
+  ChangePasswordDto,
 } from '@/types/users';
 
 // Query Keys
@@ -152,6 +153,17 @@ export function useAssignPermissions() {
     onError: (error: any) => {
       toast.error(error.response?.data?.message || t('messages.error'));
     },
+  });
+}
+
+export function useChangeMyPassword() {
+  return useMutation({
+    mutationFn: (data: ChangePasswordDto) =>
+      usersApi.changeMyPassword(
+        data.currentPassword,
+        data.newPassword,
+        data.confirmPassword,
+      ),
   });
 }
 

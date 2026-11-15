@@ -29,6 +29,34 @@ export interface ApiError {
 }
 
 /**
+ * An incorrect current password is a recoverable form error. Every other
+ * 401 must use the normal refresh/re-authentication path.
+ */
+function isRecoverablePasswordCredentialError(
+  error: AxiosError<ApiError>,
+  request: InternalAxiosRequestConfig,
+): boolean {
+  if (error.response?.status !== 401) return false;
+
+  const method = request.method?.toLowerCase();
+  const url = request.url ?? "";
+  const isPasswordMutation =
+    (method === "patch" && /(?:^|\/)users\/me\/password(?:\?|$)/.test(url)) ||
+    /(?:^|\/)auth\/force-change-password(?:\?|$)/.test(url);
+
+  if (!isPasswordMutation) return false;
+
+  const rawMessage = error.response?.data?.message;
+  const messages = Array.isArray(rawMessage) ? rawMessage : [rawMessage];
+
+  return messages.some(
+    (message) =>
+      typeof message === "string" &&
+      message.trim().toLowerCase() === "current password is incorrect",
+  );
+}
+
+/**
  * Create Axios instance
  */
 const httpClient: AxiosInstance = axios.create({
@@ -220,17 +248,15 @@ httpClient.interceptors.response.use(
       );
     }
 
-    // A wrong current password is a recoverable validation error for the
-    // password-change form. Do not clear the otherwise valid session or
-    // redirect to sign-in before the form can render its field error.
-    const isPasswordChangeRequest = originalRequest.url?.includes(
-      "/auth/force-change-password",
+    const isRecoverablePasswordError = isRecoverablePasswordCredentialError(
+      error,
+      originalRequest,
     );
 
     // Handle 401 Unauthorized - Token Refresh
     if (
       error.response?.status === 401 &&
-      !isPasswordChangeRequest &&
+      !isRecoverablePasswordError &&
       !originalRequest._retry
     ) {
       originalRequest._retry = true;

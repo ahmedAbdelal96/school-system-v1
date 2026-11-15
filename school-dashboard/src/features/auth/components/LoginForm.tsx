@@ -1,6 +1,7 @@
-﻿'use client';
+'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,6 +23,8 @@ export default function LoginForm() {
   const t = useTranslations('auth');
   const { login, isLoading: isPending } = useAuth();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const passwordChanged = searchParams.get('passwordChanged') === '1';
 
   const defaultSeedPassword = 'School@2026';
   const quickLoginAccounts: QuickLoginAccount[] = [
@@ -86,6 +89,12 @@ export default function LoginForm() {
       {errorMessage && (
         <div className="mb-6 p-4 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl dark:bg-red-900/10 dark:text-red-400 dark:border-red-900/20">
           {errorMessage}
+        </div>
+      )}
+
+      {passwordChanged && (
+        <div className="mb-6 rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-900/20 dark:bg-emerald-900/10 dark:text-emerald-300">
+          {t('passwordChangedReauthenticate')}
         </div>
       )}
 

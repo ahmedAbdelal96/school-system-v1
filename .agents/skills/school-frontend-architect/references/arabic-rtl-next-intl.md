@@ -135,9 +135,9 @@ Fontsource المحلية المرخصة بترخيص OFL لخطّي `Inter` و`
 تطبيق العائلة المناسبة حسب `lang` و`dir` في الجذر. يحافظ ذلك على الخط العربي
 والإنجليزي وثبات التخطيط في بيئات CI أو البيئات المغلقة دون تعطيل RTL/LTR.
 
-## Smart School CI and password-path review — 2026-11-14
+## Smart School password-path review — 2026-11-15
 
-- The `ea6122d` Fontsource transition removes build-time `next/font/google` use in root layout and the agent reports local frontend production build 287/287 routes PASS; remote CI is NOT PASS.
-- GitHub Actions push run [43631119013](https://github.com/ahmedAbdelal96/school-system-v1/actions/runs/43631119013) for `ea6122d` is **completed/failure**; Frontend checks, Backend checks and Backend PostgreSQL integration each failed ~2 seconds after start and have zero exposed steps in the GitHub jobs API. Failure is **pre-step / startup-like by evidence**; do not assume that Node/npm/Prisma/frontend source failed, and do not claim a runner/billing cause without reading the exact run failure banner. Confirm Actions availability/repository settings and use logs/UI to identify the error before changing application code.
-- `school-dashboard/scripts/password-browser-e2e.mjs` tests the **forced first-password change** UI/route (`/auth/force-change-password`), including wrong current password, mismatched confirmation, session revocation, re-login, ar/en direction and mobile overflow. This is valuable coverage, but **does not prove ordinary self-service `PATCH /users/me/password` in Chromium**. Add a proportionate real-browser smoke for the ordinary change path when that workflow is used.
-- Frontend `http-client.ts` bypasses 401-refresh/logout only for `/auth/force-change-password`; a wrong current password on ordinary `/users/me/password` still enters refresh logic and may log out if the refresh fails or no refresh token exists. Treat 401 wrong-credential on both forms as recoverable only while independently detecting revoked/expired auth; test no accidental logout and genuine revocation handling.
+- The forced first-password browser flow remains covered by `scripts/password-browser-e2e.mjs`.
+- Ordinary self-service password change is now reachable from the authenticated, localized `/{locale}/profile` account page and has a dedicated real-Chromium acceptance harness at `scripts/password-self-service-browser-e2e.mjs`.
+- The Axios interceptor treats only the backend's exact `Current password is incorrect` response on the two password mutations as a recoverable field error. A generic, expired, or revoked 401 still follows refresh/logout handling; do not broaden this exception to an entire endpoint.
+- Successful self-service change revokes the previous session and clears the frontend session before redirecting to localized sign-in. Browser coverage must prove wrong-current recovery, mismatch recovery, old-session 401, old-password rejection, new-password login, RTL/LTR, mobile overflow, and no browser errors.

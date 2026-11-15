@@ -32,6 +32,28 @@ to the temporary-password change screen. The form must send all three fields:
 `currentPassword`, `newPassword`, and `confirmPassword`; the backend rejects a
 mismatched confirmation before changing the credential.
 
+## Password-change contracts
+
+The dashboard exposes three intentionally separate password workflows:
+
+- `POST /api/v1/auth/force-change-password` is the first-login flow for an
+  account with `mustChangePassword=true`. It authenticates the current account,
+  requires the current temporary password, and returns a replacement session.
+- `PATCH /api/v1/users/me/password` is the ordinary self-service flow. It never
+  accepts a target user id, requires the caller's current password plus the
+  confirmed new password, increments the account token version, and requires
+  the caller to authenticate again. Only the exact `Current password is
+  incorrect` response is a recoverable form error in the frontend; a generic
+  401 remains an authentication/session failure.
+- Administrative reset is a separate privileged operation on
+  `POST /api/v1/users/:id/reset-password`. It does not accept a current
+  password and must authorize the actual target account, school scope, role,
+  lifecycle state, and effective management permission.
+
+The localized `/[locale]/profile` page is the ordinary self-service entry point.
+After a successful change the browser clears its local session and redirects to
+sign-in, while the previous access token must receive 401 from `/auth/me`.
+
 `POST /api/v1/auth/refresh` returns the refreshed token payload under `data`:
 
 ```json

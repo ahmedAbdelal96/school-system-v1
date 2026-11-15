@@ -36,20 +36,51 @@ export class StudentPlacementService {
       query.academicYearId,
       query.gradeLevelId,
     );
-    return this.prisma.studentAcademicYears.findMany({
-      where: {
-        schoolId,
-        academicYearId: query.academicYearId,
-        gradeLevelId: query.gradeLevelId,
-        placementStatus: 'pending',
-        classId: null,
-        students: { isDeleted: false },
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 50;
+    const search = query.search?.trim();
+    const where: any = {
+      schoolId,
+      academicYearId: query.academicYearId,
+      gradeLevelId: query.gradeLevelId,
+      placementStatus: 'pending',
+      classId: null,
+      students: {
+        isDeleted: false,
+        ...(search
+          ? {
+              OR: [
+                { admissionNumber: { contains: search, mode: 'insensitive' } },
+                {
+                  users: {
+                    OR: [
+                      { fullName: { contains: search, mode: 'insensitive' } },
+                      { nameAr: { contains: search, mode: 'insensitive' } },
+                    ],
+                  },
+                },
+              ],
+            }
+          : {}),
       },
-      include: {
-        students: { include: { users: { select: { id: true, fullName: true, nameAr: true } } } },
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.studentAcademicYears.findMany({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        include: {
+          students: { include: { users: { select: { id: true, fullName: true, nameAr: true } } } },
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      }),
+      this.prisma.studentAcademicYears.count({ where }),
+    ]);
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+    return {
+      data,
+      meta: { page, limit, total, totalPages, hasNextPage: page < totalPages },
+    };
   }
 
   async getClasses(schoolId: string, query: PendingPlacementQueryDto) {
@@ -108,65 +139,82 @@ export class StudentPlacementService {
     });
   }
 
-  async enroll(schoolId: string, dto: any) {
-    const existing = await this.prisma.studentAcademicYears.findFirst({
-      where: { schoolId, studentId: dto.studentId, academicYearId: dto.academicYearId },
-    });
-    if (existing) {
-      throw new ConflictException('Student is already enrolled in this academic year');
-    }
+  async enroll(schoolId: string, dto: any, actorId?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const context = await this.validateAcademicContext(
+        tx,
+        schoolId,
+        dto.academicYearId,
+        dto.gradeLevelId,
+        dto.classId,
+      );
+      const student = await tx.students.findFirst({
+        where: { id: dto.studentId, schoolId, isDeleted: false },
+        select: { id: true, status: true },
+      });
+      if (!student) throw new NotFoundException('Student does not belong to this school');
+      if (!['Active', 'Inactive'].includes(student.status)) {
+        throw new ConflictException('Student lifecycle state does not allow enrollment');
+      }
+      if (dto.classId) {
+        await this.lockClass(tx, dto.classId, schoolId);
+        await this.assertCapacity(
+          tx,
+          schoolId,
+          dto.academicYearId,
+          dto.classId,
+          1,
+          context.classRow.maxStudents,
+        );
+      }
+      const existing = await tx.studentAcademicYears.findFirst({
+        where: { schoolId, studentId: dto.studentId, academicYearId: dto.academicYearId },
+      });
+      if (existing)
+        throw new ConflictException('Student is already enrolled in this academic year');
 
-    const context = await this.validateAcademicContext(
-      this.prisma,
-      schoolId,
-      dto.academicYearId,
-      dto.gradeLevelId,
-      dto.classId,
-    );
-
-    if (dto.classId && context.classRow?.maxStudents) {
-      const count = await this.prisma.studentAcademicYears.count({
-        where: {
+      const effectiveDate = this.validateEffectiveDate(dto.effectiveDate, context.year);
+      const placementStatus = dto.classId ? 'assigned' : 'pending';
+      const enrollment = await tx.studentAcademicYears.create({
+        data: {
+          studentId: dto.studentId,
           schoolId,
           academicYearId: dto.academicYearId,
-          classId: dto.classId,
-          placementStatus: 'assigned',
+          gradeLevelId: dto.gradeLevelId,
+          classId: dto.classId ?? null,
+          status: 'Active',
+          placementStatus,
+        } as any,
+        include: { academicYears: true, gradeLevels: true, classes: true },
+      });
+
+      await tx.students.update({
+        where: { id: dto.studentId },
+        data: {
+          gradeLevelId: dto.gradeLevelId,
+          classId: dto.classId ?? null,
+          admissionStatus: 'enrolled',
         },
       });
-      if (count >= context.classRow.maxStudents) {
-        throw new ConflictException('Selected class section is at maximum capacity');
+
+      if (dto.classId) {
+        await tx.studentPlacementHistory.create({
+          data: {
+            studentId: dto.studentId,
+            schoolId,
+            academicYearId: dto.academicYearId,
+            gradeLevelId: dto.gradeLevelId,
+            previousClassId: null,
+            newClassId: dto.classId,
+            action: 'assign',
+            reason: dto.reason || null,
+            effectiveDate,
+            actorId: actorId || null,
+          },
+        });
       }
-    }
-
-    const placementStatus = dto.classId ? 'assigned' : 'pending';
-
-    const enrollment = await this.prisma.studentAcademicYears.create({
-      data: {
-        studentId: dto.studentId,
-        schoolId,
-        academicYearId: dto.academicYearId,
-        gradeLevelId: dto.gradeLevelId,
-        classId: dto.classId ?? null,
-        status: 'Active',
-        placementStatus,
-      } as any,
-      include: {
-        academicYears: true,
-        gradeLevels: true,
-        classes: true,
-      },
+      return enrollment;
     });
-
-    await this.prisma.students.update({
-      where: { id: dto.studentId },
-      data: {
-        gradeLevelId: dto.gradeLevelId,
-        classId: dto.classId ?? null,
-        admissionStatus: 'enrolled',
-      },
-    });
-
-    return enrollment;
   }
 
   async getHistory(schoolId: string, studentId: string, academicYearId: string) {

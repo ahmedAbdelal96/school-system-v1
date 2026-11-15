@@ -21,8 +21,8 @@ import {
 
 export const placementQueryKeys = {
   all: ['student-placements'] as const,
-  pending: (yearId?: string, gradeId?: string) =>
-    [...placementQueryKeys.all, 'pending', yearId, gradeId] as const,
+  pending: (yearId?: string, gradeId?: string, page?: number) =>
+    [...placementQueryKeys.all, 'pending', yearId, gradeId, page] as const,
   classes: (yearId?: string, gradeId?: string) =>
     [...placementQueryKeys.all, 'classes', yearId, gradeId] as const,
   enrollment: (studentId?: string, yearId?: string) =>
@@ -58,10 +58,14 @@ export function useEnrollStudent() {
   });
 }
 
-export function usePendingPlacements(academicYearId?: string, gradeLevelId?: string) {
+export function usePendingPlacements(
+  academicYearId?: string,
+  gradeLevelId?: string,
+  page = 1
+) {
   return useQuery({
-    queryKey: placementQueryKeys.pending(academicYearId, gradeLevelId),
-    queryFn: () => getPendingPlacements(academicYearId!, gradeLevelId!),
+    queryKey: placementQueryKeys.pending(academicYearId, gradeLevelId, page),
+    queryFn: () => getPendingPlacements(academicYearId!, gradeLevelId!, page),
     enabled: Boolean(academicYearId && gradeLevelId),
     staleTime: 1000 * 30, // 30 seconds
   });

@@ -212,9 +212,9 @@ export class StudentRepository {
    * @param includeDeleted - Include soft-deleted records
    * @returns Student or null
    */
-  async findById(id: string, includeDeleted = false): Promise<Students | null> {
-    const student = await this.prisma.students.findUnique({
-      where: { id },
+  async findById(id: string, includeDeleted = false, schoolId?: string): Promise<Students | null> {
+    const student = await this.prisma.students.findFirst({
+      where: { id, ...(schoolId ? { schoolId } : {}) },
       include: this.defaultIncludes(),
     });
 

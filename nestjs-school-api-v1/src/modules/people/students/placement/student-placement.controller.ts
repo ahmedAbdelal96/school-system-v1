@@ -11,7 +11,11 @@ import {
 import { StudentPlacementService } from './student-placement.service';
 
 @Controller('student-placements')
-@Auth({ roles: ['Admin', 'Superadmin'], requireSchoolAccess: true })
+@Auth({
+  roles: ['Admin', 'Manager', 'Superadmin'],
+  permissions: ['VIEW_STUDENTS'],
+  schoolScoped: true,
+})
 export class StudentPlacementController {
   constructor(private readonly service: StudentPlacementService) {}
 
@@ -35,16 +39,18 @@ export class StudentPlacementController {
   }
 
   @Get('students/:studentId/enrollments')
-  getAllEnrollments(
-    @CurrentSchool() schoolId: string,
-    @Param('studentId') studentId: string,
-  ) {
+  getAllEnrollments(@CurrentSchool() schoolId: string, @Param('studentId') studentId: string) {
     return this.service.getAllEnrollments(schoolId, studentId);
   }
 
   @Post('enroll')
-  enroll(@CurrentSchool() schoolId: string, @Body() dto: EnrollStudentDto) {
-    return this.service.enroll(schoolId, dto);
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['UPDATE_STUDENTS'],
+    schoolScoped: true,
+  })
+  enroll(@CurrentSchool() schoolId: string, @Body() dto: EnrollStudentDto, @Request() req: any) {
+    return this.service.enroll(schoolId, dto, req.user?.id);
   }
 
   @Get('students/:studentId/history')
@@ -57,6 +63,11 @@ export class StudentPlacementController {
   }
 
   @Post('assign')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['UPDATE_STUDENTS'],
+    schoolScoped: true,
+  })
   assign(
     @CurrentSchool() schoolId: string,
     @Body() dto: AssignStudentPlacementDto,
@@ -66,6 +77,11 @@ export class StudentPlacementController {
   }
 
   @Post('move')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['UPDATE_STUDENTS'],
+    schoolScoped: true,
+  })
   move(
     @CurrentSchool() schoolId: string,
     @Body() dto: MoveStudentPlacementDto,
@@ -75,6 +91,11 @@ export class StudentPlacementController {
   }
 
   @Post('remove')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['UPDATE_STUDENTS'],
+    schoolScoped: true,
+  })
   remove(
     @CurrentSchool() schoolId: string,
     @Body() dto: RemoveStudentPlacementDto,
@@ -84,6 +105,11 @@ export class StudentPlacementController {
   }
 
   @Post('bulk-assign')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['UPDATE_STUDENTS'],
+    schoolScoped: true,
+  })
   bulkAssign(
     @CurrentSchool() schoolId: string,
     @Body() dto: BulkAssignStudentPlacementDto,

@@ -217,3 +217,14 @@ Scope: one focused follow-up on identity account lifecycle, password routing, an
 **Remaining narrow UX gap:** Chromium script tests forced change via `POST /auth/force-change-password`, not the ordinary self-service `PATCH /users/me/password` flow. Axios response interceptor excludes only the forced endpoint from generic 401-refresh; wrong current password on ordinary self-service remains a recovery/logout edge case to verify and fix if reproducible. Keep scope limited; this is not a reason to reopen closed IAM P0 exploit or imaginary customer migration work.
 
 **Disposition:** Frontend build/root font dependency fix **source supported with agent-reported local passes**. Remote CI = **FAILED** (cause to determine). Do not certify entire stabilization task DONE until the actual CI failure is understood and acceptance/ordinary-password flow is verified as appropriate.
+
+### Student lifecycle and placement integrity verification — 2026-11-15
+
+| Probe | Verified correction | Evidence | Status |
+|---|---|---|---|
+| STUDENT-AUTHZ-TENANT | Student read/write/delete/status/promotion routes now declare operation permissions; mutations and single-student reads require current-school scope; generic profile update rejects academic, lifecycle, school, and account fields. | `student-access-policy.spec.ts` (2/2), `students-authz-http.integration.spec.ts` (2/2), fresh backend typecheck/build. | VERIFIED LOCALLY |
+| PLACEMENT-SOURCE-OF-TRUTH | Enrollment, assignment, movement, removal, and promotion use school-scoped `StudentAcademicYears`; promotion creates a target-year row and history instead of overwriting the source-year record. | `student-placement.service.spec.ts` (6/6), `student-placement-concurrency.integration.spec.ts` (2/2) on guarded disposable PostgreSQL. | VERIFIED LOCALLY |
+| PLACEMENT-VOLUME | Pending placement listing now has validated `page`, `limit` (max 100), bounded `take`, deterministic ordering, optional search, and response metadata; frontend consumes the paginated contract. | Placement service pagination assertion plus frontend typecheck/build. | VERIFIED LOCALLY |
+| LIFECYCLE-STATE-ACCOUNT-SEPARATION | Student soft-delete/restore and bulk delete invalidate linked user sessions in the transaction; status changes are all-or-none; restore requires school scope. | `student-bulk.service.spec.ts` (2/2), `student.service.spec.ts` (1/1), identity real-auth lifecycle suite (9/9). | VERIFIED LOCALLY |
+
+Residual evidence gap: the newly prepared full-AppModule student-specific real-auth suite did not complete within the local Jest diagnostic window and is not counted as passing. Existing full-AppModule identity HTTP evidence and the student real-HTTP authorization module remain distinct; do not merge their claims.

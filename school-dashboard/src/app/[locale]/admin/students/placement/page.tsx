@@ -40,6 +40,7 @@ export default function BulkPlacementWorkspacePage() {
   const [selectedGradeId, setSelectedGradeId] = useState('');
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [pendingPage, setPendingPage] = useState(1);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [serverConflictError, setServerConflictError] = useState('');
 
@@ -53,11 +54,11 @@ export default function BulkPlacementWorkspacePage() {
   const gradesQuery = useGradeLevels(schoolId);
   const gradeRows = gradesQuery.data?.data || [];
 
-  const pendingQuery = usePendingPlacements(selectedYearId, selectedGradeId);
+  const pendingQuery = usePendingPlacements(selectedYearId, selectedGradeId, pendingPage);
   const classesQuery = usePlacementClasses(selectedYearId, selectedGradeId);
   const bulkAssignMutation = useBulkAssignStudentPlacement();
 
-  const pendingStudents = useMemo(() => pendingQuery.data || [], [pendingQuery.data]);
+  const pendingStudents = useMemo(() => pendingQuery.data?.data || [], [pendingQuery.data]);
   const placementClasses = useMemo(() => classesQuery.data || [], [classesQuery.data]);
   const assignedCount = placementClasses.reduce((total, item) => total + (item.occupancy || 0), 0);
 
@@ -67,6 +68,7 @@ export default function BulkPlacementWorkspacePage() {
     setSelectedGradeId('');
     setSelectedClassId('');
     setSelectedStudentIds([]);
+    setPendingPage(1);
     setServerConflictError('');
   };
 
@@ -74,6 +76,7 @@ export default function BulkPlacementWorkspacePage() {
     setSelectedGradeId(gradeId);
     setSelectedClassId('');
     setSelectedStudentIds([]);
+    setPendingPage(1);
     setServerConflictError('');
   };
 
@@ -308,6 +311,36 @@ export default function BulkPlacementWorkspacePage() {
                     disabled={!selectedClassId || isClassFull}
                     isLoading={pendingQuery.isLoading}
                   />
+                  {(pendingQuery.data?.meta.totalPages ?? 0) > 1 && (
+                    <div className="flex items-center justify-between gap-3 border-t border-border-light pt-3 text-xs text-text-secondary">
+                      <button
+                        type="button"
+                        className="min-h-11 rounded-lg border border-border-light px-3 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={pendingPage <= 1 || pendingQuery.isFetching}
+                        onClick={() => {
+                          setPendingPage((page) => Math.max(1, page - 1));
+                          setSelectedStudentIds([]);
+                        }}
+                      >
+                        {locale === 'ar' ? 'السابق' : 'Previous'}
+                      </button>
+                      <span>
+                        {locale === 'ar' ? 'صفحة' : 'Page'} {pendingPage}{' '}
+                        {locale === 'ar' ? 'من' : 'of'} {pendingQuery.data?.meta.totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        className="min-h-11 rounded-lg border border-border-light px-3 font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                        disabled={!pendingQuery.data?.meta.hasNextPage || pendingQuery.isFetching}
+                        onClick={() => {
+                          setPendingPage((page) => page + 1);
+                          setSelectedStudentIds([]);
+                        }}
+                      >
+                        {locale === 'ar' ? 'التالي' : 'Next'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

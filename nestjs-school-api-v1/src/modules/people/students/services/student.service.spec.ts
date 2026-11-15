@@ -29,6 +29,15 @@ describe('StudentService management writes', () => {
     };
     const prisma: any = {};
     prisma.$transaction = jest.fn((callback: any) => callback(prisma));
+    prisma.students = {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'student-1',
+        schoolId: 'school-1',
+        status: 'Active',
+        isDeleted: true,
+        userId: 'user-1',
+      }),
+    };
     const queryService: any = { clearCache: jest.fn() };
     const walletService: any = {
       ensureWalletForStudent: jest
@@ -50,7 +59,7 @@ describe('StudentService management writes', () => {
       countersService,
     );
 
-    const result = await service.restore('student-1');
+    const result = await service.restore('student-1', 'school-1');
 
     expect(result.id).toBe('student-1');
     expect(walletService.ensureWalletForStudent).toHaveBeenCalledWith(

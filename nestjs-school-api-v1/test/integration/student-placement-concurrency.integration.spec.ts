@@ -82,9 +82,11 @@ describeIntegration('Student placement PostgreSQL concurrency proof', () => {
     if (
       parsed.hostname !== 'localhost' ||
       parsed.port !== '5432' ||
-      parsed.pathname !== '/smart_school_system'
+      parsed.pathname !== '/smart_school_system_test'
     ) {
-      throw new Error('Placement concurrency proof requires localhost smart_school_system only');
+      throw new Error(
+        'Placement concurrency proof requires the dedicated localhost smart_school_system_test database',
+      );
     }
 
     setupClient = newClient();

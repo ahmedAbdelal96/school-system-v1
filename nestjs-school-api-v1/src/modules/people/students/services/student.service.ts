@@ -3,7 +3,7 @@ import {
   forwardRef,
   Inject,
   NotFoundException,
-  BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -147,18 +147,14 @@ export class StudentService {
    * @param updateDto - Update data
    * @returns Updated student entity
    */
-  async update(id: string, updateDto: UpdateStudentDto): Promise<StudentEntity> {
+  async update(id: string, updateDto: UpdateStudentDto, schoolId?: string): Promise<StudentEntity> {
     this.logger.log(`Updating student: ${id}`);
 
-    if (updateDto.classId !== undefined || updateDto.gradeLevelId !== undefined) {
-      throw new BadRequestException(
-        'Academic placement must be changed through the student placement workflow',
-      );
-    }
+    if (!schoolId) throw new ForbiddenException('School scope is required');
 
     const result = await this.prisma.$transaction(async (tx) => {
-      const currentStudent = await tx.students.findUnique({
-        where: { id },
+      const currentStudent = await tx.students.findFirst({
+        where: { id, schoolId, isDeleted: false },
         select: {
           id: true,
           schoolId: true,
@@ -167,43 +163,18 @@ export class StudentService {
         },
       });
 
-      if (!currentStudent || currentStudent.isDeleted) {
+      if (!currentStudent) {
         throw new NotFoundException(`Student with ID "${id}" not found`);
       }
 
-      // Step 1: Validate update requirements
-      await this.validationService.validateUpdate(id, {
-        userId: updateDto.userId,
-        schoolId: updateDto.schoolId,
-        gradeLevelId: updateDto.gradeLevelId,
-        classId: updateDto.classId,
-        status: updateDto.status,
-      });
+      const updateData = {
+        ...(updateDto.birthDate !== undefined && { birthDate: new Date(updateDto.birthDate) }),
+        ...(updateDto.gender !== undefined && { gender: updateDto.gender }),
+        ...(updateDto.nationality !== undefined && { nationality: updateDto.nationality }),
+        ...(updateDto.address !== undefined && { address: updateDto.address }),
+        ...(updateDto.nationalId !== undefined && { nationalId: updateDto.nationalId }),
+      };
 
-      // Step 2: Prepare update data
-      const updateData: any = {};
-
-      if (updateDto.userId) {
-        updateData.users = { connect: { id: updateDto.userId } };
-      }
-
-      if (updateDto.schoolId) {
-        updateData.schools = { connect: { id: updateDto.schoolId } };
-      }
-
-      if (updateDto.gradeLevelId) {
-        updateData.gradeLevels = { connect: { id: updateDto.gradeLevelId } };
-      }
-
-      if (updateDto.classId) {
-        updateData.classes = { connect: { id: updateDto.classId } };
-      }
-
-      if (updateDto.status) {
-        updateData.status = updateDto.status;
-      }
-
-      // Step 3: Update student
       const updatedStudent = await this.repository.update(id, updateData, tx as any);
       await this.walletService.ensureWalletForStudent(
         updatedStudent.id,
@@ -211,20 +182,6 @@ export class StudentService {
         undefined,
         tx as any,
       );
-
-      if (
-        updateData.status &&
-        String(updateData.status).toLowerCase() !== String(currentStudent.status).toLowerCase()
-      ) {
-        await this.countersService.transitionStatus(
-          currentStudent.schoolId,
-          'students',
-          String(currentStudent.status),
-          String(updateData.status),
-          'list',
-          tx as any,
-        );
-      }
 
       this.logger.log(`Student updated successfully: ${id}`);
 
@@ -271,19 +228,23 @@ export class StudentService {
    * @param deletedBy - User ID who performed deletion
    * @returns Success message
    */
-  async remove(id: string, deletedBy: string): Promise<{ message: string }> {
+  async remove(id: string, deletedBy: string, schoolId?: string): Promise<{ message: string }> {
     this.logger.log(`Soft deleting student: ${id} by user: ${deletedBy}`);
 
-    // Get student before deletion (for cache invalidation)
-    const student = await this.validationService.validateExists(id);
-    const schoolId = student.schoolId;
+    if (!schoolId) throw new ForbiddenException('School scope is required');
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // Optional: Validate student can be deleted
-      await this.validationService.validateCanDelete(id);
+      const student = await tx.students.findFirst({
+        where: { id, schoolId, isDeleted: false },
+        select: { id: true, schoolId: true, userId: true, status: true },
+      });
+      if (!student) throw new NotFoundException(`Student with ID "${id}" not found`);
 
-      // Soft delete
       await this.repository.softDelete(id, deletedBy, tx as any);
+      await tx.users.update({
+        where: { id: student.userId },
+        data: { tokenVersion: { increment: 1 } },
+      });
       await this.countersService.incrementCounters(
         schoolId,
         'students',
@@ -331,15 +292,22 @@ export class StudentService {
    * @param id - Student UUID
    * @returns Restored student entity
    */
-  async restore(id: string): Promise<StudentEntity> {
+  async restore(id: string, schoolId: string): Promise<StudentEntity> {
     this.logger.log(`Restoring student: ${id}`);
 
     const result = await this.prisma.$transaction(async (tx) => {
-      // Validate student can be restored
-      const student = await this.validationService.validateCanRestore(id);
+      const student = await tx.students.findFirst({
+        where: { id, schoolId, isDeleted: true },
+      });
+      if (!student) throw new NotFoundException(`Student with ID "${id}" not found`);
 
-      // Restore student
       const restored = await this.repository.restore(id, tx as any);
+      if (restored.userId) {
+        await tx.users.update({
+          where: { id: restored.userId },
+          data: { tokenVersion: { increment: 1 } },
+        });
+      }
       await this.walletService.ensureWalletForStudent(
         restored.id,
         restored.schoolId,

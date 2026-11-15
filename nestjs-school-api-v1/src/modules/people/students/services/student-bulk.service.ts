@@ -1,4 +1,12 @@
-import { BadRequestException, Injectable, forwardRef, Inject } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  forwardRef,
+  Inject,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { StudentRepository } from '../repositories/student.repository';
@@ -93,21 +101,32 @@ export class StudentBulkService {
   async bulkDelete(
     dto: BulkDeleteStudentsDto,
     deletedBy: string,
+    schoolId?: string,
   ): Promise<BulkDeleteStudentsResponseDto> {
     const { ids } = dto;
+
+    if (!schoolId) throw new ForbiddenException('School scope is required');
 
     this.logger.log(`Bulk deleting ${ids.length} students by user: ${deletedBy}`);
 
     return this.prisma
       .$transaction(async (tx) => {
-        // Step 1: Validate all students exist
-        const validIds = await this.validationService.validateMultipleExist(ids);
-        const students = await this.repository.findMany({
-          id: { in: validIds },
+        // Validate the complete batch inside the transaction and tenant scope.
+        const students = await tx.students.findMany({
+          where: { id: { in: ids }, schoolId, isDeleted: false },
+          select: { id: true, schoolId: true, userId: true, status: true },
         });
+        if (students.length !== ids.length) {
+          throw new NotFoundException('One or more students were not found in the active school');
+        }
+        const validIds = students.map((student) => student.id);
 
         // Step 2: Bulk soft delete
         const deleted = await this.repository.bulkSoftDelete(validIds, deletedBy, tx as any);
+        await tx.users.updateMany({
+          where: { id: { in: students.map((student) => student.userId) } },
+          data: { tokenVersion: { increment: 1 } },
+        });
 
         const schoolStatusBuckets = new Map<string, Map<string, number>>();
 
@@ -192,16 +211,22 @@ export class StudentBulkService {
    * @param dto - Bulk update status DTO
    * @returns Update result with counts
    */
-  async bulkUpdateStatus(dto: BulkUpdateStatusDto): Promise<BulkUpdateStatusResponseDto> {
+  async bulkUpdateStatus(
+    dto: BulkUpdateStatusDto,
+    schoolId?: string,
+  ): Promise<BulkUpdateStatusResponseDto> {
     const { ids, status: newStatus } = dto;
+
+    if (!schoolId) throw new ForbiddenException('School scope is required');
 
     this.logger.log(`Bulk updating status for ${ids.length} students to: ${newStatus}`);
 
     return this.prisma
       .$transaction(async (tx) => {
         // Step 1: Validate all students exist and get current status
-        const students = await this.repository.findMany({
-          id: { in: ids },
+        const students = await tx.students.findMany({
+          where: { id: { in: ids }, schoolId, isDeleted: false },
+          include: { users: { select: { fullName: true } } },
         });
 
         if (students.length !== ids.length) {
@@ -211,33 +236,23 @@ export class StudentBulkService {
         }
 
         // Step 2: Validate status transitions
-        const eligibleIds: string[] = [];
-        const failed: Array<{
-          studentId: string;
-          studentName: string;
-          reason: string;
-        }> = [];
-
+        const failed: string[] = [];
         for (const student of students) {
           try {
             this.validationService.validateStatusTransition(student.status, newStatus);
-            eligibleIds.push(student.id);
           } catch (error) {
-            failed.push({
-              studentId: student.id,
-              studentName: (student as any).users?.fullName || 'Unknown',
-              reason: error.message,
-            });
+            failed.push(`${student.id}: ${(error as Error).message}`);
           }
         }
 
-        if (eligibleIds.length === 0) {
+        if (failed.length > 0) {
           throw new BadRequestException(
-            `None of the selected students can transition to "${newStatus}" status`,
+            `The batch contains invalid student status transitions: ${failed.join('; ')}`,
           );
         }
 
         // Step 3: Bulk update status
+        const eligibleIds = students.map((student) => student.id);
         const result = await this.repository.bulkUpdateStatus(eligibleIds, newStatus, tx as any);
 
         for (const student of students.filter((item) => eligibleIds.includes(item.id))) {
@@ -372,7 +387,11 @@ export class StudentBulkService {
    * @param dto - Bulk promote DTO
    * @returns Promotion result with successes and failures
    */
-  async bulkPromote(dto: BulkPromoteDto): Promise<BulkPromoteResponseDto> {
+  async bulkPromote(
+    dto: BulkPromoteDto,
+    schoolId?: string,
+    actorId?: string,
+  ): Promise<BulkPromoteResponseDto> {
     const {
       ids,
       targetGradeLevelId,
@@ -380,7 +399,16 @@ export class StudentBulkService {
       newStatus,
       checkEligibility = true,
       bypassRequirements = false,
+      sourceAcademicYearId,
+      targetAcademicYearId,
+      effectiveDate,
+      reason,
     } = dto;
+
+    if (!schoolId) throw new ForbiddenException('School scope is required');
+    if (sourceAcademicYearId === targetAcademicYearId) {
+      throw new BadRequestException('Promotion requires a different target academic year');
+    }
 
     this.logger.log(
       `Bulk promoting ${ids.length} students to grade: ${targetGradeLevelId} ` +
@@ -389,44 +417,53 @@ export class StudentBulkService {
 
     return this.prisma
       .$transaction(async (tx) => {
-        // Step 1: Validate target grade level exists
-        await this.validationService.validateGradeLevelExists(targetGradeLevelId);
-
-        const targetGradeLevel = await this.prisma.gradeLevels.findUnique({
-          where: { id: targetGradeLevelId },
-          select: {
-            id: true,
-            name: true,
-            nameAr: true,
-          },
-        });
-
-        if (!targetGradeLevel) {
-          throw new BadRequestException(`Target grade level ${targetGradeLevelId} not found`);
+        const [sourceYear, targetYear, targetGradeLevel] = await Promise.all([
+          tx.academicYears.findFirst({
+            where: { id: sourceAcademicYearId, schoolId, deletedAt: null },
+          }),
+          tx.academicYears.findFirst({
+            where: { id: targetAcademicYearId, schoolId, deletedAt: null },
+          }),
+          tx.gradeLevels.findFirst({
+            where: { id: targetGradeLevelId, schoolId, isDeleted: false },
+            select: { id: true, name: true, nameAr: true },
+          }),
+        ]);
+        if (!sourceYear || !targetYear || !targetGradeLevel) {
+          throw new ForbiddenException('Promotion academic context is not valid for this school');
         }
 
-        // Step 2: Validate target class exists (if provided)
+        // Validate target class and lock it before capacity is counted.
+        let targetClass: any = null;
         if (targetClassId) {
-          await this.validationService.validateClassExists(targetClassId);
-          // Validate class belongs to target grade
-          await this.validationService.validateClassGradeCompatibility(
-            targetClassId,
-            targetGradeLevelId,
-          );
+          targetClass = await tx.classes.findFirst({
+            where: {
+              id: targetClassId,
+              schoolId,
+              gradeLevelId: targetGradeLevelId,
+              isDeleted: false,
+            },
+          });
+          if (!targetClass)
+            throw new ForbiddenException('Target class is not valid for this school and grade');
+          await tx.$queryRaw`SELECT "_id" FROM "classes" WHERE "_id" = ${targetClassId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
         }
 
-        // Step 3: Check promotion eligibility
         const eligibilityCheck = bypassRequirements ? false : checkEligibility;
-
-        const eligibleIds = await this.validationService.validateBulkPromotionEligibility(
-          ids,
-          eligibilityCheck,
-        );
-
-        // Step 4: Get students for failure reporting
-        const allStudents = await this.repository.findMany({
-          id: { in: ids },
+        const allStudents = await tx.students.findMany({
+          where: { id: { in: ids }, schoolId, isDeleted: false },
+          include: { users: { select: { fullName: true } } },
         });
+        if (allStudents.length !== ids.length)
+          throw new NotFoundException('One or more students were not found in this school');
+        const sourceEnrollments = await tx.studentAcademicYears.findMany({
+          where: { schoolId, academicYearId: sourceAcademicYearId, studentId: { in: ids } },
+        });
+        const sourceByStudent = new Map(sourceEnrollments.map((row) => [row.studentId, row]));
+        const targetEnrollments = await tx.studentAcademicYears.findMany({
+          where: { schoolId, academicYearId: targetAcademicYearId, studentId: { in: ids } },
+        });
+        const targetByStudent = new Map(targetEnrollments.map((row) => [row.studentId, row]));
 
         const failed: Array<{
           studentId: string;
@@ -434,51 +471,92 @@ export class StudentBulkService {
           reason: string;
         }> = [];
 
-        if (eligibilityCheck && eligibleIds.length < ids.length) {
-          // Find failed students
-          const failedStudents = allStudents.filter((s) => !eligibleIds.includes(s.id));
-
-          failedStudents.forEach((student) => {
+        const eligibleStudents = allStudents.filter((student) => {
+          const enrollment = sourceByStudent.get(student.id);
+          let failure: string | null = null;
+          if (!enrollment) failure = 'No source-year enrollment exists';
+          else if (targetByStudent.has(student.id))
+            failure = 'A target-year enrollment already exists';
+          else if (student.status !== 'Active') failure = `Student status is "${student.status}"`;
+          else if (enrollment.status && enrollment.status !== 'Active')
+            failure = 'Source enrollment is not active';
+          if (failure)
             failed.push({
               studentId: student.id,
               studentName: (student as any).users?.fullName || 'Unknown',
-              reason:
-                student.status !== 'Active'
-                  ? `Student status is "${student.status}" (only Active students can be promoted)`
-                  : 'Does not meet promotion eligibility criteria',
+              reason: failure,
             });
+          return !failure;
+        });
+        const eligibleIds = eligibleStudents.map((student) => student.id);
+        if (eligibleIds.length === 0)
+          throw new BadRequestException('No students are eligible for promotion');
+        if (newStatus) {
+          for (const student of eligibleStudents)
+            this.validationService.validateStatusTransition(student.status, newStatus);
+        }
+
+        if (targetClass && targetClass.maxStudents !== null) {
+          const occupied = await tx.studentAcademicYears.count({
+            where: {
+              schoolId,
+              academicYearId: targetAcademicYearId,
+              classId: targetClassId,
+              placementStatus: 'assigned',
+            },
+          });
+          if (occupied + eligibleIds.length > targetClass.maxStudents)
+            throw new ConflictException('Target class is at capacity');
+        }
+
+        const targetDate = new Date(`${effectiveDate}T00:00:00.000Z`);
+        if (
+          Number.isNaN(targetDate.getTime()) ||
+          targetDate < new Date(targetYear.startDate) ||
+          targetDate > new Date(targetYear.endDate)
+        ) {
+          throw new BadRequestException(
+            'Promotion effective date must be inside the target academic year',
+          );
+        }
+
+        for (const student of eligibleStudents) {
+          await tx.studentAcademicYears.create({
+            data: {
+              studentId: student.id,
+              schoolId,
+              academicYearId: targetAcademicYearId,
+              gradeLevelId: targetGradeLevelId,
+              classId: targetClassId ?? null,
+              status: newStatus || 'Active',
+              placementStatus: targetClassId ? 'assigned' : 'pending',
+            } as any,
+          });
+          await tx.students.update({
+            where: { id: student.id },
+            data: {
+              gradeLevelId: targetGradeLevelId,
+              classId: targetClassId ?? null,
+              ...(newStatus && { status: newStatus }),
+            },
+          });
+          await tx.studentPlacementHistory.create({
+            data: {
+              studentId: student.id,
+              schoolId,
+              academicYearId: targetAcademicYearId,
+              gradeLevelId: targetGradeLevelId,
+              previousClassId: (sourceByStudent.get(student.id) as any)?.classId || null,
+              newClassId: targetClassId ?? null,
+              action: 'promote',
+              reason: reason || null,
+              effectiveDate: targetDate,
+              actorId: actorId || null,
+            },
           });
         }
 
-        // Step 5: Prepare update data
-        const updateData: any = {
-          gradeLevelId: targetGradeLevelId,
-        };
-
-        if (targetClassId) {
-          updateData.classId = targetClassId;
-        }
-
         if (newStatus) {
-          updateData.status = newStatus;
-        }
-
-        // Step 6: Bulk promote
-        const result = await this.repository.bulkUpdate(eligibleIds, updateData, tx as any);
-
-        for (const student of allStudents.filter((item) => eligibleIds.includes(item.id))) {
-          await this.walletService.ensureWalletForStudent(
-            student.id,
-            student.schoolId,
-            undefined,
-            tx as any,
-          );
-        }
-
-        if (newStatus) {
-          const eligibleStudents = allStudents.filter((student) =>
-            eligibleIds.includes(student.id),
-          );
           const schoolStatusBuckets = new Map<string, Map<string, number>>();
 
           for (const student of eligibleStudents) {
@@ -513,13 +591,13 @@ export class StudentBulkService {
         }
 
         this.logger.log(
-          `Bulk promoted ${result.count} students to grade: ${targetGradeLevel.name}`,
+          `Bulk promoted ${eligibleIds.length} students to grade: ${targetGradeLevel.name}`,
         );
 
         // Step 7: Return result
         const response: BulkPromoteResponseDto = {
-          promoted: result.count,
-          message: `${result.count} student(s) promoted to ${targetGradeLevel.name} successfully`,
+          promoted: eligibleIds.length,
+          message: `${eligibleIds.length} student(s) promoted to ${targetGradeLevel.name} successfully`,
           targetGradeLevelId,
           targetGradeLevelName: targetGradeLevel.name,
           promotedIds: eligibleIds,

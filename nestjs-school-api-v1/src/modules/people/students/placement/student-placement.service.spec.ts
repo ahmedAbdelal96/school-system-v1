@@ -113,7 +113,12 @@ describe('StudentPlacementService', () => {
   it('reads only pending enrollments without a class assignment', async () => {
     const { service, prisma } = makeService();
 
-    await service.getPending(schoolId, { academicYearId: yearId, gradeLevelId: gradeId });
+    const result = await service.getPending(schoolId, {
+      academicYearId: yearId,
+      gradeLevelId: gradeId,
+      page: 2,
+      limit: 25,
+    });
 
     expect(prisma.studentAcademicYears.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -124,8 +129,20 @@ describe('StudentPlacementService', () => {
           placementStatus: 'pending',
           classId: null,
         }),
+        skip: 25,
+        take: 25,
       }),
     );
+    expect(prisma.studentAcademicYears.count).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.any(Object) }),
+    );
+    expect(result.meta).toEqual({
+      page: 2,
+      limit: 25,
+      total: 0,
+      totalPages: 0,
+      hasNextPage: false,
+    });
   });
 
   it('returns an empty enrollment result when the student is not enrolled in the selected year', async () => {

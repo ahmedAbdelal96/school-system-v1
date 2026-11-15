@@ -26,7 +26,13 @@ export interface CreateStudentDto {
   status?: StudentStatus;
 }
 
-export interface UpdateStudentDto extends Partial<CreateStudentDto> {}
+export interface UpdateStudentDto {
+  birthDate?: string;
+  gender?: string;
+  nationality?: string;
+  address?: string;
+  nationalId?: string;
+}
 
 export type Student = StudentEntity;
 

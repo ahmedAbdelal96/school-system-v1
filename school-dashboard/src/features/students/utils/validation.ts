@@ -86,11 +86,23 @@ export const createStudentSchema = (t: (key: string) => string) => {
 
 // Update Student Schema (Partial)
 export const updateStudentSchema = z.object({
-  status: z.nativeEnum(StudentStatus).optional(),
-  classId: z.string().uuid().optional().or(z.literal('')),
-  gradeLevelId: z.string().uuid().optional(),
-  // For user updates, we usually use a separate endpoint or profile update
-  // But strictly following DTOs, update might allow changing some user fields via student endpoint depending on backend implementation
+  birthDate: z.string().optional(),
+  gender: z.string().max(20).optional(),
+  nationality: z.string().max(80).optional(),
+  address: z.string().max(2000).optional(),
+  nationalId: z.string().max(80).optional(),
 });
 
+export const editStudentSchema = (t: (key: string) => string) =>
+  z.object({
+    user: z.object({
+      fullName: z.string().trim().min(2, t('validation.nameMin')).max(255, t('validation.nameMax')),
+      nameAr: z.string().optional(),
+      email: z.string().email(t('validation.emailInvalid')),
+      phone: z.string().optional(),
+    }),
+    ...updateStudentSchema.shape,
+  });
+
 export type CreateStudentFormValues = z.infer<ReturnType<typeof createStudentSchema>>;
+export type EditStudentFormValues = z.infer<ReturnType<typeof editStudentSchema>>;

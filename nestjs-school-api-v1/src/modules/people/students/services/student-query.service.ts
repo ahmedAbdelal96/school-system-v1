@@ -103,11 +103,12 @@ export class StudentQueryService {
    * - On delete: clearCache(id)
    *
    * @param id - Student UUID
+   * @param schoolId - Optional tenant scope; HTTP callers pass the current school
    * @returns Student entity or null
    */
-  async findOne(id: string): Promise<StudentEntity | null> {
+  async findOne(id: string, schoolId?: string): Promise<StudentEntity | null> {
     // Try cache first
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${id}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${schoolId || 'unscoped'}:${id}`;
     const cached = await this.cacheManager.get<StudentEntity | null>(cacheKey);
 
     if (cached !== undefined) {
@@ -118,7 +119,7 @@ export class StudentQueryService {
     this.logger.debug(`Cache MISS for student: ${id}`);
 
     // Query database
-    const student = await this.repository.findById(id);
+    const student = await this.repository.findById(id, false, schoolId);
 
     if (!student) {
       // Cache null results to prevent repeated queries for non-existent IDs
@@ -490,8 +491,12 @@ export class StudentQueryService {
 
     try {
       // Clear individual student cache
-      const studentCacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${studentId}`;
-      await this.cacheManager.del(studentCacheKey);
+      const studentCacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${schoolId}:${studentId}`;
+      const legacyStudentCacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${studentId}`;
+      await Promise.all([
+        this.cacheManager.del(studentCacheKey),
+        this.cacheManager.del(legacyStudentCacheKey),
+      ]);
 
       // Clear school-level caches
       // Note: cache-manager doesn't support wildcard deletion by default

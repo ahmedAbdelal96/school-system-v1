@@ -1,14 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
   IsDateString,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
 
 export class StudentPlacementContextDto {
@@ -30,6 +34,17 @@ export class EnrollStudentDto extends StudentPlacementContextDto {
   @IsOptional()
   @IsUUID()
   classId?: string;
+
+  @ApiPropertyOptional({ description: 'Reason for a manual enrollment' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+
+  @ApiPropertyOptional({ description: 'Effective date inside the academic year' })
+  @IsOptional()
+  @IsDateString()
+  effectiveDate?: string;
 }
 
 export class AssignStudentPlacementDto extends StudentPlacementContextDto {
@@ -113,4 +128,25 @@ export class BulkAssignStudentPlacementDto extends StudentPlacementContextDto {
   reason?: string;
 }
 
-export class PendingPlacementQueryDto extends StudentPlacementContextDto {}
+export class PendingPlacementQueryDto extends StudentPlacementContextDto {
+  @ApiPropertyOptional({ description: 'Search by student name or admission number' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({ minimum: 1, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 50;
+}

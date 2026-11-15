@@ -1,22 +1,19 @@
-﻿'use client';
+'use client';
 
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useParams, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useUpdateStudent } from '@/lib/api/hooks/use-students';
 import { useUpdateUser } from '@/lib/api/hooks/use-users';
-import { createStudentSchema, type CreateStudentFormValues } from '@/features/students/utils/validation';
+import { editStudentSchema, type EditStudentFormValues } from '@/features/students/utils/validation';
 import { mapCommonUserFieldErrors } from '@/shared/forms/api-form-error-mapper';
 import { normalizeUserPayload } from '@/shared/forms/normalize-user-payload';
-import { useMe } from '@/lib/api/hooks/use-auth';
-import { useGradeLevels, useClassesByGrade } from '@/lib/api/hooks/use-academic';
+import { studentsApi } from '@/lib/api/students';
 import Button from '@/components/ui/button/Button';
 import InputField from '@/components/form/input/InputField';
 import Label from '@/components/form/Label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { StudentEntity, StudentStatus } from '@/types/students';
+import { StudentEntity } from '@/types/students';
 import { toast } from 'sonner';
 
 interface StudentFormProps {
@@ -26,31 +23,24 @@ interface StudentFormProps {
 }
 
 export default function StudentForm({ mode, initialData, basePath = '' }: StudentFormProps) {
-  const NONE_OPTION_VALUE = '__none__';
   const t = useTranslations('students');
   const commonT = useTranslations('common'); // Assuming 'common' for generic cancel/save
   const router = useRouter();
   const params = useParams();
   const locale = params.locale as string;
 
-  const updateMutation = useUpdateStudent({ suppressErrorToast: true, suppressSuccessToast: true });
-
   // Conditional Logic for Schema - Update often has fewer required fields (handled by Partial)
   // For now we use create schema for both but in real app edit might be different
   // Data Fetching
-  const { data: me } = useMe();
   const updateUserMutation = useUpdateUser();
 
   const {
     register,
     handleSubmit,
     setError,
-    watch, // Added watch
-    setValue, // Added setValue
     formState: { errors, isSubmitting },
-    reset,
-  } = useForm<CreateStudentFormValues>({
-    resolver: zodResolver(createStudentSchema(t)),
+  } = useForm<EditStudentFormValues>({
+    resolver: zodResolver(editStudentSchema(t)),
     defaultValues: initialData ? {
       user: {
         fullName: initialData.user?.fullName || '',
@@ -58,38 +48,18 @@ export default function StudentForm({ mode, initialData, basePath = '' }: Studen
         email: initialData.user?.email || '',
         phone: initialData.user?.phone || '',
       },
-      schoolId: initialData.schoolId,
-      gradeLevelId: initialData.gradeLevelId || '',
-      classId: initialData.classId || '',
-      status: initialData.status,
-      notification: {
-        sendNotification: false,
-        channels: [],
-        language: 'ar',
-      },
-    } : {
-      status: StudentStatus.Active,
-      // School ID will be set via effect or user context, empty for now to avoid hardcoding
-      schoolId: '', 
-      gradeLevelId: '',
-      classId: '',
-      notification: {
-        sendNotification: false,
-        channels: [],
-        language: 'ar',
-      },
-    },
+      birthDate: initialData.birthDate || '',
+      gender: initialData.gender || '',
+      nationality: initialData.nationality || '',
+      address: initialData.address || '',
+      nationalId: initialData.nationalId || '',
+    } : undefined,
   });
 
-  // Dynamic Data
-  const selectedGradeLevel = watch('gradeLevelId');
-  const { data: gradeLevels } = useGradeLevels(me?.user?.schoolId || initialData?.schoolId);
-  const { data: classes } = useClassesByGrade(selectedGradeLevel);
-
-  const onSubmit = async (data: CreateStudentFormValues) => {
+  const onSubmit = async (data: EditStudentFormValues) => {
     try {
       if (initialData) {
-         const { user, notification: _notification, ...studentData } = data;
+         const { user, ...studentData } = data;
          const normalizedUser = normalizeUserPayload({ ...user });
          
          // 1. Update User Data FIRST (Most critical due to unique email constraint)
@@ -100,11 +70,8 @@ export default function StudentForm({ mode, initialData, basePath = '' }: Studen
            });
          }
 
-         // 2. If User update succeeded, Update Student Data
-         await updateMutation.mutateAsync({
-             id: initialData.id,
-             data: studentData
-         });
+         // 2. Update only profile fields; placement and lifecycle use dedicated commands.
+         await studentsApi.update(initialData.id, studentData);
          
          toast.success(t('messages.updateSuccess'));
          router.push(`/${locale}${basePath}/students`);
@@ -113,7 +80,6 @@ export default function StudentForm({ mode, initialData, basePath = '' }: Studen
       const handled = mapCommonUserFieldErrors(error, setError, t, {
         email: 'user.email',
         phone: 'user.phone',
-        password: 'user.password',
       });
 
       if (handled) {
@@ -181,86 +147,6 @@ export default function StudentForm({ mode, initialData, basePath = '' }: Studen
              </div>
              
           </div>
-        </div>
-      </div>
-
-      {/* Academic Information Section */}
-      <div className="form-section">
-        <div className="form-section-header">
-          <h3 className="form-section-title">{t('form.academicInfo')}</h3>
-        </div>
-        <div className="form-section-content grid grid-cols-1 gap-6 md:grid-cols-2">
-           <div>
-               <Label htmlFor="gradeLevelId">{t('form.gradeLevel')} <span className="form-required">*</span></Label>
-               <Select
-                 value={selectedGradeLevel || undefined}
-                 onValueChange={(value) => {
-                   setValue('gradeLevelId', value, { shouldValidate: true, shouldDirty: true });
-                   setValue('classId', '', { shouldValidate: true, shouldDirty: true });
-                 }}
-               >
-                 <SelectTrigger className="h-11">
-                   <SelectValue placeholder={t('form.selectGrade')} />
-                 </SelectTrigger>
-                 <SelectContent>
-                   {gradeLevels?.data?.map((grade: any) => (
-                     <SelectItem key={grade.id} value={grade.id}>
-                       {grade.name}
-                     </SelectItem>
-                   ))}
-                 </SelectContent>
-               </Select>
-               {errors.gradeLevelId && <p className="form-error">{errors.gradeLevelId.message}</p>}
-           </div>
-           <div>
-               <Label htmlFor="classId">{t('form.class')}</Label>
-               <Select
-                 value={watch('classId') || NONE_OPTION_VALUE}
-                 onValueChange={(value) =>
-                   setValue('classId', value === NONE_OPTION_VALUE ? '' : value, {
-                     shouldValidate: true,
-                     shouldDirty: true,
-                   })
-                 }
-                 disabled={!selectedGradeLevel}
-               >
-                 <SelectTrigger className="h-11">
-                   <SelectValue placeholder={t('form.selectClass')} />
-                 </SelectTrigger>
-                 <SelectContent>
-                   <SelectItem value={NONE_OPTION_VALUE}>{t('form.selectClass')}</SelectItem>
-                   {classes?.data?.map((cls: any) => (
-                     <SelectItem key={cls.id} value={cls.id}>
-                       {cls.name}
-                     </SelectItem>
-                   ))}
-                 </SelectContent>
-               </Select>
-               {errors.classId && <p className="form-error">{errors.classId.message}</p>}
-           </div>
-           <div>
-              <Label htmlFor="status">{t('form.status')}</Label>
-              <Select
-                value={watch('status') || StudentStatus.Active}
-                onValueChange={(value) =>
-                  setValue('status', value as StudentStatus, {
-                    shouldValidate: true,
-                    shouldDirty: true,
-                  })
-                }
-              >
-                <SelectTrigger className="h-11">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.values(StudentStatus).map((status) => (
-                    <SelectItem key={status} value={status}>
-                      {t(`status.${status.toLowerCase()}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-           </div>
         </div>
       </div>
 

@@ -1,5 +1,6 @@
 import {
   ForbiddenException,
+  NotFoundException,
   Controller,
   Get,
   Post,
@@ -98,6 +99,11 @@ export class StudentsController {
    * This creates both the User account and Student profile in one transaction.
    */
   @Get()
+  @Auth({
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    permissions: ['VIEW_STUDENTS'],
+    schoolScoped: true,
+  })
   @ApiGetStudents()
   async findAll(@Query() query: QueryStudentsDto, @CurrentSchool() schoolId?: string) {
     const result = await this.queryService.findAll({
@@ -113,9 +119,14 @@ export class StudentsController {
   }
 
   @Get(':id')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    permissions: ['VIEW_STUDENTS'],
+    schoolScoped: true,
+  })
   @ApiGetStudent()
-  async findOne(@Param('id') id: string, @CurrentSchool() schoolId?: string) {
-    const student = await this.queryService.findOne(id);
+  async findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentSchool() schoolId?: string) {
+    const student = await this.queryService.findOne(id, schoolId);
     this.assertScopedStudentAccess(student, schoolId);
     return {
       success: true,
@@ -125,15 +136,20 @@ export class StudentsController {
   }
 
   @Patch(':id')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['UPDATE_STUDENTS'],
+    schoolScoped: true,
+  })
   @ApiUpdateStudent()
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() updateDto: UpdateStudentDto,
     @CurrentSchool() schoolId?: string,
   ) {
-    const existing = await this.queryService.findOne(id);
+    const existing = await this.queryService.findOne(id, schoolId);
     this.assertScopedStudentAccess(existing, schoolId);
-    const student = await this.studentService.update(id, updateDto);
+    const student = await this.studentService.update(id, updateDto, schoolId);
     return {
       success: true,
       data: student,
@@ -142,13 +158,22 @@ export class StudentsController {
   }
 
   @Delete(':id')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['DELETE_STUDENTS'],
+    schoolScoped: true,
+  })
   @HttpCode(HttpStatus.OK)
   @ApiDeleteStudent()
-  async remove(@Param('id') id: string, @Request() req: any, @CurrentSchool() schoolId?: string) {
-    const existing = await this.queryService.findOne(id);
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Request() req: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const existing = await this.queryService.findOne(id, schoolId || req.user?.schoolId);
     this.assertScopedStudentAccess(existing, schoolId || req.user?.schoolId);
     const deletedBy = req.user?.id;
-    const result = await this.studentService.remove(id, deletedBy);
+    const result = await this.studentService.remove(id, deletedBy, schoolId || req.user?.schoolId);
     return {
       success: true,
       message: result.message,
@@ -156,9 +181,15 @@ export class StudentsController {
   }
 
   @Patch(':id/restore')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['DELETE_STUDENTS'],
+    schoolScoped: true,
+  })
   @ApiRestoreStudent()
-  async restore(@Param('id') id: string) {
-    const student = await this.studentService.restore(id);
+  async restore(@Param('id', ParseUUIDPipe) id: string, @CurrentSchool() schoolId?: string) {
+    if (!schoolId) throw new ForbiddenException('School scope is required');
+    const student = await this.studentService.restore(id, schoolId);
     return {
       success: true,
       data: student,
@@ -171,11 +202,24 @@ export class StudentsController {
   // =========================================================================
 
   @Post('bulk-delete')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['DELETE_STUDENTS'],
+    schoolScoped: true,
+  })
   @HttpCode(HttpStatus.OK)
   @ApiBulkDeleteStudents()
-  async bulkDelete(@Body() dto: BulkDeleteStudentsDto, @Request() req: any) {
+  async bulkDelete(
+    @Body() dto: BulkDeleteStudentsDto,
+    @Request() req: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
     const deletedBy = req.user?.id;
-    const result = await this.bulkService.bulkDelete(dto, deletedBy);
+    const result = await this.bulkService.bulkDelete(
+      dto,
+      deletedBy,
+      schoolId || req.user?.schoolId,
+    );
     return {
       success: true,
       data: result,
@@ -183,10 +227,15 @@ export class StudentsController {
   }
 
   @Post('bulk-update-status')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Superadmin'],
+    permissions: ['UPDATE_STUDENTS'],
+    schoolScoped: true,
+  })
   @HttpCode(HttpStatus.OK)
   @ApiBulkUpdateStatus()
-  async bulkUpdateStatus(@Body() dto: BulkUpdateStatusDto) {
-    const result = await this.bulkService.bulkUpdateStatus(dto);
+  async bulkUpdateStatus(@Body() dto: BulkUpdateStatusDto, @CurrentSchool() schoolId?: string) {
+    const result = await this.bulkService.bulkUpdateStatus(dto, schoolId);
     return {
       success: true,
       data: result,
@@ -194,10 +243,15 @@ export class StudentsController {
   }
 
   @Post('bulk-promote')
+  @Auth({ roles: ['Admin', 'Superadmin'], permissions: ['UPDATE_STUDENTS'], schoolScoped: true })
   @HttpCode(HttpStatus.OK)
   @ApiBulkPromote()
-  async bulkPromote(@Body() dto: BulkPromoteDto) {
-    const result = await this.bulkService.bulkPromote(dto);
+  async bulkPromote(
+    @Body() dto: BulkPromoteDto,
+    @CurrentSchool() schoolId?: string,
+    @Request() req?: any,
+  ) {
+    const result = await this.bulkService.bulkPromote(dto, schoolId, req?.user?.id);
     return {
       success: true,
       data: result,
@@ -209,6 +263,11 @@ export class StudentsController {
   // =========================================================================
 
   @Get('stats/dashboard')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    permissions: ['VIEW_STUDENTS'],
+    schoolScoped: true,
+  })
   @ApiGetDashboardStatistics()
   async getDashboardStatistics(@CurrentSchool() schoolId?: string) {
     const result = await this.statisticsService.getDashboardStatistics(schoolId);
@@ -220,9 +279,17 @@ export class StudentsController {
   }
 
   @Get(':id/stats')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    permissions: ['VIEW_STUDENTS'],
+    schoolScoped: true,
+  })
   @ApiGetStudentStatistics()
-  async getStudentStatistics(@Param('id') id: string, @CurrentSchool() schoolId?: string) {
-    const student = await this.queryService.findOne(id);
+  async getStudentStatistics(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const student = await this.queryService.findOne(id, schoolId);
     this.assertScopedStudentAccess(student, schoolId);
     const result = await this.statisticsService.getStudentStatistics(id);
     return {
@@ -233,13 +300,20 @@ export class StudentsController {
   }
 
   @Get(':id/intelligence')
-  @ApiOperation({ summary: 'Get Student 360 executive health radar, alerts, and sibling intelligence' })
+  @Auth({
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    permissions: ['VIEW_STUDENTS'],
+    schoolScoped: true,
+  })
+  @ApiOperation({
+    summary: 'Get Student 360 executive health radar, alerts, and sibling intelligence',
+  })
   async getStudentIntelligence(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: any,
     @CurrentSchool() schoolId?: string,
   ) {
-    const student = await this.queryService.findOne(id);
+    const student = await this.queryService.findOne(id, schoolId);
     this.assertScopedStudentAccess(student, schoolId);
     const roles: string[] = user?.roles || (user?.role ? [user.role] : []);
     const result = await this.intelligenceService.getIntelligence(
@@ -255,13 +329,18 @@ export class StudentsController {
   }
 
   @Get(':id/timeline')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    permissions: ['VIEW_STUDENTS'],
+    schoolScoped: true,
+  })
   @ApiOperation({ summary: 'Get Student 360 chronological multi-domain activity timeline' })
   async getStudentTimeline(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Query() query: StudentTimelineQueryDto,
     @CurrentSchool() schoolId?: string,
   ) {
-    const student = await this.queryService.findOne(id);
+    const student = await this.queryService.findOne(id, schoolId);
     this.assertScopedStudentAccess(student, schoolId);
     const result = await this.intelligenceService.getTimeline(
       id,
@@ -333,7 +412,7 @@ export class StudentsController {
   }
 
   private assertScopedStudentAccess(student: any, schoolId?: string) {
-    if (!student) return;
+    if (!student) throw new NotFoundException('Student not found');
     if (schoolId && student.schoolId && student.schoolId !== schoolId) {
       throw new ForbiddenException('Cross-tenant student access is not allowed');
     }

@@ -33,6 +33,9 @@ import {
   IsOptional,
   IsBoolean,
   IsEnum,
+  IsDateString,
+  IsString,
+  MaxLength,
 } from 'class-validator';
 import { StudentStatus } from '@prisma/client';
 
@@ -57,6 +60,16 @@ export class BulkPromoteDto {
   @IsNotEmpty({ message: 'Target grade level ID is required' })
   @IsUUID('4', { message: 'Target grade level ID must be a valid UUID' })
   targetGradeLevelId: string;
+
+  @ApiProperty({ description: 'Academic year the student is currently enrolled in' })
+  @IsNotEmpty()
+  @IsUUID('4')
+  sourceAcademicYearId: string;
+
+  @ApiProperty({ description: 'Academic year receiving the next enrollment' })
+  @IsNotEmpty()
+  @IsUUID('4')
+  targetAcademicYearId: string;
 
   @ApiProperty({
     description: 'Optional class ID to assign promoted students to',
@@ -98,6 +111,16 @@ export class BulkPromoteDto {
   @IsOptional()
   @IsBoolean()
   bypassRequirements?: boolean = false;
+
+  @ApiProperty({ description: 'Effective date inside the target academic year' })
+  @IsDateString()
+  effectiveDate!: string;
+
+  @ApiProperty({ required: false, maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }
 
 /**

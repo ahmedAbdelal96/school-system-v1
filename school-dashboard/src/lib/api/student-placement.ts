@@ -21,6 +21,17 @@ export interface PendingPlacementStudent {
   };
 }
 
+export interface PendingPlacementResponse {
+  data: PendingPlacementStudent[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNextPage: boolean;
+  };
+}
+
 export interface PlacementClass {
   id: string;
   schoolId: string;
@@ -126,10 +137,12 @@ export interface BulkAssignStudentPlacementDto extends StudentPlacementContextDt
 
 export async function getPendingPlacements(
   academicYearId: string,
-  gradeLevelId: string
-): Promise<PendingPlacementStudent[]> {
-  const response = await httpClient.get<PendingPlacementStudent[]>('/student-placements/pending', {
-    params: { academicYearId, gradeLevelId },
+  gradeLevelId: string,
+  page = 1,
+  limit = 50
+): Promise<PendingPlacementResponse> {
+  const response = await httpClient.get<PendingPlacementResponse>('/student-placements/pending', {
+    params: { academicYearId, gradeLevelId, page, limit },
   });
   return response.data;
 }

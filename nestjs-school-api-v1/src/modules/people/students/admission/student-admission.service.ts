@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { WalletService } from '../../../operations/wallet/wallet.service';
 import { CountersService } from '../../../platform/counters/counters.service';
+import { isCurrentAcademicYear } from '../student-academic-policy';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import {
@@ -127,6 +128,7 @@ export class StudentAdmissionService {
     const requestedStatus =
       dto.admissionStatus ?? (hasClass ? 'enrolled' : hasYear ? 'pending_documents' : 'draft');
     const placementStatus = hasClass ? 'assigned' : 'pending';
+    const updatesCurrentProjection = hasYear && year ? isCurrentAcademicYear(year) : false;
 
     const duplicate = await this.checkDuplicates(schoolId, dto);
     if (duplicate.email || duplicate.nationalId || duplicate.admissionNumber)
@@ -166,8 +168,8 @@ export class StudentAdmissionService {
         data: {
           userId: studentUser.id,
           schoolId,
-          gradeLevelId: dto.gradeLevelId ?? null,
-          classId: dto.classId ?? null,
+          gradeLevelId: updatesCurrentProjection ? (dto.gradeLevelId ?? null) : null,
+          classId: updatesCurrentProjection ? (dto.classId ?? null) : null,
           status: 'Active',
           admissionStatus: requestedStatus,
           admissionKey: dto.admissionKey,

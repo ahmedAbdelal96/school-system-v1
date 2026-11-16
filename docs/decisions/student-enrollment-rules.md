@@ -18,6 +18,9 @@
    - Academic years, grade levels, classes, and parents must belong to the school tenant.
 6. **Atomic Transaction**:
    - Student creation, optional enrollment, and guardian links execute atomically within a Prisma `$transaction`.
+7. **Operationally inactive students**:
+   - An `Inactive` student may be enrolled for planning or historical continuity, but the academic enrollment is stored as `Inactive`; enrollment never silently reactivates the student.
+   - The student self-service persona is available only while `Students.status = Active`. User account authentication remains a separate concern, so a shared parent/staff persona is not revoked by a student status change.
 
 ## Intentionally Deferred
 

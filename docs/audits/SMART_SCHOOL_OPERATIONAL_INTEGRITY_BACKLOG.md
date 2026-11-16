@@ -14,6 +14,19 @@
 | P3 | Attendance historical snapshots after class movement | Deferred | Daily movement records lack a historical class snapshot; changing this requires a schema/product decision. |
 | P4 | Employee/staff operational workflows | Deferred | Outside this focused student lifecycle assignment. |
 
+## 2026-11-16 student lifecycle P0 corrective record
+
+| Finding | Root cause | Correction / final rule | Files | Evidence / status |
+|---|---|---|---|---|
+| P0-A academic promotion eligibility | Promotion used Active status and source enrollment as a placeholder for academic success; no approved progression decision exists in the current grades domain. | Ordinary promotion fails closed. `bypassRequirements` is an explicit authorized administrative override only when a reason and actor are present; response reports `eligibilityChecked=false`, `eligibilityOutcome=manual_override`, and `manualOverride=true`. No invented score/attendance threshold. | `student-bulk.service.ts`, `bulk-promote.dto.ts`, `student-bulk-promotion.spec.ts` | 4/4 focused promotion tests; verified locally. Product progression policy remains P1 blocked. |
+| P0-B chronology/repetition/graduation | Different year IDs did not establish chronology, grade direction, lifecycle, or operation distinction; `newStatus` mixed status changes into promotion. | Target year must be active and chronologically later; target grade must have higher configured order; repetition/backward movement and `newStatus` on promotion are rejected. Status/graduation remain dedicated workflows. | `student-academic-policy.ts`, `student-bulk.service.ts`, `academic-lifecycle.md` | Promotion unit coverage plus 3/3 PostgreSQL concurrency suite; verified locally. |
+| P0-C historical projection corruption | Enrollment/placement always copied year-specific grade/class into `Students` summary fields. | `StudentAcademicYears` is authoritative; summary projection updates only for the active year containing today. Future/historical operations preserve current summary. | `student-academic-policy.ts`, placement/admission/bulk services, placement docs | Future placement test and PostgreSQL persisted-state/concurrency proof; verified locally. |
+| P0-D status/auth inconsistency | Student operational state and User account/session state were not explicitly separated. | Student status does not mutate shared User authentication. Current-year enrollment status follows the operational status; self-service requires Active. Student-only soft-delete revokes token version, while multi-persona users retain unrelated access. | `student-bulk.service.ts`, `student.service.ts`, `student-self.service.ts`, enrollment decision | Focused status/self-service tests plus prior real identity HTTP evidence; verified locally. |
+| P0-E inactive enrollment ambiguity | Inactive students were accepted but their enrollment was stored Active. | Inactive academic enrollment is allowed for planning/continuity and is stored Inactive; it never auto-reactivates the student or user. | `student-placement.service.ts`, `student-enrollment-rules.md` | Focused inactive enrollment test; verified locally. |
+| P0-F race and promotion-history failure | Student operations did not consistently lock the student row, and the applied history constraint rejected the existing `promote` action. | Deterministic student locks, unique-conflict handling, target-class locking, and a forward-only migration allowing `promote`; source history remains intact and retries cannot duplicate target enrollment. | placement/bulk services, `20261116100000_allow_promotion_history_action`, concurrency integration | `student-placement-concurrency.integration.spec.ts` 3/3, disposable migration deploy; verified locally. |
+
+The P1 progression-policy row remains `Blocked by product policy` intentionally: the current system has no configured authoritative decision for passing subjects, attendance, final grade, repetition, or graduation. No universal thresholds were invented.
+
 ## Regression evidence to record
 
 - Exact branch and pushed SHA.
@@ -43,3 +56,11 @@
 6. **Verification truth:** The final backend build after legacy service removal was not rerun to completion. Do not reclassify as a verified post-change pass. Keep verification proportionate to the P0 fixes, using local development only; do not create hosted CI or unrelated testing campaigns.
 
 **Next action:** A narrowly scoped P0 business-rule correction pass inside the existing student services and UI contracts. Preserve P1 Academic Year/Readiness, P2 Billing, P3 Attendance, and P4 Employee Workflow workstreams; do not prematurely advance them as closed.
+
+## 2026-11-16 focused verification record
+
+- Branch: `dev`; starting SHA `86ac97bc21820cff8ae4c94e61b3bd496cbdafb7`; remote fetch was certificate-blocked for normal TLS, while the one-shot insecure fetch confirmed no newer `origin/dev`; no `main` changes.
+- Focused Jest: 5 suites / 32 tests passed after the final code changes (admission, placement, bulk lifecycle, promotion policy, and student self-service).
+- Real PostgreSQL: `student-placement-concurrency.integration.spec.ts` 3/3 passed on guarded `localhost:5432/smart_school_system_test`, including capacity races and concurrent promotion retry; `prisma migrate deploy` applied the new forward migration successfully to that disposable database.
+- Backend `npx tsc --noEmit` passed after final code changes; `npm run build` passed; changed-file ESLint passed with 0 errors and 0 warnings after formatting; `git diff --check` passed.
+- Frontend source consumers for promotion were not found; no frontend contract changed, so frontend build/typecheck was not rerun for this backend-only correction. Existing frontend checks remain historical evidence, not post-change evidence.

@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { StudentPlacementService } from '../../src/modules/people/students/placement/student-placement.service';
+import { StudentBulkService } from '../../src/modules/people/students/services/student-bulk.service';
 
 const runIntegration = process.env.RUN_PLACEMENT_CONCURRENCY_INTEGRATION === 'true';
 const describeIntegration = runIntegration ? describe : describe.skip;
@@ -31,6 +32,17 @@ describeIntegration('Student placement PostgreSQL concurrency proof', () => {
       noOpStudentQuery as any,
       noOpClassQuery as any,
       noOpAudit as any,
+    );
+
+  const promotionServiceFor = (client: PrismaClient) =>
+    new StudentBulkService(
+      {} as any,
+      {} as any,
+      { setContext: jest.fn(), log: jest.fn(), warn: jest.fn() } as any,
+      client as any,
+      noOpStudentQuery as any,
+      { incrementCounters: jest.fn() } as any,
+      { ensureWalletForStudent: jest.fn() } as any,
     );
 
   const createStudents = async (count: number) => {
@@ -211,5 +223,106 @@ describeIntegration('Student placement PostgreSQL concurrency proof', () => {
     expect(
       rows.filter((row) => row.classId === classId && row.placementStatus === 'assigned'),
     ).toHaveLength(1);
+  });
+
+  it('serializes concurrent promotion retries and preserves one target enrollment', async () => {
+    await setupClient.academicYears.update({
+      where: { id: academicYearId },
+      data: { status: 'closed' },
+    });
+    const sourceYear = await setupClient.academicYears.create({
+      data: {
+        schoolId,
+        name: `Promotion Source ${Date.now()}`,
+        startDate: new Date('2026-09-01'),
+        endDate: new Date('2027-06-30'),
+        status: 'closed',
+      },
+    });
+    const targetYear = await setupClient.academicYears.create({
+      data: {
+        schoolId,
+        name: `Promotion Target ${Date.now()}`,
+        startDate: new Date('2027-09-01'),
+        endDate: new Date('2028-06-30'),
+        status: 'active',
+      },
+    });
+    const sourceGrade = await setupClient.gradeLevels.create({
+      data: {
+        schoolId,
+        name: `Promotion Source Grade ${Date.now()}`,
+        code: `PS-${Date.now()}`,
+        displayOrder: 10,
+      },
+    });
+    const targetGrade = await setupClient.gradeLevels.create({
+      data: {
+        schoolId,
+        name: `Promotion Target Grade ${Date.now()}`,
+        code: `PT-${Date.now()}`,
+        displayOrder: 11,
+      },
+    });
+    const user = await setupClient.users.create({
+      data: {
+        schoolId,
+        fullName: `Promotion Race Student ${Date.now()}`,
+        passwordHash: 'integration-only',
+        backupCodes: [],
+      },
+    });
+    const student = await setupClient.students.create({
+      data: {
+        schoolId,
+        userId: user.id,
+        admissionStatus: 'enrolled',
+        gradeLevelId: sourceGrade.id,
+      },
+    });
+    studentIds.push(student.id);
+    await setupClient.studentAcademicYears.create({
+      data: {
+        studentId: student.id,
+        schoolId,
+        academicYearId: sourceYear.id,
+        gradeLevelId: sourceGrade.id,
+        status: 'Active',
+        placementStatus: 'assigned',
+      },
+    });
+
+    const promotion = (client: PrismaClient) =>
+      promotionServiceFor(client).bulkPromote(
+        {
+          ids: [student.id],
+          targetGradeLevelId: targetGrade.id,
+          sourceAcademicYearId: sourceYear.id,
+          targetAcademicYearId: targetYear.id,
+          effectiveDate: '2027-09-10',
+          bypassRequirements: true,
+          reason: 'Disposable concurrency proof',
+        } as any,
+        schoolId,
+        user.id,
+      );
+
+    const results = await Promise.allSettled([promotion(clientA), promotion(clientB)]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+
+    const targetRows = await setupClient.studentAcademicYears.findMany({
+      where: { schoolId, studentId: student.id, academicYearId: targetYear.id },
+    });
+    const history = await setupClient.studentPlacementHistory.findMany({
+      where: { schoolId, studentId: student.id, academicYearId: targetYear.id },
+    });
+    expect(targetRows).toHaveLength(1);
+    expect(history).toHaveLength(1);
+    expect(
+      await setupClient.studentAcademicYears.count({
+        where: { schoolId, studentId: student.id, academicYearId: sourceYear.id },
+      }),
+    ).toBe(1);
   });
 });

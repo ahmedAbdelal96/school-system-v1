@@ -268,6 +268,11 @@ export class StudentSelfService {
     }
 
     const student = students[0];
+    if (student.status !== StudentStatus.Active) {
+      throw new ForbiddenException(
+        'Student self-service is available only while the student profile is Active',
+      );
+    }
     return {
       id: student.id,
       userId: student.userId,

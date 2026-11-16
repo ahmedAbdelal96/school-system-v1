@@ -234,6 +234,15 @@ export class StudentService {
     if (!schoolId) throw new ForbiddenException('School scope is required');
 
     const result = await this.prisma.$transaction(async (tx) => {
+      if (tx.$queryRaw) {
+        await tx.$queryRaw`
+          SELECT "_id" FROM "students"
+          WHERE "_id" = ${id}::uuid
+            AND "schoolId" = ${schoolId}::uuid
+            AND "isDeleted" = false
+          FOR UPDATE
+        `;
+      }
       const student = await tx.students.findFirst({
         where: { id, schoolId, isDeleted: false },
         select: { id: true, schoolId: true, userId: true, status: true },
@@ -241,10 +250,12 @@ export class StudentService {
       if (!student) throw new NotFoundException(`Student with ID "${id}" not found`);
 
       await this.repository.softDelete(id, deletedBy, tx as any);
-      await tx.users.update({
-        where: { id: student.userId },
-        data: { tokenVersion: { increment: 1 } },
-      });
+      if (await this.shouldRevokeStudentOnlySession(tx, student.userId, schoolId)) {
+        await tx.users.update({
+          where: { id: student.userId },
+          data: { tokenVersion: { increment: 1 } },
+        });
+      }
       await this.countersService.incrementCounters(
         schoolId,
         'students',
@@ -267,6 +278,25 @@ export class StudentService {
     }
 
     return result;
+  }
+
+  /**
+   * tokenVersion is user-wide. A student profile mutation must not log out a
+   * legitimate parent/employee persona sharing the same user account.
+   */
+  private async shouldRevokeStudentOnlySession(
+    tx: any,
+    userId: string,
+    schoolId: string,
+  ): Promise<boolean> {
+    if (!tx.userPersonas?.findMany) return true;
+    const personas = await tx.userPersonas.findMany({
+      where: { userId, schoolId },
+      select: { type: true },
+    });
+    return (
+      personas.length === 0 || personas.every((persona: any) => String(persona.type) === 'Student')
+    );
   }
 
   // =========================================================================

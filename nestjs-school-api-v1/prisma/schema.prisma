@@ -1455,7 +1455,7 @@ model StudentPlacementHistory {
   gradeLevelId    String   @db.Uuid
   previousClassId String?  @db.Uuid
   newClassId      String?  @db.Uuid
-  action          String   @db.VarChar(20)
+  action          String   @db.VarChar(20) // assign, move, remove, promote (enforced by migration check)
   reason          String?  @db.VarChar(500)
   effectiveDate   DateTime @db.Date
   actorId         String?  @db.Uuid

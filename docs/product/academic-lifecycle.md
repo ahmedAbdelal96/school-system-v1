@@ -37,3 +37,7 @@ See [academic-year-rollover.md](../business-flows/academic-year-rollover.md) and
 ## Development seed contract
 
 `npm run prisma:seed` now invokes the maintained TypeScript Egypt seed directly through `prisma/seed.ts`. Each seeded school receives one `closed` previous year, one `active` current year, three non-overlapping terms, and valid lifecycle statuses. The development seed uses dates through `2026-08-31` so the current-year/current-term smoke checks resolve on the development clock used for this baseline.
+
+## Student progression boundary
+
+The current API does not contain an approved, authoritative academic progression decision (for example, a school-configured final result policy). Therefore the bulk promotion command fails closed for ordinary requests. The existing administrative override is explicit, requires the existing school-scoped student-update authorization, requires a reason, writes `promote` history with the actor, and never changes operational student status. Repetition, graduation, and lifecycle status changes remain separate workflows until a school progression policy is approved.

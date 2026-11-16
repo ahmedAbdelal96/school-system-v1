@@ -17,6 +17,10 @@ import {
   PendingPlacementQueryDto,
   RemoveStudentPlacementDto,
 } from './student-placement.dto';
+import {
+  assertAcademicYearCommandAllowed,
+  isCurrentAcademicYear,
+} from '../student-academic-policy';
 
 type PlacementAction = 'assign' | 'move' | 'remove';
 
@@ -148,6 +152,9 @@ export class StudentPlacementService {
         dto.gradeLevelId,
         dto.classId,
       );
+      assertAcademicYearCommandAllowed(context.year, dto.reason);
+      if (dto.classId) await this.lockClass(tx, dto.classId, schoolId);
+      await this.lockStudent(tx, dto.studentId, schoolId);
       const student = await tx.students.findFirst({
         where: { id: dto.studentId, schoolId, isDeleted: false },
         select: { id: true, status: true },
@@ -157,7 +164,6 @@ export class StudentPlacementService {
         throw new ConflictException('Student lifecycle state does not allow enrollment');
       }
       if (dto.classId) {
-        await this.lockClass(tx, dto.classId, schoolId);
         await this.assertCapacity(
           tx,
           schoolId,
@@ -175,27 +181,44 @@ export class StudentPlacementService {
 
       const effectiveDate = this.validateEffectiveDate(dto.effectiveDate, context.year);
       const placementStatus = dto.classId ? 'assigned' : 'pending';
-      const enrollment = await tx.studentAcademicYears.create({
-        data: {
-          studentId: dto.studentId,
-          schoolId,
-          academicYearId: dto.academicYearId,
-          gradeLevelId: dto.gradeLevelId,
-          classId: dto.classId ?? null,
-          status: 'Active',
-          placementStatus,
-        } as any,
-        include: { academicYears: true, gradeLevels: true, classes: true },
-      });
+      let enrollment: any;
+      try {
+        enrollment = await tx.studentAcademicYears.create({
+          data: {
+            studentId: dto.studentId,
+            schoolId,
+            academicYearId: dto.academicYearId,
+            gradeLevelId: dto.gradeLevelId,
+            classId: dto.classId ?? null,
+            status: student.status,
+            placementStatus,
+          },
+          include: { academicYears: true, gradeLevels: true, classes: true },
+        });
+      } catch (error) {
+        const errorCode =
+          error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+        if (errorCode === 'P2002') {
+          throw new ConflictException('Student is already enrolled in this academic year');
+        }
+        throw error;
+      }
 
-      await tx.students.update({
-        where: { id: dto.studentId },
-        data: {
-          gradeLevelId: dto.gradeLevelId,
-          classId: dto.classId ?? null,
-          admissionStatus: 'enrolled',
-        },
-      });
+      if (isCurrentAcademicYear(context.year)) {
+        await tx.students.update({
+          where: { id: dto.studentId },
+          data: {
+            gradeLevelId: dto.gradeLevelId,
+            classId: dto.classId ?? null,
+            admissionStatus: 'enrolled',
+          },
+        });
+      } else {
+        await tx.students.update({
+          where: { id: dto.studentId },
+          data: { admissionStatus: 'enrolled' },
+        });
+      }
 
       if (dto.classId) {
         await tx.studentPlacementHistory.create({
@@ -238,7 +261,9 @@ export class StudentPlacementService {
         dto.gradeLevelId,
         dto.classId,
       );
+      assertAcademicYearCommandAllowed(context.year, dto.reason);
       await this.lockClass(tx, dto.classId, schoolId);
+      await this.lockStudent(tx, dto.studentId, schoolId);
       const enrollment = await this.lockEnrollment(tx, schoolId, dto.studentId, dto.academicYearId);
       this.assertEnrollment(enrollment, dto.gradeLevelId, 'assign');
       if (enrollment.placementStatus !== 'pending' || enrollment.classId) {
@@ -263,6 +288,7 @@ export class StudentPlacementService {
         dto.reason,
         effectiveDate,
         actorId,
+        context.year,
       );
     });
     await this.afterPlacement(
@@ -286,7 +312,9 @@ export class StudentPlacementService {
         dto.gradeLevelId,
         dto.classId,
       );
+      assertAcademicYearCommandAllowed(context.year, dto.reason);
       await this.lockClass(tx, dto.classId, schoolId);
+      await this.lockStudent(tx, dto.studentId, schoolId);
       const enrollment = await this.lockEnrollment(tx, schoolId, dto.studentId, dto.academicYearId);
       this.assertEnrollment(enrollment, dto.gradeLevelId, 'move');
       if (enrollment.placementStatus !== 'assigned' || !enrollment.classId) {
@@ -313,6 +341,7 @@ export class StudentPlacementService {
         dto.reason,
         effectiveDate,
         actorId,
+        context.year,
       );
     });
     await this.afterPlacement(
@@ -335,6 +364,8 @@ export class StudentPlacementService {
         dto.academicYearId,
         dto.gradeLevelId,
       );
+      assertAcademicYearCommandAllowed(context.year, dto.reason);
+      await this.lockStudent(tx, dto.studentId, schoolId);
       const enrollment = await this.lockEnrollment(tx, schoolId, dto.studentId, dto.academicYearId);
       this.assertEnrollment(enrollment, dto.gradeLevelId, 'remove');
       if (enrollment.placementStatus !== 'assigned' || !enrollment.classId) {
@@ -351,6 +382,7 @@ export class StudentPlacementService {
         dto.reason,
         effectiveDate,
         actorId,
+        context.year,
       );
     });
     await this.afterPlacement(
@@ -374,6 +406,7 @@ export class StudentPlacementService {
         dto.gradeLevelId,
         dto.classId,
       );
+      assertAcademicYearCommandAllowed(context.year, dto.reason);
       await this.lockClass(tx, dto.classId, schoolId);
       const uniqueStudentIds = [...new Set(dto.studentIds)];
       if (uniqueStudentIds.length !== dto.studentIds.length)
@@ -387,6 +420,9 @@ export class StudentPlacementService {
       });
       if (enrollments.length !== uniqueStudentIds.length)
         throw new NotFoundException('One or more student enrollments were not found');
+      for (const studentId of uniqueStudentIds.sort()) {
+        await this.lockStudent(tx, studentId, schoolId);
+      }
       for (const enrollment of enrollments) {
         this.assertEnrollment(enrollment, dto.gradeLevelId, 'assign');
         if (enrollment.placementStatus !== 'pending' || enrollment.classId)
@@ -414,6 +450,7 @@ export class StudentPlacementService {
             dto.reason,
             effectiveDate,
             actorId,
+            context.year,
           ),
         );
       }
@@ -454,6 +491,16 @@ export class StudentPlacementService {
 
   private async lockClass(tx: any, classId: string, schoolId: string) {
     await tx.$queryRaw`SELECT "_id" FROM "classes" WHERE "_id" = ${classId}::uuid AND "schoolId" = ${schoolId}::uuid AND "isDeleted" = false FOR UPDATE`;
+  }
+
+  private async lockStudent(tx: any, studentId: string, schoolId: string) {
+    await tx.$queryRaw`
+      SELECT "_id" FROM "students"
+      WHERE "_id" = ${studentId}::uuid
+        AND "schoolId" = ${schoolId}::uuid
+        AND "isDeleted" = false
+      FOR UPDATE
+    `;
   }
 
   private async lockEnrollment(
@@ -519,6 +566,7 @@ export class StudentPlacementService {
     reason: string | undefined,
     effectiveDate: Date,
     actorId?: string,
+    academicYear?: any,
   ) {
     if ((action === 'move' || action === 'remove') && !reason)
       throw new BadRequestException('Reason is required for class movement');
@@ -530,10 +578,12 @@ export class StudentPlacementService {
         placementStatus: newClassId ? 'assigned' : 'pending',
       },
     });
-    await tx.students.update({
-      where: { id: enrollment.studentId },
-      data: { gradeLevelId, classId: newClassId },
-    });
+    if (academicYear && isCurrentAcademicYear(academicYear)) {
+      await tx.students.update({
+        where: { id: enrollment.studentId },
+        data: { gradeLevelId, classId: newClassId },
+      });
+    }
     await tx.studentPlacementHistory.create({
       data: {
         studentId: enrollment.studentId,

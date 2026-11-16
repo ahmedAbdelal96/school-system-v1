@@ -68,6 +68,28 @@ describe('StudentSelfService', () => {
     );
   });
 
+  it('blocks the student persona for an inactive profile without revoking other user personas', async () => {
+    prisma.students.findMany.mockResolvedValue([
+      {
+        id: 'student-a',
+        userId: 'user-a',
+        schoolId: 'school-a',
+        admissionNumber: 'A-1',
+        status: 'Inactive',
+        admissionStatus: 'enrolled',
+        birthDate: null,
+        gender: null,
+        nationality: null,
+        address: null,
+        users: { fullName: 'Student A', nameAr: null, email: null, phone: null, avatar: null },
+      },
+    ]);
+
+    await expect(service.resolveStudent('user-a', 'school-a')).rejects.toThrow(
+      'only while the student profile is Active',
+    );
+  });
+
   it('rejects a selected academic year without a school-scoped enrollment', async () => {
     prisma.academicYears.findFirst.mockResolvedValue({ id: 'year-b', schoolId: 'school-a' });
     prisma.studentAcademicYears.findFirst.mockResolvedValue(null);

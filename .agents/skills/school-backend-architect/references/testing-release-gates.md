@@ -35,6 +35,8 @@ Record exact command, environment/DB class, exit status, passed/failed/skipped t
 - BLOCKED: critical invariant/evidence cannot be proven; record exact blocker.
 - NOT VERIFIED: implementation or code reviewed without actual execution.
 
+For student lifecycle integrity, a focused proof must include at least one real PostgreSQL race for class capacity and one for duplicate target-year promotion/retry. Assert persisted enrollment/history counts and the current-summary projection, not only HTTP/service responses. Promotion tests must also prove ordinary requests fail closed when no approved progression policy exists and that a manual override carries authorization, reason, and actor evidence.
+
 Use `../assets/completion-report.template.md`. Do not declare full module done solely from freshly written unit tests.
 
 ## Destructive-test isolation (non-negotiable)

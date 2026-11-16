@@ -81,10 +81,12 @@ export class BulkPromoteDto {
   targetClassId?: string;
 
   @ApiProperty({
-    description: 'Status to set after promotion (default: keep current status)',
+    description:
+      'Deprecated compatibility field. Promotion never changes operational student status; use the dedicated status workflow.',
     enum: StudentStatus,
     example: StudentStatus.Active,
     required: false,
+    deprecated: true,
   })
   @IsOptional()
   @IsEnum(StudentStatus, {
@@ -178,4 +180,16 @@ export class BulkPromoteResponseDto {
     example: true,
   })
   eligibilityChecked: boolean;
+
+  @ApiProperty({
+    description: 'The authoritative eligibility outcome used by this command',
+    enum: ['verified', 'manual_override'],
+  })
+  eligibilityOutcome: 'verified' | 'manual_override';
+
+  @ApiProperty({
+    description: 'Whether an explicit administrative override was used',
+    example: true,
+  })
+  manualOverride: boolean;
 }

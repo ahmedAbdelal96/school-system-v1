@@ -44,9 +44,13 @@ describe('StudentPlacementService', () => {
         findUnique: jest.fn().mockResolvedValue(enrollment),
         findMany: jest.fn().mockResolvedValue([enrollment]),
         count: jest.fn().mockResolvedValue(0),
+        create: jest.fn().mockResolvedValue(enrollment),
         update: jest.fn().mockImplementation(({ data }: any) => ({ ...enrollment, ...data })),
       },
-      students: { update: jest.fn().mockResolvedValue({ id: studentId }) },
+      students: {
+        findFirst: jest.fn().mockResolvedValue({ id: studentId, status: 'Active' }),
+        update: jest.fn().mockResolvedValue({ id: studentId }),
+      },
       studentPlacementHistory: { create: jest.fn().mockResolvedValue({ id: 'history-1' }) },
     };
     const prisma: any = {
@@ -248,5 +252,75 @@ describe('StudentPlacementService', () => {
     await expect(
       service.remove(schoolId, { ...base, effectiveDate: '2026-09-10', reason: '' }, 'actor-1'),
     ).rejects.toThrow('Reason is required');
+  });
+
+  it('does not overwrite the current projection when assigning a future-year placement', async () => {
+    const { service, tx } = makeService();
+    tx.academicYears.findFirst.mockResolvedValue({
+      id: yearId,
+      schoolId,
+      status: 'active',
+      startDate: new Date('2027-09-01'),
+      endDate: new Date('2028-06-30'),
+    });
+
+    await service.assign(
+      schoolId,
+      { ...base, classId: classA, effectiveDate: '2027-09-10' },
+      'actor-1',
+    );
+
+    expect(tx.studentAcademicYears.update).toHaveBeenCalled();
+    expect(tx.students.update).not.toHaveBeenCalled();
+  });
+
+  it('preserves inactive operational status on a new academic enrollment', async () => {
+    const { service, tx } = makeService();
+    tx.academicYears.findFirst.mockResolvedValue({
+      id: yearId,
+      schoolId,
+      status: 'active',
+      startDate: new Date('2027-09-01'),
+      endDate: new Date('2028-06-30'),
+    });
+    tx.students.findFirst.mockResolvedValue({ id: studentId, status: 'Inactive' });
+    tx.studentAcademicYears.findFirst.mockResolvedValue(null);
+    tx.studentAcademicYears.create.mockResolvedValue({
+      id: 'enrollment-1',
+      studentId,
+      status: 'Inactive',
+      placementStatus: 'pending',
+    });
+
+    const enrollment = await service.enroll(
+      schoolId,
+      { ...base, effectiveDate: '2027-09-10' },
+      'actor-1',
+    );
+
+    expect(tx.studentAcademicYears.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'Inactive' }) }),
+    );
+    expect(enrollment.status).toBe('Inactive');
+    expect(tx.students.update).toHaveBeenCalledWith({
+      where: { id: studentId },
+      data: { admissionStatus: 'enrolled' },
+    });
+  });
+
+  it('requires a correction reason before changing a closed academic year', async () => {
+    const { service, tx } = makeService();
+    tx.academicYears.findFirst.mockResolvedValue({
+      id: yearId,
+      schoolId,
+      status: 'closed',
+      startDate: new Date('2025-09-01'),
+      endDate: new Date('2026-06-30'),
+    });
+
+    await expect(
+      service.assign(schoolId, { ...base, classId: classA, effectiveDate: '2026-01-10' }),
+    ).rejects.toThrow('read-only');
+    expect(tx.studentAcademicYears.update).not.toHaveBeenCalled();
   });
 });

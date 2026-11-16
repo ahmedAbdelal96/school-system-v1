@@ -19,6 +19,11 @@ import { BulkUpdateStatusDto, BulkUpdateStatusResponseDto } from '../dto/bulk-up
 import { BulkPromoteDto, BulkPromoteResponseDto } from '../dto/bulk-promote.dto';
 import { CountersService } from '../../../platform/counters/counters.service';
 import { WalletService } from '../../../operations/wallet/wallet.service';
+import {
+  assertPromotionChronology,
+  assertPromotionYearChronology,
+  isCurrentAcademicYear,
+} from '../student-academic-policy';
 
 /**
  * ============================================================================
@@ -119,12 +124,25 @@ export class StudentBulkService {
         if (students.length !== ids.length) {
           throw new NotFoundException('One or more students were not found in the active school');
         }
+        await this.lockStudents(
+          tx,
+          schoolId,
+          students.map((student) => student.id),
+        );
         const validIds = students.map((student) => student.id);
 
         // Step 2: Bulk soft delete
         const deleted = await this.repository.bulkSoftDelete(validIds, deletedBy, tx as any);
         await tx.users.updateMany({
-          where: { id: { in: students.map((student) => student.userId) } },
+          where: {
+            id: {
+              in: await this.studentOnlyUserIds(
+                tx,
+                students.map((student) => student.userId),
+                schoolId,
+              ),
+            },
+          },
           data: { tokenVersion: { increment: 1 } },
         });
 
@@ -234,6 +252,11 @@ export class StudentBulkService {
           const missingIds = ids.filter((id) => !foundIds.includes(id));
           throw new BadRequestException(`Some student IDs not found: ${missingIds.join(', ')}`);
         }
+        await this.lockStudents(
+          tx,
+          schoolId,
+          students.map((student) => student.id),
+        );
 
         // Step 2: Validate status transitions
         const failed: string[] = [];
@@ -254,6 +277,30 @@ export class StudentBulkService {
         // Step 3: Bulk update status
         const eligibleIds = students.map((student) => student.id);
         const result = await this.repository.bulkUpdateStatus(eligibleIds, newStatus, tx as any);
+
+        // Student operational status is not the User account status. Keep the
+        // current-year enrollment state aligned, while historical rows remain
+        // an immutable record of their own year's state.
+        const currentYear = await tx.academicYears.findFirst({
+          where: {
+            schoolId,
+            status: 'active',
+            deletedAt: null,
+            startDate: { lte: new Date() },
+            endDate: { gte: new Date() },
+          },
+          select: { id: true },
+        });
+        if (currentYear) {
+          await tx.studentAcademicYears.updateMany({
+            where: {
+              schoolId,
+              academicYearId: currentYear.id,
+              studentId: { in: eligibleIds },
+            },
+            data: { status: newStatus },
+          });
+        }
 
         for (const student of students.filter((item) => eligibleIds.includes(item.id))) {
           await this.walletService.ensureWalletForStudent(
@@ -406,6 +453,30 @@ export class StudentBulkService {
     } = dto;
 
     if (!schoolId) throw new ForbiddenException('School scope is required');
+    if (new Set(ids).size !== ids.length) {
+      throw new BadRequestException('Duplicate students are not allowed in a promotion batch');
+    }
+    if (newStatus) {
+      throw new BadRequestException(
+        'Promotion does not change operational student status; use the dedicated status workflow',
+      );
+    }
+    if (!bypassRequirements) {
+      if (!checkEligibility) {
+        throw new BadRequestException(
+          'Promotion requires verified academic eligibility or an explicit administrative override',
+        );
+      }
+      throw new ConflictException(
+        'No approved academic progression policy is configured; promotion is blocked until eligibility is verified or explicitly overridden',
+      );
+    }
+    if (!reason?.trim()) {
+      throw new BadRequestException(
+        'An explicit administrative promotion override requires a reason',
+      );
+    }
+    if (!actorId) throw new ForbiddenException('An authenticated promotion approver is required');
     if (sourceAcademicYearId === targetAcademicYearId) {
       throw new BadRequestException('Promotion requires a different target academic year');
     }
@@ -426,12 +497,13 @@ export class StudentBulkService {
           }),
           tx.gradeLevels.findFirst({
             where: { id: targetGradeLevelId, schoolId, isDeleted: false },
-            select: { id: true, name: true, nameAr: true },
+            select: { id: true, name: true, nameAr: true, displayOrder: true },
           }),
         ]);
         if (!sourceYear || !targetYear || !targetGradeLevel) {
           throw new ForbiddenException('Promotion academic context is not valid for this school');
         }
+        assertPromotionYearChronology(sourceYear, targetYear);
 
         // Validate target class and lock it before capacity is counted.
         let targetClass: any = null;
@@ -449,7 +521,7 @@ export class StudentBulkService {
           await tx.$queryRaw`SELECT "_id" FROM "classes" WHERE "_id" = ${targetClassId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
         }
 
-        const eligibilityCheck = bypassRequirements ? false : checkEligibility;
+        await this.lockStudents(tx, schoolId, ids);
         const allStudents = await tx.students.findMany({
           where: { id: { in: ids }, schoolId, isDeleted: false },
           include: { users: { select: { fullName: true } } },
@@ -460,6 +532,12 @@ export class StudentBulkService {
           where: { schoolId, academicYearId: sourceAcademicYearId, studentId: { in: ids } },
         });
         const sourceByStudent = new Map(sourceEnrollments.map((row) => [row.studentId, row]));
+        const sourceGradeIds = [...new Set(sourceEnrollments.map((row) => row.gradeLevelId))];
+        const sourceGrades = await tx.gradeLevels.findMany({
+          where: { schoolId, id: { in: sourceGradeIds }, isDeleted: false },
+          select: { id: true, displayOrder: true },
+        });
+        const sourceGradeById = new Map(sourceGrades.map((grade) => [grade.id, grade]));
         const targetEnrollments = await tx.studentAcademicYears.findMany({
           where: { schoolId, academicYearId: targetAcademicYearId, studentId: { in: ids } },
         });
@@ -480,6 +558,22 @@ export class StudentBulkService {
           else if (student.status !== 'Active') failure = `Student status is "${student.status}"`;
           else if (enrollment.status && enrollment.status !== 'Active')
             failure = 'Source enrollment is not active';
+          else if (!sourceGradeById.has(enrollment.gradeLevelId))
+            failure = 'Source grade is not configured for this school';
+          else if (
+            targetGradeLevel.displayOrder <=
+            sourceGradeById.get(enrollment.gradeLevelId)!.displayOrder
+          )
+            failure =
+              'Target grade is not a higher configured grade; repetition requires a separate enrollment workflow';
+          else {
+            assertPromotionChronology(
+              sourceYear,
+              targetYear,
+              sourceGradeById.get(enrollment.gradeLevelId)!.displayOrder,
+              targetGradeLevel.displayOrder,
+            );
+          }
           if (failure)
             failed.push({
               studentId: student.id,
@@ -491,10 +585,6 @@ export class StudentBulkService {
         const eligibleIds = eligibleStudents.map((student) => student.id);
         if (eligibleIds.length === 0)
           throw new BadRequestException('No students are eligible for promotion');
-        if (newStatus) {
-          for (const student of eligibleStudents)
-            this.validationService.validateStatusTransition(student.status, newStatus);
-        }
 
         if (targetClass && targetClass.maxStudents !== null) {
           const occupied = await tx.studentAcademicYears.count({
@@ -521,25 +611,34 @@ export class StudentBulkService {
         }
 
         for (const student of eligibleStudents) {
-          await tx.studentAcademicYears.create({
-            data: {
-              studentId: student.id,
-              schoolId,
-              academicYearId: targetAcademicYearId,
-              gradeLevelId: targetGradeLevelId,
-              classId: targetClassId ?? null,
-              status: newStatus || 'Active',
-              placementStatus: targetClassId ? 'assigned' : 'pending',
-            } as any,
-          });
-          await tx.students.update({
-            where: { id: student.id },
-            data: {
-              gradeLevelId: targetGradeLevelId,
-              classId: targetClassId ?? null,
-              ...(newStatus && { status: newStatus }),
-            },
-          });
+          try {
+            await tx.studentAcademicYears.create({
+              data: {
+                studentId: student.id,
+                schoolId,
+                academicYearId: targetAcademicYearId,
+                gradeLevelId: targetGradeLevelId,
+                classId: targetClassId ?? null,
+                status: 'Active',
+                placementStatus: targetClassId ? 'assigned' : 'pending',
+              },
+            });
+          } catch (error) {
+            const errorCode =
+              error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+            if (errorCode === 'P2002') {
+              throw new ConflictException(
+                'A target-year enrollment was created concurrently; retry after refreshing the student list',
+              );
+            }
+            throw error;
+          }
+          if (isCurrentAcademicYear(targetYear)) {
+            await tx.students.update({
+              where: { id: student.id },
+              data: { gradeLevelId: targetGradeLevelId, classId: targetClassId ?? null },
+            });
+          }
           await tx.studentPlacementHistory.create({
             data: {
               studentId: student.id,
@@ -556,40 +655,6 @@ export class StudentBulkService {
           });
         }
 
-        if (newStatus) {
-          const schoolStatusBuckets = new Map<string, Map<string, number>>();
-
-          for (const student of eligibleStudents) {
-            const schoolId = student.schoolId;
-            const oldStatusKey = String(student.status).toLowerCase();
-            if (!schoolStatusBuckets.has(schoolId)) {
-              schoolStatusBuckets.set(schoolId, new Map());
-            }
-            const statusMap = schoolStatusBuckets.get(schoolId)!;
-            statusMap.set(oldStatusKey, (statusMap.get(oldStatusKey) || 0) + 1);
-          }
-
-          const newStatusKey = String(newStatus).toLowerCase();
-          for (const [schoolId, statusMap] of schoolStatusBuckets.entries()) {
-            const movedCount = Array.from(statusMap.values()).reduce((a, b) => a + b, 0);
-            const changes: Record<string, number> = {
-              [newStatusKey]: movedCount,
-            };
-
-            for (const [statusKey, count] of statusMap.entries()) {
-              changes[statusKey] = (changes[statusKey] || 0) - count;
-            }
-
-            await this.countersService.incrementCounters(
-              schoolId,
-              'students',
-              changes,
-              'list',
-              tx as any,
-            );
-          }
-        }
-
         this.logger.log(
           `Bulk promoted ${eligibleIds.length} students to grade: ${targetGradeLevel.name}`,
         );
@@ -601,7 +666,9 @@ export class StudentBulkService {
           targetGradeLevelId,
           targetGradeLevelName: targetGradeLevel.name,
           promotedIds: eligibleIds,
-          eligibilityChecked: eligibilityCheck,
+          eligibilityChecked: false,
+          eligibilityOutcome: 'manual_override',
+          manualOverride: true,
         };
 
         if (failed.length > 0) {
@@ -618,5 +685,39 @@ export class StudentBulkService {
 
         return result;
       });
+  }
+
+  private async lockStudents(tx: any, schoolId: string, studentIds: string[]) {
+    if (!tx.$queryRaw) return;
+    for (const studentId of [...studentIds].sort()) {
+      await tx.$queryRaw`
+        SELECT "_id" FROM "students"
+        WHERE "_id" = ${studentId}::uuid
+          AND "schoolId" = ${schoolId}::uuid
+          AND "isDeleted" = false
+        FOR UPDATE
+      `;
+    }
+  }
+
+  private async studentOnlyUserIds(
+    tx: any,
+    userIds: string[],
+    schoolId: string,
+  ): Promise<string[]> {
+    if (!tx.userPersonas?.findMany) return userIds;
+    const personas = await tx.userPersonas.findMany({
+      where: { userId: { in: userIds }, schoolId },
+      select: { userId: true, type: true },
+    });
+    const byUser = new Map<string, Set<string>>();
+    for (const persona of personas) {
+      if (!byUser.has(persona.userId)) byUser.set(persona.userId, new Set());
+      byUser.get(persona.userId)!.add(String(persona.type));
+    }
+    return userIds.filter((userId) => {
+      const types = byUser.get(userId);
+      return !types || (types.size === 1 && types.has('Student'));
+    });
   }
 }

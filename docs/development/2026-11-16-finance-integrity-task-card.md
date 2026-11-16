@@ -42,3 +42,16 @@
 - Exact commands and expected results: Prisma validation/generation, focused Jest, real HTTP integration, frontend typecheck/build/lint, and `git diff --check`.
 
 **Implementation approach:** Reuse the existing placement resolver and finance services. Add only the selected-year placement resolution, strict structure scope validation, bounded cache versioning, and affected frontend contract guardrails required by the findings.
+
+## P2 corrective follow-up — concurrency and eligibility (2026-11-16)
+
+### Root causes
+- `generateInvoices()` used counters outside the transaction and treated one observed `P2002` as enough evidence to return. A rolled-back batch could therefore report generated work while another overlapping batch had not created every requested obligation.
+- Generation resolved non-terminal selected-year enrollments, while sibling preview additionally filtered the top-level student to `status = Active`. This made preview population narrower than the actual billing population.
+
+### Corrections
+- Invoice generation now derives the exact expected generation-key set, uses bounded transaction retries after uniqueness conflicts, reconciles persisted rows after each attempt, and fails with `409 Conflict` if the complete set cannot be acknowledged. Existing invoices are validated for core financial identity and gross amount before they are counted as existing.
+- Billing and sibling preview use the shared `StudentCurrentPlacementService.billingEligibleStudentWhere()` predicate. It preserves the existing non-terminal finance behavior (`Active`, `Inactive`, `Suspended` students and selected-year operational enrollment); sibling ranking still follows the approved ADR and counts only Active siblings.
+
+### PostgreSQL evidence
+- Real AppModule HTTP tests on the disposable `smart_school_system_test` database cover identical concurrent batches, `[A]`/`[A,B]`, reversed `[A,B]`/`[B,C]`, disjoint batches, completed retries, incompatible existing gross amount, foreign scope/student, different academic year, operational status combinations, sibling preview/generation parity, and persisted exact invoice sets.

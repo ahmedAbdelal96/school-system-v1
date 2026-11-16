@@ -349,6 +349,13 @@ describe('SiblingPolicyService', () => {
       expect(preview.totalNetAmount).toBe(19000);
       expect(preview.families.length).toBe(1);
       expect(preview.families[0].childrenCount).toBe(2);
+      expect(prismaMock.students.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: { in: ['Active', 'Inactive', 'Suspended'] },
+          }),
+        }),
+      );
     });
   });
 });

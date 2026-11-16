@@ -368,10 +368,7 @@ export class SiblingPolicyService {
     // Query matching students
     const students = await this.prisma.students.findMany({
       where: {
-        schoolId,
-        isDeleted: false,
-        status: 'Active',
-        ...(dto.studentIds?.length ? { id: { in: dto.studentIds } } : {}),
+        ...StudentCurrentPlacementService.billingEligibleStudentWhere(schoolId, dto.studentIds),
       },
       select: {
         id: true,

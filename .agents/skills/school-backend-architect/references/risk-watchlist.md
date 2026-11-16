@@ -270,3 +270,12 @@ Residual watch: the corrective migration intentionally stops on existing inclusi
 | STUDENT-CACHE-INVALIDATION | Student read keys carry bounded school version tokens; affected mutations rotate exact tokens and bulk invalidation is no longer a no-op or cross-module reset. | Cache regression plus full backend unit suite. **VERIFIED LOCALLY** |
 
 No Prisma schema or applied migration changed for this correction; existing invoices, payments, installments, adjustments, reversals, and ledger records remain compatible. Remaining finance readiness risk is the separately tracked chart-of-accounts/FullAccounting configuration, not a billing cohort or tenant-integrity failure.
+
+### Student billing concurrency and eligibility corrective verification — 2026-11-16
+
+| Priority | Finding | Corrective control | Evidence / status |
+|---|---|---|---|
+| **P1** | A rolled-back bulk generation could leave outer `generated` counters populated and return apparent success after only part of an overlapping request existed. | Expected generation keys are reconciled after every attempt; `P2002` causes bounded whole-transaction retry, counters reset per attempt, and incomplete recovery returns `409 Conflict`. Existing rows are checked for school/student/year/term/structure/gross compatibility. | Real PostgreSQL/AppModule HTTP proof: identical, partial overlap, reversed overlap, disjoint batches, completed retry, and incompatible existing amount; exact persisted invoice sets verified. **VERIFIED LOCALLY** |
+| **P1** | Sibling preview filtered only `Students.status = Active` while billing accepted non-terminal students with operational selected-year enrollment. | Shared `StudentCurrentPlacementService.billingEligibleStudentWhere()` predicate is used by billing and preview. It preserves existing `Active`/`Inactive`/`Suspended` finance behavior and excludes terminal/deleted records; sibling ranking remains Active-only per approved ADR. | Real HTTP status matrix, different academic year rejection, sibling preview/generation amount and adjustment parity, unit policy assertion. **VERIFIED LOCALLY** |
+
+Remaining product decision: whether future billing should narrow the explicitly documented non-terminal population to Active-only. No new restrictive policy was invented in this corrective task; current preview and generation are consistent until Finance/Product approves that change.

@@ -9,6 +9,17 @@ const OPERATIONAL_ENROLLMENT_STATUSES = [
   StudentStatus.Suspended,
 ] as const;
 
+/**
+ * Billing preserves the existing finance behavior for non-terminal students.
+ * Inactive/Suspended records can represent historical or planned obligations;
+ * Graduated/Transferred students are excluded by this policy and by placement resolution.
+ */
+const BILLING_ELIGIBLE_STUDENT_STATUSES = [
+  StudentStatus.Active,
+  StudentStatus.Inactive,
+  StudentStatus.Suspended,
+] as const;
+
 export type CurrentStudentPlacement = {
   academicYearId: string;
   gradeLevelId: string;
@@ -184,6 +195,15 @@ export class StudentCurrentPlacementService {
     return {
       academicYearId,
       status: { in: [...OPERATIONAL_ENROLLMENT_STATUSES] },
+    };
+  }
+
+  static billingEligibleStudentWhere(schoolId: string, studentIds?: string[]) {
+    return {
+      schoolId,
+      isDeleted: false,
+      status: { in: [...BILLING_ELIGIBLE_STUDENT_STATUSES] },
+      ...(studentIds?.length ? { id: { in: studentIds } } : {}),
     };
   }
 

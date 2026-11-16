@@ -32,6 +32,8 @@ The operational academic context is resolved centrally per school: the record mu
 
 Academic years may not overlap within a school; terms may not overlap within a year, and each non-deleted year has at most one active term. Enforce these invariants in application transactions with school serialization and in PostgreSQL constraints. Rollover is idempotent and produces a draft candidate; it never implicitly closes or activates a year.
 
+Stored academic calendar dates are inclusive at both ends. Application overlap checks use `startA <= endB && endA >= startB`; PostgreSQL discrete date exclusion constraints use `daterange(startDate, endDate, '[]')`, which still permits true next-day adjacency. Current student display/read paths resolve the date-effective school year and use `StudentAcademicYears` as canonical placement; `Students.gradeLevelId/classId` are compatibility projections and a missing current enrollment must remain explicitly unassigned.
+
 ## Safe refactoring rules
 - Map all direct/indirect callers, jobs and UI routes before altering service signature.
 - Preserve observable behavior except requested fixes; capture fixtures and contract tests.

@@ -1,9 +1,10 @@
-import { Injectable, Inject, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, BadRequestException, Optional } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { Decimal } from '@prisma/client/runtime/library';
 import { PrismaService } from '../../../../../database/prisma/prisma.service';
 import { ParentValidationService } from '../parent-validation.service';
+import { StudentCurrentPlacementService } from '../../../students/services/student-current-placement.service';
 
 export interface ChildGrade {
   id: string;
@@ -69,6 +70,7 @@ export class ChildGradesService {
     private readonly prisma: PrismaService,
     private readonly validationService: ParentValidationService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    @Optional() private readonly currentPlacement?: StudentCurrentPlacementService,
   ) {}
 
   /**
@@ -369,7 +371,12 @@ export class ChildGradesService {
       select: { classId: true },
     });
 
-    if (!student?.classId) {
+    const placement = this.currentPlacement
+      ? await this.currentPlacement.getForStudent(studentId, schoolId)
+      : null;
+    const currentClassId = this.currentPlacement ? placement?.classId : student?.classId;
+
+    if (!currentClassId) {
       return {
         rank: 0,
         totalStudents: 0,
@@ -410,7 +417,17 @@ export class ChildGradesService {
     // Get all students in class with their grades
     const classStudents = await this.prisma.students.findMany({
       where: {
-        classId: student.classId,
+        ...(this.currentPlacement
+          ? {
+              studentAcademicYears: {
+                some: {
+                  academicYearId: placement?.academicYearId,
+                  classId: currentClassId,
+                  status: { in: ['Active', 'Inactive', 'Suspended'] },
+                },
+              },
+            }
+          : { classId: currentClassId }),
         schoolId,
         isDeleted: false,
       },

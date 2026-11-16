@@ -110,7 +110,7 @@ export class AcademicYearBulkService {
           const otherEnd = new Date(otherYear.endDate);
 
           // Check if dates overlap
-          if (startDate < otherEnd && endDate > otherStart) {
+          if (startDate <= otherEnd && endDate >= otherStart) {
             throw new BadRequestException(
               `Academic years "${year.name}" and "${otherYear.name}" overlap with each other`,
             );

@@ -1,0 +1,130 @@
+import { Injectable, Optional } from '@nestjs/common';
+import { PrismaService } from '../../../../database/prisma/prisma.service';
+import { AcademicContextService } from '../../../academics/academic-years/services/academic-context.service';
+import { StudentStatus } from '@prisma/client';
+
+const OPERATIONAL_ENROLLMENT_STATUSES = [
+  StudentStatus.Active,
+  StudentStatus.Inactive,
+  StudentStatus.Suspended,
+] as const;
+
+export type CurrentStudentPlacement = {
+  academicYearId: string;
+  gradeLevelId: string;
+  classId: string | null;
+  placementStatus: string;
+  status: string | null;
+  gradeLevel: { id: string; name: string; nameAr: string | null } | null;
+  class: { id: string; name: string; nameAr: string | null } | null;
+};
+
+/**
+ * Resolves the operational student placement from StudentAcademicYears.
+ * Students.gradeLevelId/classId remain a compatibility projection only.
+ */
+@Injectable()
+export class StudentCurrentPlacementService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly academicContext?: AcademicContextService,
+  ) {}
+
+  async getCurrentAcademicYearId(
+    schoolId: string,
+    now = new Date(),
+  ): Promise<string | null | undefined> {
+    if (!this.academicContext) return undefined;
+    return (await this.academicContext.getCurrentYear(schoolId, now))?.id ?? null;
+  }
+
+  async getForStudent(
+    studentId: string,
+    schoolId: string,
+    now = new Date(),
+  ): Promise<CurrentStudentPlacement | null> {
+    const academicYearId = await this.getCurrentAcademicYearId(schoolId, now);
+    if (!academicYearId) return null;
+
+    const enrollment = await this.prisma.studentAcademicYears.findFirst({
+      where: {
+        studentId,
+        schoolId,
+        academicYearId,
+        status: { in: [...OPERATIONAL_ENROLLMENT_STATUSES] },
+        students: {
+          schoolId,
+          isDeleted: false,
+          status: { notIn: [StudentStatus.Graduated, StudentStatus.Transferred] },
+        },
+      },
+      include: {
+        students: { select: { status: true, isDeleted: true } },
+        gradeLevels: { select: { id: true, name: true, nameAr: true } },
+        classes: { select: { id: true, name: true, nameAr: true } },
+      },
+      orderBy: [{ enrolledAt: 'desc' }, { id: 'asc' }],
+    });
+
+    return this.toPlacement(enrollment);
+  }
+
+  async getForStudents(
+    studentIds: string[],
+    schoolId: string,
+    now = new Date(),
+  ): Promise<Map<string, CurrentStudentPlacement>> {
+    const placements = new Map<string, CurrentStudentPlacement>();
+    const academicYearId = await this.getCurrentAcademicYearId(schoolId, now);
+    if (!academicYearId || studentIds.length === 0) return placements;
+
+    const enrollments = await this.prisma.studentAcademicYears.findMany({
+      where: {
+        studentId: { in: [...new Set(studentIds)] },
+        schoolId,
+        academicYearId,
+        status: { in: [...OPERATIONAL_ENROLLMENT_STATUSES] },
+        students: {
+          schoolId,
+          isDeleted: false,
+          status: { notIn: [StudentStatus.Graduated, StudentStatus.Transferred] },
+        },
+      },
+      include: {
+        students: { select: { status: true, isDeleted: true } },
+        gradeLevels: { select: { id: true, name: true, nameAr: true } },
+        classes: { select: { id: true, name: true, nameAr: true } },
+      },
+      orderBy: [{ enrolledAt: 'desc' }, { id: 'asc' }],
+    });
+
+    for (const enrollment of enrollments) {
+      if (placements.has(enrollment.studentId ?? '')) continue;
+      const placement = this.toPlacement(enrollment);
+      if (placement && enrollment.studentId) placements.set(enrollment.studentId, placement);
+    }
+    return placements;
+  }
+
+  static operationalEnrollmentWhere(academicYearId: string) {
+    return {
+      academicYearId,
+      status: { in: [...OPERATIONAL_ENROLLMENT_STATUSES] },
+    };
+  }
+
+  private toPlacement(enrollment: any): CurrentStudentPlacement | null {
+    if (!enrollment || enrollment.students?.isDeleted) return null;
+    if (['Graduated', 'Transferred'].includes(String(enrollment.students?.status))) return null;
+
+    return {
+      academicYearId: enrollment.academicYearId,
+      gradeLevelId: enrollment.gradeLevelId,
+      classId: enrollment.classId ?? null,
+      placementStatus: enrollment.placementStatus || (enrollment.classId ? 'assigned' : 'pending'),
+      status: enrollment.status ?? null,
+      gradeLevel: enrollment.gradeLevels ?? null,
+      class: enrollment.classes ?? null,
+    };
+  }
+}

@@ -10,6 +10,7 @@ import { UsersModule } from '../../platform/users/users.module';
 import { CountersModule } from '../../platform/counters/counters.module';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { ClassSubjectsModule } from '../../academics/class-subjects/class-subjects.module';
+import { StudentsModule } from '../students/students.module';
 
 /**
  * ============================================================================
@@ -66,6 +67,7 @@ import { ClassSubjectsModule } from '../../academics/class-subjects/class-subjec
     // Users Module - For creating user accounts with teachers
     forwardRef(() => UsersModule),
     ClassSubjectsModule,
+    StudentsModule,
   ],
 
   controllers: [TeachersController],

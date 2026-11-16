@@ -17,6 +17,10 @@
     "empty": "No students found",
     "emptyDescription": "Get started by enrolling a new student into the system."
   },
+  "placement": {
+    "unassigned": "Not assigned",
+    "pendingClass": "Awaiting class assignment"
+  },
   "status": {
     "active": "Active",
     "inactive": "Inactive",

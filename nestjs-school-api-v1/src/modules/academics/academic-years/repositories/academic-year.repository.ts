@@ -355,7 +355,7 @@ export class AcademicYearRepository {
         schoolId,
         id: excludeId ? { not: excludeId } : undefined,
         ...this.baseWhere(), // Exclude deleted from overlap check
-        AND: [{ startDate: { lt: endDate } }, { endDate: { gt: startDate } }],
+        AND: [{ startDate: { lte: endDate } }, { endDate: { gte: startDate } }],
       },
       include: this.defaultIncludes(),
     });

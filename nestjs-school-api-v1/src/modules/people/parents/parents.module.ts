@@ -25,6 +25,7 @@ import { ParentEngagementService } from './services/parent-engagement.service';
 import { ChildrenOverviewService } from './services/dashboard/children-overview.service';
 import { ChildGradesService } from './services/dashboard/child-grades.service';
 import { ChildAttendanceService } from './services/dashboard/child-attendance.service';
+import { StudentsModule } from '../students/students.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { ChildAttendanceService } from './services/dashboard/child-attendance.se
     }),
     // Users Module - For creating user accounts with parents
     forwardRef(() => UsersModule),
+    StudentsModule,
   ],
   controllers: [ParentsController, ParentDashboardController],
   providers: [
@@ -66,4 +68,3 @@ import { ChildAttendanceService } from './services/dashboard/child-attendance.se
   ],
 })
 export class ParentsModule {}
-

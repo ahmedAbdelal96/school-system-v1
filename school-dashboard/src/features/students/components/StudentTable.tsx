@@ -76,10 +76,13 @@ export default function StudentTable({
       cell: (student) => (
         <div className="flex flex-col">
           <span className="font-medium text-text-primary">
-            {student.gradeLevel?.name}
+            {student.gradeLevel?.name || t('placement.unassigned')}
           </span>
           <span className="text-xs text-text-secondary">
-            {student.class?.name || '-'}
+            {student.class?.name ||
+              (student.currentPlacementStatus === 'pending'
+                ? t('placement.pendingClass')
+                : t('placement.unassigned'))}
           </span>
         </div>
       ),

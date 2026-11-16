@@ -6,7 +6,7 @@
 | Priority | Area | Current status | Evidence / dependency |
 |---|---|---|---|
 | P0 | Student mutation authorization, tenant isolation, profile-field allowlist | Verified locally | Method-level `VIEW/UPDATE/DELETE_STUDENTS` policies, school-scoped repository/cache reads, profile-only DTO, real HTTP guard matrix, and cross-school negative coverage. |
-| P0 | Academic enrollment and placement source of truth | PARTIAL — independent review found historical summary projection gap | `StudentAcademicYears` is authoritative; enrollment, assignment, movement, removal, and promotion use transaction/history boundaries and scoped row locks. |
+| P0 | Academic enrollment and placement source of truth | VERIFIED LOCALLY — operational reads use current-year enrollment | `StudentAcademicYears` is authoritative; enrollment, assignment, movement, removal, promotion, and current operational reads use transaction/history boundaries and scoped row locks. |
 | P0 | Promotion history and next-year enrollment | PARTIAL — eligibility and year-ordering gaps remain | Promotion creates a target-year enrollment and `promote` history while preserving the source-year row; duplicates and ineligible students are rejected/skipped safely. |
 | P0 | Student lifecycle / admission / account-state separation | PARTIAL — status/session policy needs reconciliation | Generic PATCH rejects lifecycle, academic, school, and account-binding fields; dedicated status and placement workflows remain separately owned. |
 | P1 | Academic-year readiness, progression policy, repeat/graduation configuration | Blocked by product policy | Requires approved school policy for eligibility, final-grade progression, repeat, graduation, and target-year setup; no automatic inference is allowed. |
@@ -70,10 +70,19 @@ The P1 progression-policy row remains `Blocked by product policy` intentionally:
 | Probe | Verified correction | Evidence | Status |
 |---|---|---|---|
 | ACADEMIC-CONTEXT | One school/timezone-aware resolver requires active, non-deleted, date-effective year and term; cache lifetime is bounded and mutation invalidation is wired. | `academic-context.service.spec.ts` 2/2; setup, student self-service, timetable, dashboard consumers use the resolver. | VERIFIED LOCALLY |
-| CALENDAR-OVERLAP | Enclosing and partial year/term overlaps are rejected with half-open range semantics; active term uniqueness and non-overlap are database-backed. | Repository/terms tests; forward migration `20261116120000_academic_calendar_exclusion_integrity`; disposable `prisma migrate deploy` PASS. | VERIFIED LOCALLY |
+| CALENDAR-OVERLAP | Enclosing and partial year/term overlaps are rejected with inclusive stored end-date semantics; true next-day adjacency remains valid; active term uniqueness and non-overlap are database-backed. | Repository/terms tests; corrective forward migration `20261116133000_correct_academic_calendar_inclusive_ranges`; disposable PostgreSQL constraint integration. | VERIFIED LOCALLY |
 | CALENDAR-CONCURRENCY | Year/term writes lock the school row and re-read within the transaction; ownership and dependent-record protections remain enforced. | Academic lifecycle real HTTP suite 2/2 against guarded disposable PostgreSQL. | VERIFIED LOCALLY |
 | ROLLOVER-IDEMPOTENCY | Rollover creates a draft candidate, never auto-closes/activates the source, and returns the exact candidate on retry. | `academic-year-bulk.service.spec.ts` 2/2. | VERIFIED LOCALLY |
 | SETUP-READINESS | Setup completion state is preserved separately from operational readiness; expired/future/gap calendar states are explicit blockers. | `school-setup.service.spec.ts` 5/5; frontend review contract updated. | VERIFIED LOCALLY |
 | SEED-CALENDAR | Egypt seed dates derive from `SEED_REFERENCE_DATE`, with coherent previous/current/future years and term statuses; downstream academic fixtures use the same reference. | Seed helper/source review; run command remains isolated-only and was not run against development DB. | READY FOR REVIEW |
 
 The P1 product-policy row remains separate: promotion eligibility, repeat, graduation, and final-grade policy are not inferred by this calendar implementation.
+
+### Academic readiness corrective verification — 2026-11-16
+
+| Probe | Verified correction | Evidence | Status |
+|---|---|---|---|
+| CURRENT-PLACEMENT-READS | Admin student queries, parent child summaries/overviews, teacher rosters, homework access/submission, grade ownership checks, and executive student counts resolve the date-effective operational year and read placement from `StudentAcademicYears`; stale `Students.gradeLevelId/classId` values no longer win. Missing current-year enrollment is explicit `unassigned`/empty rather than an inferred assignment, and future/historical rows do not auto-reactivate a student. | `StudentCurrentPlacementService`, student query regression tests, authoritative filters/includes, parent/homework/grades/teacher/dashboard consumer changes. | VERIFIED LOCALLY after focused/typecheck evidence |
+| CALENDAR-INCLUSIVE-ENDS | Application validation and overlap predicates treat stored `endDate` as inclusive. A shared endpoint overlaps; a period beginning the next day is adjacent and valid. The corrective migration refuses existing inclusive conflicts, replaces the applied half-open exclusion constraints, and preserves active-term uniqueness. | `academic-lifecycle.spec.ts`, academic-year repository/validator tests, `academic-calendar-inclusive.integration.spec.ts`, forward migration `20261116133000_correct_academic_calendar_inclusive_ranges`. | VERIFIED LOCALLY after disposable PostgreSQL migration/constraint evidence |
+
+The two findings above are scoped to academic calendar and placement-read correctness. Finance, attendance-history snapshots, employee workflows, and product progression policy remain separate workstreams and are not advanced by this correction.

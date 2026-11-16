@@ -33,6 +33,7 @@ import {
   ApiCheckTeacherAccess,
 } from './decorators/teacher-swagger.decorator';
 import { UserEntity } from '../../platform/users/entities/user.entity';
+import { StudentCurrentPlacementService } from '../students/services/student-current-placement.service';
 
 /**
  * ============================================================================
@@ -77,6 +78,7 @@ export class TeachersController {
     private readonly queryService: TeacherQueryService,
     private readonly classSubjectsService: ClassSubjectsService,
     private readonly prisma: PrismaService,
+    private readonly currentPlacement: StudentCurrentPlacementService,
   ) {}
 
   // =========================================================================
@@ -257,10 +259,26 @@ Creates a teacher profile AND a user account in one transaction.
 
     await this.classSubjectsService.assertTeacherOwnsClass(teacherUserId, classId, schoolId);
 
+    const currentAcademicYearId = await this.currentPlacement.getCurrentAcademicYearId(schoolId);
+    if (!currentAcademicYearId) {
+      return {
+        success: true,
+        data: [],
+        meta: { total: 0, page: 1, limit: 1, totalPages: 0 },
+        message: 'Class roster retrieved successfully',
+      };
+    }
+
     const students = await this.prisma.students.findMany({
       where: {
         schoolId,
-        classId,
+        studentAcademicYears: {
+          some: {
+            academicYearId: currentAcademicYearId,
+            classId,
+            status: { in: ['Active', 'Inactive', 'Suspended'] },
+          },
+        },
         isDeleted: false,
       },
       include: {
@@ -295,6 +313,17 @@ Creates a teacher profile AND a user account in one transaction.
             nameAr: true,
           },
         },
+        studentAcademicYears: {
+          where: {
+            academicYearId: currentAcademicYearId,
+            status: { in: ['Active', 'Inactive', 'Suspended'] },
+          },
+          take: 1,
+          include: {
+            gradeLevels: { select: { id: true, name: true, nameAr: true } },
+            classes: { select: { id: true, name: true, nameAr: true } },
+          },
+        },
       },
       orderBy: {
         users: {
@@ -303,16 +332,20 @@ Creates a teacher profile AND a user account in one transaction.
       },
     });
 
-    const data = students.map(
-      (student) =>
-        new StudentEntity({
-          ...student,
-          user: student.users ?? undefined,
-          school: student.schools ?? undefined,
-          class: student.classes ?? undefined,
-          gradeLevel: student.gradeLevels ?? undefined,
-        }),
-    );
+    const data = students.map((student) => {
+      const { studentAcademicYears: currentEnrollments, ...studentData } = student as any;
+      const placement = currentEnrollments?.[0];
+      return new StudentEntity({
+        ...studentData,
+        gradeLevelId: placement?.gradeLevelId ?? null,
+        classId: placement?.classId ?? null,
+        currentPlacementStatus: placement?.classId ? 'assigned' : 'pending',
+        user: student.users ?? undefined,
+        school: student.schools ?? undefined,
+        class: placement?.classes ?? undefined,
+        gradeLevel: placement?.gradeLevels ?? undefined,
+      });
+    });
 
     return {
       success: true,

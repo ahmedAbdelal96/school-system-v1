@@ -9,7 +9,7 @@ describe('StudentQueryService pagination guards', () => {
     error: jest.fn(),
   };
 
-  const createService = () => {
+  const createService = (currentPlacement?: any) => {
     const cacheManagerMock = {
       get: jest.fn().mockResolvedValue(undefined),
       set: jest.fn().mockResolvedValue(undefined),
@@ -29,6 +29,7 @@ describe('StudentQueryService pagination guards', () => {
       validationServiceMock as any,
       loggerMock as any,
       cacheManagerMock as any,
+      currentPlacement,
     );
 
     return { service, repositoryMock };
@@ -78,5 +79,81 @@ describe('StudentQueryService pagination guards', () => {
     expect(phoneContains).toEqual(
       expect.arrayContaining(['+20 129-174-7818', '201291747818', '01291747818', '+201291747818']),
     );
+  });
+
+  it('projects the current operational enrollment instead of stale student columns', async () => {
+    const currentPlacement = {
+      getCurrentAcademicYearId: jest.fn().mockResolvedValue('year-2026'),
+    };
+    const { service, repositoryMock } = createService(currentPlacement);
+    repositoryMock.count.mockResolvedValue(1);
+    repositoryMock.findMany.mockResolvedValue([
+      {
+        id: 'student-1',
+        status: 'Active',
+        gradeLevelId: 'old-grade',
+        classId: 'old-class',
+        users: { fullName: 'Student', nameAr: null },
+        schools: null,
+        classes: { id: 'old-class', name: '5-A' },
+        gradeLevels: { id: 'old-grade', name: 'Grade 5' },
+        studentAcademicYears: [
+          {
+            gradeLevelId: 'new-grade',
+            classId: 'new-class',
+            placementStatus: 'assigned',
+            gradeLevels: { id: 'new-grade', name: 'Grade 6', nameAr: null },
+            classes: { id: 'new-class', name: '6-B', nameAr: null },
+          },
+        ],
+      },
+    ]);
+
+    const result = await service.findAll({ schoolId: 'school-1', classId: 'new-class' } as any);
+
+    expect(repositoryMock.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        studentAcademicYears: {
+          some: expect.objectContaining({ academicYearId: 'year-2026', classId: 'new-class' }),
+        },
+      }),
+      expect.any(Number),
+      expect.any(Number),
+      expect.any(Object),
+      'year-2026',
+    );
+    expect(result.data[0]).toMatchObject({
+      gradeLevelId: 'new-grade',
+      classId: 'new-class',
+      currentPlacementStatus: 'assigned',
+      gradeLevel: { name: 'Grade 6' },
+      class: { name: '6-B' },
+    });
+  });
+
+  it('exposes an explicit unassigned state when the current year has no enrollment', async () => {
+    const currentPlacement = {
+      getCurrentAcademicYearId: jest.fn().mockResolvedValue('year-2026'),
+    };
+    const { service, repositoryMock } = createService(currentPlacement);
+    repositoryMock.count.mockResolvedValue(1);
+    repositoryMock.findMany.mockResolvedValue([
+      {
+        id: 'student-1',
+        status: 'Active',
+        gradeLevelId: 'old-grade',
+        classId: 'old-class',
+        users: { fullName: 'Student', nameAr: null },
+        studentAcademicYears: [],
+      },
+    ]);
+
+    const result = await service.findAll({ schoolId: 'school-1' } as any);
+
+    expect(result.data[0]).toMatchObject({
+      gradeLevelId: null,
+      classId: null,
+      currentPlacementStatus: 'unassigned',
+    });
   });
 });

@@ -18,6 +18,9 @@ export class StudentEntity {
   @ApiProperty({ description: 'Class ID' })
   classId: string | null;
 
+  @ApiPropertyOptional({ enum: ['assigned', 'pending', 'unassigned'] })
+  currentPlacementStatus?: 'assigned' | 'pending' | 'unassigned';
+
   @ApiProperty({ description: 'Student status', enum: StudentStatus })
   status: StudentStatus;
 

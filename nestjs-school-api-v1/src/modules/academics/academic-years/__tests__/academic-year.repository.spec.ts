@@ -154,7 +154,7 @@ describe('AcademicYearRepository', () => {
   });
 
   describe('findOverlappingYear', () => {
-    it('should find an enclosing overlap with a half-open range predicate', async () => {
+    it('should find an enclosing overlap with inclusive endpoint predicates', async () => {
       // Arrange
       const schoolId = 'school-123';
       const startDate = new Date('2024-01-01');
@@ -168,7 +168,7 @@ describe('AcademicYearRepository', () => {
       const callArgs = (prisma.academicYears.findFirst as jest.Mock).mock.calls[0][0];
       expect(callArgs.where.schoolId).toBe(schoolId);
       expect(callArgs.where.AND).toEqual(
-        expect.arrayContaining([{ startDate: { lt: endDate } }, { endDate: { gt: startDate } }]),
+        expect.arrayContaining([{ startDate: { lte: endDate } }, { endDate: { gte: startDate } }]),
       );
       expect(result).toEqual(mockAcademicYear);
     });

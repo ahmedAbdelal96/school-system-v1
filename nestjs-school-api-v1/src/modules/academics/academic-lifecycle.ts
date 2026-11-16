@@ -48,8 +48,8 @@ export function assertDateRangeInside(
   containerEnd: Date,
   label: string,
 ): void {
-  if (startDate >= endDate) {
-    throw new BadRequestException(`${label} start date must be before end date`);
+  if (startDate > endDate) {
+    throw new BadRequestException(`${label} start date must be on or before end date`);
   }
   if (startDate < containerStart || endDate > containerEnd) {
     throw new BadRequestException(`${label} dates must be within the academic year range`);
@@ -62,5 +62,5 @@ export function rangesOverlap(
   secondStart: Date,
   secondEnd: Date,
 ): boolean {
-  return firstStart < secondEnd && firstEnd > secondStart;
+  return firstStart <= secondEnd && firstEnd >= secondStart;
 }

@@ -9,6 +9,7 @@ import { GradeValidationService } from './services/grade-validation.service';
 import { GradeRepository } from './repositories/grade.repository';
 import { NotificationsModule } from '../../engagement/notifications/notifications.module';
 import { CountersModule } from '../../platform/counters/counters.module';
+import { StudentsModule } from '../../people/students/students.module';
 
 /**
  * ============================================================================
@@ -91,6 +92,7 @@ import { CountersModule } from '../../platform/counters/counters.module';
     // Notifications Module - For sending grade notifications
     NotificationsModule,
     CountersModule,
+    StudentsModule,
   ],
 
   controllers: [GradesController],

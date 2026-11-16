@@ -56,7 +56,7 @@ export class AcademicYearValidationService {
    * Validate date range
    *
    * **Business Rules**:
-   * 1. Start date must be before end date
+   * 1. Start date must be on or before the inclusive end date
    * 2. Dates must be valid
    *
    * @param startDate - Academic year start date
@@ -72,9 +72,9 @@ export class AcademicYearValidationService {
       throw new BadRequestException('Invalid date format');
     }
 
-    // Start must be before end
-    if (start >= end) {
-      throw new BadRequestException('Start date must be before end date');
+    // Stored calendar dates are inclusive; a one-day year is valid.
+    if (start > end) {
+      throw new BadRequestException('Start date must be on or before end date');
     }
 
     // Optional: Check if year span is reasonable (e.g., not more than 2 years)

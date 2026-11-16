@@ -2,7 +2,7 @@ import { Injectable, Inject, NotFoundException, Optional } from '@nestjs/common'
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { UserQueryService } from '../users/services/user-query.service';
-import { RoleType } from '@prisma/client';
+import { RoleType, StudentStatus } from '@prisma/client';
 import {
   DashboardSummaryDto,
   ExecutiveDashboardDto,
@@ -78,7 +78,10 @@ export class DashboardService {
       schoolId = firstSchool.id;
     }
 
-    const cacheKey = `${this.CACHE_PREFIX}:${schoolId}`;
+    const currentAcademicYearId = this.academicContext
+      ? ((await this.academicContext.getCurrentYear(schoolId))?.id ?? null)
+      : undefined;
+    const cacheKey = `${this.CACHE_PREFIX}:${schoolId}:${currentAcademicYearId || 'no-current-year'}`;
     try {
       const cached = await this.cacheManager.get<ExecutiveDashboardDto>(cacheKey);
       if (cached) {
@@ -93,6 +96,35 @@ export class DashboardService {
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const currentEnrollmentWhere = currentAcademicYearId
+      ? {
+          studentAcademicYears: {
+            some: {
+              academicYearId: currentAcademicYearId,
+              status: {
+                in: [StudentStatus.Active, StudentStatus.Inactive, StudentStatus.Suspended],
+              },
+            },
+          },
+        }
+      : currentAcademicYearId === null
+        ? { id: { in: [] } }
+        : {};
+    const unassignedCurrentEnrollmentWhere = currentAcademicYearId
+      ? {
+          studentAcademicYears: {
+            none: {
+              academicYearId: currentAcademicYearId,
+              status: {
+                in: [StudentStatus.Active, StudentStatus.Inactive, StudentStatus.Suspended],
+              },
+            },
+          },
+        }
+      : currentAcademicYearId === null
+        ? { id: { in: [] as string[] } }
+        : {};
 
     // Parallel multi-domain aggregation
     const [
@@ -134,12 +166,19 @@ export class DashboardService {
 
       // 3. Student Enrollment Counts
       Promise.all([
-        this.prisma.students.count({ where: { schoolId, isDeleted: false, status: 'Active' } }),
+        this.prisma.students.count({
+          where: { schoolId, isDeleted: false, status: 'Active', ...currentEnrollmentWhere },
+        }),
         this.prisma.students.count({
           where: { schoolId, isDeleted: false, createdAt: { gte: startOfMonth } },
         }),
         this.prisma.students.count({
-          where: { schoolId, isDeleted: false, classId: null, status: 'Active' },
+          where: {
+            schoolId,
+            isDeleted: false,
+            status: 'Active',
+            ...unassignedCurrentEnrollmentWhere,
+          },
         }),
         this.prisma.students.count({
           where: { schoolId, isDeleted: false, status: { not: 'Active' } },

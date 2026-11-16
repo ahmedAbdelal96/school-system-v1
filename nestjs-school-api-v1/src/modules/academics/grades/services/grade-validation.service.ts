@@ -5,9 +5,11 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { GradeRepository } from '../repositories/grade.repository';
+import { StudentCurrentPlacementService } from '../../../people/students/services/student-current-placement.service';
 
 /**
  * ============================================================================
@@ -63,6 +65,7 @@ export class GradeValidationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly repository: GradeRepository,
+    @Optional() private readonly currentPlacement?: StudentCurrentPlacementService,
   ) {}
 
   // =========================================================================
@@ -272,18 +275,22 @@ export class GradeValidationService {
         ...(schoolId && { schoolId }),
         isDeleted: false,
       },
-      select: { id: true, classId: true },
+      select: { id: true, classId: true, schoolId: true },
     });
 
     if (!student) {
       throw new NotFoundException(`Student with ID "${studentId}" not found`);
     }
 
-    if (!student.classId) {
+    const currentClassId = this.currentPlacement
+      ? (await this.currentPlacement.getForStudent(student.id, student.schoolId))?.classId
+      : student.classId;
+
+    if (!currentClassId) {
       throw new ForbiddenException('Access denied: student is not assigned to a class');
     }
 
-    await this.validateTeacherOwnsClass(teacherUserId, student.classId, schoolId);
+    await this.validateTeacherOwnsClass(teacherUserId, currentClassId, schoolId);
   }
 
   /**
@@ -301,14 +308,18 @@ export class GradeValidationService {
         ...(schoolId && { schoolId }),
         isDeleted: false,
       },
-      select: { id: true, classId: true },
+      select: { id: true, classId: true, schoolId: true },
     });
 
     if (!student) {
       throw new NotFoundException(`Student with ID "${studentId}" not found`);
     }
 
-    if (student.classId !== classId) {
+    const currentClassId = this.currentPlacement
+      ? (await this.currentPlacement.getForStudent(student.id, student.schoolId))?.classId
+      : student.classId;
+
+    if (currentClassId !== classId) {
       throw new ForbiddenException('Access denied: student is not enrolled in the selected class');
     }
 

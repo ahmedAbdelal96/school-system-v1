@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { HomeworkRepository, HomeworkWithRelations } from '../repositories/homework.repository';
@@ -7,6 +7,7 @@ import { HomeworkValidationService } from './homework-validation.service';
 import { QueryHomeworkDto } from '../dto';
 import { HomeworkEntity, HomeworkStatsEntity, PaginatedHomeworkEntity } from '../entities';
 import { AuthUserContext } from '../../../platform/auth/interface/auth-user-context.interface';
+import { StudentCurrentPlacementService } from '../../../people/students/services/student-current-placement.service';
 
 @Injectable()
 export class HomeworkQueryService {
@@ -16,6 +17,7 @@ export class HomeworkQueryService {
     private readonly homeworkRepository: HomeworkRepository,
     private readonly submissionRepository: HomeworkSubmissionRepository,
     private readonly validationService: HomeworkValidationService,
+    @Optional() private readonly currentPlacement?: StudentCurrentPlacementService,
   ) {
     this.logger.setContext(HomeworkQueryService.name);
   }
@@ -85,8 +87,15 @@ export class HomeworkQueryService {
       queryDto.subjectId,
     );
 
-    const { page = 1, limit = 10, sortBy, sortOrder, teacherId: _ignoredTeacherId, ...filters } =
-      queryDto;
+    const {
+      page = 1,
+      limit = 10,
+      sortBy,
+      sortOrder,
+      teacherId: _ignoredTeacherId,
+      ...filters
+    } = queryDto;
+    void _ignoredTeacherId;
     const dueDateFrom = filters.dueDateFrom ? new Date(filters.dueDateFrom) : undefined;
     const dueDateTo = filters.dueDateTo ? new Date(filters.dueDateTo) : undefined;
 
@@ -322,11 +331,11 @@ export class HomeworkQueryService {
     studentId: string,
     schoolId?: string,
     user?: AuthUserContext,
-  ): Promise<{ classId: string | null; schoolId: string }> {
+  ): Promise<{ id: string; classId: string | null; schoolId: string }> {
     const student = await this.validationService.validateStudentExists(studentId, schoolId);
 
     if (!schoolId || !user?.sub || !user.roles?.length) {
-      return student;
+      return this.resolveCurrentPlacement(studentId, student);
     }
 
     if (user.roles.includes('Student')) {
@@ -346,8 +355,6 @@ export class HomeworkQueryService {
       if (currentStudent.id !== studentId) {
         throw new ForbiddenException('Students can only access their own homework records');
       }
-
-      return student;
     }
 
     if (user.roles.includes('Parent')) {
@@ -369,6 +376,16 @@ export class HomeworkQueryService {
       }
     }
 
-    return student;
+    return this.resolveCurrentPlacement(studentId, student);
+  }
+
+  private async resolveCurrentPlacement(
+    studentId: string,
+    student: { classId: string | null; schoolId: string },
+  ): Promise<{ id: string; classId: string | null; schoolId: string }> {
+    if (!this.currentPlacement) return { id: studentId, ...student };
+
+    const placement = await this.currentPlacement.getForStudent(studentId, student.schoolId);
+    return { id: studentId, ...student, classId: placement?.classId ?? null };
   }
 }

@@ -70,7 +70,7 @@ export class StudentRepository {
    * - Without select: ~500 fields returned
    * - With select: ~50 fields returned (10x smaller payload)
    */
-  private defaultIncludes(): Prisma.StudentsInclude {
+  private defaultIncludes(currentAcademicYearId?: string | null): Prisma.StudentsInclude {
     return {
       users: {
         select: {
@@ -107,6 +107,24 @@ export class StudentRepository {
           displayOrder: true,
         },
       },
+      ...(currentAcademicYearId
+        ? {
+            studentAcademicYears: {
+              where: {
+                academicYearId: currentAcademicYearId,
+                status: {
+                  in: [StudentStatus.Active, StudentStatus.Inactive, StudentStatus.Suspended],
+                },
+              },
+              orderBy: [{ enrolledAt: 'desc' }, { id: 'asc' }],
+              take: 1,
+              include: {
+                gradeLevels: { select: { id: true, name: true, nameAr: true } },
+                classes: { select: { id: true, name: true, nameAr: true } },
+              },
+            },
+          }
+        : {}),
     };
   }
 
@@ -212,10 +230,15 @@ export class StudentRepository {
    * @param includeDeleted - Include soft-deleted records
    * @returns Student or null
    */
-  async findById(id: string, includeDeleted = false, schoolId?: string): Promise<Students | null> {
+  async findById(
+    id: string,
+    includeDeleted = false,
+    schoolId?: string,
+    currentAcademicYearId?: string | null,
+  ): Promise<Students | null> {
     const student = await this.prisma.students.findFirst({
       where: { id, ...(schoolId ? { schoolId } : {}) },
-      include: this.defaultIncludes(),
+      include: this.defaultIncludes(currentAcademicYearId),
     });
 
     // Manual soft delete filtering (Prisma doesn't support where in findUnique with extra conditions)
@@ -301,6 +324,7 @@ export class StudentRepository {
     skip?: number,
     take?: number,
     orderBy?: Prisma.StudentsOrderByWithRelationInput,
+    currentAcademicYearId?: string | null,
   ): Promise<Students[]> {
     return this.prisma.students.findMany({
       where: {
@@ -310,7 +334,7 @@ export class StudentRepository {
       skip,
       take,
       orderBy,
-      include: this.defaultIncludes(),
+      include: this.defaultIncludes(currentAcademicYearId),
     });
   }
 
@@ -347,13 +371,39 @@ export class StudentRepository {
       gradeLevelId?: string;
       status?: StudentStatus;
     },
+    currentAcademicYearId?: string | null,
   ): Promise<Students[]> {
-    return this.findMany({
-      schoolId,
-      ...(filters?.classId && { classId: filters.classId }),
-      ...(filters?.gradeLevelId && { gradeLevelId: filters.gradeLevelId }),
-      ...(filters?.status && { status: filters.status }),
-    });
+    const currentPlacementWhere = currentAcademicYearId
+      ? {
+          studentAcademicYears: {
+            some: {
+              academicYearId: currentAcademicYearId,
+              status: {
+                in: [StudentStatus.Active, StudentStatus.Inactive, StudentStatus.Suspended],
+              },
+              ...(filters?.classId ? { classId: filters.classId } : {}),
+              ...(filters?.gradeLevelId ? { gradeLevelId: filters.gradeLevelId } : {}),
+            },
+          },
+        }
+      : currentAcademicYearId === null && (filters?.classId || filters?.gradeLevelId)
+        ? { id: { in: [] } }
+        : {};
+    return this.findMany(
+      {
+        schoolId,
+        ...(currentAcademicYearId === undefined &&
+          filters?.classId && { classId: filters.classId }),
+        ...(currentAcademicYearId === undefined &&
+          filters?.gradeLevelId && { gradeLevelId: filters.gradeLevelId }),
+        ...(filters?.status && { status: filters.status }),
+        ...currentPlacementWhere,
+      },
+      undefined,
+      undefined,
+      undefined,
+      currentAcademicYearId,
+    );
   }
 
   /**
@@ -364,8 +414,33 @@ export class StudentRepository {
    * @param classId - Class UUID
    * @returns Array of students
    */
-  async findByClass(classId: string): Promise<Students[]> {
-    return this.findMany({ classId });
+  async findByClass(
+    classId: string,
+    schoolId?: string,
+    currentAcademicYearId?: string | null,
+  ): Promise<Students[]> {
+    return this.findMany(
+      currentAcademicYearId
+        ? {
+            schoolId,
+            studentAcademicYears: {
+              some: {
+                academicYearId: currentAcademicYearId,
+                classId,
+                status: {
+                  in: [StudentStatus.Active, StudentStatus.Inactive, StudentStatus.Suspended],
+                },
+              },
+            },
+          }
+        : currentAcademicYearId === null
+          ? { ...(schoolId ? { schoolId } : {}), id: { in: [] as string[] } }
+          : { ...(schoolId ? { schoolId } : {}), classId },
+      undefined,
+      undefined,
+      undefined,
+      currentAcademicYearId,
+    );
   }
 
   /**
@@ -376,8 +451,33 @@ export class StudentRepository {
    * @param gradeLevelId - Grade Level UUID
    * @returns Array of students
    */
-  async findByGradeLevel(gradeLevelId: string): Promise<Students[]> {
-    return this.findMany({ gradeLevelId });
+  async findByGradeLevel(
+    gradeLevelId: string,
+    schoolId?: string,
+    currentAcademicYearId?: string | null,
+  ): Promise<Students[]> {
+    return this.findMany(
+      currentAcademicYearId
+        ? {
+            schoolId,
+            studentAcademicYears: {
+              some: {
+                academicYearId: currentAcademicYearId,
+                gradeLevelId,
+                status: {
+                  in: [StudentStatus.Active, StudentStatus.Inactive, StudentStatus.Suspended],
+                },
+              },
+            },
+          }
+        : currentAcademicYearId === null
+          ? { ...(schoolId ? { schoolId } : {}), id: { in: [] as string[] } }
+          : { ...(schoolId ? { schoolId } : {}), gradeLevelId },
+      undefined,
+      undefined,
+      undefined,
+      currentAcademicYearId,
+    );
   }
 
   /**
@@ -395,7 +495,12 @@ export class StudentRepository {
    * @param take - Limit results (default 50)
    * @returns Array of students
    */
-  async search(schoolId: string, searchTerm: string, take = 50): Promise<Students[]> {
+  async search(
+    schoolId: string,
+    searchTerm: string,
+    take = 50,
+    currentAcademicYearId?: string | null,
+  ): Promise<Students[]> {
     const normalizedSearch = searchTerm.trim();
     const phoneTokens = this.buildPhoneSearchTokens(normalizedSearch);
 
@@ -427,6 +532,8 @@ export class StudentRepository {
       },
       0,
       take,
+      undefined,
+      currentAcademicYearId,
     );
   }
 

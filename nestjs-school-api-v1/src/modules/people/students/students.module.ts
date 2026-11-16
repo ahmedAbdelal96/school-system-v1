@@ -17,6 +17,8 @@ import { ClassesModule } from '../../academics/classes/classes.module';
 import { AuditLogsModule } from '../../platform/audit-logs/audit-logs.module';
 import { StudentPlacementController } from './placement/student-placement.controller';
 import { StudentPlacementService } from './placement/student-placement.service';
+import { StudentCurrentPlacementService } from './services/student-current-placement.service';
+import { AcademicYearsModule } from '../../academics/academic-years/academic-years.module';
 
 /**
  * ============================================================================
@@ -71,6 +73,7 @@ import { StudentPlacementService } from './placement/student-placement.service';
     FeesFinanceModule,
     ClassesModule,
     AuditLogsModule,
+    AcademicYearsModule,
 
     // Users Module - For creating user accounts with students
     forwardRef(() => UsersModule),
@@ -94,6 +97,7 @@ import { StudentPlacementService } from './placement/student-placement.service';
     StudentStatisticsService, // Analytics
     StudentIntelligenceService, // Student 360 Intelligence
     StudentPlacementService,
+    StudentCurrentPlacementService,
   ],
 
   exports: [
@@ -105,6 +109,7 @@ import { StudentPlacementService } from './placement/student-placement.service';
     StudentRepository,
     StudentValidationService,
     StudentPlacementService,
+    StudentCurrentPlacementService,
   ],
 })
 export class StudentsModule {}

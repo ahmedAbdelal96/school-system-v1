@@ -95,16 +95,16 @@ describe('AcademicYearValidationService', () => {
       // Act & Assert
       expect(() => validator.validateDateRange(startDate, endDate)).toThrow(BadRequestException);
       expect(() => validator.validateDateRange(startDate, endDate)).toThrow(
-        'Start date must be before end date',
+        'Start date must be on or before end date',
       );
     });
 
-    it('should throw if start date equals end date', () => {
+    it('should allow a one-day inclusive academic year', () => {
       // Arrange
       const sameDate = new Date('2023-09-01');
 
       // Act & Assert
-      expect(() => validator.validateDateRange(sameDate, sameDate)).toThrow(BadRequestException);
+      expect(() => validator.validateDateRange(sameDate, sameDate)).not.toThrow();
     });
 
     it('should throw if date span exceeds 2 years', () => {

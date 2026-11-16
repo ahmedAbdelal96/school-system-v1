@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { ParentRepository, ParentWithUser } from '../repositories/parent.repository';
@@ -7,6 +7,7 @@ import { ParentValidationService } from './parent-validation.service';
 import { QueryParentsDto } from '../dto';
 import { PaginatedParentsResponse, ParentWithStudentsEntity } from '../entities/parent.entity';
 import { ParentSortField } from '../dto/query-parents.dto';
+import { StudentCurrentPlacementService } from '../../students/services/student-current-placement.service';
 
 @Injectable()
 export class ParentQueryService {
@@ -19,6 +20,7 @@ export class ParentQueryService {
     private readonly parentStudentRepository: ParentStudentRepository,
     private readonly validationService: ParentValidationService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    @Optional() private readonly currentPlacement?: StudentCurrentPlacementService,
   ) {}
 
   /**
@@ -167,7 +169,10 @@ export class ParentQueryService {
    * Get students for a parent
    */
   async getStudents(parentId: string, schoolId: string): Promise<any[]> {
-    const cacheKey = `${this.CACHE_PREFIX}:school:${schoolId}:${parentId}:students`;
+    const currentAcademicYearId = this.currentPlacement
+      ? await this.currentPlacement.getCurrentAcademicYearId(schoolId)
+      : undefined;
+    const cacheKey = `${this.CACHE_PREFIX}:school:${schoolId}:${parentId}:students:${currentAcademicYearId || 'no-current-year'}`;
 
     const cached = await this.cacheManager.get<any[]>(cacheKey);
     if (cached) return cached;
@@ -179,24 +184,42 @@ export class ParentQueryService {
       parent.userId,
       schoolId,
     );
+    const placementMap = this.currentPlacement
+      ? await this.currentPlacement.getForStudents(
+          parentStudents.map((item) => item.studentId).filter((id): id is string => Boolean(id)),
+          schoolId,
+        )
+      : new Map();
 
-    const result = parentStudents.map((ps) => ({
-      studentId: ps.studentId,
-      relationship: ps.relationship,
-      student: ps.students
-        ? {
-            id: ps.students.id,
-            fullName: ps.students.users?.fullName,
-            nameAr: ps.students.users?.nameAr,
-            classId: ps.students.classId,
-            gradeLevelId: ps.students.gradeLevelId,
-            className: ps.students.classes?.name,
-            classNameAr: ps.students.classes?.nameAr,
-            gradeLevelName: ps.students.gradeLevels?.name,
-            gradeLevelNameAr: ps.students.gradeLevels?.nameAr,
-          }
-        : null,
-    }));
+    const result = parentStudents.map((ps) => {
+      const placement =
+        this.currentPlacement && ps.studentId ? placementMap.get(ps.studentId) : null;
+      return {
+        studentId: ps.studentId,
+        relationship: ps.relationship,
+        student: ps.students
+          ? {
+              id: ps.students.id,
+              fullName: ps.students.users?.fullName,
+              nameAr: ps.students.users?.nameAr,
+              classId: this.currentPlacement ? (placement?.classId ?? null) : ps.students.classId,
+              gradeLevelId: this.currentPlacement
+                ? (placement?.gradeLevelId ?? null)
+                : ps.students.gradeLevelId,
+              className: this.currentPlacement ? placement?.class?.name : ps.students.classes?.name,
+              classNameAr: this.currentPlacement
+                ? placement?.class?.nameAr
+                : ps.students.classes?.nameAr,
+              gradeLevelName: this.currentPlacement
+                ? placement?.gradeLevel?.name
+                : ps.students.gradeLevels?.name,
+              gradeLevelNameAr: this.currentPlacement
+                ? placement?.gradeLevel?.nameAr
+                : ps.students.gradeLevels?.nameAr,
+            }
+          : null,
+      };
+    });
 
     await this.cacheManager.set(cacheKey, result, this.ITEM_CACHE_TTL);
 
@@ -250,7 +273,9 @@ export class ParentQueryService {
    */
   async invalidateStudentParentsCache(studentId: string, schoolId: string): Promise<void> {
     try {
-      await this.cacheManager.del(`${this.CACHE_PREFIX}:school:${schoolId}:student:${studentId}:parents`);
+      await this.cacheManager.del(
+        `${this.CACHE_PREFIX}:school:${schoolId}:student:${studentId}:parents`,
+      );
     } catch {
       // Silently handle cache errors
     }

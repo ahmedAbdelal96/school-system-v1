@@ -67,7 +67,7 @@ Historical migration collision scenarios should be assessed for actual reachable
 
 ## Academic calendar and readiness evidence
 
-For academic-year changes, prove date-effective current-year/term resolution with a school timezone, expired/future/between-term readiness states, half-open overlap (including an enclosing range), active-term uniqueness, school ownership, dependent-record deletion/restore protection, and a retry-idempotent draft rollover. Use a guarded disposable PostgreSQL migration rehearsal for exclusion/unique constraints and a real AppModule HTTP test for authenticated tenant behavior. Seed calendars must be generated from an explicit `SEED_REFERENCE_DATE`; never hard-code a year that can become expired while the seed still reports an active operational calendar.
+For academic-year changes, prove date-effective current-year/term resolution with a school timezone, expired/future/between-term readiness states, inclusive overlap (including shared-endpoint and enclosing ranges), next-day adjacency, active-term uniqueness, school ownership, dependent-record deletion/restore protection, and a retry-idempotent draft rollover. Use a guarded disposable PostgreSQL migration rehearsal for exclusion/unique constraints and a real AppModule HTTP test for authenticated tenant behavior. Seed calendars must be generated from an explicit `SEED_REFERENCE_DATE`; never hard-code a year that can become expired while the seed still reports an active operational calendar.
 
 ## Bulk revocation and route precedence regression
 

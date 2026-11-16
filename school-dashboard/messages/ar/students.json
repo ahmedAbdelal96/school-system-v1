@@ -17,6 +17,10 @@
     "empty": "لا يوجد طلاب",
     "emptyDescription": "ابدأ بتسجيل طالب جديد في النظام."
   },
+  "placement": {
+    "unassigned": "غير مُسند",
+    "pendingClass": "في انتظار إسناد الفصل"
+  },
   "status": {
     "active": "نشط",
     "inactive": "غير نشط",

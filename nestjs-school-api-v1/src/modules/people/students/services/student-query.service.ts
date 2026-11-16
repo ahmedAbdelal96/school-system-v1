@@ -1,4 +1,4 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -7,6 +7,7 @@ import { StudentValidationService } from './student-validation.service';
 import { QueryStudentsDto } from '../dto';
 import { StudentEntity } from '../entities/student.entity';
 import { Prisma, StudentStatus } from '@prisma/client';
+import { StudentCurrentPlacementService } from './student-current-placement.service';
 
 /**
  * ============================================================================
@@ -78,6 +79,7 @@ export class StudentQueryService {
     private readonly logger: AppLoggerService,
     @Inject(CACHE_MANAGER)
     private readonly cacheManager: Cache,
+    @Optional() private readonly currentPlacement?: StudentCurrentPlacementService,
   ) {
     this.logger.setContext(StudentQueryService.name);
   }
@@ -108,7 +110,8 @@ export class StudentQueryService {
    */
   async findOne(id: string, schoolId?: string): Promise<StudentEntity | null> {
     // Try cache first
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${schoolId || 'unscoped'}:${id}`;
+    const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${id}`;
     const cached = await this.cacheManager.get<StudentEntity | null>(cacheKey);
 
     if (cached !== undefined) {
@@ -119,7 +122,10 @@ export class StudentQueryService {
     this.logger.debug(`Cache MISS for student: ${id}`);
 
     // Query database
-    const student = await this.repository.findById(id, false, schoolId);
+    const student =
+      currentAcademicYearId === undefined
+        ? await this.repository.findById(id, false, schoolId)
+        : await this.repository.findById(id, false, schoolId, currentAcademicYearId);
 
     if (!student) {
       // Cache null results to prevent repeated queries for non-existent IDs
@@ -127,7 +133,7 @@ export class StudentQueryService {
       return null;
     }
 
-    const entity = this.toEntity(student);
+    const entity = this.toEntity(student, currentAcademicYearId !== undefined);
 
     // Store in cache
     await this.cacheManager.set(cacheKey, entity, this.CACHE_TTL.FIND_ONE);
@@ -188,10 +194,16 @@ export class StudentQueryService {
 
     const safePage = this.normalizePage(page);
     const safeLimit = this.normalizeLimit(limit, 10);
+    const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
     this.logger.debug(`Finding students: school=${schoolId}, page=${safePage}, limit=${safeLimit}`);
 
     // Build cache key from all parameters
-    const normalizedQuery = { ...query, page: safePage, limit: safeLimit };
+    const normalizedQuery = {
+      ...query,
+      page: safePage,
+      limit: safeLimit,
+      currentAcademicYearId,
+    };
     const cacheKey = `${this.CACHE_PREFIX.LIST}:${JSON.stringify(normalizedQuery)}`;
     const cached = await this.cacheManager.get<any>(cacheKey);
 
@@ -212,11 +224,26 @@ export class StudentQueryService {
       where.schoolId = schoolId;
     }
 
-    if (classId) {
+    const currentPlacementWhere = currentAcademicYearId
+      ? {
+          studentAcademicYears: {
+            some: {
+              academicYearId: currentAcademicYearId,
+              status: { in: ['Active', 'Inactive', 'Suspended'] },
+              ...(classId ? { classId } : {}),
+              ...(gradeLevelId ? { gradeLevelId } : {}),
+            },
+          },
+        }
+      : currentAcademicYearId === null && (classId || gradeLevelId)
+        ? { id: { in: [] } }
+        : {};
+
+    if (currentAcademicYearId === undefined && classId) {
       where.classId = classId;
     }
 
-    if (gradeLevelId) {
+    if (currentAcademicYearId === undefined && gradeLevelId) {
       where.gradeLevelId = gradeLevelId;
     }
 
@@ -252,17 +279,25 @@ export class StudentQueryService {
         })),
       ];
     }
+    Object.assign(where, currentPlacementWhere);
 
     // Get total count for pagination metadata
     const total = await this.repository.count(where);
 
     // Get students with pagination and sorting
-    const students = await this.repository.findMany(where, skip, safeLimit, {
-      [sortBy]: sortOrder,
-    });
+    const students =
+      currentAcademicYearId === undefined
+        ? await this.repository.findMany(where, skip, safeLimit, { [sortBy]: sortOrder })
+        : await this.repository.findMany(
+            where,
+            skip,
+            safeLimit,
+            { [sortBy]: sortOrder },
+            currentAcademicYearId,
+          );
 
     const result = {
-      data: students.map((s) => this.toEntity(s)),
+      data: students.map((s) => this.toEntity(s, currentAcademicYearId !== undefined)),
       meta: {
         total,
         page: safePage,
@@ -306,7 +341,8 @@ export class StudentQueryService {
       status?: StudentStatus;
     },
   ): Promise<StudentEntity[]> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_SCHOOL}:${schoolId}:${JSON.stringify(filters || {})}`;
+    const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_SCHOOL}:${schoolId}:${currentAcademicYearId || 'no-current-year'}:${JSON.stringify(filters || {})}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -316,8 +352,8 @@ export class StudentQueryService {
 
     this.logger.debug(`Cache MISS for school students: ${schoolId}`);
 
-    const students = await this.repository.findBySchool(schoolId, filters);
-    const entities = students.map((s) => this.toEntity(s));
+    const students = await this.repository.findBySchool(schoolId, filters, currentAcademicYearId);
+    const entities = students.map((s) => this.toEntity(s, currentAcademicYearId !== undefined));
 
     await this.cacheManager.set(cacheKey, entities, this.CACHE_TTL.FIND_MANY);
 
@@ -346,8 +382,9 @@ export class StudentQueryService {
    * @param classId - Class UUID
    * @returns Array of student entities
    */
-  async findByClass(classId: string): Promise<StudentEntity[]> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${classId}`;
+  async findByClass(classId: string, schoolId?: string): Promise<StudentEntity[]> {
+    const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${classId}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -357,8 +394,8 @@ export class StudentQueryService {
 
     this.logger.debug(`Cache MISS for class students: ${classId}`);
 
-    const students = await this.repository.findByClass(classId);
-    const entities = students.map((s) => this.toEntity(s));
+    const students = await this.repository.findByClass(classId, schoolId, currentAcademicYearId);
+    const entities = students.map((s) => this.toEntity(s, currentAcademicYearId !== undefined));
 
     await this.cacheManager.set(cacheKey, entities, this.CACHE_TTL.FIND_MANY);
 
@@ -386,8 +423,9 @@ export class StudentQueryService {
    * @param gradeLevelId - Grade Level UUID
    * @returns Array of student entities
    */
-  async findByGradeLevel(gradeLevelId: string): Promise<StudentEntity[]> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE}:${gradeLevelId}`;
+  async findByGradeLevel(gradeLevelId: string, schoolId?: string): Promise<StudentEntity[]> {
+    const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${gradeLevelId}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -397,8 +435,12 @@ export class StudentQueryService {
 
     this.logger.debug(`Cache MISS for grade students: ${gradeLevelId}`);
 
-    const students = await this.repository.findByGradeLevel(gradeLevelId);
-    const entities = students.map((s) => this.toEntity(s));
+    const students = await this.repository.findByGradeLevel(
+      gradeLevelId,
+      schoolId,
+      currentAcademicYearId,
+    );
+    const entities = students.map((s) => this.toEntity(s, currentAcademicYearId !== undefined));
 
     await this.cacheManager.set(cacheKey, entities, this.CACHE_TTL.FIND_MANY);
 
@@ -435,7 +477,8 @@ export class StudentQueryService {
    */
   async search(schoolId: string, searchTerm: string, limit = 50): Promise<StudentEntity[]> {
     const safeLimit = this.normalizeLimit(limit, 50);
-    const cacheKey = `${this.CACHE_PREFIX.SEARCH}:${schoolId}:${searchTerm}:${safeLimit}`;
+    const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.SEARCH}:${schoolId}:${currentAcademicYearId || 'no-current-year'}:${searchTerm}:${safeLimit}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -445,8 +488,11 @@ export class StudentQueryService {
 
     this.logger.debug(`Cache MISS for search: "${searchTerm}"`);
 
-    const students = await this.repository.search(schoolId, searchTerm, safeLimit);
-    const entities = students.map((s) => this.toEntity(s));
+    const students =
+      currentAcademicYearId === undefined
+        ? await this.repository.search(schoolId, searchTerm, safeLimit)
+        : await this.repository.search(schoolId, searchTerm, safeLimit, currentAcademicYearId);
+    const entities = students.map((s) => this.toEntity(s, currentAcademicYearId !== undefined));
 
     await this.cacheManager.set(cacheKey, entities, this.CACHE_TTL.SEARCH);
 
@@ -544,6 +590,7 @@ export class StudentQueryService {
    * - In production with Redis, use: KEYS student:* | xargs DEL
    */
   async clearAllCache(): Promise<void> {
+    await Promise.resolve();
     this.logger.warn('Clearing ALL student caches (expensive operation)');
 
     try {
@@ -579,14 +626,39 @@ export class StudentQueryService {
    * @param student - Prisma student model with relations
    * @returns Student entity for API response
    */
-  private toEntity(student: any): StudentEntity {
+  private toEntity(student: any, useCurrentPlacement = false): StudentEntity {
+    const { studentAcademicYears: currentEnrollments, ...studentData } = student;
+    const currentEnrollment = currentEnrollments?.[0] ?? null;
+    const terminalStatus = ['Graduated', 'Transferred'].includes(String(student.status));
+    const currentPlacement = useCurrentPlacement && !terminalStatus ? currentEnrollment : null;
+
     return new StudentEntity({
-      ...student,
+      ...studentData,
+      ...(useCurrentPlacement
+        ? {
+            gradeLevelId: currentPlacement?.gradeLevelId ?? null,
+            classId: currentPlacement?.classId ?? null,
+            currentPlacementStatus: currentPlacement
+              ? currentPlacement.classId
+                ? 'assigned'
+                : 'pending'
+              : 'unassigned',
+            gradeLevel: currentPlacement?.gradeLevels ?? undefined,
+            class: currentPlacement?.classes ?? undefined,
+          }
+        : {}),
       user: student.users,
       school: student.schools,
-      class: student.classes,
-      gradeLevel: student.gradeLevels,
+      class: useCurrentPlacement ? currentPlacement?.classes : student.classes,
+      gradeLevel: useCurrentPlacement ? currentPlacement?.gradeLevels : student.gradeLevels,
     });
+  }
+
+  private async getOperationalAcademicYearId(
+    schoolId?: string,
+  ): Promise<string | null | undefined> {
+    if (!schoolId || !this.currentPlacement) return undefined;
+    return this.currentPlacement.getCurrentAcademicYearId(schoolId);
   }
 
   private normalizePage(page?: number): number {

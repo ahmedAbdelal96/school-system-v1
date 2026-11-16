@@ -8,6 +8,8 @@
 
 `Students.gradeLevelId` and `Students.classId` are updated only when the affected academic year is the non-deleted `active` year whose dates contain today. Historical corrections and future-year preparation update only `StudentAcademicYears`; they must not replace the current operational summary.
 
+Operational reads must not assume that the compatibility projection is current. The canonical read resolver first obtains the school's date-effective active academic year in the configured school timezone, then reads the student's non-terminal enrollment for that year from `StudentAcademicYears`. Admin student lists/search/profile, parent child overviews, teacher rosters, and dashboard counts use this resolver or an equivalent school-scoped enrollment predicate. A missing current-year enrollment is an explicit unassigned state; a future or historical enrollment never auto-promotes or reactivates a student.
+
 ## Transaction sequence
 
 1. Validate school, year, grade, class, enrollment, state, and effective date.

@@ -4,10 +4,12 @@ import {
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { HomeworkRepository } from '../repositories/homework.repository';
 import { HomeworkSubmissionRepository } from '../repositories/homework-submission.repository';
+import { StudentCurrentPlacementService } from '../../../people/students/services/student-current-placement.service';
 
 export interface TeacherInfo {
   id: string;
@@ -49,6 +51,7 @@ export class HomeworkValidationService {
     private readonly prisma: PrismaService,
     private readonly homeworkRepository: HomeworkRepository,
     private readonly submissionRepository: HomeworkSubmissionRepository,
+    @Optional() private readonly currentPlacement?: StudentCurrentPlacementService,
   ) {}
 
   /**
@@ -83,7 +86,10 @@ export class HomeworkValidationService {
       throw new ForbiddenException('Only students can perform this action');
     }
 
-    return student;
+    if (!this.currentPlacement) return student;
+
+    const placement = await this.currentPlacement.getForStudent(student.id, student.schoolId);
+    return { ...student, classId: placement?.classId ?? null };
   }
 
   /**

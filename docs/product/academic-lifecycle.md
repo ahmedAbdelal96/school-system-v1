@@ -9,9 +9,9 @@ Academic years and terms use the same typed lifecycle statuses:
 The only reopen transition is `closed → active`. Archived records are terminal. A record may remain in its current status without a write. New records preserve the existing compatibility default of `active`; administrators can explicitly create drafts.
 
 - A school may have only one non-deleted active academic year.
-- Academic years for one school may not overlap. Date endpoints use inclusive academic-year dates; adjacent periods are allowed.
+- Academic years for one school may not overlap. Stored `startDate` and `endDate` are inclusive calendar dates; a shared endpoint overlaps, while a period beginning on the following date is adjacent and allowed.
 - Every term belongs to one academic year and the same school as that year.
-- Term dates must be ordered, contained by the academic year, and must not overlap another non-deleted term in that year. Adjacent terms are allowed.
+- Term dates must be ordered, contained by the academic year, and must not overlap another non-deleted term in that year under the same inclusive-end rule. Adjacent terms are allowed.
 - “Current academic year” means the non-deleted `active` year whose dates contain today in the school's configured timezone. “Current term” means the non-deleted `active` term whose dates contain today inside that year. No latest-active or first-term fallback, automatic close, or year switching occurs. The canonical resolver uses a bounded cache and mutation invalidation.
 - Closing does not delete or alter dependent academic data. Deleting a year or term is blocked when dependent records exist. Date changes and moving a year/term are also blocked when dependent records exist.
 - Reopening is allowed only through the supported transition and still cannot create a second active year.
@@ -30,7 +30,7 @@ Homework/materials and several reports use academic-year filters but do not all 
 
 ## Data safety
 
-The migration adds indexes, a fail-safe partial unique index for one active year per school, and PostgreSQL exclusion/unique constraints for year/term overlap and one active term per year. It intentionally does not rewrite rows. If existing data violates an invariant, migration application stops with an actionable error.
+The migrations add indexes, a fail-safe partial unique index for one active year per school, and PostgreSQL exclusion/unique constraints for year/term overlap and one active term per year. The corrective forward migration `20261116133000_correct_academic_calendar_inclusive_ranges` uses PostgreSQL discrete `daterange(..., '[]')` to represent the inclusive stored dates; it intentionally does not rewrite rows and stops with an actionable error if existing data already violates the corrected invariant.
 
 See [academic-year-rollover.md](../business-flows/academic-year-rollover.md) and [academic-lifecycle-rules.md](../decisions/academic-lifecycle-rules.md).
 

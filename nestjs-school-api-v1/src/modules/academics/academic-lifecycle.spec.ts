@@ -36,22 +36,33 @@ describe('academic lifecycle rules', () => {
     ).toThrow('within the academic year range');
   });
 
-  it('uses half-open overlap semantics so adjacent terms are valid', () => {
+  it('uses inclusive overlap semantics so shared calendar days conflict', () => {
     expect(
       rangesOverlap(
         new Date('2024-09-01'),
         new Date('2024-12-15'),
         new Date('2024-12-15'),
-        new Date('2025-02-01'),
-      ),
-    ).toBe(false);
-    expect(
-      rangesOverlap(
-        new Date('2024-09-01'),
-        new Date('2024-12-15'),
-        new Date('2024-12-14'),
         new Date('2025-02-01'),
       ),
     ).toBe(true);
+    expect(
+      rangesOverlap(
+        new Date('2024-09-01'),
+        new Date('2024-12-15'),
+        new Date('2024-12-16'),
+        new Date('2025-02-01'),
+      ),
+    ).toBe(false);
+  });
+
+  it('allows true next-day adjacency', () => {
+    expect(
+      rangesOverlap(
+        new Date('2024-09-01'),
+        new Date('2024-12-15'),
+        new Date('2024-12-16'),
+        new Date('2025-02-01'),
+      ),
+    ).toBe(false);
   });
 });

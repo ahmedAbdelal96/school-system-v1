@@ -6,6 +6,7 @@ import { AttendanceLocationType, AttendanceEventType } from '@prisma/client';
 import { PrismaService } from '../../../../../database/prisma/prisma.service';
 import { ParentStudentRepository } from '../../repositories/parent-student.repository';
 import { ParentValidationService } from '../parent-validation.service';
+import { StudentCurrentPlacementService } from '../../../students/services/student-current-placement.service';
 
 // Helper to convert Decimal to number
 function toNumber(value: Decimal | number | null | undefined): number {
@@ -62,6 +63,7 @@ export class ChildrenOverviewService {
     private readonly parentStudentRepository: ParentStudentRepository,
     private readonly validationService: ParentValidationService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    private readonly currentPlacement: StudentCurrentPlacementService,
   ) {}
 
   /**
@@ -71,7 +73,8 @@ export class ChildrenOverviewService {
     parentUserId: string,
     schoolId: string,
   ): Promise<ChildrenOverviewResponse> {
-    const cacheKey = `${this.CACHE_PREFIX}:${schoolId}:${parentUserId}:overview`;
+    const currentAcademicYearId = await this.currentPlacement.getCurrentAcademicYearId(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX}:${schoolId}:${parentUserId}:overview:${currentAcademicYearId || 'no-current-year'}`;
 
     const cached = await this.cacheManager.get<ChildrenOverviewResponse>(cacheKey);
     if (cached) return cached;
@@ -87,6 +90,10 @@ export class ChildrenOverviewService {
       parentUserId,
       schoolId,
     );
+    const placementMap = await this.currentPlacement.getForStudents(
+      parentStudents.map((item) => item.studentId).filter((id): id is string => Boolean(id)),
+      schoolId,
+    );
 
     const children: ChildOverview[] = [];
 
@@ -95,6 +102,7 @@ export class ChildrenOverviewService {
 
       const student = ps.students;
       const studentId = ps.studentId;
+      const placement = placementMap.get(studentId);
 
       // Get statistics in parallel
       const [
@@ -107,8 +115,8 @@ export class ChildrenOverviewService {
       ] = await Promise.all([
         this.getAttendanceRate(studentId, schoolId),
         this.getAverageGrade(studentId, schoolId),
-        this.getPendingHomeworkCount(studentId, schoolId),
-        this.getUpcomingExamsCount(studentId, schoolId),
+        this.getPendingHomeworkCount(studentId, schoolId, placement?.classId),
+        this.getUpcomingExamsCount(studentId, schoolId, placement?.classId),
         this.getLastAttendance(studentId, schoolId),
         this.getBusStatus(studentId, schoolId),
       ]);
@@ -120,10 +128,10 @@ export class ChildrenOverviewService {
         avatar: student.users?.avatar || null,
         studentEmail: student.users?.email || null,
         studentPhone: student.users?.phone || null,
-        className: student.classes?.name || null,
-        classNameAr: student.classes?.nameAr || null,
-        gradeLevelName: student.gradeLevels?.name || null,
-        gradeLevelNameAr: student.gradeLevels?.nameAr || null,
+        className: placement?.class?.name || null,
+        classNameAr: placement?.class?.nameAr || null,
+        gradeLevelName: placement?.gradeLevel?.name || null,
+        gradeLevelNameAr: placement?.gradeLevel?.nameAr || null,
         relationship: ps.relationship,
         status: student.status,
         attendanceRate: attendanceStats,
@@ -176,6 +184,7 @@ export class ChildrenOverviewService {
     if (!student) {
       throw new NotFoundException('Student not found');
     }
+    const placement = await this.currentPlacement.getForStudent(studentId, schoolId);
 
     // Get relationship
     const link = await this.parentStudentRepository.findByParentAndStudent(
@@ -189,8 +198,8 @@ export class ChildrenOverviewService {
       await Promise.all([
         this.getAttendanceRate(studentId, schoolId),
         this.getAverageGrade(studentId, schoolId),
-        this.getPendingHomeworkCount(studentId, schoolId),
-        this.getUpcomingExamsCount(studentId, schoolId),
+        this.getPendingHomeworkCount(studentId, schoolId, placement?.classId),
+        this.getUpcomingExamsCount(studentId, schoolId, placement?.classId),
         this.getLastAttendance(studentId, schoolId),
         this.getBusStatus(studentId, schoolId),
       ]);
@@ -202,10 +211,10 @@ export class ChildrenOverviewService {
       avatar: student.users?.avatar || null,
       studentEmail: student.users?.email || null,
       studentPhone: student.users?.phone || null,
-      className: student.classes?.name || null,
-      classNameAr: student.classes?.nameAr || null,
-      gradeLevelName: student.gradeLevels?.name || null,
-      gradeLevelNameAr: student.gradeLevels?.nameAr || null,
+      className: placement?.class?.name || null,
+      classNameAr: placement?.class?.nameAr || null,
+      gradeLevelName: placement?.gradeLevel?.name || null,
+      gradeLevelNameAr: placement?.gradeLevel?.nameAr || null,
       relationship: link?.relationship || null,
       status: student.status,
       attendanceRate: attendanceStats,
@@ -272,20 +281,19 @@ export class ChildrenOverviewService {
   /**
    * Get pending homework count
    */
-  private async getPendingHomeworkCount(studentId: string, schoolId: string): Promise<number> {
-    const student = await this.prisma.students.findFirst({
-      where: { id: studentId, schoolId, isDeleted: false },
-      select: { classId: true },
-    });
-
-    if (!student?.classId) return 0;
+  private async getPendingHomeworkCount(
+    studentId: string,
+    schoolId: string,
+    currentClassId?: string | null,
+  ): Promise<number> {
+    if (!currentClassId) return 0;
 
     const now = new Date();
 
     // Get homework for this class that is due and not submitted
     const homework = await this.prisma.homework.findMany({
       where: {
-        classId: student.classId,
+        classId: currentClassId,
         schoolId,
         dueDate: { gte: now },
       },
@@ -311,13 +319,12 @@ export class ChildrenOverviewService {
   /**
    * Get upcoming exams count
    */
-  private async getUpcomingExamsCount(studentId: string, schoolId: string): Promise<number> {
-    const student = await this.prisma.students.findFirst({
-      where: { id: studentId, schoolId, isDeleted: false },
-      select: { classId: true },
-    });
-
-    if (!student?.classId) return 0;
+  private async getUpcomingExamsCount(
+    studentId: string,
+    schoolId: string,
+    currentClassId?: string | null,
+  ): Promise<number> {
+    if (!currentClassId) return 0;
 
     const now = new Date();
     const twoWeeksLater = new Date();
@@ -325,7 +332,7 @@ export class ChildrenOverviewService {
 
     return this.prisma.exams.count({
       where: {
-        classId: student.classId,
+        classId: currentClassId,
         schoolId,
         examDate: {
           gte: now,

@@ -279,3 +279,13 @@ No Prisma schema or applied migration changed for this correction; existing invo
 | **P1** | Sibling preview filtered only `Students.status = Active` while billing accepted non-terminal students with operational selected-year enrollment. | Shared `StudentCurrentPlacementService.billingEligibleStudentWhere()` predicate is used by billing and preview. It preserves existing `Active`/`Inactive`/`Suspended` finance behavior and excludes terminal/deleted records; sibling ranking remains Active-only per approved ADR. | Real HTTP status matrix, different academic year rejection, sibling preview/generation amount and adjustment parity, unit policy assertion. **VERIFIED LOCALLY** |
 
 Remaining product decision: whether future billing should narrow the explicitly documented non-terminal population to Active-only. No new restrictive policy was invented in this corrective task; current preview and generation are consistent until Finance/Product approves that change.
+
+### Billing financial identity and retry compatibility — 2026-11-16
+
+| Probe | Corrective control | Evidence/status |
+|---|---|---|
+| BILLING-FINANCIAL-IDENTITY | `FeeInvoices.financialIdentitySnapshot` immutably records sibling intent/result, currency, payment option/schedule, explicit dates, and installment rows; generation key remains the one-obligation key. | Forward migration `20261116170000_add_fee_invoice_financial_identity_snapshot`; Prisma validation/generation and disposable PostgreSQL migration path. **VERIFIED LOCALLY** |
+| BILLING-INCOMPATIBLE-RETRY | Existing rows are accepted only when the requested financial meaning matches. Sibling-intent changes, payment-option/schedule changes, changed currency/dates/gross amount, missing snapshots, and inconsistent evidence return `409 Conflict`; historical payments and legitimate non-sibling adjustments do not alter identity. | Real AppModule HTTP `finance-student-billing.integration.spec.ts` 5/5, including sibling policy change, payment allocation, credit adjustment, and installment schedule mutation. **VERIFIED LOCALLY** |
+| BILLING-FRONTEND-CONTRACT | The generation response shape is unchanged, so no frontend API or workflow modification was required; affected finance consumers were inspected. | Existing `{ generated, existing, structureId }` response and frontend finance API/types remain compatible. **VERIFIED LOCALLY** |
+
+Residual watch: invoices created before this migration have no financial identity evidence and are intentionally fail-closed for generation retries until an explicit, audited compatibility decision exists. This avoids guessing historical sibling/payment intent.

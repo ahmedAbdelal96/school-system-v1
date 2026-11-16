@@ -98,4 +98,15 @@ The two findings above are scoped to academic calendar and placement-read correc
 | SIBLING-PREVIEW-CONSISTENCY | Actual billing and preview use the same selected-year cohort and fee-structure amount. The synthetic `10000` gross fallback was removed; preview requires an active fee structure and the frontend disables preview until one is selected. | Real HTTP preview returned the exact structure amount (`125.5`) for the selected historical cohort; en/ar frontend Finance consumer updated. **VERIFIED LOCALLY** |
 | STUDENT-CACHE-INVALIDATION | Student detail/list/search caches now include bounded school version tokens. Mutations rotate exact tokens; bulk invalidation no longer silently does nothing and never relies on wildcard/reset of unrelated modules. | `student-query.service.spec.ts` cache-hit/invalidation regression plus full backend unit suite. **VERIFIED LOCALLY** |
 
-No Prisma schema or migration change was required: existing invoice fields and historical financial records remain compatible. Payment, installment, reversal, ledger, BillingOnly, and FullAccounting paths were preserved; this correction does not close the separate finance chart-of-accounts readiness workstream.
+The forward-only migration `20261116170000_add_fee_invoice_financial_identity_snapshot` adds nullable invoice identity evidence; existing invoice, payment, installment, reversal, and ledger records remain readable. Retries against pre-migration invoices fail closed when compatibility cannot be proven. Payment, BillingOnly, and FullAccounting paths were preserved; this correction does not close the separate finance chart-of-accounts readiness workstream.
+
+### Billing financial identity corrective verification — 2026-11-16
+
+| Probe | Verified correction | Evidence / status |
+|---|---|---|
+| BILLING-SIBLING-INTENT | The retry contract distinguishes explicit sibling-discount intent from the historical discount result; changing false→true or true→false returns `409`, while a same-intent retry remains stable after the sibling policy changes. | Real HTTP test preserved the original adjustment and counts; **VERIFIED LOCALLY** |
+| BILLING-PAYMENT-IDENTITY | Payment policy/option, schedule fingerprint, currency, explicit dates, and persisted installment rows are checked against immutable invoice evidence; changed options or schedule return `409`. | Real HTTP test covered full-payment vs scheduled option and an edited installment due date; **VERIFIED LOCALLY** |
+| BILLING-HISTORICAL-ACTIVITY | Equivalent retries ignore mutable paid/balance state and legitimate payment allocations or non-sibling credit adjustments; no duplicate obligation or side effect is created. | Real HTTP test inserted payment/allocation/credit evidence before retry and verified counts; **VERIFIED LOCALLY** |
+| BILLING-LEGACY-EVIDENCE | Existing invoices with no financial identity snapshot are not guessed compatible. | Source-level fail-closed path plus migration status on disposable PostgreSQL; **VERIFIED LOCALLY** |
+
+No frontend contract changed: the generation response remains `{ generated, existing, structureId }`, so no frontend source edit was needed for this corrective task.

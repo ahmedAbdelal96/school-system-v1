@@ -18,6 +18,7 @@ Inspect `nestjs-school-api-v1/prisma/schema.prisma` and all related SQL migratio
 - Posted ledger journals must balance: sum debit = sum credit, including adjustments/reversals. Posted receipts and journals are immutable; correction is linked audited reversal.
 - Payment, installment, cash session, wallet, invoice and journal effects must reconcile. Business status and outbox event commit atomically.
 - Critical state-changing operations require durable idempotency key and uniqueness scoped appropriately by school/entity/operation; identical retry returns same result, conflicting payload returns 409. Retry and recovery survive restart.
+- Financial obligation retries must compare immutable meaning, not only the uniqueness key: persist a financial identity snapshot for sibling-discount intent/result, currency, payment policy/option/schedule, explicit dates, and installment rows. Do not compare mutable paid/balance state; reject missing evidence or incompatible meaning with 409 and never rewrite the historical invoice.
 - Concurrent wallet deductions cannot overdraw, and concurrent tuition payment/reversal cannot double settle.
 - Public gateway webhook must pass entire guard chain without JWT **and** validate signature/raw body, event identity, replay protection, amount/currency and existing payment intent before posting.
 - A provider success followed by local failure is a recoverable outstanding obligation, not justification to charge again.

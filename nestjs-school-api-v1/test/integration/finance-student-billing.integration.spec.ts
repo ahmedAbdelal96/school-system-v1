@@ -1,6 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { PrismaClient, StudentStatus } from '@prisma/client';
+import { PaymentMethod, PrismaClient, StudentStatus } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import request from 'supertest';
@@ -611,6 +611,7 @@ describeIntegration('Student billing academic-year HTTP integration', () => {
         schoolId,
       },
     });
+    const siblingPrimary = await createHistoricalBillingStudent('eligibility-sibling-primary');
     const siblingActive = await createHistoricalBillingStudent('eligibility-sibling-active');
     const siblingInactive = await createHistoricalBillingStudent(
       'eligibility-sibling-inactive',
@@ -618,7 +619,7 @@ describeIntegration('Student billing academic-year HTTP integration', () => {
       StudentStatus.Active,
     );
     await prisma.parentStudents.createMany({
-      data: [active, siblingActive, siblingInactive].map((studentId, index) => ({
+      data: [siblingPrimary, siblingActive, siblingInactive].map((studentId, index) => ({
         parentId: parentUser.id,
         studentId,
         schoolId,
@@ -630,7 +631,10 @@ describeIntegration('Student billing academic-year HTTP integration', () => {
     const siblingPreview = await request(app.getHttpServer())
       .post('/api/v1/fees-finance/sibling-policy/preview')
       .set('Authorization', `Bearer ${await login()}`)
-      .send({ structureId: structure.id, studentIds: [active, siblingActive, siblingInactive] })
+      .send({
+        structureId: structure.id,
+        studentIds: [siblingPrimary, siblingActive, siblingInactive],
+      })
       .expect(201);
     expect(siblingPreview.body.totalStudents).toBe(3);
     expect(siblingPreview.body.totalDiscountAmount).toBe(12.55);
@@ -640,7 +644,7 @@ describeIntegration('Student billing academic-year HTTP integration', () => {
       .set('Authorization', `Bearer ${await login()}`)
       .send({
         structureId: structure.id,
-        studentIds: [active, siblingActive, siblingInactive],
+        studentIds: [siblingPrimary, siblingActive, siblingInactive],
         issueDate: '2022-09-01',
         dueDate: '2023-06-30',
         applySiblingDiscounts: true,
@@ -661,5 +665,301 @@ describeIntegration('Student billing academic-year HTTP integration', () => {
     expect(siblingAdjustments).toHaveLength(1);
     expect(siblingAdjustments[0].studentId).toBe(siblingActive);
     expect(siblingAdjustments[0].amount.toString()).toBe('12.55');
+  });
+
+  it('rejects incompatible sibling and payment-plan retries while preserving historical financial state', async () => {
+    const token = await login();
+    const structure = await prisma.feeStructures.findFirstOrThrow({
+      where: { schoolId, academicYearId: billingYearId },
+    });
+    const familyUser = await prisma.users.create({
+      data: {
+        email: `billing-identity-parent-${randomUUID()}@test.local`,
+        fullName: 'Billing Identity Parent',
+        passwordHash,
+        roleId: studentRoleId,
+        schoolId,
+      },
+    });
+    const siblingFalseA = await createHistoricalBillingStudent('identity-sibling-false-a');
+    const siblingFalseB = await createHistoricalBillingStudent('identity-sibling-false-b');
+    const siblingFalseC = await createHistoricalBillingStudent('identity-sibling-false-c');
+    await prisma.parentStudents.createMany({
+      data: [siblingFalseA, siblingFalseB, siblingFalseC].map((studentId, index) => ({
+        parentId: familyUser.id,
+        studentId,
+        schoolId,
+        relationship: 'Parent',
+        isPrimary: index === 0,
+      })),
+    });
+    const siblingFalsePayload = {
+      structureId: structure.id,
+      studentIds: [siblingFalseA, siblingFalseB, siblingFalseC],
+      issueDate: '2022-09-01',
+      dueDate: '2023-06-30',
+      applySiblingDiscounts: false,
+    };
+    await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(siblingFalsePayload)
+      .expect(201);
+    const falseBefore = await prisma.feeAdjustments.count({
+      where: {
+        schoolId,
+        invoice: { structureId: structure.id },
+        reason: { startsWith: 'SIBLING_DISCOUNT' },
+      },
+    });
+    const falseRetry = await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...siblingFalsePayload, applySiblingDiscounts: true })
+      .expect(409);
+    expect(falseRetry.body.message).toContain('financial identity');
+    await expect(
+      prisma.feeAdjustments.count({
+        where: {
+          schoolId,
+          invoice: { structureId: structure.id },
+          reason: { startsWith: 'SIBLING_DISCOUNT' },
+        },
+      }),
+    ).resolves.toBe(falseBefore);
+
+    const siblingTrueA = await createHistoricalBillingStudent('identity-sibling-true-a');
+    const siblingTrueB = await createHistoricalBillingStudent('identity-sibling-true-b');
+    const siblingTrueC = await createHistoricalBillingStudent('identity-sibling-true-c');
+    await prisma.parentStudents.createMany({
+      data: [siblingTrueA, siblingTrueB, siblingTrueC].map((studentId, index) => ({
+        parentId: familyUser.id,
+        studentId,
+        schoolId,
+        relationship: 'Parent',
+        isPrimary: index === 0,
+      })),
+    });
+    const siblingTruePayload = {
+      ...siblingFalsePayload,
+      studentIds: [siblingTrueA, siblingTrueB, siblingTrueC],
+      applySiblingDiscounts: true,
+    };
+    await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(siblingTruePayload)
+      .expect(201);
+    const trueBefore = await prisma.feeAdjustments.count({
+      where: {
+        schoolId,
+        invoice: { structureId: structure.id },
+        reason: { startsWith: 'SIBLING_DISCOUNT' },
+      },
+    });
+    expect(trueBefore).toBeGreaterThan(0);
+    await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...siblingTruePayload, applySiblingDiscounts: false })
+      .expect(409);
+    await prisma.schoolSettings.update({
+      where: { schoolId },
+      data: { siblingDiscountPolicy: { enabled: false } },
+    });
+    const policyChangedEquivalentRetry = await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(siblingTruePayload)
+      .expect(201);
+    expect(policyChangedEquivalentRetry.body.generated).toBe(0);
+    expect(policyChangedEquivalentRetry.body.existing).toBe(3);
+    await expect(
+      prisma.feeAdjustments.count({
+        where: {
+          schoolId,
+          invoice: { structureId: structure.id },
+          reason: { startsWith: 'SIBLING_DISCOUNT' },
+        },
+      }),
+    ).resolves.toBe(trueBefore);
+
+    const policy = await prisma.feePaymentPolicies.create({
+      data: {
+        schoolId,
+        academicYearId: billingYearId,
+        scope: 'School',
+        scopeKey: 'SCHOOL',
+        version: 1,
+        name: `Identity Payment Policy ${randomUUID().slice(0, 8)}`,
+        status: 'Active',
+        activatedAt: new Date(),
+      },
+    });
+    const optionFull = await prisma.feePaymentOptions.create({
+      data: {
+        schoolId,
+        policyId: policy.id,
+        code: 'FULL',
+        name: 'Full Payment',
+        isFullPayment: true,
+        installmentCount: 1,
+      },
+    });
+    const optionSchedule = await prisma.feePaymentOptions.create({
+      data: {
+        schoolId,
+        policyId: policy.id,
+        code: 'SCHEDULE',
+        name: 'Two Payments',
+        isFullPayment: false,
+        installmentCount: 2,
+      },
+    });
+    const optionCreditHistory = await prisma.feePaymentOptions.create({
+      data: {
+        schoolId,
+        policyId: policy.id,
+        code: 'HISTORY',
+        name: 'Historical Two Payments',
+        isFullPayment: false,
+        installmentCount: 2,
+      },
+    });
+    await prisma.feePaymentOptionInstallments.createMany({
+      data: [optionSchedule, optionCreditHistory].flatMap((option) => [
+        { schoolId, optionId: option.id, sequenceNo: 1, dueDate: new Date('2022-12-31') },
+        { schoolId, optionId: option.id, sequenceNo: 2, dueDate: new Date('2023-06-30') },
+      ]),
+    });
+
+    const paymentOptionStudent = await createHistoricalBillingStudent('identity-payment-option');
+    const paymentOptionPayload = {
+      ...siblingFalsePayload,
+      studentIds: [paymentOptionStudent],
+      paymentOptionId: optionFull.id,
+      applySiblingDiscounts: false,
+    };
+    const paymentOptionFirst = await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(paymentOptionPayload);
+    if (paymentOptionFirst.status !== 201) {
+      throw new Error(
+        `Payment option generation failed: ${paymentOptionFirst.status} ${JSON.stringify(paymentOptionFirst.body)}`,
+      );
+    }
+    await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ...paymentOptionPayload, paymentOptionId: optionSchedule.id })
+      .expect(409);
+
+    const scheduleStudent = await createHistoricalBillingStudent('identity-payment-schedule');
+    const schedulePayload = {
+      ...siblingFalsePayload,
+      studentIds: [scheduleStudent],
+      paymentOptionId: optionSchedule.id,
+      applySiblingDiscounts: false,
+    };
+    await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(schedulePayload)
+      .expect(201);
+    const scheduleInvoice = await prisma.feeInvoices.findFirstOrThrow({
+      where: { schoolId, studentId: scheduleStudent, structureId: structure.id },
+      include: { installments: true },
+    });
+    const scheduleSnapshot = scheduleInvoice.paymentScheduleSnapshot;
+    await prisma.feePaymentOptionInstallments.updateMany({
+      where: { optionId: optionSchedule.id, sequenceNo: 1 },
+      data: { dueDate: new Date('2023-01-31') },
+    });
+    await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(schedulePayload)
+      .expect(409);
+    const unchangedScheduleInvoice = await prisma.feeInvoices.findUniqueOrThrow({
+      where: { id: scheduleInvoice.id },
+      include: { installments: true },
+    });
+    expect(unchangedScheduleInvoice.paymentScheduleSnapshot).toEqual(scheduleSnapshot);
+    expect(unchangedScheduleInvoice.installments).toEqual(scheduleInvoice.installments);
+
+    const historyStudent = await createHistoricalBillingStudent('identity-payment-history');
+    const historyPayload = {
+      ...siblingFalsePayload,
+      studentIds: [historyStudent],
+      paymentOptionId: optionCreditHistory.id,
+      applySiblingDiscounts: false,
+    };
+    await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(historyPayload)
+      .expect(201);
+    const historyInvoice = await prisma.feeInvoices.findFirstOrThrow({
+      where: { schoolId, studentId: historyStudent, structureId: structure.id },
+      include: { installments: true },
+    });
+    const payment = await prisma.feePayments.create({
+      data: {
+        schoolId,
+        invoiceId: historyInvoice.id,
+        studentId: historyStudent,
+        paymentDate: new Date('2022-09-02T10:00:00.000Z'),
+        receiptNumber: `RCPT-${randomUUID()}`,
+        amount: 20,
+        currency: 'SAR',
+        method: PaymentMethod.Cash,
+        idempotencyKey: `payment-${randomUUID()}`,
+      },
+    });
+    await prisma.feePaymentAllocations.create({
+      data: {
+        schoolId,
+        paymentId: payment.id,
+        installmentId: historyInvoice.installments[0].id,
+        amount: 20,
+        currency: 'SAR',
+      },
+    });
+    await prisma.feeAdjustments.create({
+      data: {
+        schoolId,
+        invoiceId: historyInvoice.id,
+        studentId: historyStudent,
+        type: 'Credit',
+        amount: 5,
+        currency: 'SAR',
+        reason: 'POST_GENERATION_CREDIT',
+        effectiveDate: new Date('2022-09-02'),
+      },
+    });
+    const historyRetry = await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(historyPayload)
+      .expect(201);
+    expect(historyRetry.body.generated).toBe(0);
+    expect(historyRetry.body.existing).toBe(1);
+    await expect(prisma.feePayments.count({ where: { id: payment.id } })).resolves.toBe(1);
+    await expect(
+      prisma.feePaymentAllocations.count({ where: { paymentId: payment.id } }),
+    ).resolves.toBe(1);
+    await expect(
+      prisma.feeAdjustments.count({ where: { invoiceId: historyInvoice.id } }),
+    ).resolves.toBe(1);
+    await prisma.feeInvoices.update({
+      where: { id: historyInvoice.id },
+      data: { financialIdentitySnapshot: null },
+    });
+    await request(app.getHttpServer())
+      .post('/api/v1/fees-finance/invoices/generate')
+      .set('Authorization', `Bearer ${token}`)
+      .send(historyPayload)
+      .expect(409);
   });
 });

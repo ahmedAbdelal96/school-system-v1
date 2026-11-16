@@ -30,7 +30,7 @@
 - Transaction boundary and side-effect ordering: Invoice, installment, adjustment, and ledger effects commit atomically.
 - Idempotency, retry, provider reconciliation: Repeated generation with the same request fingerprint returns existing counts without duplicate obligations.
 - Server pagination, indexing and large-data considerations: Student cache invalidation uses bounded version tokens, not wildcard deletion.
-- Compatibility, migration and rollback/forward-fix: No schema migration is required; existing invoices and records remain readable.
+- Compatibility, migration and rollback/forward-fix: The nullable `financialIdentitySnapshot` field is added by forward migration `20261116170000_add_fee_invoice_financial_identity_snapshot`; existing invoices remain readable, while retry compatibility without evidence fails closed.
 
 ## Acceptance plan
 - Normal journey and actual result: Generate a historical-year invoice for a student whose current projection differs; persisted invoice uses the historical enrollment scope.
@@ -42,6 +42,22 @@
 - Exact commands and expected results: Prisma validation/generation, focused Jest, real HTTP integration, frontend typecheck/build/lint, and `git diff --check`.
 
 **Implementation approach:** Reuse the existing placement resolver and finance services. Add only the selected-year placement resolution, strict structure scope validation, bounded cache versioning, and affected frontend contract guardrails required by the findings.
+
+## P2 corrective follow-up — financial identity and incompatible retries (2026-11-16)
+
+### Root causes
+- The deterministic generation key protected one student/structure/year/term obligation, but the existing-row check compared only core IDs and gross amount. Sibling-discount intent and the effective payment option/schedule were not part of the compatibility proof.
+- Existing invoices could therefore be silently accepted after a retry toggled sibling discounts or selected another payment schedule. Recomputing current policy would also risk rewriting historical financial meaning.
+
+### Corrections
+- Added the nullable `FeeInvoices.financialIdentitySnapshot` JSONB field through the forward migration `20261116170000_add_fee_invoice_financial_identity_snapshot`.
+- New invoices persist an immutable financial identity containing sibling intent/result, currency, gross/net amounts, payment policy/option and schedule fingerprint, explicit dates, and installment sequence/amount/due-date rows.
+- Existing invoice reconciliation now returns `409 Conflict` for incompatible sibling intent, payment option/schedule, currency, explicit dates, changed gross amount, missing identity evidence, or inconsistent persisted sibling/installment evidence. Equivalent retries ignore mutable payment balances and legitimate later payment/allocation/non-sibling adjustment activity.
+- The generation key remains unchanged: one obligation is still created per school/structure/academic-year/student/term. No frontend contract changed; the existing generation response remains `{ generated, existing, structureId }`.
+
+### PostgreSQL/AppModule evidence
+- `finance-student-billing.integration.spec.ts`: 5/5 real HTTP tests on disposable PostgreSQL. The new proof covers both sibling intent directions, sibling policy change with preserved historical adjustment, payment-option mismatch, changed installment schedule, and equivalent retry after a payment allocation and credit adjustment.
+- Existing concurrent and tenant/academic-year cases remain in the same suite. No development or production database was reset or migrated.
 
 ## P2 corrective follow-up — concurrency and eligibility (2026-11-16)
 

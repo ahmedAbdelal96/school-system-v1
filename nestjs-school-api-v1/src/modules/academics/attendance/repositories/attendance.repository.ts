@@ -116,7 +116,7 @@ export class AttendanceRepository {
    * @returns Created check-in record
    */
   async createCheckIn(
-    data: Prisma.AttendanceCreateInput,
+    data: Prisma.AttendanceUncheckedCreateInput,
     tx?: PrismaTransaction,
   ): Promise<Attendance> {
     const client = tx ?? this.prisma;
@@ -125,7 +125,7 @@ export class AttendanceRepository {
     const checkInData = {
       ...data,
       eventType: AttendanceEventType.CheckIn,
-      contextType: AttendanceContextType.DAILY_MOVEMENT,
+      contextType: (data as any).contextType ?? AttendanceContextType.DAILY_MOVEMENT,
     };
 
     this.logger.log(`Creating check-in for student`);
@@ -147,7 +147,7 @@ export class AttendanceRepository {
    */
   async createCheckOut(
     sessionId: string,
-    data: Prisma.AttendanceCreateInput,
+    data: Prisma.AttendanceUncheckedCreateInput,
     tx?: PrismaTransaction,
   ): Promise<Attendance> {
     const client = tx ?? this.prisma;
@@ -157,7 +157,7 @@ export class AttendanceRepository {
       ...data,
       sessionId,
       eventType: AttendanceEventType.CheckOut,
-      contextType: AttendanceContextType.DAILY_MOVEMENT,
+      contextType: (data as any).contextType ?? AttendanceContextType.DAILY_MOVEMENT,
     };
 
     this.logger.log(`Creating check-out for session: ${sessionId}`);
@@ -189,7 +189,9 @@ export class AttendanceRepository {
         ...record,
         contextType: record.contextType ?? AttendanceContextType.DAILY_MOVEMENT,
       })),
-      skipDuplicates: true, // Skip if duplicate sessionId + eventType
+      // Duplicate attendance is a domain conflict, not a silently skipped row.
+      // The service owns the transaction and translates constraint conflicts to 409.
+      skipDuplicates: false,
     });
   }
 

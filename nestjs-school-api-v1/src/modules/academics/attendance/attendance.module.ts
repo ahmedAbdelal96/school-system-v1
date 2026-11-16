@@ -6,6 +6,7 @@ import { LoggerModule } from '../../../logger/logger.module';
 import { NotificationsModule } from '../../engagement/notifications/notifications.module';
 import { AuthModule } from '../../platform/auth/auth.module';
 import { CountersModule } from '../../platform/counters/counters.module';
+import { StudentsModule } from '../../people/students/students.module';
 
 // Repository
 import { AttendanceRepository } from './repositories/attendance.repository';
@@ -82,6 +83,7 @@ import { AttendanceRealtimeGateway } from './gateways/attendance-realtime.gatewa
     NotificationsModule,
     AuthModule,
     CountersModule,
+    StudentsModule,
     // Cache configuration for real-time queries
     CacheModule.register({
       ttl: 10, // Default TTL: 10 seconds (real-time data)

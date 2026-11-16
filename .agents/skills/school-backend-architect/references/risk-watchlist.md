@@ -12,6 +12,15 @@
 | SCHOOL-READINESS | Setup status could be reset while current calendar was expired; readiness was not distinct from configuration completion. | Setup service tests and frontend readiness contract; VERIFIED LOCALLY. |
 | ACADEMIC-SEED-DRIFT | Egypt seed had fixed 2025/2026 dates and became expired as the reference date advanced. | `SEED_REFERENCE_DATE` calendar builder and downstream fixture wiring; source-verified, seed execution against dev intentionally not run. READY FOR REVIEW. |
 
+### Attendance historical-integrity follow-up — 2026-11-16
+
+| Probe | Finding and correction | Evidence/status |
+|---|---|---|
+| ATTENDANCE-SNAPSHOT | Daily movement and class attendance could be attributed to mutable current student placement after a class move. | Date-effective `StudentAcademicYears`/`StudentPlacementHistory` resolution and nullable Attendance academic-year/grade/class snapshots; guarded disposable PostgreSQL + real AppModule HTTP historical report test; VERIFIED LOCALLY. |
+| ATTENDANCE-DUPLICATE-RACE | Bulk writes used application pre-checks and `skipDuplicates`, allowing silent partial outcomes. | Transaction locks, explicit conflict handling, no skip-on-duplicate, and partial unique snapshot index; real HTTP duplicate persisted exactly one row; VERIFIED LOCALLY. |
+| ATTENDANCE-SCOPE | Teacher class ownership, record school ownership, and bounded report pagination were not consistently enforced in the attendance boundary. | Real HTTP wrong-teacher, foreign-student/school, and over-limit cases; VERIFIED LOCALLY. |
+| ATTENDANCE-TRUTH | `Attendance` and legacy `ClassAttendance` still coexist and cross-model canonical consistency is not proven. | This correction is limited to `Attendance`; retain as OPEN watch item pending a product decision and end-to-end one-event proof. |
+
 | Probe | Observed reason to investigate | Required evidence |
 |---|---|---|
 | BUILD-SOURCE | Root `.gitignore` includes `**/uploads/`; imported `src/modules/operations/uploads/uploads.module.ts` did not appear in reviewed GitHub tree | Clean clone build, tracked source audit and safe ignore exception |

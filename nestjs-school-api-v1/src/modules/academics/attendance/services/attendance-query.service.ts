@@ -206,6 +206,18 @@ export class AttendanceQueryService {
     if (filters.locationType) where.locationType = filters.locationType;
     if (filters.locationId) where.locationId = filters.locationId;
 
+    if (user?.roles?.includes('Teacher') && filters.schoolId) {
+      const scope = await this.resolveTeacherAttendanceScope(filters.schoolId, user);
+      if (!scope.classIds.length && !scope.timetableIds.length) {
+        where.studentId = this.EMPTY_STUDENT_FILTER_SENTINEL;
+      } else {
+        where.OR = [
+          ...(scope.classIds.length ? [{ classId: { in: scope.classIds } }] : []),
+          ...(scope.timetableIds.length ? [{ timetableId: { in: scope.timetableIds } }] : []),
+        ];
+      }
+    }
+
     if (filters.dateFrom || filters.dateTo) {
       where.timestamp = {};
       if (filters.dateFrom) where.timestamp.gte = filters.dateFrom;
@@ -570,5 +582,40 @@ export class AttendanceQueryService {
         );
       }
     }
+
+    if (user.roles.includes('Teacher')) {
+      const scope = await this.resolveTeacherAttendanceScope(schoolId, user);
+      const allowed =
+        (record.classId && scope.classIds.includes(record.classId)) ||
+        (record.timetableId && scope.timetableIds.includes(record.timetableId));
+      if (!allowed) {
+        throw new ForbiddenException('Teacher does not have access to this attendance record');
+      }
+    }
+  }
+
+  private async resolveTeacherAttendanceScope(
+    schoolId: string,
+    user: { sub?: string },
+  ): Promise<{ classIds: string[]; timetableIds: string[] }> {
+    const teacherId = user.sub;
+    if (!teacherId) throw new ForbiddenException('Teacher context is invalid');
+    const [classSubjects, timetables] = await Promise.all([
+      this.prisma.classSubjects.findMany({
+        where: { schoolId, teacherId },
+        select: { classId: true },
+      }),
+      this.prisma.timetables.findMany({
+        where: { schoolId, teacherId },
+        select: { id: true, classId: true },
+      }),
+    ]);
+    return {
+      classIds: [...new Set([
+        ...classSubjects.map((row) => row.classId),
+        ...timetables.map((row) => row.classId).filter((id): id is string => Boolean(id)),
+      ])],
+      timetableIds: timetables.map((row) => row.id),
+    };
   }
 }

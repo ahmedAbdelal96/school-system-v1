@@ -107,6 +107,9 @@ export interface AttendanceEntity {
   locationType?: AttendanceLocationType;
   locationId?: string;
   timetableId?: string;
+  academicYearId?: string | null;
+  gradeLevelId?: string | null;
+  classId?: string | null;
   locationName?: string;
   method?: RecordingMethod;
   isDeleted?: boolean;

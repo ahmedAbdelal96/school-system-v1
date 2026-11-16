@@ -102,7 +102,7 @@ let AttendanceReportsService = class AttendanceReportsService {
     const classScope = await this.getClassScope(normalized.classId, normalized.schoolId);
     const [records, students] = await Promise.all([
       this.getAttendanceRecords(normalized),
-      this.getClassStudentsScope(normalized.classId, normalized.schoolId),
+      this.getClassStudentsScope(normalized.classId, normalized.schoolId, normalized.academicYearId),
     ]);
     const studentRows = this.buildClassStudentRows(students, records, normalized.threshold);
     const summary = this.buildClassSummary(classScope, normalized, records, studentRows);
@@ -122,7 +122,7 @@ let AttendanceReportsService = class AttendanceReportsService {
     const classScope = await this.getClassScope(normalized.classId, normalized.schoolId);
     const [records, students] = await Promise.all([
       this.getAttendanceRecords(normalized),
-      this.getClassStudentsScope(normalized.classId, normalized.schoolId),
+      this.getClassStudentsScope(normalized.classId, normalized.schoolId, normalized.academicYearId),
     ]);
     const studentRows = this.buildClassStudentRows(students, records, normalized.threshold);
     const summary = this.buildClassSummary(classScope, normalized, records, studentRows);
@@ -143,7 +143,7 @@ let AttendanceReportsService = class AttendanceReportsService {
     const classScope = await this.getClassScope(normalized.classId, normalized.schoolId);
     const [records, students] = await Promise.all([
       this.getAttendanceRecords(normalized),
-      this.getClassStudentsScope(normalized.classId, normalized.schoolId),
+      this.getClassStudentsScope(normalized.classId, normalized.schoolId, normalized.academicYearId),
     ]);
     const allRows = this.buildClassStudentRows(students, records, normalized.threshold);
     const summary = this.buildClassSummary(classScope, normalized, records, allRows);
@@ -172,7 +172,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       currentUser,
       currentSchoolId,
     );
-    const studentScope = await this.getStudentScope(normalized.studentId, normalized.schoolId);
+    const studentScope = await this.getStudentScope(normalized.studentId, normalized.schoolId, normalized.academicYearId);
     const records = await this.getAttendanceRecords(normalized);
     const summary = this.buildStudentSummary(studentScope, normalized, records);
     return {
@@ -188,7 +188,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       currentUser,
       currentSchoolId,
     );
-    const studentScope = await this.getStudentScope(normalized.studentId, normalized.schoolId);
+    const studentScope = await this.getStudentScope(normalized.studentId, normalized.schoolId, normalized.academicYearId);
     const records = await this.getAttendanceRecords(normalized);
     const summary = this.buildStudentSummary(studentScope, normalized, records);
     return {
@@ -205,7 +205,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       currentUser,
       currentSchoolId,
     );
-    const studentScope = await this.getStudentScope(normalized.studentId, normalized.schoolId);
+    const studentScope = await this.getStudentScope(normalized.studentId, normalized.schoolId, normalized.academicYearId);
     const records = await this.getAttendanceRecords(normalized);
     const summary = this.buildStudentSummary(studentScope, normalized, records);
     const rows = this.sortStudentHistoryRows(
@@ -770,12 +770,18 @@ let AttendanceReportsService = class AttendanceReportsService {
     }
     return classScope;
   }
-  async getClassStudentsScope(classId, schoolId) {
+  async getClassStudentsScope(classId, schoolId, academicYearId) {
     return this.prisma.students.findMany({
       where: {
         schoolId,
-        classId,
         isDeleted: false,
+        ...(academicYearId
+          ? {
+              studentAcademicYears: {
+                some: { schoolId, academicYearId, classId, status: { in: ['Active', 'Inactive', 'Suspended'] } },
+              },
+            }
+          : { classId }),
       },
       select: {
         id: true,
@@ -793,7 +799,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       },
     });
   }
-  async getStudentScope(studentId, schoolId) {
+  async getStudentScope(studentId, schoolId, academicYearId) {
     const student = await this.prisma.students.findFirst({
       where: {
         id: studentId,
@@ -823,28 +829,47 @@ let AttendanceReportsService = class AttendanceReportsService {
             nameAr: true,
           },
         },
+        ...(academicYearId
+          ? {
+              studentAcademicYears: {
+                where: { schoolId, academicYearId },
+                orderBy: [{ enrolledAt: 'desc' }, { id: 'asc' }],
+                take: 1,
+                select: {
+                  classId: true,
+                  gradeLevelId: true,
+                  classes: { select: { id: true, name: true } },
+                  gradeLevels: { select: { id: true, name: true } },
+                },
+              },
+            }
+          : {}),
       },
     });
     if (!student) {
       throw new common_1.NotFoundException('Student not found');
     }
+    const placement = student.studentAcademicYears?.[0];
     return {
       id: student.id,
       userId: student.userId,
-      classId: student.classes?.id ?? student.classId ?? null,
-      className: student.classes?.name ?? null,
-      gradeLevelId: student.gradeLevels?.id ?? student.gradeLevelId ?? null,
-      gradeLevelName: student.gradeLevels?.name ?? null,
+      classId: placement?.classes?.id ?? placement?.classId ?? student.classes?.id ?? student.classId ?? null,
+      className: placement?.classes?.name ?? student.classes?.name ?? null,
+      gradeLevelId: placement?.gradeLevels?.id ?? placement?.gradeLevelId ?? student.gradeLevels?.id ?? student.gradeLevelId ?? null,
+      gradeLevelName: placement?.gradeLevels?.name ?? student.gradeLevels?.name ?? null,
       studentName: student.users?.fullName?.trim() || student.users?.nameAr?.trim() || student.id,
     };
   }
   async getAttendanceRecords(filters) {
     const where = this.buildAttendanceWhere(filters);
-    return this.prisma.attendance.findMany({
+    const records = await this.prisma.attendance.findMany({
       where,
       select: {
         id: true,
         contextType: true,
+        academicYearId: true,
+        gradeLevelId: true,
+        classId: true,
         attendanceDate: true,
         timestamp: true,
         status: true,
@@ -852,21 +877,6 @@ let AttendanceReportsService = class AttendanceReportsService {
         students: {
           select: {
             id: true,
-            classId: true,
-            gradeLevelId: true,
-            classes: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
-            gradeLevels: {
-              select: {
-                id: true,
-                name: true,
-                stage: true,
-              },
-            },
             users: {
               select: {
                 fullName: true,
@@ -875,6 +885,8 @@ let AttendanceReportsService = class AttendanceReportsService {
             },
           },
         },
+        classes: { select: { id: true, name: true, nameAr: true } },
+        gradeLevels: { select: { id: true, name: true, nameAr: true, stage: true } },
         timetables: {
           select: {
             id: true,
@@ -895,6 +907,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       },
       orderBy: [{ attendanceDate: 'asc' }, { timestamp: 'asc' }],
     });
+    return records.map((record) => this.attachSnapshotPlacement(record));
   }
   async getDailyMovementRecords(filters) {
     if (filters.teacherScopedStudentIds && filters.teacherScopedStudentIds.size === 0) {
@@ -903,7 +916,7 @@ let AttendanceReportsService = class AttendanceReportsService {
     const scopedStudentIds = filters.teacherScopedStudentIds
       ? [...filters.teacherScopedStudentIds]
       : undefined;
-    return this.prisma.attendance.findMany({
+    const records = await this.prisma.attendance.findMany({
       where: {
         schoolId: filters.schoolId,
         isDeleted: false,
@@ -936,11 +949,12 @@ let AttendanceReportsService = class AttendanceReportsService {
               },
             }
           : {}),
+        ...(filters.academicYearId ? { academicYearId: filters.academicYearId } : {}),
+        ...(filters.gradeLevelId ? { gradeLevelId: filters.gradeLevelId } : {}),
+        ...(filters.classId ? { classId: filters.classId } : {}),
         students: {
           schoolId: filters.schoolId,
           isDeleted: false,
-          ...(filters.gradeLevelId ? { gradeLevelId: filters.gradeLevelId } : {}),
-          ...(filters.classId ? { classId: filters.classId } : {}),
           ...(filters.studentId ? { id: filters.studentId } : {}),
         },
       },
@@ -956,24 +970,12 @@ let AttendanceReportsService = class AttendanceReportsService {
         locationName: true,
         method: true,
         studentId: true,
+        academicYearId: true,
+        gradeLevelId: true,
+        classId: true,
         students: {
           select: {
             id: true,
-            classId: true,
-            gradeLevelId: true,
-            classes: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
-            gradeLevels: {
-              select: {
-                id: true,
-                name: true,
-                stage: true,
-              },
-            },
             users: {
               select: {
                 fullName: true,
@@ -982,9 +984,29 @@ let AttendanceReportsService = class AttendanceReportsService {
             },
           },
         },
+        classes: { select: { id: true, name: true, nameAr: true } },
+        gradeLevels: { select: { id: true, name: true, nameAr: true, stage: true } },
       },
       orderBy: [{ timestamp: 'asc' }, { id: 'asc' }],
     });
+    return records.map((record) => this.attachSnapshotPlacement(record));
+  }
+
+  attachSnapshotPlacement(record: any) {
+    return {
+      ...record,
+      // Legacy records intentionally expose no fabricated placement. The
+      // mutable Students projection is not a historical source of truth.
+      students: record.students
+        ? {
+            ...record.students,
+            classId: record.classId ?? null,
+            gradeLevelId: record.gradeLevelId ?? null,
+            classes: record.classes ?? null,
+            gradeLevels: record.gradeLevels ?? null,
+          }
+        : null,
+    };
   }
   buildAttendanceWhere(filters) {
     const explicitStatus = filters.attendanceStatus;
@@ -1035,8 +1057,11 @@ let AttendanceReportsService = class AttendanceReportsService {
     if (filters.contextType === client_1.AttendanceContextType.DAILY_MOVEMENT) {
       return {
         ...baseWhere,
-        students: currentStudentWhere,
+        students: historicalStudentWhere,
         contextType: client_1.AttendanceContextType.DAILY_MOVEMENT,
+        ...(filters.academicYearId ? { academicYearId: filters.academicYearId } : {}),
+        ...(filters.gradeLevelId ? { gradeLevelId: filters.gradeLevelId } : {}),
+        ...(filters.classId ? { classId: filters.classId } : {}),
         timestamp: {
           gte: this.startOfDay(filters.dateFrom),
           lte: this.endOfDay(filters.dateTo),
@@ -2263,7 +2288,11 @@ let AttendanceReportsService = class AttendanceReportsService {
       }),
     ]);
     const students = timetable.classId
-      ? await this.getClassStudentsScope(timetable.classId, normalized.schoolId)
+      ? await this.getClassStudentsScope(
+          timetable.classId,
+          normalized.schoolId,
+          normalized.academicYearId || timetable.academicYearId,
+        )
       : [];
     const allRows = this.buildClassSessionStudentRows(students, records);
     const filteredRows = normalized.attendanceStatus
@@ -2412,6 +2441,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       select: {
         id: true,
         classId: true,
+        academicYearId: true,
         subjectId: true,
         teacherId: true,
         termId: true,
@@ -2505,6 +2535,9 @@ let AttendanceReportsService = class AttendanceReportsService {
         isDeleted: false,
         contextType: client_1.AttendanceContextType.CLASS_SESSION,
         eventType: client_1.AttendanceEventType.CheckIn,
+        ...(filters.academicYearId ? { academicYearId: filters.academicYearId } : {}),
+        ...(filters.gradeLevelId ? { gradeLevelId: filters.gradeLevelId } : {}),
+        ...(filters.classId ? { classId: filters.classId } : {}),
         attendanceDate: {
           gte: this.startOfDay(filters.dateFrom),
           lte: this.startOfDay(filters.dateTo),
@@ -2523,8 +2556,6 @@ let AttendanceReportsService = class AttendanceReportsService {
         students: {
           schoolId: filters.schoolId,
           isDeleted: false,
-          ...(filters.gradeLevelId ? { gradeLevelId: filters.gradeLevelId } : {}),
-          ...(filters.classId ? { classId: filters.classId } : {}),
           ...(filters.studentId ? { id: filters.studentId } : {}),
         },
         ...(filters.academicYearId ||
@@ -2550,23 +2581,12 @@ let AttendanceReportsService = class AttendanceReportsService {
         timestamp: true,
         status: true,
         studentId: true,
+        academicYearId: true,
+        gradeLevelId: true,
+        classId: true,
         students: {
           select: {
             id: true,
-            classId: true,
-            gradeLevelId: true,
-            classes: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
-            gradeLevels: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
             users: {
               select: {
                 fullName: true,
@@ -2575,6 +2595,8 @@ let AttendanceReportsService = class AttendanceReportsService {
             },
           },
         },
+        classes: { select: { id: true, name: true, nameAr: true } },
+        gradeLevels: { select: { id: true, name: true, nameAr: true, stage: true } },
         timetables: {
           select: {
             id: true,
@@ -2609,7 +2631,7 @@ let AttendanceReportsService = class AttendanceReportsService {
         },
       },
       orderBy: [{ attendanceDate: 'asc' }, { timestamp: 'asc' }, { id: 'asc' }],
-    });
+    }).then((records) => records.map((record) => this.attachSnapshotPlacement(record)));
   }
   buildScheduledClassSessions(timetables, dateFrom, dateTo) {
     const sessions = [];

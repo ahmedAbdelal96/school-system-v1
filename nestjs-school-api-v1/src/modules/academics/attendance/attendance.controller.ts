@@ -365,7 +365,7 @@ export class AttendanceController {
   @Delete(':id/hard')
   @Auth({
     roles: ['Superadmin', 'ITSupport'],
-    requireSchoolAccess: false,
+    requireSchoolAccess: true,
   })
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
@@ -385,7 +385,11 @@ export class AttendanceController {
     status: 404,
     description: 'Attendance record not found',
   })
-  async hardDelete(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('id') userId: string) {
-    await this.attendanceService.hardDelete(id, userId);
+  async hardDelete(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    await this.attendanceService.hardDelete(id, userId, schoolId);
   }
 }

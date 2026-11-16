@@ -239,9 +239,10 @@ export class AttendanceValidationService {
     studentId: string,
     schoolId: string,
     locationType?: AttendanceLocationType,
+    tx?: any,
   ): Promise<void> {
     // Get current location
-    const currentLocation = await this.repository.findStudentCurrentLocation(studentId, schoolId);
+    const currentLocation = await this.repository.findStudentCurrentLocation(studentId, schoolId, tx);
 
     if (!currentLocation) {
       return; // No active check-in, OK to proceed
@@ -269,8 +270,8 @@ export class AttendanceValidationService {
    * @throws BadRequestException if check-in doesn't exist
    * @returns Check-in record
    */
-  async validateCheckInExists(sessionId: string) {
-    const checkIn = await this.repository.findCheckInBySessionId(sessionId);
+  async validateCheckInExists(sessionId: string, tx?: any) {
+    const checkIn = await this.repository.findCheckInBySessionId(sessionId, false, tx);
 
     if (!checkIn) {
       throw new BadRequestException(
@@ -289,8 +290,8 @@ export class AttendanceValidationService {
    * @param sessionId - Session UUID
    * @throws ConflictException if check-out already exists
    */
-  async validateNoExistingCheckOut(sessionId: string): Promise<void> {
-    const checkOut = await this.repository.findCheckOutBySessionId(sessionId);
+  async validateNoExistingCheckOut(sessionId: string, tx?: any): Promise<void> {
+    const checkOut = await this.repository.findCheckOutBySessionId(sessionId, false, tx);
 
     if (checkOut) {
       throw new ConflictException(
@@ -313,8 +314,9 @@ export class AttendanceValidationService {
     sessionId: string,
     studentId: string,
     schoolId: string,
+    tx?: any,
   ): Promise<void> {
-    const checkIn = await this.repository.findCheckInBySessionId(sessionId);
+    const checkIn = await this.repository.findCheckInBySessionId(sessionId, false, tx);
 
     if (!checkIn) {
       throw new BadRequestException(`Session "${sessionId}" not found`);
@@ -342,8 +344,8 @@ export class AttendanceValidationService {
    * @param checkOutTime - Check-out timestamp
    * @throws BadRequestException if check-out is before check-in
    */
-  async validateCheckOutTime(sessionId: string, checkOutTime: Date): Promise<void> {
-    const checkIn = await this.repository.findCheckInBySessionId(sessionId);
+  async validateCheckOutTime(sessionId: string, checkOutTime: Date, tx?: any): Promise<void> {
+    const checkIn = await this.repository.findCheckInBySessionId(sessionId, false, tx);
 
     if (!checkIn) {
       throw new BadRequestException(`Session "${sessionId}" not found`);

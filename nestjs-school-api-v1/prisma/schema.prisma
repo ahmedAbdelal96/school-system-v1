@@ -1299,6 +1299,7 @@ model AcademicYears {
   academicTerms           AcademicTerms[]
   studentPlacementHistory StudentPlacementHistory[]
   feePaymentPolicies      FeePaymentPolicies[]
+  attendanceSnapshots     Attendance[]             @relation("AttendanceAcademicYear")
 
   @@index([schoolId, status], map: "idx_academic_years_school_status")
   @@index([schoolId, startDate, endDate], map: "idx_academic_years_school_dates")
@@ -1370,6 +1371,7 @@ model Classes {
   exams                    Exams[]
   homework                 Homework[]
   grades                   Grades[]
+  attendanceSnapshots      Attendance[]             @relation("AttendanceClass")
 
   @@unique([name, schoolId], map: "unique_class_name_school")
   @@index([schoolId, gradeLevelId], map: "idx_classes_school_grade")
@@ -1416,6 +1418,7 @@ model GradeLevels {
   studentAcademicYears    StudentAcademicYears[]
   studentPlacementHistory StudentPlacementHistory[]
   feePaymentPolicies      FeePaymentPolicies[]
+  attendanceSnapshots     Attendance[]             @relation("AttendanceGradeLevel")
 
   @@unique([schoolId, code], map: "idx_grade_levels_school_code")
   @@index([schoolId, isDeleted], map: "idx_grade_levels_active")
@@ -1574,6 +1577,10 @@ model Attendance {
   contextType    AttendanceContextType @default(DAILY_MOVEMENT)
   timetableId    String?               @db.Uuid
   attendanceDate DateTime?             @db.Date
+  // Immutable context captured at event time; legacy rows remain nullable.
+  academicYearId String? @db.Uuid
+  gradeLevelId   String? @db.Uuid
+  classId        String? @db.Uuid
 
   // Event Info
   eventType AttendanceEventType // check_in or check_out
@@ -1608,6 +1615,9 @@ model Attendance {
   students   Students?   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   devices    Devices?    @relation(fields: [deviceId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   timetables Timetables? @relation("AttendanceTimetable", fields: [timetableId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  academicYears AcademicYears? @relation("AttendanceAcademicYear", fields: [academicYearId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  gradeLevels   GradeLevels?   @relation("AttendanceGradeLevel", fields: [gradeLevelId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  classes       Classes?       @relation("AttendanceClass", fields: [classId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   recorder   Users?      @relation("AttendanceRecorder", fields: [recordedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
   deletor    Users?      @relation("AttendanceDeletor", fields: [deletedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
@@ -1622,6 +1632,8 @@ model Attendance {
   @@index([studentId, eventType, isDeleted], map: "idx_attendance_student_active")
   @@index([contextType, schoolId, attendanceDate], map: "idx_attendance_context_school_date")
   @@index([contextType, timetableId, attendanceDate], map: "idx_attendance_class_session_lookup")
+  @@index([schoolId, academicYearId, classId, attendanceDate], map: "idx_attendance_snapshot_class_date")
+  @@index([schoolId, studentId, academicYearId, attendanceDate], map: "idx_attendance_snapshot_student_date")
   @@index([schoolId, sourceDeviceEventId], map: "idx_attendance_school_source_device_event")
   @@map("attendance")
 }

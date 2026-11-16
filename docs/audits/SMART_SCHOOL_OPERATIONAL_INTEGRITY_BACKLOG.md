@@ -11,7 +11,7 @@
 | P0 | Student lifecycle / admission / account-state separation | PARTIAL — status/session policy needs reconciliation | Generic PATCH rejects lifecycle, academic, school, and account-binding fields; dedicated status and placement workflows remain separately owned. |
 | P1 | Academic-year readiness, progression policy, repeat/graduation configuration | Blocked by product policy | Requires approved school policy for eligibility, final-grade progression, repeat, graduation, and target-year setup; no automatic inference is allowed. |
 | P2 | Billing readiness after placement and promotion | VERIFIED LOCALLY — selected-year placement and billing scope enforced | Finance generation and sibling preview resolve `StudentAcademicYears` for the selected fee-structure year; deterministic generation keys prevent duplicate obligations; disposable PostgreSQL/real HTTP evidence recorded below. |
-| P3 | Attendance historical snapshots after class movement | Deferred | Daily movement records lack a historical class snapshot; changing this requires a schema/product decision. |
+| P3 | Attendance historical snapshots after class movement | VERIFIED LOCALLY — date-effective snapshots and scoped writes/reporting enforced | New Attendance academic-year/grade/class snapshots, forward-only migrations, transaction/DB duplicate protection, teacher/tenant scope, and real AppModule HTTP coverage. Legacy rows remain readable with unknown historical placement rather than being backfilled from mutable student fields. |
 | P4 | Employee/staff operational workflows | Deferred | Outside this focused student lifecycle assignment. |
 
 ## 2026-11-16 student lifecycle P0 corrective record
@@ -26,6 +26,16 @@
 | P0-F race and promotion-history failure | Student operations did not consistently lock the student row, and the applied history constraint rejected the existing `promote` action. | Deterministic student locks, unique-conflict handling, target-class locking, and a forward-only migration allowing `promote`; source history remains intact and retries cannot duplicate target enrollment. | placement/bulk services, `20261116100000_allow_promotion_history_action`, concurrency integration | `student-placement-concurrency.integration.spec.ts` 3/3, disposable migration deploy; verified locally. |
 
 The P1 progression-policy row remains `Blocked by product policy` intentionally: the current system has no configured authoritative decision for passing subjects, attendance, final grade, repetition, or graduation. No universal thresholds were invented.
+
+## 2026-11-16 attendance P3 corrective record
+
+| Finding | Root cause | Correction / final rule | Files / migrations | Evidence / status |
+|---|---|---|---|---|
+| Historical class attribution | Attendance reports projected mutable `Students.classId/gradeLevelId` onto old daily movement records, and writes did not capture event-time placement. | `StudentAcademicYears` plus effective-dated `StudentPlacementHistory` resolves the event-date placement. New Attendance rows persist nullable academic-year/grade/class snapshots; check-out inherits the check-in context. Legacy rows are not fabricated or backfilled. | `StudentCurrentPlacementService`, `AttendanceService`, `AttendanceReportsService`, `prisma/schema.prisma`, `20261116190000_add_attendance_historical_context` | `attendance-accuracy.integration.spec.ts`: historical pre-move event reports `Old Class`; **VERIFIED LOCALLY**. |
+| Duplicate/concurrent class marking | Application pre-check plus `skipDuplicates` could silently omit rows and did not provide a database identity for the snapshot obligation. | Transaction-scoped validation, student row locks, no silent `skipDuplicates`, and a partial unique index enforce one active class check-in per school/year/class/student/date. | Attendance service/repository/validation; `20261116190000_add_attendance_historical_context` | Real HTTP duplicate returns `409` and persisted count remains `1`; **VERIFIED LOCALLY**. |
+| Tenant and teacher scope | Attendance mutation/report paths did not consistently bind selected class/timetable and record school to the actor’s effective scope. | Student, class, timetable, teacher ownership, record school, report filters, and bounded pagination fail closed through existing guards/services. | Attendance service/query/controller/reports | Real AppModule HTTP foreign-school, wrong-class teacher, and `limit=101` negatives passed; **VERIFIED LOCALLY**. |
+
+The separate legacy `ClassAttendance` model remains outside this focused correction; canonical one-event consistency across both models stays on the `ATTENDANCE-TRUTH` watchlist until an explicit product decision and end-to-end proof exist.
 
 ## Regression evidence to record
 

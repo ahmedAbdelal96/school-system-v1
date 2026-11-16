@@ -22,7 +22,7 @@ describe('AttendanceReportsService placement context', () => {
     });
   });
 
-  it('keeps daily movement filters explicitly current-placement based', () => {
+  it('keeps daily movement filters explicitly snapshot-placement based', () => {
     const service = new AttendanceReportsService({} as any, { setContext: jest.fn() } as any);
 
     const where = (service as any).buildAttendanceWhere({
@@ -33,7 +33,8 @@ describe('AttendanceReportsService placement context', () => {
       dateTo: new Date('2025-01-31'),
     });
 
-    expect(where.students.classId).toBe('current-class');
+    expect(where.classId).toBe('current-class');
+    expect(where.students.classId).toBeUndefined();
     expect(where.contextType).toBe('DAILY_MOVEMENT');
   });
 });

@@ -48,6 +48,7 @@ import {
   NfcTagReplacementResponseEntity,
 } from './entities';
 import { AttendanceEntity } from '../../academics/attendance/entities';
+import { AttendanceConcurrencyService } from '../../academics/attendance/services/attendance-concurrency.service';
 
 type PrismaLike = PrismaService | Prisma.TransactionClient;
 type NfcTagWithRelations = NfcTags;
@@ -125,7 +126,10 @@ type NfcPendingResolutionResult =
 export class NfcService {
   private readonly logger = new Logger(NfcService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly attendanceConcurrency: AttendanceConcurrencyService,
+  ) {}
 
   async listTags(schoolId: string, query: QueryNfcTagsDto): Promise<NfcTagEntity[]> {
     const where: Prisma.NfcTagsWhereInput = {
@@ -194,7 +198,13 @@ export class NfcService {
     query: { page?: number; limit?: number; from?: string; to?: string },
   ): Promise<NfcCardHistoryResponseEntity> {
     await this.ensureSchoolStudent(studentId, schoolId);
-    return this.listCardLifecycleEvents(schoolId, { studentId, from: query.from, to: query.to, page: query.page, limit: query.limit });
+    return this.listCardLifecycleEvents(schoolId, {
+      studentId,
+      from: query.from,
+      to: query.to,
+      page: query.page,
+      limit: query.limit,
+    });
   }
 
   async getTagLifecycleHistory(
@@ -203,7 +213,13 @@ export class NfcService {
     query: { page?: number; limit?: number; from?: string; to?: string },
   ): Promise<NfcCardHistoryResponseEntity> {
     await this.ensureSchoolTag(tagId, schoolId);
-    return this.listCardLifecycleEvents(schoolId, { tagId, from: query.from, to: query.to, page: query.page, limit: query.limit });
+    return this.listCardLifecycleEvents(schoolId, {
+      tagId,
+      from: query.from,
+      to: query.to,
+      page: query.page,
+      limit: query.limit,
+    });
   }
 
   async getTagUsageLogs(
@@ -212,7 +228,14 @@ export class NfcService {
     query: { page?: number; limit?: number; from?: string; to?: string },
   ): Promise<NfcUsageTimelineResponseEntity> {
     const tag = await this.ensureSchoolTag(tagId, schoolId);
-    return this.listCardUsageLogs(schoolId, { tagId: tag.id, tagUid: tag.tagUid, from: query.from, to: query.to, page: query.page, limit: query.limit });
+    return this.listCardUsageLogs(schoolId, {
+      tagId: tag.id,
+      tagUid: tag.tagUid,
+      from: query.from,
+      to: query.to,
+      page: query.page,
+      limit: query.limit,
+    });
   }
 
   async getUsageTimeline(
@@ -252,7 +275,10 @@ export class NfcService {
     });
   }
 
-  async getNfcScanEventSnapshot(schoolId: string, eventId: string): Promise<NfcScanResolutionEntity> {
+  async getNfcScanEventSnapshot(
+    schoolId: string,
+    eventId: string,
+  ): Promise<NfcScanResolutionEntity> {
     const event = await this.ensureSchoolDeviceEvent(eventId, schoolId);
     const snapshot = await this.loadStoredScanResolutionSnapshot(event.id, this.prisma);
 
@@ -305,7 +331,9 @@ export class NfcService {
       return row;
     });
 
-    this.logger.log(`Registered NFC tag ${tagUid} for school ${schoolId}${userId ? ` by user ${userId}` : ''}`);
+    this.logger.log(
+      `Registered NFC tag ${tagUid} for school ${schoolId}${userId ? ` by user ${userId}` : ''}`,
+    );
 
     return this.mapTag(created);
   }
@@ -334,7 +362,9 @@ export class NfcService {
       },
     });
 
-    this.logger.log(`Updated NFC tag ${updated.tagUid} in school ${schoolId}${userId ? ` by user ${userId}` : ''}`);
+    this.logger.log(
+      `Updated NFC tag ${updated.tagUid} in school ${schoolId}${userId ? ` by user ${userId}` : ''}`,
+    );
 
     return this.mapTag(updated);
   }
@@ -368,7 +398,10 @@ export class NfcService {
         where: { id: tag.id },
         data: {
           studentId: student.id,
-          previousStudentId: tag.studentId && tag.studentId !== student.id ? tag.studentId : tag.previousStudentId ?? null,
+          previousStudentId:
+            tag.studentId && tag.studentId !== student.id
+              ? tag.studentId
+              : (tag.previousStudentId ?? null),
           status: 'ACTIVE',
           assignedAt: new Date(),
           activatedAt: new Date(),
@@ -443,7 +476,9 @@ export class NfcService {
         metadata: { previousStudentId: existing.studentId },
       });
 
-      this.logger.log(`Unassigned NFC tag ${updated.tagUid} in school ${schoolId}${userId ? ` by user ${userId}` : ''}`);
+      this.logger.log(
+        `Unassigned NFC tag ${updated.tagUid} in school ${schoolId}${userId ? ` by user ${userId}` : ''}`,
+      );
 
       return this.mapTag(updated);
     });
@@ -484,7 +519,9 @@ export class NfcService {
       }
 
       if (['LOST', 'STOLEN', 'REPLACED', 'BROKEN'].includes(oldStatus)) {
-        throw new ConflictException('Lost, stolen, broken, or already replaced tags cannot be replaced again');
+        throw new ConflictException(
+          'Lost, stolen, broken, or already replaced tags cannot be replaced again',
+        );
       }
 
       await this.acquireStudentTagLock(tx, schoolId, oldTag.studentId);
@@ -631,7 +668,11 @@ export class NfcService {
       }
 
       if (!tag.studentId) {
-        return this.failResolution(tx, freshEvent, `NFC tag "${tagUid}" is not assigned to a student`);
+        return this.failResolution(
+          tx,
+          freshEvent,
+          `NFC tag "${tagUid}" is not assigned to a student`,
+        );
       }
 
       const student = await tx.students.findFirst({
@@ -651,7 +692,11 @@ export class NfcService {
       });
 
       if (!student) {
-        return this.failResolution(tx, freshEvent, `Student linked to NFC tag "${tagUid}" not found in school`);
+        return this.failResolution(
+          tx,
+          freshEvent,
+          `Student linked to NFC tag "${tagUid}" not found in school`,
+        );
       }
 
       const updated = await tx.deviceEvents.update({
@@ -682,11 +727,21 @@ export class NfcService {
         `Resolved NFC scan event ${freshEvent.id} for tag ${tagUid}${options?.userId ? ` by user ${options.userId}` : ''}`,
       );
 
-      return this.buildScanResolution(schoolId, updated as DeviceEventWithDevice, tag, student, null, tx);
+      return this.buildScanResolution(
+        schoolId,
+        updated as DeviceEventWithDevice,
+        tag,
+        student,
+        null,
+        tx,
+      );
     });
   }
 
-  async getNfcScanEventResolution(schoolId: string, eventId: string): Promise<NfcScanResolutionEntity> {
+  async getNfcScanEventResolution(
+    schoolId: string,
+    eventId: string,
+  ): Promise<NfcScanResolutionEntity> {
     const event = await this.ensureSchoolDeviceEvent(eventId, schoolId);
     return this.buildScanResolution(schoolId, event);
   }
@@ -738,6 +793,8 @@ export class NfcService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [pendingResolution.student.id]);
+
       const txEvent = await this.ensureSchoolDeviceEvent(eventId, schoolId, tx);
       if (this.normalizeEventType(txEvent.eventType) !== 'NFC_SCAN') {
         throw new BadRequestException('Only NFC_SCAN events can be applied to gate attendance');
@@ -787,7 +844,9 @@ export class NfcService {
       });
 
       if (!student) {
-        throw new BadRequestException(`Student linked to NFC tag "${pendingResolution.tagUid}" not found in school`);
+        throw new BadRequestException(
+          `Student linked to NFC tag "${pendingResolution.tagUid}" not found in school`,
+        );
       }
 
       const attendanceData: Prisma.AttendanceUncheckedCreateInput = {
@@ -938,12 +997,14 @@ export class NfcService {
       }
 
       const inferredDirection =
-        dto.direction === 'AUTO'
-          ? this.inferGateDirectionForEvent(event)
-          : dto.direction;
+        dto.direction === 'AUTO' ? this.inferGateDirectionForEvent(event) : dto.direction;
 
       if (!inferredDirection) {
-        await this.markEventIgnored(this.prisma, event, 'Unable to infer gate direction from device metadata or payload');
+        await this.markEventIgnored(
+          this.prisma,
+          event,
+          'Unable to infer gate direction from device metadata or payload',
+        );
         results.push({
           eventId: event.id,
           status: 'IGNORED',
@@ -1025,7 +1086,9 @@ export class NfcService {
       }
 
       if (['LOST', 'STOLEN', 'REPLACED', 'BROKEN'].includes(normalized) && normalized !== status) {
-        throw new ConflictException('Lost, stolen, broken, or replaced tags cannot change lifecycle state');
+        throw new ConflictException(
+          'Lost, stolen, broken, or replaced tags cannot change lifecycle state',
+        );
       }
 
       if (status === 'ACTIVE' && !tag.studentId) {
@@ -1037,7 +1100,7 @@ export class NfcService {
         await this.ensureNoOtherActiveTag(schoolId, tag.studentId, tx, tag.id);
       }
 
-      const updated = await tx.nfcTags.update({
+      const updated = (await tx.nfcTags.update({
         where: { id },
         data: {
           status,
@@ -1048,7 +1111,7 @@ export class NfcService {
           ...(status === 'STOLEN' ? { stolenAt: new Date(), deactivatedAt: new Date() } : {}),
           updatedAt: new Date(),
         },
-      }) as NfcTagWithBrokenAt;
+      })) as NfcTagWithBrokenAt;
 
       const eventTypeMap = {
         ACTIVE: 'ACTIVATED',
@@ -1065,15 +1128,15 @@ export class NfcService {
         eventType: eventTypeMap[status] ?? 'DEACTIVATED',
         eventAt:
           status === 'ACTIVE'
-            ? updated.activatedAt ?? new Date()
+            ? (updated.activatedAt ?? new Date())
             : status === 'INACTIVE'
-              ? updated.deactivatedAt ?? new Date()
+              ? (updated.deactivatedAt ?? new Date())
               : status === 'BROKEN'
-                ? updated.brokenAt ?? new Date()
+                ? (updated.brokenAt ?? new Date())
                 : status === 'LOST'
-                  ? updated.lostAt ?? new Date()
+                  ? (updated.lostAt ?? new Date())
                   : status === 'STOLEN'
-                    ? updated.stolenAt ?? new Date()
+                    ? (updated.stolenAt ?? new Date())
                     : new Date(),
         reason: `NFC tag lifecycle updated to ${status.toLowerCase()}`,
         createdBy: userId ?? null,
@@ -1087,7 +1150,11 @@ export class NfcService {
     });
   }
 
-  private async ensureSchoolTag(id: string, schoolId: string, client: PrismaLike = this.prisma): Promise<NfcTagWithRelations> {
+  private async ensureSchoolTag(
+    id: string,
+    schoolId: string,
+    client: PrismaLike = this.prisma,
+  ): Promise<NfcTagWithRelations> {
     const tag = (await client.nfcTags.findFirst({
       where: {
         id,
@@ -1138,7 +1205,14 @@ export class NfcService {
       },
       include: {
         device: {
-          select: { id: true, deviceUid: true, status: true, schoolId: true, deviceType: true, locationType: true },
+          select: {
+            id: true,
+            deviceUid: true,
+            status: true,
+            schoolId: true,
+            deviceType: true,
+            locationType: true,
+          },
         },
       },
     })) as DeviceEventWithDevice | null;
@@ -1164,7 +1238,14 @@ export class NfcService {
       },
       include: {
         device: {
-          select: { id: true, deviceUid: true, status: true, schoolId: true, deviceType: true, locationType: true },
+          select: {
+            id: true,
+            deviceUid: true,
+            status: true,
+            schoolId: true,
+            deviceType: true,
+            locationType: true,
+          },
         },
       },
     });
@@ -1182,7 +1263,14 @@ export class NfcService {
       payloadSnapshot: payload as Prisma.JsonValue,
     });
 
-    return this.buildScanResolution(event.schoolId, updated as DeviceEventWithDevice, null, null, reason, client);
+    return this.buildScanResolution(
+      event.schoolId,
+      updated as DeviceEventWithDevice,
+      null,
+      null,
+      reason,
+      client,
+    );
   }
 
   private async inspectPendingScanContext(
@@ -1361,7 +1449,9 @@ export class NfcService {
     });
   }
 
-  private normalizeGateDirection(direction: GateAttendanceDirection | string): GateAttendanceDirection {
+  private normalizeGateDirection(
+    direction: GateAttendanceDirection | string,
+  ): GateAttendanceDirection {
     const normalized = direction.trim().toUpperCase();
     if (normalized !== 'ENTRY' && normalized !== 'EXIT') {
       throw new BadRequestException(`Unsupported gate direction: ${direction}`);
@@ -1386,16 +1476,32 @@ export class NfcService {
       }
 
       const normalized = candidate.trim().toUpperCase();
-      if (normalized === 'ENTRY' || normalized === 'IN' || normalized === 'CHECKIN' || normalized === 'CHECK_IN') {
+      if (
+        normalized === 'ENTRY' ||
+        normalized === 'IN' ||
+        normalized === 'CHECKIN' ||
+        normalized === 'CHECK_IN'
+      ) {
         return 'ENTRY';
       }
-      if (normalized === 'EXIT' || normalized === 'OUT' || normalized === 'CHECKOUT' || normalized === 'CHECK_OUT') {
+      if (
+        normalized === 'EXIT' ||
+        normalized === 'OUT' ||
+        normalized === 'CHECKOUT' ||
+        normalized === 'CHECK_OUT'
+      ) {
         return 'EXIT';
       }
     }
 
-    const deviceType = typeof event.device?.deviceType === 'string' ? event.device.deviceType.trim().toUpperCase() : '';
-    const locationType = typeof event.device?.locationType === 'string' ? event.device.locationType.trim().toUpperCase() : '';
+    const deviceType =
+      typeof event.device?.deviceType === 'string'
+        ? event.device.deviceType.trim().toUpperCase()
+        : '';
+    const locationType =
+      typeof event.device?.locationType === 'string'
+        ? event.device.locationType.trim().toUpperCase()
+        : '';
 
     if (deviceType === 'GATE_TERMINAL' || locationType === 'SchoolGate'.toUpperCase()) {
       return null;
@@ -1424,7 +1530,9 @@ export class NfcService {
     if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
       const metadataRecord = metadata as Record<string, unknown>;
       const nestedReaderLocation =
-        typeof metadataRecord.readerLocation === 'string' ? metadataRecord.readerLocation.trim() : '';
+        typeof metadataRecord.readerLocation === 'string'
+          ? metadataRecord.readerLocation.trim()
+          : '';
       if (nestedReaderLocation) {
         return nestedReaderLocation;
       }
@@ -1440,7 +1548,9 @@ export class NfcService {
   }
 
   private toUtcDateOnly(value: Date): Date {
-    return new Date(Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate(), 0, 0, 0, 0));
+    return new Date(
+      Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate(), 0, 0, 0, 0),
+    );
   }
 
   private async loadStoredScanResolutionSnapshot(
@@ -1473,7 +1583,8 @@ export class NfcService {
       resolvedAt?: Date;
     },
   ): Promise<NfcScanResolutionSnapshotRecord | null> {
-    const payloadSnapshot = (params.payloadSnapshot ?? this.normalizeJsonObject(params.event.payload)) as Prisma.JsonValue;
+    const payloadSnapshot = (params.payloadSnapshot ??
+      this.normalizeJsonObject(params.event.payload)) as Prisma.JsonValue;
     try {
       const auditClient = client as PrismaLike & {
         nfcScanResolutionSnapshots: {
@@ -1760,7 +1871,9 @@ export class NfcService {
       occurredAt: row.occurredAt.toISOString(),
       relatedAttendanceId: row.relatedAttendanceId,
       relatedOrderId: row.relatedOrderId,
-      payloadSnapshot: row.payloadSnapshot ? (row.payloadSnapshot as unknown as Record<string, unknown>) : null,
+      payloadSnapshot: row.payloadSnapshot
+        ? (row.payloadSnapshot as unknown as Record<string, unknown>)
+        : null,
       createdAt: row.createdAt.toISOString(),
     };
   }
@@ -1783,11 +1896,17 @@ export class NfcService {
         status: this.normalizeEventStatus(event.status),
         idempotencyKey: event.idempotencyKey,
         errorReason: snapshot.errorReason ?? event.errorReason ?? null,
-        processedAt: snapshot.resolvedAt ? snapshot.resolvedAt.toISOString() : event.processedAt ? event.processedAt.toISOString() : null,
+        processedAt: snapshot.resolvedAt
+          ? snapshot.resolvedAt.toISOString()
+          : event.processedAt
+            ? event.processedAt.toISOString()
+            : null,
         createdAt: event.createdAt.toISOString(),
       },
       tag: snapshot.tagSnapshot ? (snapshot.tagSnapshot as unknown as NfcTagEntity) : undefined,
-      student: snapshot.studentSnapshot ? (snapshot.studentSnapshot as unknown as NfcScanStudentSummaryEntity) : undefined,
+      student: snapshot.studentSnapshot
+        ? (snapshot.studentSnapshot as unknown as NfcScanStudentSummaryEntity)
+        : undefined,
       status: this.normalizeEventStatus(event.status),
       errorReason: snapshot.errorReason ?? event.errorReason ?? null,
     };
@@ -1941,7 +2060,11 @@ export class NfcService {
     }
   }
 
-  private async acquireStudentTagLock(client: PrismaLike, schoolId: string, studentId: string): Promise<void> {
+  private async acquireStudentTagLock(
+    client: PrismaLike,
+    schoolId: string,
+    studentId: string,
+  ): Promise<void> {
     if (!studentId) {
       return;
     }
@@ -1958,7 +2081,11 @@ export class NfcService {
     await executor.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
   }
 
-  private async markEventIgnored(client: PrismaLike, event: DeviceEventWithDevice, reason: string): Promise<void> {
+  private async markEventIgnored(
+    client: PrismaLike,
+    event: DeviceEventWithDevice,
+    reason: string,
+  ): Promise<void> {
     try {
       const updated = await client.deviceEvents.update({
         where: { id: event.id },

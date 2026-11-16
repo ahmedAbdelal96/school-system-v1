@@ -13,6 +13,7 @@ import { NotificationEventsService } from '../../../engagement/notifications/ser
 import { Attendance, AttendanceEventType, Prisma } from '@prisma/client';
 import { CountersService } from '../../../platform/counters/counters.service';
 import { StudentCurrentPlacementService } from '../../../people/students/services/student-current-placement.service';
+import { AttendanceConcurrencyService } from './attendance-concurrency.service';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
@@ -69,6 +70,7 @@ export class AttendanceService {
     private readonly notificationEvents: NotificationEventsService,
     private readonly countersService: CountersService,
     private readonly placementService: StudentCurrentPlacementService,
+    private readonly concurrency: AttendanceConcurrencyService,
   ) {}
 
   // =========================================================================
@@ -127,22 +129,28 @@ export class AttendanceService {
     const eventTimestamp = data.timestamp || new Date();
 
     return this.prisma.$transaction(async (tx) => {
+      await this.concurrency.lockStudentsForUpdate(tx, [data.studentId]);
+
       // Step 1: Validate student exists and is active
-      const student = await this.validation.validateStudentExists(data.studentId);
+      const student = await this.validation.validateStudentExists(data.studentId, tx);
 
       // Step 2: Validate school exists
-      await this.validation.validateSchoolExists(data.schoolId);
+      await this.validation.validateSchoolExists(data.schoolId, tx);
 
       // Step 3: Validate student belongs to school (multi-tenancy)
-      await this.validation.validateStudentBelongsToSchool(data.studentId, data.schoolId);
+      await this.validation.validateStudentBelongsToSchool(data.studentId, data.schoolId, tx);
 
       // Step 4: Validate user has access to school
-      await this.validation.validateUserSchoolAccess(currentUserId, data.schoolId);
+      await this.validation.validateUserSchoolAccess(currentUserId, data.schoolId, tx);
 
       // Step 5: Validate device if provided
       let deviceLocation: { locationType: string | null; locationId: string | null } | null = null;
       if (data.deviceId) {
-        deviceLocation = await this.validation.validateDeviceExists(data.deviceId, data.schoolId);
+        deviceLocation = await this.validation.validateDeviceExists(
+          data.deviceId,
+          data.schoolId,
+          tx,
+        );
 
         // Use device's location if not provided
         if (deviceLocation) {
@@ -162,7 +170,7 @@ export class AttendanceService {
 
       // Step 7: Validate location ID matches location type
       if (data.locationType && data.locationId) {
-        await this.validation.validateLocationId(data.locationType as any, data.locationId);
+        await this.validation.validateLocationId(data.locationType as any, data.locationId, tx);
       }
 
       // Step 8: Resolve immutable academic context and enforce class ownership.
@@ -180,36 +188,42 @@ export class AttendanceService {
         data.schoolId,
         data.locationType as any,
         tx,
+        data.locationId,
       );
 
       // Step 10: Generate new session ID
       const sessionId = uuidv4();
 
       // Step 11: Create check-in record
-      const checkIn = await this.repository.createCheckIn(
-        {
-          sessionId,
-          studentId: data.studentId,
-          schoolId: data.schoolId,
-          contextType: academicContext.contextType,
-          timetableId: academicContext.timetableId,
-          attendanceDate: this.normalizeAttendanceDate(eventTimestamp),
-          academicYearId: academicContext.academicYearId,
-          gradeLevelId: academicContext.gradeLevelId,
-          classId: academicContext.classId,
-          locationType: data.locationType as any,
-          locationId: data.locationId,
-          locationName: data.locationName,
-          method: data.method as any,
-          deviceId: data.deviceId,
-          recordedBy: currentUserId,
-          status: data.status as any,
-          timestamp: eventTimestamp,
-          eventType: AttendanceEventType.CheckIn,
-          isDeleted: false,
-        } as any,
-        tx,
-      );
+      let checkIn: Attendance;
+      try {
+        checkIn = await this.repository.createCheckIn(
+          {
+            sessionId,
+            studentId: data.studentId,
+            schoolId: data.schoolId,
+            contextType: academicContext.contextType,
+            timetableId: academicContext.timetableId,
+            attendanceDate: this.normalizeAttendanceDate(eventTimestamp),
+            academicYearId: academicContext.academicYearId,
+            gradeLevelId: academicContext.gradeLevelId,
+            classId: academicContext.classId,
+            locationType: data.locationType as any,
+            locationId: data.locationId,
+            locationName: data.locationName,
+            method: data.method as any,
+            deviceId: data.deviceId,
+            recordedBy: currentUserId,
+            status: data.status as any,
+            timestamp: eventTimestamp,
+            eventType: AttendanceEventType.CheckIn,
+            isDeleted: false,
+          } as any,
+          tx,
+        );
+      } catch (error) {
+        this.throwAttendanceConflict(error);
+      }
 
       await this.countersService.incrementCounters(
         data.schoolId,
@@ -394,6 +408,8 @@ export class AttendanceService {
     this.logger.log(`Creating check-out for session ${sessionId}`);
 
     return this.prisma.$transaction(async (tx) => {
+      await this.concurrency.lockStudentsForUpdate(tx, [data.studentId]);
+
       // Step 1: Validate check-in exists
       const checkIn = await this.validation.validateCheckInExists(sessionId, tx);
 
@@ -404,11 +420,11 @@ export class AttendanceService {
       await this.validation.validateSessionIntegrity(sessionId, data.studentId, data.schoolId, tx);
 
       // Step 4: Validate user has access to school
-      await this.validation.validateUserSchoolAccess(currentUserId, data.schoolId);
+      await this.validation.validateUserSchoolAccess(currentUserId, data.schoolId, tx);
 
       // Step 5: Validate device if provided
       if (data.deviceId) {
-        await this.validation.validateDeviceExists(data.deviceId, data.schoolId);
+        await this.validation.validateDeviceExists(data.deviceId, data.schoolId, tx);
       }
 
       // Step 6: Validate check-out time is after check-in
@@ -416,30 +432,35 @@ export class AttendanceService {
       await this.validation.validateCheckOutTime(sessionId, checkOutTime, tx);
 
       // Step 7: Create check-out record (inherit location from check-in)
-      const checkOut = await this.repository.createCheckOut(
-        sessionId,
-        {
+      let checkOut: Attendance;
+      try {
+        checkOut = await this.repository.createCheckOut(
           sessionId,
-          studentId: data.studentId,
-          schoolId: data.schoolId,
-          contextType: checkIn.contextType,
-          timetableId: checkIn.timetableId,
-          attendanceDate: checkIn.attendanceDate,
-          academicYearId: checkIn.academicYearId,
-          gradeLevelId: checkIn.gradeLevelId,
-          classId: checkIn.classId,
-          locationType: checkIn.locationType,
-          locationId: checkIn.locationId,
-          locationName: checkIn.locationName,
-          method: data.method as any,
-          deviceId: data.deviceId,
-          recordedBy: currentUserId,
-          timestamp: checkOutTime,
-          eventType: AttendanceEventType.CheckOut,
-          isDeleted: false,
-        } as any,
-        tx,
-      );
+          {
+            sessionId,
+            studentId: data.studentId,
+            schoolId: data.schoolId,
+            contextType: checkIn.contextType,
+            timetableId: checkIn.timetableId,
+            attendanceDate: checkIn.attendanceDate,
+            academicYearId: checkIn.academicYearId,
+            gradeLevelId: checkIn.gradeLevelId,
+            classId: checkIn.classId,
+            locationType: checkIn.locationType,
+            locationId: checkIn.locationId,
+            locationName: checkIn.locationName,
+            method: data.method as any,
+            deviceId: data.deviceId,
+            recordedBy: currentUserId,
+            timestamp: checkOutTime,
+            eventType: AttendanceEventType.CheckOut,
+            isDeleted: false,
+          } as any,
+          tx,
+        );
+      } catch (error) {
+        this.throwAttendanceConflict(error);
+      }
 
       await this.countersService.incrementCounters(
         data.schoolId,
@@ -536,9 +557,29 @@ export class AttendanceService {
       }
 
       // Step 6: Update record
-      const currentAttendance = await this.repository.findById(id, false, tx);
+      let currentAttendance = await this.repository.findById(id, false, tx);
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
+      }
+      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId]);
+      currentAttendance = await this.repository.findById(id, false, tx);
+      if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
+        throw new NotFoundException(`Attendance record with ID "${id}" not found`);
+      }
+      if (
+        currentAttendance.eventType === AttendanceEventType.CheckIn &&
+        (data.locationType || data.locationId)
+      ) {
+        await this.validation.validateNoDuplicateCheckIn(
+          currentAttendance.studentId,
+          currentAttendance.schoolId,
+          (data.locationType as any) || currentAttendance.locationType || undefined,
+          tx,
+          data.locationId !== undefined
+            ? data.locationId
+            : currentAttendance.locationId || undefined,
+          currentAttendance.id,
+        );
       }
       const updated = await this.repository.update(
         id,
@@ -610,7 +651,12 @@ export class AttendanceService {
       }
 
       // Step 4: Soft delete
-      const currentAttendance = await this.repository.findById(id, false, tx);
+      let currentAttendance = await this.repository.findById(id, false, tx);
+      if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
+        throw new NotFoundException(`Attendance record with ID "${id}" not found`);
+      }
+      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId]);
+      currentAttendance = await this.repository.findById(id, false, tx);
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
       }
@@ -661,9 +707,24 @@ export class AttendanceService {
       }
 
       // Step 4: Restore
-      const currentAttendance = await this.repository.findById(id, true, tx);
+      let currentAttendance = await this.repository.findById(id, true, tx);
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
+      }
+      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId]);
+      currentAttendance = await this.repository.findById(id, true, tx);
+      if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
+        throw new NotFoundException(`Attendance record with ID "${id}" not found`);
+      }
+      if (currentAttendance.eventType === AttendanceEventType.CheckIn) {
+        await this.validation.validateNoDuplicateCheckIn(
+          currentAttendance.studentId,
+          currentAttendance.schoolId,
+          currentAttendance.locationType || undefined,
+          tx,
+          currentAttendance.locationId || undefined,
+          currentAttendance.id,
+        );
       }
       const restored = await this.repository.restore(id, tx);
 
@@ -705,7 +766,12 @@ export class AttendanceService {
       await this.validation.validateExists(id, true);
 
       // Step 2: Hard delete (permanent)
-      const currentAttendance = await this.repository.findById(id, true, tx);
+      let currentAttendance = await this.repository.findById(id, true, tx);
+      if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
+        throw new NotFoundException(`Attendance record with ID "${id}" not found`);
+      }
+      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId]);
+      currentAttendance = await this.repository.findById(id, true, tx);
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
       }
@@ -786,8 +852,8 @@ export class AttendanceService {
       const sessionIds: string[] = [];
 
       for (const schoolId of schoolIds) {
-        await this.validation.validateSchoolExists(schoolId);
-        await this.validation.validateUserSchoolAccess(currentUserId, schoolId);
+        await this.validation.validateSchoolExists(schoolId, tx);
+        await this.validation.validateUserSchoolAccess(currentUserId, schoolId, tx);
       }
 
       const students = await tx.students.findMany({
@@ -795,14 +861,15 @@ export class AttendanceService {
         select: { id: true, schoolId: true, status: true },
       });
       const studentsById = new Map(students.map((student) => [student.id, student]));
-      const academicContexts = new Map<number, Awaited<ReturnType<AttendanceService['resolveAcademicContext']>>>();
+      const academicContexts = new Map<
+        number,
+        Awaited<ReturnType<AttendanceService['resolveAcademicContext']>>
+      >();
 
-      // Serialize all records for each student inside this transaction. The
-      // partial unique index protects class obligations; the lock also makes
-      // daily movement duplicate checks deterministic.
-      for (const studentId of studentIds) {
-        await tx.$queryRaw(Prisma.sql`SELECT "_id" FROM "students" WHERE "_id" = ${studentId}::uuid FOR UPDATE`);
-      }
+      // Lock all students once, in a stable global order. The partial unique
+      // index protects class obligations; the shared row lock also makes daily
+      // movement duplicate checks deterministic across application instances.
+      await this.concurrency.lockStudentsForUpdate(tx, studentIds);
 
       for (const [index, data] of records.entries()) {
         const student = studentsById.get(data.studentId);
@@ -822,13 +889,18 @@ export class AttendanceService {
           this.validation.validateLocationType(data.locationType);
         }
         if (data.locationType && data.locationId) {
-          await this.validation.validateLocationId(data.locationType as any, data.locationId);
+          await this.validation.validateLocationId(data.locationType as any, data.locationId, tx);
         }
         if (data.deviceId) {
-          await this.validation.validateDeviceExists(data.deviceId, data.schoolId);
+          await this.validation.validateDeviceExists(data.deviceId, data.schoolId, tx);
         }
 
-        const context = await this.resolveAcademicContext(data, currentUserId, tx, data.timestamp || new Date());
+        const context = await this.resolveAcademicContext(
+          data,
+          currentUserId,
+          tx,
+          data.timestamp || new Date(),
+        );
         academicContexts.set(index, context);
         if (data.locationType !== 'Class') {
           await this.validation.validateNoDuplicateCheckIn(
@@ -836,18 +908,21 @@ export class AttendanceService {
             data.schoolId,
             data.locationType as any,
             tx,
+            data.locationId,
           );
         }
       }
 
       const classRecords = records.filter((record) => record.locationType === 'Class');
       if (classRecords.length > 0) {
-        const keys = classRecords.map((record, index) => {
+        const keys = classRecords.map((record) => {
           const context = academicContexts.get(records.indexOf(record));
           return `${context?.academicYearId}|${context?.classId}|${record.studentId}|${this.normalizeAttendanceDate(record.timestamp || new Date()).toISOString()}`;
         });
         if (new Set(keys).size !== keys.length) {
-          throw new ConflictException('Duplicate class attendance entries were submitted in one request');
+          throw new ConflictException(
+            'Duplicate class attendance entries were submitted in one request',
+          );
         }
         const existing = await tx.attendance.findMany({
           where: {
@@ -868,7 +943,9 @@ export class AttendanceService {
           select: { id: true },
         });
         if (existing.length) {
-          throw new ConflictException('Class attendance for this student/class/date already exists');
+          throw new ConflictException(
+            'Class attendance for this student/class/date already exists',
+          );
         }
       }
 
@@ -904,12 +981,7 @@ export class AttendanceService {
       try {
         await this.repository.createMany(createInput, tx);
       } catch (error: any) {
-        if (error?.code === 'P2002') {
-          throw new ConflictException(
-            'Attendance already exists for one or more student/class/date obligations',
-          );
-        }
-        throw error;
+        this.throwAttendanceConflict(error);
       }
 
       const createdRecords = await this.repository.findMany(
@@ -1086,7 +1158,13 @@ export class AttendanceService {
   }
 
   private async resolveAcademicContext(
-    data: { studentId: string; schoolId: string; locationType?: string; locationId?: string; timetableId?: string },
+    data: {
+      studentId: string;
+      schoolId: string;
+      locationType?: string;
+      locationId?: string;
+      timetableId?: string;
+    },
     currentUserId: string,
     tx: any,
     timestamp: Date,
@@ -1127,13 +1205,19 @@ export class AttendanceService {
     });
     if (!classRecord) throw new NotFoundException('Class not found in the selected school');
 
-    let timetable: { id: string; classId: string | null; academicYearId: string | null; teacherId: string | null } | null = null;
+    let timetable: {
+      id: string;
+      classId: string | null;
+      academicYearId: string | null;
+      teacherId: string | null;
+    } | null = null;
     if (data.timetableId) {
       timetable = await tx.timetables.findFirst({
         where: { id: data.timetableId, schoolId: data.schoolId },
         select: { id: true, classId: true, academicYearId: true, teacherId: true },
       });
-      if (!timetable) throw new NotFoundException('Timetable session not found in the selected school');
+      if (!timetable)
+        throw new NotFoundException('Timetable session not found in the selected school');
       if (timetable.classId !== classRecord.id) {
         throw new BadRequestException('Timetable session does not belong to the selected class');
       }
@@ -1145,12 +1229,19 @@ export class AttendanceService {
     });
     if (actor?.roles?.name === 'Teacher') {
       if (!timetable || timetable.teacherId !== currentUserId) {
-        throw new ForbiddenException('Teacher does not have access to this class attendance session');
+        throw new ForbiddenException(
+          'Teacher does not have access to this class attendance session',
+        );
       }
     }
 
-    if (placement.classId !== classRecord.id || placement.gradeLevelId !== classRecord.gradeLevelId) {
-      throw new BadRequestException('Student was not enrolled in the selected class on the attendance date');
+    if (
+      placement.classId !== classRecord.id ||
+      placement.gradeLevelId !== classRecord.gradeLevelId
+    ) {
+      throw new BadRequestException(
+        'Student was not enrolled in the selected class on the attendance date',
+      );
     }
     if (timetable?.academicYearId && timetable.academicYearId !== placement.academicYearId) {
       throw new BadRequestException('Timetable academic year does not match student enrollment');
@@ -1178,5 +1269,32 @@ export class AttendanceService {
     attendanceDate: Date,
   ): string {
     return `${schoolId}|${classId}|${studentId}|${this.normalizeAttendanceDate(attendanceDate).toISOString()}`;
+  }
+
+  private throwAttendanceConflict(error: unknown): never {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      const metadata = error.meta ?? {};
+      const metadataText = (value: unknown): string => {
+        if (typeof value === 'string') return value;
+        if (Array.isArray(value))
+          return value.filter((item): item is string => typeof item === 'string').join(',');
+        return '';
+      };
+      const target = metadataText(metadata.target);
+      const constraint = metadataText(metadata.constraint);
+      const message = `${target} ${constraint} ${error.message}`;
+      const knownAttendanceConstraint = [
+        'uq_attendance_class_snapshot_checkin',
+        'uq_attendance_session_event',
+        'unique_attendance_class_session',
+        'uniq_attendance_source_device_event',
+      ].some((name) => message.includes(name));
+
+      if (knownAttendanceConstraint) {
+        throw new ConflictException('Attendance session conflicts with an existing active event');
+      }
+    }
+
+    throw error;
   }
 }

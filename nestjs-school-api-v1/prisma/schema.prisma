@@ -1621,7 +1621,10 @@ model Attendance {
   recorder   Users?      @relation("AttendanceRecorder", fields: [recordedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
   deletor    Users?      @relation("AttendanceDeletor", fields: [deletedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
-  @@unique([contextType, timetableId, studentId, attendanceDate, isDeleted], map: "unique_attendance_class_session")
+  // One event of each type per paired session; check-in/check-out are allowed
+  // to share the session ID. Class/day uniqueness is enforced by a partial SQL
+  // index because legacy rows and daily movement events have different rules.
+  @@unique([sessionId, eventType], map: "uq_attendance_session_event")
   @@unique([schoolId, sourceDeviceEventId], map: "uniq_attendance_source_device_event")
   // Indexes for Performance
   @@index([schoolId, studentId, timestamp], map: "idx_attendance_student_date")

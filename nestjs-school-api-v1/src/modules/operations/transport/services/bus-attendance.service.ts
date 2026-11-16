@@ -6,6 +6,7 @@ import { AppLoggerService } from '../../../../logger/logger.service';
 import { TransportValidationService } from './transport-validation.service';
 import { NotificationEventsService } from '../../../engagement/notifications/services/notification-events.service';
 import { v4 as uuidv4 } from 'uuid';
+import { AttendanceConcurrencyService } from '../../../academics/attendance/services/attendance-concurrency.service';
 
 export interface BusAttendanceRecord {
   id: string;
@@ -46,6 +47,7 @@ export class BusAttendanceService {
     private readonly validation: TransportValidationService,
     private readonly notificationEvents: NotificationEventsService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
+    private readonly attendanceConcurrency: AttendanceConcurrencyService,
   ) {}
 
   /**
@@ -67,44 +69,47 @@ export class BusAttendanceService {
       'BusAttendanceService.recordBusCheckIn',
     );
 
-    await this.validation.validateStudentExists(studentId, schoolId);
-    await this.validation.validateBusExists(busId, schoolId);
-    const activeSession = await this.findOpenBusSession(studentId, busId, schoolId);
-    if (activeSession) {
-      throw new BadRequestException(
-        'Student is already checked in on this bus and has not checked out yet',
-      );
-    }
+    const attendance = await this.prisma.$transaction(async (tx) => {
+      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [studentId]);
+      await this.validation.validateStudentExists(studentId, schoolId);
+      await this.validation.validateBusExists(busId, schoolId);
+      const activeSession = await this.findOpenBusSession(studentId, busId, schoolId, tx);
+      if (activeSession) {
+        throw new BadRequestException(
+          'Student is already checked in on this bus and has not checked out yet',
+        );
+      }
 
-    const sessionId = uuidv4();
+      const sessionId = uuidv4();
 
-    const attendance = await this.prisma.attendance.create({
-      data: {
-        sessionId,
-        schoolId,
-        studentId,
-        eventType: 'CheckIn',
-        timestamp: new Date(),
-        locationType: 'Bus',
-        locationId: busId,
-        method: data.method || 'Manual',
-        deviceId: data.deviceId,
-        recordedBy: data.recordedBy,
-        isDeleted: false,
-      },
-      include: {
-        students: {
-          include: {
-            users: { select: { fullName: true, nameAr: true, avatar: true } },
-            classes: { select: { name: true } },
-            gradeLevels: { select: { name: true } },
+      return tx.attendance.create({
+        data: {
+          sessionId,
+          schoolId,
+          studentId,
+          eventType: 'CheckIn',
+          timestamp: new Date(),
+          locationType: 'Bus',
+          locationId: busId,
+          method: data.method || 'Manual',
+          deviceId: data.deviceId,
+          recordedBy: data.recordedBy,
+          isDeleted: false,
+        },
+        include: {
+          students: {
+            include: {
+              users: { select: { fullName: true, nameAr: true, avatar: true } },
+              classes: { select: { name: true } },
+              gradeLevels: { select: { name: true } },
+            },
           },
         },
-      },
+      });
     });
 
     // Invalidate cache
-    await this.invalidateBusAttendanceCache(busId, schoolId);
+    await this.invalidateBusAttendanceCache(busId);
 
     // Send notification to parents (non-blocking)
     this.sendBusBoardingNotification(attendance, busId, 'boarded').catch((error) => {
@@ -132,44 +137,47 @@ export class BusAttendanceService {
       'BusAttendanceService.recordBusCheckOut',
     );
 
-    await this.validation.validateStudentExists(studentId, schoolId);
-    await this.validation.validateBusExists(busId, schoolId);
+    const attendance = await this.prisma.$transaction(async (tx) => {
+      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [studentId]);
+      await this.validation.validateStudentExists(studentId, schoolId);
+      await this.validation.validateBusExists(busId, schoolId);
 
-    const openSession = await this.findOpenBusSession(studentId, busId, schoolId);
-    if (!openSession) {
-      throw new BadRequestException(
-        'Cannot check out without an active check-in session for this bus',
-      );
-    }
+      const openSession = await this.findOpenBusSession(studentId, busId, schoolId, tx);
+      if (!openSession) {
+        throw new BadRequestException(
+          'Cannot check out without an active check-in session for this bus',
+        );
+      }
 
-    const sessionId = openSession.sessionId;
+      const sessionId = openSession.sessionId;
 
-    const attendance = await this.prisma.attendance.create({
-      data: {
-        sessionId,
-        schoolId,
-        studentId,
-        eventType: 'CheckOut',
-        timestamp: new Date(),
-        locationType: 'Bus',
-        locationId: busId,
-        method: data.method || 'Manual',
-        deviceId: data.deviceId,
-        recordedBy: data.recordedBy,
-        isDeleted: false,
-      },
-      include: {
-        students: {
-          include: {
-            users: { select: { fullName: true, nameAr: true, avatar: true } },
-            classes: { select: { name: true } },
-            gradeLevels: { select: { name: true } },
+      return tx.attendance.create({
+        data: {
+          sessionId,
+          schoolId,
+          studentId,
+          eventType: 'CheckOut',
+          timestamp: new Date(),
+          locationType: 'Bus',
+          locationId: busId,
+          method: data.method || 'Manual',
+          deviceId: data.deviceId,
+          recordedBy: data.recordedBy,
+          isDeleted: false,
+        },
+        include: {
+          students: {
+            include: {
+              users: { select: { fullName: true, nameAr: true, avatar: true } },
+              classes: { select: { name: true } },
+              gradeLevels: { select: { name: true } },
+            },
           },
         },
-      },
+      });
     });
 
-    await this.invalidateBusAttendanceCache(busId, schoolId);
+    await this.invalidateBusAttendanceCache(busId);
 
     // Send notification to parents (non-blocking)
     this.sendBusBoardingNotification(attendance, busId, 'exited').catch((error) => {
@@ -406,11 +414,16 @@ export class BusAttendanceService {
    * Returns the latest open bus session (check-in without matching check-out)
    * for the given student and bus on the current day.
    */
-  private async findOpenBusSession(studentId: string, busId: string, schoolId: string) {
+  private async findOpenBusSession(
+    studentId: string,
+    busId: string,
+    schoolId: string,
+    db: PrismaService | any = this.prisma,
+  ) {
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
 
-    const lastCheckIn = await this.prisma.attendance.findFirst({
+    const lastCheckIn = await db.attendance.findFirst({
       where: {
         schoolId,
         studentId,
@@ -427,7 +440,7 @@ export class BusAttendanceService {
       return null;
     }
 
-    const matchingCheckOut = await this.prisma.attendance.findFirst({
+    const matchingCheckOut = await db.attendance.findFirst({
       where: {
         schoolId,
         studentId,
@@ -443,7 +456,7 @@ export class BusAttendanceService {
     return matchingCheckOut ? null : lastCheckIn;
   }
 
-  private async invalidateBusAttendanceCache(busId: string, schoolId: string): Promise<void> {
+  private async invalidateBusAttendanceCache(busId: string): Promise<void> {
     await this.cacheManager.del(`bus:attendance:onbus:${busId}`);
     await this.cacheManager.del(`bus:attendance:stats:${busId}`);
   }

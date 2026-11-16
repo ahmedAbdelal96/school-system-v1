@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AttendanceRepository } from '../repositories/attendance.repository';
-import { AttendanceEventType, AttendanceLocationType } from '@prisma/client';
+import { AttendanceLocationType } from '@prisma/client';
 
 /**
  * ============================================================================
@@ -89,8 +89,9 @@ export class AttendanceValidationService {
    * @returns Student record
    * @throws NotFoundException if student doesn't exist
    */
-  async validateStudentExists(studentId: string) {
-    const student = await this.prisma.students.findUnique({
+  async validateStudentExists(studentId: string, tx?: any) {
+    const client = tx ?? this.prisma;
+    const student = await client.students.findUnique({
       where: { id: studentId },
       select: { id: true, schoolId: true, userId: true, status: true },
     });
@@ -113,8 +114,9 @@ export class AttendanceValidationService {
    * @param schoolId - School UUID
    * @throws NotFoundException if school doesn't exist
    */
-  async validateSchoolExists(schoolId: string): Promise<void> {
-    const school = await this.prisma.schools.findUnique({
+  async validateSchoolExists(schoolId: string, tx?: any): Promise<void> {
+    const client = tx ?? this.prisma;
+    const school = await client.schools.findUnique({
       where: { id: schoolId },
     });
 
@@ -132,8 +134,9 @@ export class AttendanceValidationService {
    * @throws NotFoundException if device doesn't exist
    * @throws ForbiddenException if device doesn't belong to school
    */
-  async validateDeviceExists(deviceId: string, schoolId: string) {
-    const device = await this.prisma.devices.findUnique({
+  async validateDeviceExists(deviceId: string, schoolId: string, tx?: any) {
+    const client = tx ?? this.prisma;
+    const device = await client.devices.findUnique({
       where: { id: deviceId },
       select: {
         id: true,
@@ -170,8 +173,13 @@ export class AttendanceValidationService {
    * @param schoolId - School UUID
    * @throws ForbiddenException if student doesn't belong to school
    */
-  async validateStudentBelongsToSchool(studentId: string, schoolId: string): Promise<void> {
-    const student = await this.prisma.students.findUnique({
+  async validateStudentBelongsToSchool(
+    studentId: string,
+    schoolId: string,
+    tx?: any,
+  ): Promise<void> {
+    const client = tx ?? this.prisma;
+    const student = await client.students.findUnique({
       where: { id: studentId },
       select: { schoolId: true },
     });
@@ -194,8 +202,9 @@ export class AttendanceValidationService {
    * @param schoolId - School UUID
    * @throws ForbiddenException if user doesn't have access to school
    */
-  async validateUserSchoolAccess(userId: string, schoolId: string): Promise<void> {
-    const user = await this.prisma.users.findUnique({
+  async validateUserSchoolAccess(userId: string, schoolId: string, tx?: any): Promise<void> {
+    const client = tx ?? this.prisma;
+    const user = await client.users.findUnique({
       where: { id: userId },
       select: { schoolId: true, roleId: true },
     });
@@ -205,7 +214,7 @@ export class AttendanceValidationService {
     }
 
     // Superadmin and ITSupport can access any school
-    const role = await this.prisma.roles.findUnique({
+    const role = await client.roles.findUnique({
       where: { id: user.roleId || '' },
       select: { name: true },
     });
@@ -240,18 +249,33 @@ export class AttendanceValidationService {
     schoolId: string,
     locationType?: AttendanceLocationType,
     tx?: any,
+    locationId?: string,
+    excludeAttendanceId?: string,
   ): Promise<void> {
     // Get current location
-    const currentLocation = await this.repository.findStudentCurrentLocation(studentId, schoolId, tx);
+    const currentLocation = await this.repository.findStudentCurrentLocation(
+      studentId,
+      schoolId,
+      tx,
+    );
 
     if (!currentLocation) {
       return; // No active check-in, OK to proceed
     }
 
+    if (excludeAttendanceId && currentLocation.id === excludeAttendanceId) {
+      return;
+    }
+
     // If checking-in at same location, throw error
-    if (locationType && currentLocation.locationType === locationType) {
+    const sameLogicalLocation =
+      locationType &&
+      currentLocation.locationType === locationType &&
+      (locationId ? currentLocation.locationId === locationId : !currentLocation.locationId);
+
+    if (sameLogicalLocation) {
       throw new ConflictException(
-        `Student is already checked-in at ${locationType}. Please check-out first.`,
+        `Student is already checked-in at ${locationType}${locationId ? ` (${locationId})` : ''}. Please check-out first.`,
       );
     }
 
@@ -408,20 +432,22 @@ export class AttendanceValidationService {
   async validateLocationId(
     locationType: AttendanceLocationType,
     locationId: string,
+    tx?: any,
   ): Promise<void> {
     if (!locationId) {
       return; // Optional field
     }
 
+    const client = tx ?? this.prisma;
     let exists = false;
 
     switch (locationType) {
       case AttendanceLocationType.Bus:
-        exists = !!(await this.prisma.buses.findUnique({ where: { id: locationId } }));
+        exists = !!(await client.buses.findUnique({ where: { id: locationId } }));
         break;
 
       case AttendanceLocationType.Class:
-        exists = !!(await this.prisma.classes.findUnique({ where: { id: locationId } }));
+        exists = !!(await client.classes.findUnique({ where: { id: locationId } }));
         break;
 
       case AttendanceLocationType.Building:
@@ -439,7 +465,7 @@ export class AttendanceValidationService {
         break;
 
       default:
-        throw new BadRequestException(`Unknown location type: ${locationType}`);
+        throw new BadRequestException('Unknown location type');
     }
 
     if (!exists) {

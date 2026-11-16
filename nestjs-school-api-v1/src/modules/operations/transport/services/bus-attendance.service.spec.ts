@@ -14,6 +14,7 @@ describe('BusAttendanceService edge cases', () => {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
       },
+      $transaction: jest.fn(async (callback: any) => callback(prismaMock)),
     };
 
     const loggerMock = {
@@ -45,6 +46,7 @@ describe('BusAttendanceService edge cases', () => {
       validationMock as any,
       notificationsMock as any,
       cacheMock as any,
+      { lockStudentsForUpdate: jest.fn().mockResolvedValue(undefined) } as any,
     );
 
     return {

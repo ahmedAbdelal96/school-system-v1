@@ -393,8 +393,10 @@ export class AttendanceRepository {
   ): Promise<Attendance | null> {
     const client = tx ?? this.prisma;
 
-    // Find latest check-in without check-out
-    const latestCheckIn = await client.attendance.findFirst({
+    // Resolve the latest genuinely open session. Looking only at the latest
+    // check-in is incorrect when a newer session was already checked out while
+    // an older session remains open at another logical location.
+    const checkIns = await client.attendance.findMany({
       where: {
         studentId,
         schoolId,
@@ -404,15 +406,21 @@ export class AttendanceRepository {
       orderBy: { timestamp: 'desc' },
     });
 
-    if (!latestCheckIn) {
+    if (checkIns.length === 0) {
       return null;
     }
 
-    // Check if there's a check-out for this session
-    const checkOut = await this.findCheckOutBySessionId(latestCheckIn.sessionId, false, tx);
-
-    // If no check-out, student is still at this location
-    return checkOut ? null : latestCheckIn;
+    const checkOuts = await client.attendance.findMany({
+      where: {
+        schoolId,
+        sessionId: { in: checkIns.map((checkIn) => checkIn.sessionId) },
+        eventType: AttendanceEventType.CheckOut,
+        ...this.baseWhere(false),
+      },
+      select: { sessionId: true },
+    });
+    const closedSessionIds = new Set(checkOuts.map((checkOut) => checkOut.sessionId));
+    return checkIns.find((checkIn) => !closedSessionIds.has(checkIn.sessionId)) ?? null;
   }
 
   /**
@@ -430,8 +438,6 @@ export class AttendanceRepository {
     locationType?: AttendanceLocationType,
     tx?: PrismaTransaction,
   ): Promise<{ locationType: AttendanceLocationType; count: number }[]> {
-    const client = tx ?? this.prisma;
-
     // Get all active sessions
     const activeSessions = await this.findActiveSessions(schoolId, undefined, locationType, tx);
 

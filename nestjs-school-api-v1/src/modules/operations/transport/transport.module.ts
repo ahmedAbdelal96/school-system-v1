@@ -19,6 +19,7 @@ import { TripService } from './services/trip.service';
 import { TransportGateway } from './transport.gateway';
 import { AuthModule } from '../../platform/auth/auth.module';
 import { UsersModule } from '../../platform/users/users.module';
+import { AttendanceModule } from '../../academics/attendance/attendance.module';
 
 // Services
 import {
@@ -49,6 +50,7 @@ const services = [
     CacheModule.register({ ttl: 60 }),
     AuthModule, // Added for WsJwtGuard
     UsersModule, // Provides UserQueryService used by websocket authentication
+    AttendanceModule,
   ],
   providers: [...repositories, ...services, TransportGateway], // Added Gateway
   controllers: [TransportController],

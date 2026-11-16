@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { NfcService } from './nfc.service';
 
 describe('NfcService', () => {
@@ -59,7 +64,10 @@ describe('NfcService', () => {
 
   const createService = () => {
     const prismaMock: any = makePrismaMock();
-    const service = new NfcService(prismaMock);
+    const attendanceConcurrencyMock = {
+      lockStudentsForUpdate: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new NfcService(prismaMock, attendanceConcurrencyMock as any);
     return { service, prismaMock };
   };
 
@@ -90,7 +98,9 @@ describe('NfcService', () => {
       id: 'lifecycle-1',
     });
 
-    const result = await service.createTag('school-1', 'user-1', { tagUid: 'CARD-2026-0001' } as any);
+    const result = await service.createTag('school-1', 'user-1', {
+      tagUid: 'CARD-2026-0001',
+    } as any);
 
     expect(result.tagUid).toBe('CARD-2026-0001');
     expect(result.status).toBe('UNASSIGNED');
@@ -114,9 +124,9 @@ describe('NfcService', () => {
       schoolId: 'school-1',
     });
 
-    await expect(service.createTag('school-1', 'user-1', { tagUid: 'CARD-2026-0001' } as any)).rejects.toBeInstanceOf(
-      ConflictException,
-    );
+    await expect(
+      service.createTag('school-1', 'user-1', { tagUid: 'CARD-2026-0001' } as any),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('assigns a tag to a student', async () => {
@@ -251,7 +261,9 @@ describe('NfcService', () => {
       updatedAt: new Date(),
     });
 
-    await expect(service.activateTag('school-1', 'tag-1', 'user-1')).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.activateTag('school-1', 'tag-1', 'user-1')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
   });
 
   it('marks a tag as broken and records the lifecycle event', async () => {
@@ -454,7 +466,10 @@ describe('NfcService', () => {
       },
     ]);
 
-    const result = await service.getStudentCardHistory('school-1', 'student-1', { page: 1, limit: 10 } as any);
+    const result = await service.getStudentCardHistory('school-1', 'student-1', {
+      page: 1,
+      limit: 10,
+    } as any);
 
     expect(result.total).toBe(2);
     expect(result.items[0].eventType).toBe('ACTIVATED');
@@ -492,7 +507,10 @@ describe('NfcService', () => {
       },
     ]);
 
-    const result = await service.getTagLifecycleHistory('school-1', 'tag-1', { page: 1, limit: 10 } as any);
+    const result = await service.getTagLifecycleHistory('school-1', 'tag-1', {
+      page: 1,
+      limit: 10,
+    } as any);
 
     expect(result.total).toBe(1);
     expect(result.items[0].eventType).toBe('ISSUED');
@@ -545,7 +563,11 @@ describe('NfcService', () => {
       },
     ]);
 
-    const result = await service.getUsageTimeline('school-1', { studentId: 'student-1', page: 1, limit: 10 } as any);
+    const result = await service.getUsageTimeline('school-1', {
+      studentId: 'student-1',
+      page: 1,
+      limit: 10,
+    } as any);
 
     expect(result.total).toBe(2);
     expect(result.items[0].usageType).toBe('CAFETERIA_PURCHASE');
@@ -610,9 +632,9 @@ describe('NfcService', () => {
 
     prismaMock.students.findFirst.mockResolvedValue(null);
 
-    await expect(service.getStudentCardHistory('school-1', 'student-2', { page: 1, limit: 10 } as any)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      service.getStudentCardHistory('school-1', 'student-2', { page: 1, limit: 10 } as any),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('serializes concurrent tag assignment for the same student', async () => {
@@ -689,11 +711,16 @@ describe('NfcService', () => {
       };
     });
 
-    const firstResult = await service.assignTag('school-1', 'tag-1', { studentId: 'student-1' } as any, 'user-1');
-
-    await expect(service.assignTag('school-1', 'tag-1', { studentId: 'student-1' } as any, 'user-1')).rejects.toBeInstanceOf(
-      ConflictException,
+    const firstResult = await service.assignTag(
+      'school-1',
+      'tag-1',
+      { studentId: 'student-1' } as any,
+      'user-1',
     );
+
+    await expect(
+      service.assignTag('school-1', 'tag-1', { studentId: 'student-1' } as any, 'user-1'),
+    ).rejects.toBeInstanceOf(ConflictException);
 
     expect(firstResult.status).toBe('ACTIVE');
     expect(prismaMock.$executeRaw).toHaveBeenCalled();
@@ -787,10 +814,22 @@ describe('NfcService', () => {
       payloadSnapshot: { tagUid: 'CARD-2026-0001' },
       resolutionSnapshot: {
         tag: { id: 'tag-old', tagUid: 'CARD-2026-0001', studentId: 'student-1', status: 'ACTIVE' },
-        student: { id: 'student-1', schoolId: 'school-1', userId: 'user-student-1', gradeLevelId: 'grade-1', classId: 'class-1', status: 'ACTIVE' },
+        student: {
+          id: 'student-1',
+          schoolId: 'school-1',
+          userId: 'user-student-1',
+          gradeLevelId: 'grade-1',
+          classId: 'class-1',
+          status: 'ACTIVE',
+        },
         reason: null,
       },
-      tagSnapshot: { id: 'tag-old', tagUid: 'CARD-2026-0001', studentId: 'student-1', status: 'ACTIVE' },
+      tagSnapshot: {
+        id: 'tag-old',
+        tagUid: 'CARD-2026-0001',
+        studentId: 'student-1',
+        status: 'ACTIVE',
+      },
       studentSnapshot: {
         id: 'student-1',
         schoolId: 'school-1',
@@ -803,7 +842,9 @@ describe('NfcService', () => {
       createdAt: new Date('2026-04-29T20:56:00.000Z'),
     };
 
-    prismaMock.deviceEvents.findFirst.mockResolvedValue(makeScanEvent({ status: 'PROCESSED', processedAt: snapshot.resolvedAt }));
+    prismaMock.deviceEvents.findFirst.mockResolvedValue(
+      makeScanEvent({ status: 'PROCESSED', processedAt: snapshot.resolvedAt }),
+    );
     prismaMock.nfcScanResolutionSnapshots.findFirst.mockResolvedValue(snapshot);
     prismaMock.nfcTags.findFirst.mockResolvedValue({
       id: 'tag-new',
@@ -832,7 +873,9 @@ describe('NfcService', () => {
   it('fails when tagUid is missing', async () => {
     const { service, prismaMock } = createService();
 
-    prismaMock.deviceEvents.findFirst.mockResolvedValue(makeScanEvent({ payload: { readerLocation: 'gate-1' } }));
+    prismaMock.deviceEvents.findFirst.mockResolvedValue(
+      makeScanEvent({ payload: { readerLocation: 'gate-1' } }),
+    );
     prismaMock.deviceEvents.update.mockResolvedValue(
       makeScanEvent({
         status: 'FAILED',
@@ -852,14 +895,19 @@ describe('NfcService', () => {
 
     prismaMock.deviceEvents.findFirst.mockResolvedValue(
       makeScanEvent({
-        device: { id: 'device-1', deviceUid: 'gate-reader-01', status: 'INACTIVE', schoolId: 'school-1' },
+        device: {
+          id: 'device-1',
+          deviceUid: 'gate-reader-01',
+          status: 'INACTIVE',
+          schoolId: 'school-1',
+        },
         status: 'RECEIVED',
       }),
     );
 
-    await expect(service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY' } as any, 'user-1')).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    await expect(
+      service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY' } as any, 'user-1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(prismaMock.attendance.create).not.toHaveBeenCalled();
   });
 
@@ -912,9 +960,9 @@ describe('NfcService', () => {
 
     prismaMock.deviceEvents.findFirst.mockResolvedValue(makeScanEvent({ eventType: 'GATE_ENTRY' }));
 
-    await expect(service.resolveNfcScanEvent('school-1', 'event-1', { userId: 'user-1' })).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.resolveNfcScanEvent('school-1', 'event-1', { userId: 'user-1' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('returns an already processed event safely', async () => {
@@ -954,7 +1002,9 @@ describe('NfcService', () => {
   it('allows retry for a failed event', async () => {
     const { service, prismaMock } = createService();
 
-    prismaMock.deviceEvents.findFirst.mockResolvedValue(makeScanEvent({ status: 'FAILED', errorReason: 'previous fail' }));
+    prismaMock.deviceEvents.findFirst.mockResolvedValue(
+      makeScanEvent({ status: 'FAILED', errorReason: 'previous fail' }),
+    );
     prismaMock.deviceEvents.update.mockResolvedValue(
       makeScanEvent({
         status: 'PROCESSED',
@@ -979,7 +1029,10 @@ describe('NfcService', () => {
       status: 'ACTIVE',
     });
 
-    const result = await service.resolveNfcScanEvent('school-1', 'event-1', { retry: true, userId: 'user-1' });
+    const result = await service.resolveNfcScanEvent('school-1', 'event-1', {
+      retry: true,
+      userId: 'user-1',
+    });
 
     expect(result.status).toBe('PROCESSED');
     expect(prismaMock.deviceEvents.update).toHaveBeenCalled();
@@ -1045,7 +1098,12 @@ describe('NfcService', () => {
       }),
     );
 
-    const result = await service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY', note: 'Morning entry' } as any, 'user-1');
+    const result = await service.applyGateAttendance(
+      'school-1',
+      'event-1',
+      { direction: 'ENTRY', note: 'Morning entry' } as any,
+      'user-1',
+    );
 
     expect(result.id).toBe('attendance-1');
     expect(result.sourceDeviceEventId).toBe('event-1');
@@ -1128,7 +1186,12 @@ describe('NfcService', () => {
       }),
     );
 
-    const result = await service.applyGateAttendance('school-1', 'event-1', { direction: 'EXIT', note: 'Leaving' } as any, 'user-1');
+    const result = await service.applyGateAttendance(
+      'school-1',
+      'event-1',
+      { direction: 'EXIT', note: 'Leaving' } as any,
+      'user-1',
+    );
 
     expect(result.id).toBe('attendance-2');
     expect(result.status).toBe('Left');
@@ -1173,7 +1236,12 @@ describe('NfcService', () => {
       updatedAt: new Date('2026-04-29T20:56:00.000Z'),
     });
 
-    const result = await service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY' } as any, 'user-1');
+    const result = await service.applyGateAttendance(
+      'school-1',
+      'event-1',
+      { direction: 'ENTRY' } as any,
+      'user-1',
+    );
 
     expect(result.id).toBe('attendance-1');
     expect(prismaMock.attendance.create).not.toHaveBeenCalled();
@@ -1237,7 +1305,12 @@ describe('NfcService', () => {
       }),
     );
 
-    const result = await service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY' } as any, 'user-1');
+    const result = await service.applyGateAttendance(
+      'school-1',
+      'event-1',
+      { direction: 'ENTRY' } as any,
+      'user-1',
+    );
 
     expect(result.id).toBe('attendance-3');
     expect(prismaMock.deviceEvents.update).toHaveBeenCalledWith(
@@ -1251,7 +1324,9 @@ describe('NfcService', () => {
   it('fails gate attendance application when resolution fails', async () => {
     const { service, prismaMock } = createService();
 
-    prismaMock.deviceEvents.findFirst.mockResolvedValue(makeScanEvent({ status: 'RECEIVED', payload: { readerLocation: 'gate-1' } }));
+    prismaMock.deviceEvents.findFirst.mockResolvedValue(
+      makeScanEvent({ status: 'RECEIVED', payload: { readerLocation: 'gate-1' } }),
+    );
     prismaMock.deviceEvents.update.mockResolvedValue(
       makeScanEvent({
         status: 'FAILED',
@@ -1260,9 +1335,9 @@ describe('NfcService', () => {
       }),
     );
 
-    await expect(service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY' } as any, 'user-1')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY' } as any, 'user-1'),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(prismaMock.attendance.create).not.toHaveBeenCalled();
     expect(prismaMock.deviceEvents.update).toHaveBeenCalled();
   });
@@ -1272,9 +1347,9 @@ describe('NfcService', () => {
 
     prismaMock.deviceEvents.findFirst.mockResolvedValue(null);
 
-    await expect(service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY' } as any, 'user-1')).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    await expect(
+      service.applyGateAttendance('school-1', 'event-1', { direction: 'ENTRY' } as any, 'user-1'),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('batch processes multiple entry events', async () => {
@@ -1297,7 +1372,10 @@ describe('NfcService', () => {
         return makeScanEvent({
           id: where.id,
           status: 'RECEIVED',
-          payload: { tagUid: where.id === 'event-1' ? 'CARD-2026-0001' : 'CARD-2026-0002', direction: 'ENTRY' },
+          payload: {
+            tagUid: where.id === 'event-1' ? 'CARD-2026-0001' : 'CARD-2026-0002',
+            direction: 'ENTRY',
+          },
         });
       }
       return null;
@@ -1336,7 +1414,11 @@ describe('NfcService', () => {
       processedAt: data.processedAt ?? new Date(),
     }));
 
-    const result = await service.processPendingNfcScans('school-1', { direction: 'ENTRY', limit: 50 } as any, 'user-1');
+    const result = await service.processPendingNfcScans(
+      'school-1',
+      { direction: 'ENTRY', limit: 50 } as any,
+      'user-1',
+    );
 
     expect(result.processedCount).toBe(2);
     expect(result.results.every((item) => item.status === 'ATTENDANCE_CREATED')).toBe(true);
@@ -1421,11 +1503,19 @@ describe('NfcService', () => {
       }),
     );
 
-    const result = await service.processPendingNfcScans('school-1', { direction: 'ENTRY', limit: 50 } as any, 'user-1');
+    const result = await service.processPendingNfcScans(
+      'school-1',
+      { direction: 'ENTRY', limit: 50 } as any,
+      'user-1',
+    );
 
     expect(result.processedCount).toBe(2);
-    expect(result.results.find((item) => item.eventId === 'event-1')?.status).toBe('ATTENDANCE_CREATED');
-    expect(result.results.find((item) => item.eventId === 'event-2')?.status).toBe('FAILED_RESOLUTION');
+    expect(result.results.find((item) => item.eventId === 'event-1')?.status).toBe(
+      'ATTENDANCE_CREATED',
+    );
+    expect(result.results.find((item) => item.eventId === 'event-2')?.status).toBe(
+      'FAILED_RESOLUTION',
+    );
   });
 
   it('includes failed events when retryFailed is true', async () => {
@@ -1487,7 +1577,11 @@ describe('NfcService', () => {
       });
     });
 
-    const result = await service.processPendingNfcScans('school-1', { direction: 'ENTRY', retryFailed: true } as any, 'user-1');
+    const result = await service.processPendingNfcScans(
+      'school-1',
+      { direction: 'ENTRY', retryFailed: true } as any,
+      'user-1',
+    );
 
     expect(result.results[0].status).toBe('ATTENDANCE_CREATED');
   });
@@ -1504,7 +1598,11 @@ describe('NfcService', () => {
     ]);
     prismaMock.attendance.findFirst.mockResolvedValue(null);
 
-    const result = await service.processPendingNfcScans('school-1', { direction: 'AUTO' } as any, 'user-1');
+    const result = await service.processPendingNfcScans(
+      'school-1',
+      { direction: 'AUTO' } as any,
+      'user-1',
+    );
 
     expect(result.results[0].status).toBe('IGNORED');
     expect(prismaMock.deviceEvents.update).toHaveBeenCalledWith(
@@ -1534,7 +1632,11 @@ describe('NfcService', () => {
       status: 'Present',
     });
 
-    const result = await service.processPendingNfcScans('school-1', { direction: 'ENTRY' } as any, 'user-1');
+    const result = await service.processPendingNfcScans(
+      'school-1',
+      { direction: 'ENTRY' } as any,
+      'user-1',
+    );
 
     expect(result.results[0].status).toBe('ALREADY_PROCESSED');
     expect(result.results[0].attendanceId).toBe('attendance-existing');

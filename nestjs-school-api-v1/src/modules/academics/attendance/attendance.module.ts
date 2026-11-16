@@ -12,7 +12,12 @@ import { StudentsModule } from '../../people/students/students.module';
 import { AttendanceRepository } from './repositories/attendance.repository';
 
 // Services
-import { AttendanceValidationService, AttendanceService, AttendanceQueryService } from './services';
+import {
+  AttendanceValidationService,
+  AttendanceService,
+  AttendanceQueryService,
+  AttendanceConcurrencyService,
+} from './services';
 
 // Gateways
 import { AttendanceRealtimeGateway } from './gateways/attendance-realtime.gateway';
@@ -98,6 +103,7 @@ import { AttendanceRealtimeGateway } from './gateways/attendance-realtime.gatewa
 
     // Services (ordered by dependency)
     AttendanceValidationService,
+    AttendanceConcurrencyService,
     AttendanceService,
     AttendanceQueryService,
 
@@ -108,6 +114,7 @@ import { AttendanceRealtimeGateway } from './gateways/attendance-realtime.gatewa
     // Export services for use in other modules
     AttendanceRepository,
     AttendanceValidationService,
+    AttendanceConcurrencyService,
     AttendanceService,
     AttendanceQueryService,
   ],

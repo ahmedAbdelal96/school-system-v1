@@ -1,4 +1,6 @@
-jest.mock('uuid', () => ({ v4: () => require('crypto').randomUUID() }));
+import { randomUUID } from 'crypto';
+
+jest.mock('uuid', () => ({ v4: randomUUID }));
 
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -24,9 +26,9 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
   let academicYearId: string;
   let oldGradeId: string;
   let oldClassId: string;
-  let newGradeId: string;
   let newClassId: string;
   let studentId: string;
+  let concurrencyStudentId: string;
   let foreignStudentId: string;
   let teacherId: string;
 
@@ -42,18 +44,14 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
       data: { passwordHash, status: 'Active' },
     });
 
-    const [otherSchool, oldGrade, newGrade] = await Promise.all([
+    const [otherSchool, oldGrade] = await Promise.all([
       prisma.schools.create({ data: { name: `Other Attendance School ${Date.now()}` } }),
       prisma.gradeLevels.create({
         data: { schoolId, name: 'Old Grade', code: `AO${Date.now().toString().slice(-8)}` },
       }),
-      prisma.gradeLevels.create({
-        data: { schoolId, name: 'New Grade', code: `AN${Date.now().toString().slice(-8)}` },
-      }),
     ]);
     otherSchoolId = otherSchool.id;
     oldGradeId = oldGrade.id;
-    newGradeId = newGrade.id;
     const [oldClass, newClass] = await Promise.all([
       prisma.classes.create({ data: { schoolId, name: 'Old Class', gradeLevelId: oldGradeId } }),
       prisma.classes.create({ data: { schoolId, name: 'New Class', gradeLevelId: oldGradeId } }),
@@ -80,13 +78,51 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
       },
     });
     const student = await prisma.students.create({
-      data: { schoolId, userId: studentUser.id, status: 'Active', gradeLevelId: oldGradeId, classId: newClassId },
+      data: {
+        schoolId,
+        userId: studentUser.id,
+        status: 'Active',
+        gradeLevelId: oldGradeId,
+        classId: newClassId,
+      },
     });
     studentId = student.id;
     await prisma.studentAcademicYears.create({
       data: {
         schoolId,
         studentId,
+        academicYearId,
+        gradeLevelId: oldGradeId,
+        classId: newClassId,
+        enrolledAt: new Date('2026-09-01T00:00:00.000Z'),
+        status: 'Active',
+        placementStatus: 'assigned',
+      },
+    });
+
+    const concurrencyStudentUser = await prisma.users.create({
+      data: {
+        schoolId,
+        email: `attendance-concurrency-${Date.now()}@test.local`,
+        fullName: 'Attendance Concurrency Student',
+        passwordHash,
+        status: 'Active',
+      },
+    });
+    const concurrencyStudent = await prisma.students.create({
+      data: {
+        schoolId,
+        userId: concurrencyStudentUser.id,
+        status: 'Active',
+        gradeLevelId: oldGradeId,
+        classId: newClassId,
+      },
+    });
+    concurrencyStudentId = concurrencyStudent.id;
+    await prisma.studentAcademicYears.create({
+      data: {
+        schoolId,
+        studentId: concurrencyStudentId,
         academicYearId,
         gradeLevelId: oldGradeId,
         classId: newClassId,
@@ -158,6 +194,113 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
     await TestDatabaseHelper.disconnect();
   });
 
+  it('serializes concurrent individual check-ins for one active location', async () => {
+    const results = await Promise.all(
+      Array.from({ length: 3 }, () =>
+        request(app.getHttpServer())
+          .post('/api/v1/attendance/check-in')
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({
+            studentId: concurrencyStudentId,
+            schoolId,
+            locationType: 'SchoolGate',
+            status: 'Present',
+            timestamp: '2026-11-03T08:00:00.000Z',
+          }),
+      ),
+    );
+
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409, 409]);
+    expect(
+      await prisma.attendance.count({
+        where: {
+          studentId: concurrencyStudentId,
+          locationType: 'SchoolGate',
+          eventType: 'CheckIn',
+          isDeleted: false,
+        },
+      }),
+    ).toBe(1);
+    expect(await prisma.attendance.count({ where: { studentId, isDeleted: false } })).toBe(0);
+
+    const activeCheckIn = await prisma.attendance.findFirstOrThrow({
+      where: {
+        studentId: concurrencyStudentId,
+        eventType: 'CheckIn',
+        isDeleted: false,
+      },
+      orderBy: { timestamp: 'desc' },
+    });
+    const checkoutResults = await Promise.all([
+      request(app.getHttpServer())
+        .post('/api/v1/attendance/check-out')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          sessionId: activeCheckIn.sessionId,
+          studentId: concurrencyStudentId,
+          schoolId,
+          timestamp: '2026-11-03T09:00:00.000Z',
+        }),
+      request(app.getHttpServer())
+        .post('/api/v1/attendance/check-out')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          sessionId: activeCheckIn.sessionId,
+          studentId: concurrencyStudentId,
+          schoolId,
+          timestamp: '2026-11-03T09:00:01.000Z',
+        }),
+    ]);
+    expect(checkoutResults.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(
+      await prisma.attendance.count({
+        where: { studentId: concurrencyStudentId, eventType: 'CheckOut', isDeleted: false },
+      }),
+    ).toBe(1);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/attendance/check-in')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        studentId: concurrencyStudentId,
+        schoolId,
+        locationType: 'SchoolGate',
+        status: 'Present',
+        timestamp: '2026-11-03T10:00:00.000Z',
+      })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/attendance/check-in')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        studentId: concurrencyStudentId,
+        schoolId,
+        locationType: 'Building',
+        locationId: '11111111-1111-4111-8111-111111111111',
+        status: 'Present',
+        timestamp: '2026-11-03T10:01:00.000Z',
+      })
+      .expect(201);
+
+    const counters = await prisma.moduleCounters.findMany({
+      where: {
+        schoolId,
+        module: 'attendance',
+        scope: 'list',
+        counterKey: { in: ['total', 'checkin', 'checkout'] },
+      },
+      select: { counterKey: true, value: true },
+    });
+    expect(
+      Object.fromEntries(counters.map((counter) => [counter.counterKey, counter.value])),
+    ).toEqual({
+      total: 4,
+      checkin: 3,
+      checkout: 1,
+    });
+  });
+
   it('persists date-effective placement snapshots and reports the historical class', async () => {
     await prisma.studentAcademicYears.update({
       where: { studentId_academicYearId: { studentId, academicYearId } },
@@ -188,7 +331,8 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
         timestamp: '2026-11-05T08:00:00.000Z',
       })
       .then((result) => {
-        if (result.status !== 201) throw new Error(`check-in failed: ${JSON.stringify(result.body)}`);
+        if (result.status !== 201)
+          throw new Error(`check-in failed: ${JSON.stringify(result.body)}`);
         return result;
       });
 
@@ -219,7 +363,9 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
       })
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
-    expect(report.body.rows).toEqual(expect.arrayContaining([expect.objectContaining({ className: 'Old Class' })]));
+    expect(report.body.rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ className: 'Old Class' })]),
+    );
   });
 
   it('rejects duplicate class submissions, foreign students, and unauthorized teacher class writes', async () => {
@@ -234,22 +380,34 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
       },
     });
     const payload = {
-      records: [{
-        studentId,
-        schoolId,
-        locationType: 'Class',
-        locationId: newClassId,
-        timetableId: timetable.id,
-        status: 'Present',
-        timestamp: '2026-11-12T08:00:00.000Z',
-      }],
+      records: [
+        {
+          studentId,
+          schoolId,
+          locationType: 'Class',
+          locationId: newClassId,
+          timetableId: timetable.id,
+          status: 'Present',
+          timestamp: '2026-11-12T08:00:00.000Z',
+        },
+        {
+          studentId: concurrencyStudentId,
+          schoolId,
+          locationType: 'Class',
+          locationId: newClassId,
+          timetableId: timetable.id,
+          status: 'Present',
+          timestamp: '2026-11-12T08:00:00.000Z',
+        },
+      ],
     };
     await request(app.getHttpServer())
       .post('/api/v1/attendance/bulk/check-in')
       .set('Authorization', `Bearer ${adminToken}`)
       .send(payload)
       .then((result) => {
-        if (result.status !== 201) throw new Error(`bulk check-in failed: ${JSON.stringify(result.body)}`);
+        if (result.status !== 201)
+          throw new Error(`bulk check-in failed: ${JSON.stringify(result.body)}`);
         return result;
       });
     await request(app.getHttpServer())
@@ -258,7 +416,33 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
       .send(payload)
       .expect(409);
 
-    const concurrentPayload = { ...payload, records: [{ ...payload.records[0], timestamp: '2026-11-14T08:00:00.000Z' }] };
+    const concurrentPayload = {
+      records: payload.records.map((record) => ({
+        ...record,
+        timestamp: '2026-11-14T08:00:00.000Z',
+      })),
+    };
+    const identicalConcurrentPayload = {
+      records: payload.records.map((record) => ({
+        ...record,
+        timestamp: '2026-11-13T08:00:00.000Z',
+      })),
+    };
+    const reversedConcurrentPayload = {
+      records: [...concurrentPayload.records].reverse(),
+    };
+    const identicalConcurrentResults = await Promise.all([
+      request(app.getHttpServer())
+        .post('/api/v1/attendance/bulk/check-in')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(identicalConcurrentPayload),
+      request(app.getHttpServer())
+        .post('/api/v1/attendance/bulk/check-in')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(identicalConcurrentPayload),
+    ]);
+    expect(identicalConcurrentResults.map((result) => result.status).sort()).toEqual([201, 409]);
+
     const concurrentResults = await Promise.all([
       request(app.getHttpServer())
         .post('/api/v1/attendance/bulk/check-in')
@@ -267,13 +451,88 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
       request(app.getHttpServer())
         .post('/api/v1/attendance/bulk/check-in')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send(concurrentPayload),
+        .send(reversedConcurrentPayload),
     ]);
     expect(concurrentResults.map((result) => result.status).sort()).toEqual([201, 409]);
 
     expect(
-      await prisma.attendance.count({ where: { studentId, classId: newClassId, contextType: 'CLASS_SESSION', isDeleted: false } }),
-    ).toBe(2);
+      await prisma.attendance.count({
+        where: {
+          studentId: { in: [studentId, concurrencyStudentId] },
+          classId: newClassId,
+          contextType: 'CLASS_SESSION',
+          isDeleted: false,
+        },
+      }),
+    ).toBe(6);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/attendance/bulk/check-in')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        records: [
+          { ...payload.records[0], timestamp: '2026-11-15T08:00:00.000Z' },
+          { ...payload.records[0], timestamp: '2026-11-15T08:00:00.000Z' },
+        ],
+      })
+      .expect(409);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/attendance/bulk/check-in')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        records: [
+          { ...payload.records[0], timestamp: '2026-11-16T08:00:00.000Z' },
+          {
+            studentId: foreignStudentId,
+            schoolId,
+            locationType: 'Class',
+            locationId: newClassId,
+            timetableId: timetable.id,
+            status: 'Present',
+            timestamp: '2026-11-16T08:00:00.000Z',
+          },
+        ],
+      })
+      .expect(400);
+    expect(
+      await prisma.attendance.count({
+        where: { classId: newClassId, contextType: 'CLASS_SESSION', isDeleted: false },
+      }),
+    ).toBe(6);
+
+    const individualVsBulkDate = '2026-11-17T08:00:00.000Z';
+    const individualVsBulkResults = await Promise.all([
+      request(app.getHttpServer())
+        .post('/api/v1/attendance/check-in')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          studentId: concurrencyStudentId,
+          schoolId,
+          locationType: 'Class',
+          locationId: newClassId,
+          timetableId: timetable.id,
+          status: 'Present',
+          timestamp: individualVsBulkDate,
+        }),
+      request(app.getHttpServer())
+        .post('/api/v1/attendance/bulk/check-in')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          records: [
+            {
+              ...payload.records[1],
+              timestamp: individualVsBulkDate,
+            },
+          ],
+        }),
+    ]);
+    expect(individualVsBulkResults.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(
+      await prisma.attendance.count({
+        where: { classId: newClassId, contextType: 'CLASS_SESSION', isDeleted: false },
+      }),
+    ).toBe(7);
 
     await request(app.getHttpServer())
       .post('/api/v1/attendance/check-in')
@@ -284,7 +543,16 @@ describeIntegration('Attendance P3 accuracy real HTTP integration', () => {
     await request(app.getHttpServer())
       .post('/api/v1/attendance/bulk/check-in')
       .set('Authorization', `Bearer ${teacherToken}`)
-      .send({ records: [{ ...payload.records[0], locationId: oldClassId, timetableId: undefined, timestamp: '2026-11-13T08:00:00.000Z' }] })
+      .send({
+        records: [
+          {
+            ...payload.records[0],
+            locationId: oldClassId,
+            timetableId: undefined,
+            timestamp: '2026-11-13T08:00:00.000Z',
+          },
+        ],
+      })
       .expect(403);
   });
 

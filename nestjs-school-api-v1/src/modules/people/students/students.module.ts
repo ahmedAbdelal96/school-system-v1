@@ -70,7 +70,7 @@ import { AcademicYearsModule } from '../../academics/academic-years/academic-yea
     UploadsModule,
     WalletModule,
     CountersModule,
-    FeesFinanceModule,
+    forwardRef(() => FeesFinanceModule),
     ClassesModule,
     AuditLogsModule,
     AcademicYearsModule,

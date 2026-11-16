@@ -22,6 +22,10 @@ NestJS application: `nestjs-school-api-v1/src/app.module.ts`. Backend domains un
 7. **Library/cafeteria:** loan/stock and wallet deduction stay valid with simultaneous operations.
 8. **Financial ledger:** canonical journals, tuition invoices and payment status stay reconciled across modules.
 
+### Student billing placement and cache rule
+
+Finance billing and sibling-discount preview must resolve `StudentAcademicYears` for the selected fee-structure academic year. `Students.gradeLevelId` and `Students.classId` are compatibility projections and must not select a historical/future billing cohort. Validate school/year/grade/class ownership and scope before writes, recheck placement and active structure inside the transaction, and derive deterministic generation keys from school + structure + year + student + term so retries cannot create duplicate obligations. Student read caches must use bounded, exact version tokens for school invalidation; wildcard deletion and no-op bulk invalidation are not acceptable.
+
 ### Student academic progression and projection rule
 
 `StudentAcademicYears` is the authoritative record for a student's grade/class in a named academic year. `Students.gradeLevelId` and `Students.classId` are current-summary projections only: a transaction may update them when the selected year is the non-deleted active year containing today, but historical corrections and future-year preparation must leave them unchanged. Promotion is distinct from repetition, graduation, withdrawal, and operational status changes. If no approved progression policy exists, promotion must fail closed; an administrative override must be explicit, authorized, reasoned, actor-audited, chronologically valid, and concurrency-safe.

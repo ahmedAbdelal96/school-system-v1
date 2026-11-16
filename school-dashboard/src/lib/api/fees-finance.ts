@@ -30,6 +30,8 @@ import type {
   SplitInstallmentDto,
   StudentLedgerResponse,
   WaiveInvoiceBalanceDto,
+  PreviewSiblingDiscountsDto,
+  SiblingDiscountPreviewResponse,
 } from '@/types/fees-finance';
 
 const BASE_URL = '/fees-finance';
@@ -131,6 +133,6 @@ export const feesFinanceApi = {
   updateSiblingPolicy: (payload: any) =>
     httpClient.put<any>(`${BASE_URL}/sibling-policy`, payload),
 
-  previewSiblingDiscounts: (payload: any) =>
-    httpClient.post<any>(`${BASE_URL}/sibling-policy/preview`, payload),
+  previewSiblingDiscounts: (payload: PreviewSiblingDiscountsDto) =>
+    httpClient.post<SiblingDiscountPreviewResponse>(`${BASE_URL}/sibling-policy/preview`, payload),
 };

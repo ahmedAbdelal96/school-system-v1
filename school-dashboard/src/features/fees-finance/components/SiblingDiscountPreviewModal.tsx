@@ -106,7 +106,7 @@ export function SiblingDiscountPreviewModal({
                 onChange={(e) => setSelectedStructureId(e.target.value)}
                 className="w-full rounded-xl border border-border-light bg-surface-primary py-2 px-3 text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-brand-500"
               >
-                <option value="">Default Active Tuition Fee Schedule</option>
+                <option value="">{t('siblingPolicy.selectStructure')}</option>
                 {structureOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
@@ -118,7 +118,7 @@ export function SiblingDiscountPreviewModal({
             <Button
               size="sm"
               onClick={handleRunSimulation}
-              disabled={previewMutation.isPending}
+              disabled={previewMutation.isPending || !selectedStructureId}
               className="h-9 px-4 shrink-0"
             >
               {previewMutation.isPending ? (

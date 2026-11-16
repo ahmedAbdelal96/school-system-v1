@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Headers,
-  Param,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Auth, CurrentSchool, CurrentUser, Public } from '../../platform/auth/decorators';
 import { FeesFinanceService } from './fees-finance.service';
@@ -81,13 +71,18 @@ export class FeesFinanceController {
 
   @Post('sibling-policy/preview')
   @ApiOperation({ summary: 'Dry-run preview sibling discounts for cohort' })
-  previewSiblingDiscounts(
+  async previewSiblingDiscounts(
     @Body() dto: PreviewSiblingDiscountsDto,
     @CurrentUser() user: any,
     @CurrentSchool() schoolId?: string,
   ) {
     const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
-    return this.siblingPolicyService.previewSiblingDiscounts(scopedSchoolId, dto);
+    const structure = await this.service.getValidatedStructure(
+      dto.structureId || '',
+      scopedSchoolId,
+      dto.academicYearId,
+    );
+    return this.siblingPolicyService.previewSiblingDiscounts(scopedSchoolId, dto, structure);
   }
 
   @Post('structures')

@@ -19,6 +19,8 @@ export type CurrentStudentPlacement = {
   class: { id: string; name: string; nameAr: string | null } | null;
 };
 
+type PlacementDb = PrismaService | any;
+
 /**
  * Resolves the operational student placement from StudentAcademicYears.
  * Students.gradeLevelId/classId remain a compatibility projection only.
@@ -67,6 +69,78 @@ export class StudentCurrentPlacementService {
     });
 
     return this.toPlacement(enrollment);
+  }
+
+  /**
+   * Resolve the canonical enrollment for a specifically selected academic year.
+   * Billing and historical reports must use this method instead of the mutable
+   * Students.gradeLevelId/classId compatibility projection.
+   */
+  async getForAcademicYear(
+    studentId: string,
+    schoolId: string,
+    academicYearId: string,
+    db: PlacementDb = this.prisma,
+  ): Promise<CurrentStudentPlacement | null> {
+    const enrollment = await db.studentAcademicYears.findFirst({
+      where: {
+        studentId,
+        schoolId,
+        academicYearId,
+        status: { in: [...OPERATIONAL_ENROLLMENT_STATUSES] },
+        students: {
+          schoolId,
+          isDeleted: false,
+          status: { notIn: [StudentStatus.Graduated, StudentStatus.Transferred] },
+        },
+      },
+      include: {
+        students: { select: { status: true, isDeleted: true } },
+        gradeLevels: { select: { id: true, name: true, nameAr: true } },
+        classes: { select: { id: true, name: true, nameAr: true } },
+      },
+      orderBy: [{ enrolledAt: 'desc' }, { id: 'asc' }],
+    });
+
+    return this.toPlacement(enrollment);
+  }
+
+  async getForStudentsInAcademicYear(
+    studentIds: string[],
+    schoolId: string,
+    academicYearId: string,
+    db: PlacementDb = this.prisma,
+  ): Promise<Map<string, CurrentStudentPlacement>> {
+    const placements = new Map<string, CurrentStudentPlacement>();
+    const uniqueStudentIds = [...new Set(studentIds)];
+    if (!uniqueStudentIds.length) return placements;
+
+    const enrollments = await db.studentAcademicYears.findMany({
+      where: {
+        studentId: { in: uniqueStudentIds },
+        schoolId,
+        academicYearId,
+        status: { in: [...OPERATIONAL_ENROLLMENT_STATUSES] },
+        students: {
+          schoolId,
+          isDeleted: false,
+          status: { notIn: [StudentStatus.Graduated, StudentStatus.Transferred] },
+        },
+      },
+      include: {
+        students: { select: { status: true, isDeleted: true } },
+        gradeLevels: { select: { id: true, name: true, nameAr: true } },
+        classes: { select: { id: true, name: true, nameAr: true } },
+      },
+      orderBy: [{ enrolledAt: 'desc' }, { id: 'asc' }],
+    });
+
+    for (const enrollment of enrollments) {
+      if (!enrollment.studentId || placements.has(enrollment.studentId)) continue;
+      const placement = this.toPlacement(enrollment);
+      if (placement) placements.set(enrollment.studentId, placement);
+    }
+    return placements;
   }
 
   async getForStudents(

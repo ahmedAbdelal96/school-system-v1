@@ -257,3 +257,16 @@ Residual evidence gap: the newly prepared full-AppModule student-specific real-a
 | **P1** | Applied calendar exclusion constraints used half-open ranges while stored dates and application rules are inclusive, allowing shared-endpoint periods. | Forward-only `20261116133000_correct_academic_calendar_inclusive_ranges` refuses existing inclusive conflicts and reinstates `daterange(..., '[]')`; application validation/repository/bulk checks use inclusive predicates and preserve next-day adjacency. | Disposable migration deploy and `academic-calendar-inclusive.integration.spec.ts` 2/2, focused unit tests. **VERIFIED LOCALLY** |
 
 Residual watch: the corrective migration intentionally stops on existing inclusive conflicts rather than rewriting data. Any environment containing such conflicts needs an explicitly reviewed data correction before deployment; no development database reset is part of this task.
+
+### Student billing integration and financial integrity verification — 2026-11-16
+
+| Probe | Corrective control | Evidence/status |
+|---|---|---|
+| BILLING-PLACEMENT-SOURCE | Invoice generation and sibling preview resolve `StudentAcademicYears` for the selected fee-structure year; mutable student grade/class fields are not used to choose the billing cohort. | Real AppModule HTTP + disposable PostgreSQL integration generated a historical-year invoice with deliberately divergent projection fields. **VERIFIED LOCALLY** |
+| BILLING-SCOPE-TENANT | Fee structures validate non-deleted school/year/grade/class ownership, scope shape, and class-grade consistency; foreign students and scope references fail closed before writes. | Real HTTP negative cases in `finance-student-billing.integration.spec.ts`; backend unit/build checks. **VERIFIED LOCALLY** |
+| BILLING-IDEMPOTENCY-RACE | Generation keys are deterministic per school/structure/year/student/term and transaction rechecks structure/placement. Unique conflicts are counted from persisted keys only. | Real HTTP retry persisted exactly one invoice (`generated=0`, `existing=1`). **VERIFIED LOCALLY** |
+| PAYMENT-PLAN-COHORT | Existing class → grade → school precedence consumes canonical selected-year placement and is resolved inside the billing transaction. | Payment-plan unit suite plus real billing path. **VERIFIED LOCALLY** |
+| SIBLING-PREVIEW-GROSS | Preview requires a real active fee structure and selected-year cohort; the fabricated `10000` amount fallback is removed. | Real HTTP preview returned the structure amount (`125.5`); Finance frontend selection guard and Arabic/English labels updated. **VERIFIED LOCALLY** |
+| STUDENT-CACHE-INVALIDATION | Student read keys carry bounded school version tokens; affected mutations rotate exact tokens and bulk invalidation is no longer a no-op or cross-module reset. | Cache regression plus full backend unit suite. **VERIFIED LOCALLY** |
+
+No Prisma schema or applied migration changed for this correction; existing invoices, payments, installments, adjustments, reversals, and ledger records remain compatible. Remaining finance readiness risk is the separately tracked chart-of-accounts/FullAccounting configuration, not a billing cohort or tenant-integrity failure.

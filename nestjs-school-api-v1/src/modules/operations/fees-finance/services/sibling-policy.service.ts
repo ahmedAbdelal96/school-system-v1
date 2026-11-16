@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import {
@@ -7,6 +7,7 @@ import {
   SiblingRankingBasisDto,
 } from '../dto/fees-finance.dto';
 import { Prisma } from '@prisma/client';
+import { StudentCurrentPlacementService } from '../../../people/students/services/student-current-placement.service';
 
 export interface SiblingDiscountTier {
   rank: number;
@@ -58,6 +59,8 @@ export class SiblingPolicyService {
   constructor(
     @Inject(PrismaService) private readonly prisma: any,
     @Inject(AppLoggerService) private readonly logger: any,
+    @Inject(StudentCurrentPlacementService)
+    private readonly currentPlacementService: StudentCurrentPlacementService,
   ) {
     this.logger.setContext(SiblingPolicyService.name);
   }
@@ -84,8 +87,7 @@ export class SiblingPolicyService {
       return {
         enabled: parsed.enabled ?? DEFAULT_SIBLING_POLICY.enabled,
         rankingBasis: parsed.rankingBasis ?? DEFAULT_SIBLING_POLICY.rankingBasis,
-        applicableFeeTypes:
-          parsed.applicableFeeTypes ?? DEFAULT_SIBLING_POLICY.applicableFeeTypes,
+        applicableFeeTypes: parsed.applicableFeeTypes ?? DEFAULT_SIBLING_POLICY.applicableFeeTypes,
         tiers: parsed.tiers ?? DEFAULT_SIBLING_POLICY.tiers,
         updatedAt: parsed.updatedAt,
         updatedBy: parsed.updatedBy,
@@ -139,10 +141,11 @@ export class SiblingPolicyService {
     studentId: string;
     feeType: string;
     grossAmount: number;
+    academicYearId?: string;
     policy?: SiblingPolicyConfig;
     tx?: Prisma.TransactionClient;
   }): Promise<StudentSiblingEvaluation> {
-    const { schoolId, studentId, feeType, grossAmount } = params;
+    const { schoolId, studentId, feeType, grossAmount, academicYearId } = params;
     const db = params.tx || this.prisma;
     const policy = params.policy || (await this.getPolicy(schoolId));
 
@@ -209,6 +212,17 @@ export class SiblingPolicyService {
         students: {
           isDeleted: false,
           status: 'Active',
+          ...(academicYearId
+            ? {
+                studentAcademicYears: {
+                  some: {
+                    schoolId,
+                    academicYearId,
+                    status: { in: ['Active', 'Inactive', 'Suspended'] },
+                  },
+                },
+              }
+            : {}),
         },
       },
       include: {
@@ -284,7 +298,8 @@ export class SiblingPolicyService {
 
     return {
       studentId,
-      studentName: siblingLinks.find((l: any) => l.students?.id === studentId)?.students?.users?.fullName,
+      studentName: siblingLinks.find((l: any) => l.students?.id === studentId)?.students?.users
+        ?.fullName,
       familyParentId: primaryParentId,
       parentName: siblingLinks[0]?.users?.fullName,
       siblingCount: activeSiblings.length,
@@ -306,6 +321,7 @@ export class SiblingPolicyService {
   async previewSiblingDiscounts(
     schoolId: string,
     dto: PreviewSiblingDiscountsDto,
+    structure?: any,
   ): Promise<{
     policy: SiblingPolicyConfig;
     totalStudents: number;
@@ -326,18 +342,27 @@ export class SiblingPolicyService {
   }> {
     const policy = await this.getPolicy(schoolId);
 
-    // Resolve structure amount and fee type
-    let feeType = 'Tuition';
-    let grossAmount = 10000;
-
-    if (dto.structureId) {
-      const structure = await this.prisma.feeStructures.findFirst({
-        where: { id: dto.structureId, schoolId, isActive: true },
-      });
-      if (structure) {
-        feeType = structure.feeType;
-        grossAmount = Number(structure.amount);
-      }
+    if (!structure) {
+      throw new BadRequestException('A valid active fee structure is required for sibling preview');
+    }
+    const academicYearId = dto.academicYearId || structure.academicYearId;
+    if (!academicYearId) {
+      throw new BadRequestException('Sibling preview requires an academic year fee structure');
+    }
+    const feeType = structure.feeType;
+    const grossAmount = Number(structure.amount);
+    const effectiveClassId =
+      dto.classId || (structure.scope === 'Class' ? structure.classId : undefined);
+    const effectiveGradeLevelId =
+      dto.gradeLevelId ||
+      (structure.scope === 'Grade' || structure.scope === 'Class'
+        ? structure.gradeLevelId
+        : undefined);
+    if (dto.classId && structure.scope === 'Class' && dto.classId !== structure.classId) {
+      throw new BadRequestException('Selected class does not match the fee structure scope');
+    }
+    if (dto.gradeLevelId && structure.gradeLevelId && dto.gradeLevelId !== structure.gradeLevelId) {
+      throw new BadRequestException('Selected grade does not match the fee structure scope');
     }
 
     // Query matching students
@@ -347,23 +372,43 @@ export class SiblingPolicyService {
         isDeleted: false,
         status: 'Active',
         ...(dto.studentIds?.length ? { id: { in: dto.studentIds } } : {}),
-        ...(dto.classId ? { classId: dto.classId } : {}),
-        ...(dto.gradeLevelId ? { gradeLevelId: dto.gradeLevelId } : {}),
       },
       select: {
         id: true,
         users: { select: { fullName: true, nameAr: true } },
       },
     });
+    if (dto.studentIds?.length && new Set(dto.studentIds).size !== dto.studentIds.length) {
+      throw new BadRequestException('studentIds must not contain duplicates');
+    }
+
+    const placements = await this.currentPlacementService.getForStudentsInAcademicYear(
+      students.map((student) => student.id),
+      schoolId,
+      academicYearId,
+    );
+    const scopedStudents = students.filter((student) => {
+      const placement = placements.get(student.id);
+      if (!placement) return false;
+      if (effectiveClassId && placement.classId !== effectiveClassId) return false;
+      if (effectiveGradeLevelId && placement.gradeLevelId !== effectiveGradeLevelId) return false;
+      return true;
+    });
+    if (dto.studentIds?.length && scopedStudents.length !== new Set(dto.studentIds).size) {
+      throw new BadRequestException(
+        'One or more selected students have no active enrollment in the selected academic year or scope',
+      );
+    }
 
     const evaluations: StudentSiblingEvaluation[] = [];
 
-    for (const student of students) {
+    for (const student of scopedStudents) {
       const evaluation = await this.evaluateStudentSiblingDiscount({
         schoolId,
         studentId: student.id,
         feeType,
         grossAmount,
+        academicYearId,
         policy,
       });
       evaluation.studentName = student.users?.fullName || evaluation.studentName;

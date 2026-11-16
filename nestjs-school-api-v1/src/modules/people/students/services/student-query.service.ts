@@ -8,6 +8,7 @@ import { QueryStudentsDto } from '../dto';
 import { StudentEntity } from '../entities/student.entity';
 import { Prisma, StudentStatus } from '@prisma/client';
 import { StudentCurrentPlacementService } from './student-current-placement.service';
+import { randomUUID } from 'crypto';
 
 /**
  * ============================================================================
@@ -73,6 +74,10 @@ export class StudentQueryService {
     SEARCH: 900, // 15 minutes - search results are dynamic
   };
 
+  private readonly CACHE_VERSION_TTL = 86_400;
+  private readonly knownSchoolScopes = new Set<string>();
+  private static readonly MAX_KNOWN_SCHOOL_SCOPES = 5_000;
+
   constructor(
     private readonly repository: StudentRepository,
     private readonly validationService: StudentValidationService,
@@ -111,7 +116,8 @@ export class StudentQueryService {
   async findOne(id: string, schoolId?: string): Promise<StudentEntity | null> {
     // Try cache first
     const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${id}`;
+    const cacheVersion = await this.getCacheVersion(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${cacheVersion}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${id}`;
     const cached = await this.cacheManager.get<StudentEntity | null>(cacheKey);
 
     if (cached !== undefined) {
@@ -204,7 +210,8 @@ export class StudentQueryService {
       limit: safeLimit,
       currentAcademicYearId,
     };
-    const cacheKey = `${this.CACHE_PREFIX.LIST}:${JSON.stringify(normalizedQuery)}`;
+    const cacheVersion = await this.getCacheVersion(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.LIST}:${cacheVersion}:${JSON.stringify(normalizedQuery)}`;
     const cached = await this.cacheManager.get<any>(cacheKey);
 
     if (cached !== undefined) {
@@ -342,7 +349,8 @@ export class StudentQueryService {
     },
   ): Promise<StudentEntity[]> {
     const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_SCHOOL}:${schoolId}:${currentAcademicYearId || 'no-current-year'}:${JSON.stringify(filters || {})}`;
+    const cacheVersion = await this.getCacheVersion(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_SCHOOL}:${cacheVersion}:${schoolId}:${currentAcademicYearId || 'no-current-year'}:${JSON.stringify(filters || {})}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -384,7 +392,8 @@ export class StudentQueryService {
    */
   async findByClass(classId: string, schoolId?: string): Promise<StudentEntity[]> {
     const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${classId}`;
+    const cacheVersion = await this.getCacheVersion(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${cacheVersion}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${classId}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -425,7 +434,8 @@ export class StudentQueryService {
    */
   async findByGradeLevel(gradeLevelId: string, schoolId?: string): Promise<StudentEntity[]> {
     const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${gradeLevelId}`;
+    const cacheVersion = await this.getCacheVersion(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE}:${cacheVersion}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${gradeLevelId}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -478,7 +488,8 @@ export class StudentQueryService {
   async search(schoolId: string, searchTerm: string, limit = 50): Promise<StudentEntity[]> {
     const safeLimit = this.normalizeLimit(limit, 50);
     const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.SEARCH}:${schoolId}:${currentAcademicYearId || 'no-current-year'}:${searchTerm}:${safeLimit}`;
+    const cacheVersion = await this.getCacheVersion(schoolId);
+    const cacheKey = `${this.CACHE_PREFIX.SEARCH}:${cacheVersion}:${schoolId}:${currentAcademicYearId || 'no-current-year'}:${searchTerm}:${safeLimit}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -536,35 +547,14 @@ export class StudentQueryService {
     this.logger.debug(`Clearing cache for student: ${studentId}, school: ${schoolId}`);
 
     try {
-      // Clear individual student cache
-      const studentCacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${schoolId}:${studentId}`;
-      const legacyStudentCacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${studentId}`;
-      await Promise.all([
-        this.cacheManager.del(studentCacheKey),
-        this.cacheManager.del(legacyStudentCacheKey),
-      ]);
-
-      // Clear school-level caches
-      // Note: cache-manager doesn't support wildcard deletion by default
-      // We clear specific known keys that are affected
-      const schoolCacheKey = `${this.CACHE_PREFIX.FIND_BY_SCHOOL}:${schoolId}`;
-      await this.cacheManager.del(schoolCacheKey);
-
-      // Clear class cache if student was in a class
-      if (classId) {
-        const classCacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${classId}`;
-        await this.cacheManager.del(classCacheKey);
+      // Rotate an exact version token. Every student list, search, and detail
+      // key for the school becomes unreachable without wildcard support.
+      await this.rotateCacheVersion(schoolId);
+      if (classId || gradeLevelId) {
+        this.logger.debug(
+          `Placement cache invalidated for prior scope class=${classId || 'none'} grade=${gradeLevelId || 'none'}`,
+        );
       }
-
-      // Clear grade level cache if provided
-      if (gradeLevelId) {
-        const gradeCacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE}:${gradeLevelId}`;
-        await this.cacheManager.del(gradeCacheKey);
-      }
-
-      // Note: List and search caches will expire naturally within 15-30 minutes
-      // For production, consider using Redis with pattern-based deletion
-      // Example: Redis DEL student:list:* student:search:*
 
       this.logger.debug(`Cache cleared for student: ${studentId}`);
     } catch (error) {
@@ -590,20 +580,41 @@ export class StudentQueryService {
    * - In production with Redis, use: KEYS student:* | xargs DEL
    */
   async clearAllCache(): Promise<void> {
-    await Promise.resolve();
     this.logger.warn('Clearing ALL student caches (expensive operation)');
 
     try {
-      // With default cache-manager, we can only call reset() to clear everything
-      // This affects all modules, not just students
-      // In production, use Redis with pattern-based deletion
-
-      // await this.cacheManager.reset(); // Uncomment if needed
-
-      this.logger.warn('All student caches cleared');
+      // Rotate only exact, previously observed school-scope tokens. This
+      // invalidates all student read-model keys without resetting other modules
+      // or relying on unsupported wildcard deletion.
+      await Promise.all([...this.knownSchoolScopes].map((scope) => this.rotateCacheVersion(scope)));
+      this.logger.warn(
+        `Student caches invalidated for ${this.knownSchoolScopes.size} school scopes`,
+      );
     } catch (error) {
       this.logger.error('Failed to clear all student caches:', error);
     }
+  }
+
+  private async getCacheVersion(schoolId?: string): Promise<string> {
+    const scope = schoolId || 'unscoped';
+    if (this.knownSchoolScopes.size < StudentQueryService.MAX_KNOWN_SCHOOL_SCOPES) {
+      this.knownSchoolScopes.add(scope);
+    }
+    const versionKey = `${this.CACHE_PREFIX.LIST}:version:${scope}`;
+    const cached = await this.cacheManager.get<string>(versionKey);
+    if (cached) return cached;
+    const version = randomUUID();
+    await this.cacheManager.set(versionKey, version, this.CACHE_VERSION_TTL);
+    return version;
+  }
+
+  private async rotateCacheVersion(schoolId?: string): Promise<void> {
+    const scope = schoolId || 'unscoped';
+    if (this.knownSchoolScopes.size < StudentQueryService.MAX_KNOWN_SCHOOL_SCOPES) {
+      this.knownSchoolScopes.add(scope);
+    }
+    const versionKey = `${this.CACHE_PREFIX.LIST}:version:${scope}`;
+    await this.cacheManager.set(versionKey, randomUUID(), this.CACHE_VERSION_TTL);
   }
 
   // =========================================================================

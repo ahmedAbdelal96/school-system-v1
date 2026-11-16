@@ -22,6 +22,7 @@ import {
 } from '../../../common/finance/school-currency';
 import { AppLoggerService } from '../../../logger/logger.service';
 import { LedgerService } from '../ledger/ledger.service';
+import { FeeStructureScopeDto } from './dto';
 import type {
   CloseDayDto,
   ConfirmAudiencePaymentIntentDto,
@@ -50,6 +51,7 @@ import type {
 
 import { SiblingPolicyService } from './services/sibling-policy.service';
 import { PaymentPlanService } from './services/payment-plan.service';
+import { StudentCurrentPlacementService } from '../../people/students/services/student-current-placement.service';
 
 const FINANCE_ACCESS_ROLES = ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'];
 const FINANCE_CONTROL_ROLES = ['Superadmin', 'ITSupport', 'Admin', 'Manager'];
@@ -62,19 +64,21 @@ export class FeesFinanceService {
     @Inject(LedgerService) private readonly ledgerService: LedgerService,
     @Inject(SiblingPolicyService) private readonly siblingPolicyService: SiblingPolicyService,
     @Inject(PaymentPlanService) private readonly paymentPlanService: PaymentPlanService,
+    @Inject(StudentCurrentPlacementService)
+    private readonly currentPlacementService: StudentCurrentPlacementService,
   ) {
     this.logger.setContext(FeesFinanceService.name);
   }
   async createStructure(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
-    this.validateStructureScope(dto);
+    const scope = await this.validateStructureScope(dto, scopedSchoolId);
     const schoolCurrency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
     return this.prisma.feeStructures.create({
       data: {
         schoolId: scopedSchoolId,
         academicYearId: dto.academicYearId,
-        gradeLevelId: dto.gradeLevelId,
-        classId: dto.classId,
+        gradeLevelId: scope.gradeLevelId,
+        classId: scope.classId,
         scope: dto.scope,
         feeType: dto.feeType,
         title: dto.title,
@@ -126,7 +130,7 @@ export class FeesFinanceService {
   }
   async generateInvoices(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
-    const structure = dto.structureId
+    const selectedStructure = dto.structureId
       ? await this.prisma.feeStructures.findFirst({
           where: { id: dto.structureId, schoolId: scopedSchoolId, isActive: true },
         })
@@ -140,11 +144,31 @@ export class FeesFinanceService {
           },
           orderBy: { createdAt: 'desc' },
         });
-    if (!structure) {
+    if (!selectedStructure) {
       throw new BadRequestException('No active fee structure found for selected scope');
     }
-    if (dto.academicYearId && structure.academicYearId !== dto.academicYearId) {
-      throw new BadRequestException('Fee structure does not belong to the selected academic year');
+    const structure = await this.getValidatedStructure(
+      selectedStructure.id,
+      scopedSchoolId,
+      dto.academicYearId,
+    );
+    if (!structure.academicYearId) {
+      throw new BadRequestException(
+        'Invoice generation requires a fee structure assigned to an academic year',
+      );
+    }
+    const effectiveClassId =
+      dto.classId || (structure.scope === 'Class' ? structure.classId : undefined);
+    const effectiveGradeLevelId =
+      dto.gradeLevelId ||
+      (structure.scope === 'Grade' || structure.scope === 'Class'
+        ? structure.gradeLevelId
+        : undefined);
+    if (dto.classId && structure.scope === 'Class' && dto.classId !== structure.classId) {
+      throw new BadRequestException('Selected class does not match the fee structure scope');
+    }
+    if (dto.gradeLevelId && structure.gradeLevelId && dto.gradeLevelId !== structure.gradeLevelId) {
+      throw new BadRequestException('Selected grade does not match the fee structure scope');
     }
     const selectedTermIds = Array.from(
       new Set([...(dto.termIds || []), ...(dto.termId ? [dto.termId] : [])]),
@@ -176,42 +200,49 @@ export class FeesFinanceService {
         'Selected academic terms do not belong to the fee structure year',
       );
     }
-    const students = await this.prisma.students.findMany({
+    const candidateStudents = await this.prisma.students.findMany({
       where: {
         schoolId: scopedSchoolId,
         isDeleted: false,
         ...(dto.studentIds?.length ? { id: { in: dto.studentIds } } : {}),
-        ...(dto.classId ? { classId: dto.classId } : {}),
-        ...(dto.gradeLevelId ? { gradeLevelId: dto.gradeLevelId } : {}),
       },
-      select: { id: true, gradeLevelId: true, classId: true },
+      select: { id: true },
     });
     if (dto.studentIds?.length) {
       const requestedStudentIds = new Set(dto.studentIds);
-      if (students.length !== requestedStudentIds.size) {
+      if (
+        requestedStudentIds.size !== dto.studentIds.length ||
+        candidateStudents.length !== requestedStudentIds.size
+      ) {
         throw new BadRequestException('One or more selected students are outside the school scope');
       }
+    }
+    const preflightPlacements = await this.currentPlacementService.getForStudentsInAcademicYear(
+      candidateStudents.map((student) => student.id),
+      scopedSchoolId,
+      structure.academicYearId,
+    );
+    const students = candidateStudents
+      .map((student) => {
+        const placement = preflightPlacements.get(student.id);
+        return placement ? { ...student, ...placement } : null;
+      })
+      .filter((student): student is NonNullable<typeof student> => {
+        if (!student) return false;
+        if (effectiveClassId && student.classId !== effectiveClassId) return false;
+        if (effectiveGradeLevelId && student.gradeLevelId !== effectiveGradeLevelId) return false;
+        return true;
+      });
+    if (dto.studentIds?.length && students.length !== dto.studentIds.length) {
+      throw new BadRequestException(
+        'One or more selected students have no active enrollment in the selected academic year or scope',
+      );
     }
     if (!students.length) {
       throw new BadRequestException('No students found for generation scope');
     }
     if (dto.paymentOptionId && !structure.academicYearId) {
       throw new BadRequestException('Payment plans require a fee structure academic year');
-    }
-    const paymentResolution = await this.paymentPlanService.resolveGenerationOptions(
-      this.prisma,
-      scopedSchoolId,
-      structure.academicYearId,
-      students,
-      dto.paymentOptionId,
-    );
-    const hasScheduledPlan = [...paymentResolution.byStudentId.values()].some(
-      (plan) => Boolean(plan && !plan.isFullPayment),
-    );
-    if (hasScheduledPlan && termRows.length > 1) {
-      throw new BadRequestException(
-        'Installment payment plans cannot be combined with per-term invoice generation',
-      );
     }
     const issueDate = dto.issueDate ? new Date(dto.issueDate) : this.startOfDay(new Date());
     if (dto.dueDate) {
@@ -221,196 +252,265 @@ export class FeesFinanceService {
         throw new BadRequestException('Due date must be on or after the invoice issue date');
       }
     }
-    const requestFingerprint = createHash('sha256')
-      .update(
-        JSON.stringify({
-          idempotencyKey: dto.idempotencyKey ?? null,
-          structureId: structure.id,
-          academicYearId: structure.academicYearId ?? null,
-          termIds: selectedTermIds.slice().sort(),
-          studentIds: students.map((student) => student.id).sort(),
-          paymentOptionId: dto.paymentOptionId ?? null,
-          issueDate: issueDate.toISOString(),
-          dueDate: dto.dueDate ?? null,
-        }),
-      )
-      .digest('hex');
     let created = 0;
     let existing = 0;
     try {
       await this.prisma.$transaction(async (tx) => {
-      for (const student of students) {
-        const paymentPlan = paymentResolution.byStudentId.get(student.id) || null;
-        const termTargets = termRows.length ? termRows : [null];
-        for (const term of termTargets) {
-          const generationKey = createHash('sha256')
-            .update(`${requestFingerprint}:${student.id}:${term?.id ?? 'none'}`)
-            .digest('hex');
-          const alreadyGenerated = await tx.feeInvoices.findFirst({
-            where: { schoolId: scopedSchoolId, generationKey },
-            select: { id: true },
-          });
-          if (alreadyGenerated) {
-            existing += 1;
-            continue;
-          }
-          const invoiceNumber = await this.generateInvoiceNumber(tx, scopedSchoolId);
-          const amount = this.decimalToNumber(structure.amount);
-
-          // Evaluate Sibling Discount Policy if enabled
-          let siblingEval: any = null;
-          if (dto.applySiblingDiscounts !== false && this.siblingPolicyService) {
-            siblingEval = await this.siblingPolicyService.evaluateStudentSiblingDiscount({
-              schoolId: scopedSchoolId,
-              studentId: student.id,
-              feeType: structure.feeType,
-              grossAmount: amount,
-              tx,
-            });
-          }
-
-          const hasSiblingDiscount = Boolean(siblingEval?.isEligible && siblingEval.discountAmount > 0);
-          const discountAmount = hasSiblingDiscount ? siblingEval.discountAmount : 0;
-          const netBalance = this.toMoney(Math.max(0, amount - discountAmount));
-          const scheduledDueDates = paymentPlan?.dueDates || [];
-          const scheduledDueDate = scheduledDueDates[scheduledDueDates.length - 1];
-          const requestedDueDate = dto.dueDate ? this.startOfDay(new Date(dto.dueDate)) : null;
-          if (
-            paymentPlan &&
-            !paymentPlan.isFullPayment &&
-            requestedDueDate &&
-            this.startOfDay(scheduledDueDate).getTime() !== requestedDueDate.getTime()
-          ) {
-            throw new BadRequestException(
-              'The invoice due date must match the active payment plan schedule',
-            );
-          }
-          if (
-            paymentPlan &&
-            !paymentPlan.isFullPayment &&
-            scheduledDueDate &&
-            this.startOfDay(scheduledDueDate) <
-              this.startOfDay(term ? term.startDate : issueDate)
-          ) {
-            throw new BadRequestException(
-              'Payment plan due dates must be on or after the invoice issue date',
-            );
-          }
-
-          const invoice = await tx.feeInvoices.create({
-            data: {
-              schoolId: scopedSchoolId,
-              studentId: student.id,
-              academicYearId: structure.academicYearId,
-              termId: term?.id || null,
-              structureId: structure.id,
-              paymentPolicyId: paymentPlan?.policyId || null,
-              paymentOptionId: paymentPlan?.optionId || null,
-              paymentScheduleSnapshot: paymentPlan?.snapshot || undefined,
-              invoiceNumber,
-              generationKey,
-              currency: await resolveSchoolCurrency(tx, scopedSchoolId),
-              title: term ? `${structure.title} - ${term.name}` : structure.title,
-              totalAmount: this.toDecimal(amount),
-              paidAmount: this.toDecimal(0),
-              balanceAmount: this.toDecimal(netBalance),
-              status: netBalance === 0 ? FeeInvoiceStatus.Paid : FeeInvoiceStatus.Open,
-              issueDate: term ? this.startOfDay(term.startDate) : issueDate,
-              dueDate: paymentPlan && !paymentPlan.isFullPayment && scheduledDueDate
-                ? this.startOfDay(scheduledDueDate)
-                : dto.dueDate
-                ? new Date(dto.dueDate)
-                : term
-                  ? this.startOfDay(term.endDate)
-                  : this.addDays(issueDate, 14),
-              createdBy: user?.id,
-            },
-          });
-          await this.tryCreateInvoiceLedgerJournal(tx, {
-            invoice,
-            structure,
-            user,
+        const txStructure = await tx.feeStructures.findFirst({
+          where: { id: structure.id, schoolId: scopedSchoolId, isActive: true },
+        });
+        if (!txStructure || txStructure.academicYearId !== structure.academicYearId) {
+          throw new ConflictException('Fee structure changed while invoices were being generated');
+        }
+        const txCandidateStudents = await tx.students.findMany({
+          where: {
+            id: { in: students.map((student) => student.id) },
             schoolId: scopedSchoolId,
+            isDeleted: false,
+          },
+          select: { id: true },
+        });
+        const txPlacements = await this.currentPlacementService.getForStudentsInAcademicYear(
+          txCandidateStudents.map((student) => student.id),
+          scopedSchoolId,
+          structure.academicYearId,
+          tx,
+        );
+        const txStudents = txCandidateStudents
+          .map((student) => {
+            const placement = txPlacements.get(student.id);
+            return placement ? { ...student, ...placement } : null;
+          })
+          .filter((student): student is NonNullable<typeof student> => {
+            if (!student) return false;
+            if (effectiveClassId && student.classId !== effectiveClassId) return false;
+            if (effectiveGradeLevelId && student.gradeLevelId !== effectiveGradeLevelId)
+              return false;
+            return true;
           });
+        if (txStudents.length !== students.length) {
+          throw new ConflictException(
+            'Student academic placement changed while invoices were being generated',
+          );
+        }
+        const paymentResolution = await this.paymentPlanService.resolveGenerationOptions(
+          tx,
+          scopedSchoolId,
+          structure.academicYearId,
+          txStudents,
+          dto.paymentOptionId,
+        );
+        const hasScheduledPlan = [...paymentResolution.byStudentId.values()].some((plan) =>
+          Boolean(plan && !plan.isFullPayment),
+        );
+        if (hasScheduledPlan && termRows.length > 1) {
+          throw new BadRequestException(
+            'Installment payment plans cannot be combined with per-term invoice generation',
+          );
+        }
+        for (const student of txStudents) {
+          const paymentPlan = paymentResolution.byStudentId.get(student.id) || null;
+          const termTargets = termRows.length ? termRows : [null];
+          for (const term of termTargets) {
+            const generationKey = createHash('sha256')
+              .update(
+                JSON.stringify({
+                  schoolId: scopedSchoolId,
+                  structureId: structure.id,
+                  academicYearId: structure.academicYearId,
+                  studentId: student.id,
+                  termId: term?.id ?? null,
+                }),
+              )
+              .digest('hex');
+            const alreadyGenerated = await tx.feeInvoices.findFirst({
+              where: { schoolId: scopedSchoolId, generationKey },
+              select: { id: true },
+            });
+            if (alreadyGenerated) {
+              existing += 1;
+              continue;
+            }
+            const invoiceNumber = await this.generateInvoiceNumber(tx, scopedSchoolId);
+            const amount = this.decimalToNumber(structure.amount);
 
-          // Post Sibling Discount Credit Adjustment if applicable
-          if (hasSiblingDiscount) {
-            const adjustment = await tx.feeAdjustments.create({
+            // Evaluate Sibling Discount Policy if enabled
+            let siblingEval: any = null;
+            if (dto.applySiblingDiscounts !== false && this.siblingPolicyService) {
+              siblingEval = await this.siblingPolicyService.evaluateStudentSiblingDiscount({
+                schoolId: scopedSchoolId,
+                studentId: student.id,
+                feeType: structure.feeType,
+                grossAmount: amount,
+                academicYearId: structure.academicYearId,
+                tx,
+              });
+            }
+
+            const hasSiblingDiscount = Boolean(
+              siblingEval?.isEligible && siblingEval.discountAmount > 0,
+            );
+            const discountAmount = hasSiblingDiscount ? siblingEval.discountAmount : 0;
+            const netBalance = this.toMoney(Math.max(0, amount - discountAmount));
+            const scheduledDueDates = paymentPlan?.dueDates || [];
+            const scheduledDueDate = scheduledDueDates[scheduledDueDates.length - 1];
+            const requestedDueDate = dto.dueDate ? this.startOfDay(new Date(dto.dueDate)) : null;
+            if (
+              paymentPlan &&
+              !paymentPlan.isFullPayment &&
+              requestedDueDate &&
+              this.startOfDay(scheduledDueDate).getTime() !== requestedDueDate.getTime()
+            ) {
+              throw new BadRequestException(
+                'The invoice due date must match the active payment plan schedule',
+              );
+            }
+            if (
+              paymentPlan &&
+              !paymentPlan.isFullPayment &&
+              scheduledDueDate &&
+              this.startOfDay(scheduledDueDate) < this.startOfDay(term ? term.startDate : issueDate)
+            ) {
+              throw new BadRequestException(
+                'Payment plan due dates must be on or after the invoice issue date',
+              );
+            }
+
+            const invoice = await tx.feeInvoices.create({
               data: {
                 schoolId: scopedSchoolId,
-                invoiceId: invoice.id,
                 studentId: student.id,
-                type: 'Credit',
-                amount: this.toDecimal(discountAmount),
-                currency: invoice.currency,
-                reason: `SIBLING_DISCOUNT - ${siblingEval.discountPercent}% (Child #${siblingEval.siblingRank})`,
-                effectiveDate: invoice.issueDate,
+                academicYearId: structure.academicYearId,
+                termId: term?.id || null,
+                structureId: structure.id,
+                paymentPolicyId: paymentPlan?.policyId || null,
+                paymentOptionId: paymentPlan?.optionId || null,
+                paymentScheduleSnapshot: paymentPlan?.snapshot || undefined,
+                invoiceNumber,
+                generationKey,
+                currency: await resolveSchoolCurrency(tx, scopedSchoolId),
+                title: term ? `${structure.title} - ${term.name}` : structure.title,
+                totalAmount: this.toDecimal(amount),
+                paidAmount: this.toDecimal(0),
+                balanceAmount: this.toDecimal(netBalance),
+                status: netBalance === 0 ? FeeInvoiceStatus.Paid : FeeInvoiceStatus.Open,
+                issueDate: term ? this.startOfDay(term.startDate) : issueDate,
+                dueDate:
+                  paymentPlan && !paymentPlan.isFullPayment && scheduledDueDate
+                    ? this.startOfDay(scheduledDueDate)
+                    : dto.dueDate
+                      ? new Date(dto.dueDate)
+                      : term
+                        ? this.startOfDay(term.endDate)
+                        : this.addDays(issueDate, 14),
                 createdBy: user?.id,
-                auditMeta: {
-                  action: 'SIBLING_DISCOUNT_APPLIED',
-                  siblingRank: siblingEval.siblingRank,
-                  discountPercent: siblingEval.discountPercent,
-                  familyParentId: siblingEval.familyParentId,
-                  siblingStudentIds: siblingEval.siblingStudentIds,
-                  grossAmount: siblingEval.grossAmount,
-                  discountAmount: siblingEval.discountAmount,
-                  netAmount: siblingEval.netAmount,
-                  appliedAt: new Date().toISOString(),
-                  byUserId: user?.id || null,
-                },
               },
             });
-            await this.tryCreateAdjustmentLedgerJournal(tx, {
-              adjustment,
+            await this.tryCreateInvoiceLedgerJournal(tx, {
               invoice,
+              structure,
               user,
               schoolId: scopedSchoolId,
             });
-          }
 
-          if (paymentPlan?.isFullPayment) {
-            created += 1;
-            continue;
-          }
-          const installmentCount = paymentPlan
-            ? paymentPlan.dueDates.length
-            : Math.max(1, structure.installments || 1);
-          const installmentAmount = this.toMoney(netBalance / installmentCount);
-          let remainingInstallmentAmount = this.toMoney(netBalance);
-          const invoiceIssueDate = this.startOfDay(invoice.issueDate);
-          const invoiceDueDate = this.startOfDay(invoice.dueDate);
-          const dateSpan = Math.max(0, invoiceDueDate.getTime() - invoiceIssueDate.getTime());
-          for (let index = 0; index < installmentCount; index += 1) {
-            const installmentAmountForRow =
-              index === installmentCount - 1 ? remainingInstallmentAmount : installmentAmount;
-            remainingInstallmentAmount = this.toMoney(
-              remainingInstallmentAmount - installmentAmountForRow,
-            );
-            const dueDate = paymentPlan
-              ? this.startOfDay(paymentPlan.dueDates[index])
-              : new Date(
-                  invoiceIssueDate.getTime() + (dateSpan * (index + 1)) / installmentCount,
-                );
-            await tx.feeInstallments.create({
-              data: {
+            // Post Sibling Discount Credit Adjustment if applicable
+            if (hasSiblingDiscount) {
+              const adjustment = await tx.feeAdjustments.create({
+                data: {
+                  schoolId: scopedSchoolId,
+                  invoiceId: invoice.id,
+                  studentId: student.id,
+                  type: 'Credit',
+                  amount: this.toDecimal(discountAmount),
+                  currency: invoice.currency,
+                  reason: `SIBLING_DISCOUNT - ${siblingEval.discountPercent}% (Child #${siblingEval.siblingRank})`,
+                  effectiveDate: invoice.issueDate,
+                  createdBy: user?.id,
+                  auditMeta: {
+                    action: 'SIBLING_DISCOUNT_APPLIED',
+                    siblingRank: siblingEval.siblingRank,
+                    discountPercent: siblingEval.discountPercent,
+                    familyParentId: siblingEval.familyParentId,
+                    siblingStudentIds: siblingEval.siblingStudentIds,
+                    grossAmount: siblingEval.grossAmount,
+                    discountAmount: siblingEval.discountAmount,
+                    netAmount: siblingEval.netAmount,
+                    appliedAt: new Date().toISOString(),
+                    byUserId: user?.id || null,
+                  },
+                },
+              });
+              await this.tryCreateAdjustmentLedgerJournal(tx, {
+                adjustment,
+                invoice,
+                user,
                 schoolId: scopedSchoolId,
-                invoiceId: invoice.id,
-                sequenceNo: index + 1,
-                amount: this.toDecimal(installmentAmountForRow),
-                paidAmount: this.toDecimal(0),
-                balance: this.toDecimal(installmentAmountForRow),
-                dueDate: this.startOfDay(dueDate),
-                status: netBalance === 0 ? FeeInstallmentStatus.Paid : FeeInstallmentStatus.Open,
-              },
-            });
+              });
+            }
+
+            if (paymentPlan?.isFullPayment) {
+              created += 1;
+              continue;
+            }
+            const installmentCount = paymentPlan
+              ? paymentPlan.dueDates.length
+              : Math.max(1, structure.installments || 1);
+            const installmentAmount = this.toMoney(netBalance / installmentCount);
+            let remainingInstallmentAmount = this.toMoney(netBalance);
+            const invoiceIssueDate = this.startOfDay(invoice.issueDate);
+            const invoiceDueDate = this.startOfDay(invoice.dueDate);
+            const dateSpan = Math.max(0, invoiceDueDate.getTime() - invoiceIssueDate.getTime());
+            for (let index = 0; index < installmentCount; index += 1) {
+              const installmentAmountForRow =
+                index === installmentCount - 1 ? remainingInstallmentAmount : installmentAmount;
+              remainingInstallmentAmount = this.toMoney(
+                remainingInstallmentAmount - installmentAmountForRow,
+              );
+              const dueDate = paymentPlan
+                ? this.startOfDay(paymentPlan.dueDates[index])
+                : new Date(
+                    invoiceIssueDate.getTime() + (dateSpan * (index + 1)) / installmentCount,
+                  );
+              await tx.feeInstallments.create({
+                data: {
+                  schoolId: scopedSchoolId,
+                  invoiceId: invoice.id,
+                  sequenceNo: index + 1,
+                  amount: this.toDecimal(installmentAmountForRow),
+                  paidAmount: this.toDecimal(0),
+                  balance: this.toDecimal(installmentAmountForRow),
+                  dueDate: this.startOfDay(dueDate),
+                  status: netBalance === 0 ? FeeInstallmentStatus.Paid : FeeInstallmentStatus.Open,
+                },
+              });
+            }
+            created += 1;
           }
-          created += 1;
         }
-      }
       });
     } catch (error) {
       if (!this.isUniqueConflict(error)) throw error;
-      existing += students.length * (termRows.length || 1);
+      const generationKeys = students.flatMap((student) =>
+        (termRows.length ? termRows : [null]).map((term) =>
+          createHash('sha256')
+            .update(
+              JSON.stringify({
+                schoolId: scopedSchoolId,
+                structureId: structure.id,
+                academicYearId: structure.academicYearId,
+                studentId: student.id,
+                termId: term?.id ?? null,
+              }),
+            )
+            .digest('hex'),
+        ),
+      );
+      const existingRows = await this.prisma.feeInvoices.findMany({
+        where: { schoolId: scopedSchoolId, generationKey: { in: generationKeys } },
+        select: { id: true },
+      });
+      if (!existingRows.length) throw error;
+      existing = existingRows.length;
     }
     return { generated: created, existing, structureId: structure.id };
   }
@@ -1018,7 +1118,7 @@ export class FeesFinanceService {
           createdBy: context.user?.id ?? null,
           lines: [
             {
-               accountCode: receivableCode,
+              accountCode: receivableCode,
               direction: 'DEBIT',
               amount: this.decimalToNumber(context.invoice.totalAmount),
               studentId: context.invoice.studentId,
@@ -1028,7 +1128,7 @@ export class FeesFinanceService {
               memo: `Invoice ${context.invoice.invoiceNumber}`,
             },
             {
-               accountCode: revenueCode,
+              accountCode: revenueCode,
               direction: 'CREDIT',
               amount: this.decimalToNumber(context.invoice.totalAmount),
               studentId: context.invoice.studentId,
@@ -1081,7 +1181,12 @@ export class FeesFinanceService {
       );
       return;
     }
-    const debitMappingKey = debitAccountCode === '1100' ? 'CASH' : debitAccountCode === '1200' ? 'BANK' : 'PAYMENT_CLEARING';
+    const debitMappingKey =
+      debitAccountCode === '1100'
+        ? 'CASH'
+        : debitAccountCode === '1200'
+          ? 'BANK'
+          : 'PAYMENT_CLEARING';
     const mappedDebitCode = await this.resolveMappedLedgerCode(
       tx,
       context.schoolId,
@@ -1140,7 +1245,7 @@ export class FeesFinanceService {
           createdBy: context.user?.id ?? null,
           lines: [
             {
-               accountCode: mappedDebitCode,
+              accountCode: mappedDebitCode,
               direction: 'DEBIT',
               amount: this.decimalToNumber(context.payment.amount),
               studentId: context.payment.studentId,
@@ -1151,7 +1256,7 @@ export class FeesFinanceService {
               memo: `Payment ${context.payment.receiptNumber}`,
             },
             {
-               accountCode: receivableCode,
+              accountCode: receivableCode,
               direction: 'CREDIT',
               amount: this.decimalToNumber(context.payment.amount),
               studentId: context.payment.studentId,
@@ -1468,7 +1573,12 @@ export class FeesFinanceService {
       return;
     }
 
-    const debitMappingKey = debitAccountCode === '1100' ? 'CASH' : debitAccountCode === '1200' ? 'BANK' : 'PAYMENT_CLEARING';
+    const debitMappingKey =
+      debitAccountCode === '1100'
+        ? 'CASH'
+        : debitAccountCode === '1200'
+          ? 'BANK'
+          : 'PAYMENT_CLEARING';
     const mappedDebitCode = await this.resolveMappedLedgerCode(
       tx,
       context.schoolId,
@@ -1526,7 +1636,7 @@ export class FeesFinanceService {
           createdBy: context.user?.id ?? null,
           lines: [
             {
-               accountCode: receivableCode,
+              accountCode: receivableCode,
               direction: 'DEBIT',
               amount: this.decimalToNumber(context.reversal.amount),
               studentId: context.payment.studentId,
@@ -1538,7 +1648,7 @@ export class FeesFinanceService {
               memo: context.reversal.reason,
             },
             {
-               accountCode: mappedDebitCode,
+              accountCode: mappedDebitCode,
               direction: 'CREDIT',
               amount: this.decimalToNumber(context.reversal.amount),
               studentId: context.payment.studentId,
@@ -3341,7 +3451,10 @@ export class FeesFinanceService {
     }));
   }
   async applyPaymentAllocations(tx, invoiceId, paymentId, paymentAmount, allocations, schoolId) {
-    const payment = await tx.feePayments.findFirst({ where: { id: paymentId, schoolId }, select: { currency: true } });
+    const payment = await tx.feePayments.findFirst({
+      where: { id: paymentId, schoolId },
+      select: { currency: true },
+    });
     const installments = await tx.feeInstallments.findMany({
       where: { schoolId, invoiceId },
       orderBy: { sequenceNo: 'asc' },
@@ -3570,12 +3683,105 @@ export class FeesFinanceService {
       throw new NotFoundException('Student not found');
     }
   }
-  validateStructureScope(dto) {
-    if (dto.scope === 'Grade' && !dto.gradeLevelId) {
-      throw new BadRequestException('gradeLevelId is required for Grade scope');
+  async getValidatedStructure(id: string, schoolId: string, academicYearId?: string) {
+    const structure = await this.prisma.feeStructures.findFirst({
+      where: { id, schoolId, isActive: true },
+    });
+    if (!structure) throw new NotFoundException('Active fee structure not found');
+    await this.validateStructureRecord(structure, schoolId, academicYearId);
+    return structure;
+  }
+
+  async validateStructureScope(
+    dto: CreateFeeStructureDto,
+    schoolId: string,
+  ): Promise<{ gradeLevelId: string | null; classId: string | null }> {
+    if (!dto.academicYearId) {
+      throw new BadRequestException('academicYearId is required for a fee structure');
     }
-    if (dto.scope === 'Class' && !dto.classId) {
-      throw new BadRequestException('classId is required for Class scope');
+    if (dto.scope === FeeStructureScopeDto.School && (dto.gradeLevelId || dto.classId)) {
+      throw new BadRequestException('School fee structures cannot target a grade or class');
+    }
+    if (dto.scope === FeeStructureScopeDto.Grade && (!dto.gradeLevelId || dto.classId)) {
+      throw new BadRequestException('Grade fee structures require only gradeLevelId');
+    }
+    if (dto.scope === FeeStructureScopeDto.Class && !dto.classId) {
+      throw new BadRequestException('Class fee structures require classId');
+    }
+
+    const year = await this.prisma.academicYears.findFirst({
+      where: { id: dto.academicYearId, schoolId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!year) throw new BadRequestException('Academic year is not available for this school');
+
+    let gradeLevelId = dto.gradeLevelId || null;
+    if (gradeLevelId) {
+      const grade = await this.prisma.gradeLevels.findFirst({
+        where: { id: gradeLevelId, schoolId, isDeleted: false },
+        select: { id: true },
+      });
+      if (!grade) throw new BadRequestException('Grade level does not belong to this school');
+    }
+
+    const classId = dto.classId || null;
+    if (classId) {
+      const classRow = await this.prisma.classes.findFirst({
+        where: { id: classId, schoolId, isDeleted: false },
+        select: { id: true, gradeLevelId: true },
+      });
+      if (!classRow) throw new BadRequestException('Class does not belong to this school');
+      if (gradeLevelId && gradeLevelId !== classRow.gradeLevelId) {
+        throw new BadRequestException('Class does not belong to the selected grade level');
+      }
+      gradeLevelId = classRow.gradeLevelId;
+    }
+    return { gradeLevelId, classId };
+  }
+
+  private async validateStructureRecord(structure: any, schoolId: string, academicYearId?: string) {
+    if (!structure.academicYearId) {
+      throw new BadRequestException('Fee structure must belong to an academic year');
+    }
+    if (academicYearId && structure.academicYearId !== academicYearId) {
+      throw new BadRequestException('Fee structure does not belong to the selected academic year');
+    }
+    const year = await this.prisma.academicYears.findFirst({
+      where: { id: structure.academicYearId, schoolId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!year) throw new BadRequestException('Fee structure academic year is not available');
+
+    if (structure.scope === 'School') {
+      if (structure.gradeLevelId || structure.classId) {
+        throw new BadRequestException('School fee structure has an invalid academic scope');
+      }
+      return;
+    }
+    if (structure.scope === 'Grade' && (!structure.gradeLevelId || structure.classId)) {
+      throw new BadRequestException('Grade fee structure has an invalid academic scope');
+    }
+    if (structure.scope === 'Class' && !structure.classId) {
+      throw new BadRequestException('Class fee structure has an invalid academic scope');
+    }
+    if (structure.gradeLevelId) {
+      const grade = await this.prisma.gradeLevels.findFirst({
+        where: { id: structure.gradeLevelId, schoolId, isDeleted: false },
+        select: { id: true },
+      });
+      if (!grade)
+        throw new BadRequestException('Fee structure grade is not available for this school');
+    }
+    if (structure.classId) {
+      const classRow = await this.prisma.classes.findFirst({
+        where: { id: structure.classId, schoolId, isDeleted: false },
+        select: { id: true, gradeLevelId: true },
+      });
+      if (!classRow)
+        throw new BadRequestException('Fee structure class is not available for this school');
+      if (structure.gradeLevelId && structure.gradeLevelId !== classRow.gradeLevelId) {
+        throw new BadRequestException('Fee structure class does not belong to its grade level');
+      }
     }
   }
   resolveSchoolScope(user, currentSchoolId) {

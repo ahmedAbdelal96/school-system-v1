@@ -12,7 +12,7 @@ Invoice enum values are `Open`, `Partial`, `Paid`, and `Overdue`. Void/closed/lo
 
 Installments have the same four statuses and own paid/balance values. Invoice state is recomputed from source rows.
 
-Current assumptions: generation can select school students without requiring academic enrollment; year/term are nullable; generation has no request idempotency; original gross amount is not stored separately after adjustment.
+Billing integrity rules: invoice generation requires an active fee structure assigned to a non-deleted school academic year and an operational `StudentAcademicYears` enrollment for every selected student in that year. The selected-year enrollment, not mutable `Students.gradeLevelId/classId`, determines class/grade scope and payment-plan precedence. Generation keys are deterministic per school, structure, year, student, and term so retries cannot create duplicate obligations. Sibling preview requires the same fee structure and selected-year cohort; no synthetic gross amount is used.
 # Currency rule
 
 Fee structures and billing ledger entries use the school's resolved `SchoolSettings.currency`. Existing invoice and payment currency snapshots are historical data and are not rewritten automatically.

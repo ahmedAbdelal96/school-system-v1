@@ -3,11 +3,13 @@ import { SiblingPolicyService, DEFAULT_SIBLING_POLICY } from './sibling-policy.s
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { SiblingRankingBasisDto } from '../dto/fees-finance.dto';
+import { StudentCurrentPlacementService } from '../../../people/students/services/student-current-placement.service';
 
 describe('SiblingPolicyService', () => {
   let service: SiblingPolicyService;
   let prismaMock: any;
   let loggerMock: any;
+  let placementMock: any;
 
   const mockSchoolId = '11111111-1111-1111-1111-111111111111';
   const mockParentId = '22222222-2222-2222-2222-222222222222';
@@ -38,12 +40,21 @@ describe('SiblingPolicyService', () => {
       warn: jest.fn(),
       error: jest.fn(),
     };
+    placementMock = {
+      getForStudentsInAcademicYear: jest.fn().mockResolvedValue(
+        new Map([
+          [mockStudent1, { gradeLevelId: 'grade-1', classId: 'class-1' }],
+          [mockStudent2, { gradeLevelId: 'grade-1', classId: 'class-1' }],
+        ]),
+      ),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SiblingPolicyService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: AppLoggerService, useValue: loggerMock },
+        { provide: StudentCurrentPlacementService, useValue: placementMock },
       ],
     }).compile();
 
@@ -279,6 +290,8 @@ describe('SiblingPolicyService', () => {
       prismaMock.schoolSettings.findUnique.mockResolvedValue(null);
       prismaMock.feeStructures.findFirst.mockResolvedValue({
         id: 'structure-1',
+        academicYearId: 'year-1',
+        scope: 'School',
         feeType: 'Tuition',
         amount: 10000,
       });
@@ -315,9 +328,19 @@ describe('SiblingPolicyService', () => {
         .mockResolvedValueOnce([{ parentId: mockParentId, isPrimary: true }])
         .mockResolvedValueOnce(mockSiblings);
 
-      const preview = await service.previewSiblingDiscounts(mockSchoolId, {
-        structureId: 'structure-1',
-      });
+      const preview = await service.previewSiblingDiscounts(
+        mockSchoolId,
+        {
+          structureId: 'structure-1',
+        },
+        {
+          id: 'structure-1',
+          academicYearId: 'year-1',
+          scope: 'School',
+          feeType: 'Tuition',
+          amount: 10000,
+        },
+      );
 
       expect(preview.totalStudents).toBe(2);
       expect(preview.eligibleFamiliesCount).toBe(1);

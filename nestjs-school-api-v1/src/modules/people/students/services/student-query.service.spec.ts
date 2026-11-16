@@ -156,4 +156,42 @@ describe('StudentQueryService pagination guards', () => {
       currentPlacementStatus: 'unassigned',
     });
   });
+
+  it('invalidates list and detail caches through bounded school version tokens', async () => {
+    const store = new Map<string, unknown>();
+    const cacheManagerMock = {
+      get: jest.fn(async (key: string) => store.get(key)),
+      set: jest.fn(async (key: string, value: unknown) => {
+        store.set(key, value);
+      }),
+      del: jest.fn(async (key: string) => {
+        store.delete(key);
+      }),
+    };
+    const repositoryMock: any = {
+      count: jest.fn().mockResolvedValue(1),
+      findMany: jest
+        .fn()
+        .mockResolvedValueOnce([{ id: 'student-1', users: {}, studentAcademicYears: [] }])
+        .mockResolvedValueOnce([{ id: 'student-1', users: {}, studentAcademicYears: [] }]),
+    };
+    const service = new StudentQueryService(
+      repositoryMock,
+      {} as any,
+      loggerMock as any,
+      cacheManagerMock as any,
+    );
+
+    const query = { schoolId: 'school-1', page: 1, limit: 10 } as any;
+    await service.findAll(query);
+    await service.findAll(query);
+    expect(repositoryMock.findMany).toHaveBeenCalledTimes(1);
+
+    await service.clearAllCache();
+    await service.findAll(query);
+    expect(repositoryMock.findMany).toHaveBeenCalledTimes(2);
+
+    const versionKeys = [...store.keys()].filter((key) => key.includes(':version:school-1'));
+    expect(versionKeys).toHaveLength(1);
+  });
 });

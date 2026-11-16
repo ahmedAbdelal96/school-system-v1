@@ -42,4 +42,42 @@ describe('StudentCurrentPlacementService', () => {
     await expect(service.getForStudent('student-1', 'school-1')).resolves.toBeNull();
     expect(prisma.studentAcademicYears.findFirst).not.toHaveBeenCalled();
   });
+
+  it('resolves a selected historical year for billing without using mutable student columns', async () => {
+    const prisma = {
+      studentAcademicYears: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            studentId: 'student-1',
+            academicYearId: 'prior-year',
+            gradeLevelId: 'prior-grade',
+            classId: 'prior-class',
+            placementStatus: 'assigned',
+            status: 'Active',
+            students: { status: 'Active', isDeleted: false },
+            gradeLevels: { id: 'prior-grade', name: 'Grade 5', nameAr: null },
+            classes: { id: 'prior-class', name: '5-A', nameAr: null },
+          },
+        ]),
+      },
+    };
+    const service = new StudentCurrentPlacementService(prisma as any);
+
+    const placements = await service.getForStudentsInAcademicYear(
+      ['student-1'],
+      'school-1',
+      'prior-year',
+    );
+
+    expect(placements.get('student-1')).toMatchObject({
+      academicYearId: 'prior-year',
+      gradeLevelId: 'prior-grade',
+      classId: 'prior-class',
+    });
+    expect(prisma.studentAcademicYears.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ academicYearId: 'prior-year', schoolId: 'school-1' }),
+      }),
+    );
+  });
 });

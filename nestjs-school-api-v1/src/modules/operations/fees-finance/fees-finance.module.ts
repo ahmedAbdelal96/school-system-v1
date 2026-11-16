@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { LoggerModule } from '../../../logger/logger.module';
 import { LedgerModule } from '../ledger/ledger.module';
@@ -7,9 +7,10 @@ import { FeesFinanceService } from './fees-finance.service';
 import { SiblingPolicyService } from './services/sibling-policy.service';
 import { DigitalTuitionCheckoutService } from './services/digital-tuition-checkout.service';
 import { PaymentPlanService } from './services/payment-plan.service';
+import { StudentsModule } from '../../people/students/students.module';
 
 @Module({
-  imports: [PrismaModule, LoggerModule, LedgerModule],
+  imports: [PrismaModule, LoggerModule, LedgerModule, forwardRef(() => StudentsModule)],
   controllers: [FeesFinanceController],
   providers: [
     FeesFinanceService,

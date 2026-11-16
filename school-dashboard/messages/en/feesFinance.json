@@ -9,8 +9,8 @@
       "adjustments": "Adjustments & Corrections",
       "installments": "Installment Operations",
       "dayClose": "Day Close & Exceptions",
-      "ledger": "Ledger & Timeline"
-      ,"accounting": "Accounting setup",
+      "ledger": "Ledger & Timeline",
+      "accounting": "Accounting setup",
       "paymentPlans": "Payment configuration"
     },
     "highRiskHint": "High-risk actions are isolated in this workspace. Please review context carefully before confirming."
@@ -220,6 +220,7 @@
     "savePolicy": "Save Policy",
     "saveSuccess": "Sibling policy saved successfully",
     "previewButton": "Preview Sibling Discounts",
+    "selectStructure": "Select an active fee structure",
     "previewTitle": "Sibling Discount Cohort Simulation",
     "previewSubtitle": "Dry-run simulation of sibling discount calculations before invoice generation",
     "totalStudents": "Total Students",

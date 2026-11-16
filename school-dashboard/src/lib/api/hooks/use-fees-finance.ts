@@ -22,6 +22,7 @@ import type {
   ReversePaymentDto,
   SplitInstallmentDto,
   WaiveInvoiceBalanceDto,
+  PreviewSiblingDiscountsDto,
 } from '@/types/fees-finance';
 
 export const feesFinanceKeys = {
@@ -291,6 +292,6 @@ export function useUpdateSiblingPolicy() {
 
 export function usePreviewSiblingDiscounts() {
   return useMutation({
-    mutationFn: (payload: any) => feesFinanceApi.previewSiblingDiscounts(payload).then((res) => res.data),
+    mutationFn: (payload: PreviewSiblingDiscountsDto) => feesFinanceApi.previewSiblingDiscounts(payload).then((res) => res.data),
   });
 }

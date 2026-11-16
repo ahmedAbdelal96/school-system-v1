@@ -12,7 +12,7 @@ The only reopen transition is `closed → active`. Archived records are terminal
 - Academic years for one school may not overlap. Date endpoints use inclusive academic-year dates; adjacent periods are allowed.
 - Every term belongs to one academic year and the same school as that year.
 - Term dates must be ordered, contained by the academic year, and must not overlap another non-deleted term in that year. Adjacent terms are allowed.
-- “Current academic year” means the non-deleted `active` year whose dates contain today. “Current term” means the non-deleted `active` term whose dates contain today inside the requested active year. No automatic close or year switching occurs.
+- “Current academic year” means the non-deleted `active` year whose dates contain today in the school's configured timezone. “Current term” means the non-deleted `active` term whose dates contain today inside that year. No latest-active or first-term fallback, automatic close, or year switching occurs. The canonical resolver uses a bounded cache and mutation invalidation.
 - Closing does not delete or alter dependent academic data. Deleting a year or term is blocked when dependent records exist. Date changes and moving a year/term are also blocked when dependent records exist.
 - Reopening is allowed only through the supported transition and still cannot create a second active year.
 
@@ -30,13 +30,17 @@ Homework/materials and several reports use academic-year filters but do not all 
 
 ## Data safety
 
-The migration adds indexes and a fail-safe partial unique index for one active year per school. It intentionally does not rewrite rows. If duplicate active years exist, migration application stops with an actionable error.
+The migration adds indexes, a fail-safe partial unique index for one active year per school, and PostgreSQL exclusion/unique constraints for year/term overlap and one active term per year. It intentionally does not rewrite rows. If existing data violates an invariant, migration application stops with an actionable error.
 
 See [academic-year-rollover.md](../business-flows/academic-year-rollover.md) and [academic-lifecycle-rules.md](../decisions/academic-lifecycle-rules.md).
 
 ## Development seed contract
 
-`npm run prisma:seed` now invokes the maintained TypeScript Egypt seed directly through `prisma/seed.ts`. Each seeded school receives one `closed` previous year, one `active` current year, three non-overlapping terms, and valid lifecycle statuses. The development seed uses dates through `2026-08-31` so the current-year/current-term smoke checks resolve on the development clock used for this baseline.
+`npm run prisma:seed` now invokes the maintained TypeScript Egypt seed directly through `prisma/seed.ts`. Each seeded school receives one `closed` previous year, one `active` current year, one future `draft` year, and three non-overlapping terms with coherent statuses. Dates derive from `SEED_REFERENCE_DATE=YYYY-MM-DD` (or the execution date), so the seed remains date-effective without hard-coded expired years. The full seed is destructive and must only run against an explicitly isolated disposable database.
+
+## Setup versus operational readiness
+
+Setup completion is a persisted configuration milestone. Operational readiness is derived for today and reports explicit blockers such as no date-effective active year, an expired/future active year, missing active term, or a gap between terms. Saving a setup step must not reset a previously completed setup state, and the frontend must display both concepts without treating completion as an automatic calendar activation.
 
 ## Student progression boundary
 

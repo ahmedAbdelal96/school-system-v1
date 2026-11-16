@@ -2,7 +2,11 @@ import { ActivityStatus, AttendanceStatus, Prisma, PrismaClient } from '@prisma/
 import { randomUUID } from 'crypto';
 import { DISTRICTS, Rng, SchoolRuntime, addDays, createManyChunked, nowMinusDays } from './shared';
 
-export async function seedOperationsDomains(prisma: PrismaClient, rng: Rng, school: SchoolRuntime): Promise<void> {
+export async function seedOperationsDomains(
+  prisma: PrismaClient,
+  rng: Rng,
+  school: SchoolRuntime,
+): Promise<void> {
   const buses: Array<Prisma.BusesCreateManyInput> = [];
   const routes: Array<Prisma.BusRoutesCreateManyInput> = [];
   const busAssignments: Array<Prisma.StudentBusRoutesCreateManyInput> = [];
@@ -60,7 +64,11 @@ export async function seedOperationsDomains(prisma: PrismaClient, rng: Rng, scho
       isDeleted: false,
     });
   }
-  await createManyChunked((data) => prisma.studentBusRoutes.createMany({ data, skipDuplicates: true }), busAssignments, 1000);
+  await createManyChunked(
+    (data) => prisma.studentBusRoutes.createMany({ data, skipDuplicates: true }),
+    busAssignments,
+    1000,
+  );
 
   const bookRows: Array<Prisma.LibraryBooksCreateManyInput> = [];
   const borrowRows: Array<Prisma.BorrowRecordsCreateManyInput> = [];
@@ -81,7 +89,7 @@ export async function seedOperationsDomains(prisma: PrismaClient, rng: Rng, scho
   for (let i = 0; i < 1400; i++) {
     const student = rng.pick(school.studentUsers);
     const bookId = rng.pick(bookIds);
-    const borrowDate = addDays(nowMinusDays(120), rng.int(0, 120));
+    const borrowDate = addDays(nowMinusDays(120, school.referenceDate), rng.int(0, 120));
     const expectedReturnDate = addDays(borrowDate, rng.int(7, 18));
     const overdue = rng.chance(0.2);
     const returned = !overdue && rng.chance(0.7);
@@ -100,18 +108,32 @@ export async function seedOperationsDomains(prisma: PrismaClient, rng: Rng, scho
   await createManyChunked((data) => prisma.borrowRecords.createMany({ data }), borrowRows, 1000);
 
   const medicalRows: Array<Prisma.MedicalRecordsCreateManyInput> = [];
-  const conditions = ['Asthma Follow-up', 'Food Allergy', 'Seasonal Allergy', 'Fever Visit', 'Minor Injury', 'Diabetes Monitoring', 'Vision Check', 'Hearing Review'];
+  const conditions = [
+    'Asthma Follow-up',
+    'Food Allergy',
+    'Seasonal Allergy',
+    'Fever Visit',
+    'Minor Injury',
+    'Diabetes Monitoring',
+    'Vision Check',
+    'Hearing Review',
+  ];
   for (const student of school.studentUsers) {
     if (!rng.chance(0.22)) continue;
     const records = rng.int(1, 4);
     for (let r = 0; r < records; r++) {
-      const date = addDays(nowMinusDays(150), rng.int(0, 150));
+      const date = addDays(nowMinusDays(150, school.referenceDate), rng.int(0, 150));
       medicalRows.push({
         id: randomUUID(),
         schoolId: school.schoolId,
         studentId: student.studentId,
         diagnosis: rng.pick(conditions),
-        treatment: rng.pick(['Observation and parent notification', 'Medication at clinic', 'Rest and hydration', 'Referral to specialist']),
+        treatment: rng.pick([
+          'Observation and parent notification',
+          'Medication at clinic',
+          'Rest and hydration',
+          'Referral to specialist',
+        ]),
         doctorName: `Dr ${rng.int(1, 90)}`,
         doctorNameAr: `د. ${rng.int(1, 90)}`,
         date,
@@ -124,7 +146,7 @@ export async function seedOperationsDomains(prisma: PrismaClient, rng: Rng, scho
   const activityAttendanceRows: Array<Prisma.ActivityAttendanceCreateManyInput> = [];
   for (let i = 0; i < 12; i++) {
     const activityId = randomUUID();
-    const startDate = addDays(nowMinusDays(40), i * 2);
+    const startDate = addDays(nowMinusDays(40, school.referenceDate), i * 2);
     activityRows.push({
       id: activityId,
       schoolId: school.schoolId,
@@ -146,11 +168,18 @@ export async function seedOperationsDomains(prisma: PrismaClient, rng: Rng, scho
         schoolId: school.schoolId,
         studentId: student.studentId,
         date: startDate,
-        status: rng.pick([AttendanceStatus.Present, AttendanceStatus.Absent, AttendanceStatus.Excused]),
+        status: rng.pick([
+          AttendanceStatus.Present,
+          AttendanceStatus.Absent,
+          AttendanceStatus.Excused,
+        ]),
       });
     });
   }
   await prisma.activities.createMany({ data: activityRows });
-  await createManyChunked((data) => prisma.activityAttendance.createMany({ data }), activityAttendanceRows, 1000);
+  await createManyChunked(
+    (data) => prisma.activityAttendance.createMany({ data }),
+    activityAttendanceRows,
+    1000,
+  );
 }
-

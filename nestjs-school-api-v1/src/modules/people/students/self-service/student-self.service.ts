@@ -20,6 +20,8 @@ import { NotificationQueryService } from '../../../engagement/notifications/serv
 import { QueryNotificationsDto } from '../../../engagement/notifications/dto';
 import { AuthUserContext } from '../../../platform/auth/interface/auth-user-context.interface';
 import { StudentSelfQueryDto } from './dto/student-self-service.dto';
+import { AcademicContextService } from '../../../academics/academic-years/services/academic-context.service';
+import { Optional } from '@nestjs/common';
 
 type SelfIdentity = {
   id: string;
@@ -50,6 +52,7 @@ export class StudentSelfService {
     private readonly feesFinance: FeesFinanceService,
     private readonly complaints: ComplaintsService,
     private readonly notificationQuery: NotificationQueryService,
+    @Optional() private readonly academicContext?: AcademicContextService,
   ) {}
 
   async getAcademicContextForUser(userId: string, schoolId: string, academicYearId?: string) {
@@ -910,6 +913,7 @@ export class StudentSelfService {
       if (!year) throw new BadRequestException('Academic year does not belong to this school');
       return year;
     }
+    if (this.academicContext) return this.academicContext.getCurrentYear(schoolId);
     return this.prisma.academicYears.findFirst({
       where: { schoolId, status: 'active', deletedAt: null },
       orderBy: { startDate: 'desc' },
@@ -917,6 +921,19 @@ export class StudentSelfService {
   }
 
   private async resolveCurrentTerm(schoolId: string, academicYearId: string) {
+    if (this.academicContext) {
+      const term = await this.academicContext.getCurrentTerm(schoolId, academicYearId);
+      return term
+        ? {
+            id: term.id,
+            name: term.name,
+            nameAr: term.nameAr,
+            startDate: term.startDate,
+            endDate: term.endDate,
+            status: term.status,
+          }
+        : null;
+    }
     const today = this.startOfDay(new Date());
     return this.prisma.academicTerms.findFirst({
       where: {

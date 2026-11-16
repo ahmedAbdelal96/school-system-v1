@@ -6,6 +6,7 @@ import { QueryAcademicYearsDto } from '../dto';
 import { AcademicYearEntity } from '../entities/academic-year.entity';
 import { AcademicYearRepository } from '../repositories/academic-year.repository';
 import { AcademicYearValidationService } from './academic-year-validation.service';
+import { AcademicContextService } from './academic-context.service';
 
 /**
  * Academic Year Query Service (Enhanced with Caching)
@@ -37,23 +38,15 @@ import { AcademicYearValidationService } from './academic-year-validation.servic
  */
 @Injectable()
 export class AcademicYearQueryService {
-  // Cache key prefixes for different query types
-  private readonly CACHE_PREFIX = {
-    CURRENT_YEAR: 'academic-year:current',
-    FIND_BY_ID: 'academic-year:id',
-  };
-
-  // Cache TTL (Time To Live) in seconds
-  private readonly CACHE_TTL = {
-    CURRENT_YEAR: 3600, // 1 hour - current year doesn't change often
-    FIND_BY_ID: 1800, // 30 minutes
-  };
+  private readonly CACHE_PREFIX = { FIND_BY_ID: 'academic-year:id' };
+  private readonly CACHE_TTL = { FIND_BY_ID: 1800 };
 
   constructor(
     private readonly repository: AcademicYearRepository,
     private readonly validationService: AcademicYearValidationService,
     private readonly logger: AppLoggerService,
-    @Inject(CACHE_MANAGER) private cacheManager: Cache,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    private readonly academicContext: AcademicContextService,
   ) {
     this.logger.setContext(AcademicYearQueryService.name);
   }
@@ -187,33 +180,8 @@ export class AcademicYearQueryService {
    */
   async getCurrentYear(schoolId: string): Promise<AcademicYearEntity | null> {
     this.logger.log(`Fetching current academic year for school: ${schoolId}`);
-
-    // Try cache first
-    const cacheKey = `${this.CACHE_PREFIX.CURRENT_YEAR}:${schoolId}`;
-    const cached = await this.cacheManager.get<AcademicYearEntity | null>(cacheKey);
-
-    if (cached !== undefined) {
-      this.logger.debug(`Cache HIT for current year - School: ${schoolId}`);
-      return cached;
-    }
-
-    this.logger.debug(`Cache MISS for current year - School: ${schoolId}`);
-
-    // Query database
-    const currentYear = await this.repository.findCurrentYear(schoolId);
-
-    if (!currentYear) {
-      // Cache null result to prevent repeated queries
-      await this.cacheManager.set(cacheKey, null, this.CACHE_TTL.CURRENT_YEAR);
-      return null;
-    }
-
-    const entity = this.toEntity(currentYear);
-
-    // Cache the result
-    await this.cacheManager.set(cacheKey, entity, this.CACHE_TTL.CURRENT_YEAR);
-
-    return entity;
+    const currentYear = await this.academicContext.getCurrentYear(schoolId);
+    return currentYear ? this.toEntity(currentYear) : null;
   }
 
   /**
@@ -231,9 +199,7 @@ export class AcademicYearQueryService {
     const recordCacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${academicYearId}`;
     await this.cacheManager.del(recordCacheKey);
 
-    // Clear current year cache (might have changed)
-    const currentYearCacheKey = `${this.CACHE_PREFIX.CURRENT_YEAR}:${schoolId}`;
-    await this.cacheManager.del(currentYearCacheKey);
+    await this.academicContext.invalidate(schoolId);
 
     this.logger.debug(`Cache cleared for academic year: ${academicYearId}`);
   }
@@ -248,9 +214,7 @@ export class AcademicYearQueryService {
   async clearSchoolCache(schoolId: string): Promise<void> {
     this.logger.log(`Clearing all cache for school: ${schoolId}`);
 
-    // Clear current year cache
-    const currentYearCacheKey = `${this.CACHE_PREFIX.CURRENT_YEAR}:${schoolId}`;
-    await this.cacheManager.del(currentYearCacheKey);
+    await this.academicContext.invalidate(schoolId);
 
     this.logger.debug(`School cache cleared: ${schoolId}`);
   }

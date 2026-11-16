@@ -7,7 +7,8 @@
 // ENTITIES
 // ============================================================================
 
-export type AcademicLifecycleStatus = 'draft' | 'active' | 'closed' | 'archived';
+export type AcademicLifecycleStatus =
+  "draft" | "active" | "closed" | "archived";
 
 export interface AcademicYearEntity {
   id: string;
@@ -15,7 +16,7 @@ export interface AcademicYearEntity {
   name: string;
   nameAr?: string | null;
   startDate: string; // ISO Date String
-  endDate: string;   // ISO Date String
+  endDate: string; // ISO Date String
   status?: AcademicLifecycleStatus | string | null;
   schoolName?: string;
   createdAt?: string;
@@ -80,7 +81,12 @@ export interface UpdateAcademicTermDto {
 
 export interface AcademicYearListResponse {
   data: AcademicYearEntity[];
-  total: number;
-  page: number;
-  limit: number;
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPreviousPage: boolean;
+  };
 }

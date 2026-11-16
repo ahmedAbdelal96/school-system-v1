@@ -5,6 +5,7 @@ import {
   SeedSummary,
   assertMinimums,
   makeRng,
+  parseSeedReferenceDate,
 } from './shared';
 import {
   seedAllSchoolCores,
@@ -28,6 +29,7 @@ export async function runEgyptLargeSeed(): Promise<void> {
   const password = process.env.SEED_PASSWORD ?? 'School@2026';
   const rng = makeRng(seed);
   const passwordHash = await bcrypt.hash(password, 10);
+  const referenceDate = parseSeedReferenceDate();
 
   const summary: SeedSummary = {
     schools: 0,
@@ -53,13 +55,14 @@ export async function runEgyptLargeSeed(): Promise<void> {
 
   console.log('Starting Egyptian production-like synthetic seed...');
   console.log(`Seed: ${seed}`);
+  console.log(`Reference date: ${referenceDate.toISOString().slice(0, 10)}`);
 
   try {
     await truncatePublicTables(prisma);
     const roleIds = await seedRolesAndPermissions(prisma);
     await seedComplaintCategories(prisma);
     await seedSuperAdmins(prisma, passwordHash, roleIds);
-    const schools = await seedAllSchoolCores(prisma, rng, roleIds, passwordHash);
+    const schools = await seedAllSchoolCores(prisma, rng, roleIds, passwordHash, referenceDate);
     await seedUploadPermissionsForUsers(prisma);
 
     const complaintAccessUsers = await prisma.users.findMany({
@@ -78,7 +81,9 @@ export async function runEgyptLargeSeed(): Promise<void> {
     const operationalRequestUsers = await prisma.users.findMany({
       where: {
         roles: {
-          name: { in: ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'Parent', 'Staff', 'Teacher'] },
+          name: {
+            in: ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'Parent', 'Staff', 'Teacher'],
+          },
         },
       },
       select: { id: true },

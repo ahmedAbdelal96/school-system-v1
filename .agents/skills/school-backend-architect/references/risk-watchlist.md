@@ -2,6 +2,16 @@
 
 **Reviewed 2026-11-13.** These are code-review probes, NOT verified runtime failures or guaranteed remaining defects. Reinspect latest code, reproduce with targeted tests and mark status/date/commit. Keep this file as risk triage rather than an eternal claim of broken code.
 
+### Academic calendar/readiness follow-up — 2026-11-16
+
+| Probe | Finding and correction | Evidence/status |
+|---|---|---|
+| ACADEMIC-CONTEXT-DATE | Several consumers used latest/first active records and fixed cache TTLs. `AcademicContextService` now applies school timezone/date effectiveness, bounded cache, and invalidation. | Focused context/setup tests and real lifecycle HTTP; VERIFIED LOCALLY. |
+| ACADEMIC-OVERLAP | Application overlap checks missed enclosing ranges and term active uniqueness was not database-backed. Half-open predicates plus forward PostgreSQL exclusion/unique constraints now close the gap fail-safe. | `20261116120000_academic_calendar_exclusion_integrity`, disposable migrate deploy, repository/term tests; VERIFIED LOCALLY. |
+| ACADEMIC-ROLLOVER | Rollover could create an active candidate, assume a numeric year name, and duplicate on retry. It now serializes by school, returns an exact existing candidate, and creates a draft. | `academic-year-bulk.service.spec.ts` 2/2; VERIFIED LOCALLY. |
+| SCHOOL-READINESS | Setup status could be reset while current calendar was expired; readiness was not distinct from configuration completion. | Setup service tests and frontend readiness contract; VERIFIED LOCALLY. |
+| ACADEMIC-SEED-DRIFT | Egypt seed had fixed 2025/2026 dates and became expired as the reference date advanced. | `SEED_REFERENCE_DATE` calendar builder and downstream fixture wiring; source-verified, seed execution against dev intentionally not run. READY FOR REVIEW. |
+
 | Probe | Observed reason to investigate | Required evidence |
 |---|---|---|
 | BUILD-SOURCE | Root `.gitignore` includes `**/uploads/`; imported `src/modules/operations/uploads/uploads.module.ts` did not appear in reviewed GitHub tree | Clean clone build, tracked source audit and safe ignore exception |

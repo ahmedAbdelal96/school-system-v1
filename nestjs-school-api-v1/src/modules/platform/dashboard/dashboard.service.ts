@@ -1,4 +1,4 @@
-import { Injectable, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, Optional } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { UserQueryService } from '../users/services/user-query.service';
@@ -11,6 +11,7 @@ import {
 import { AuthUserContext } from '../auth/interface/auth-user-context.interface';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { resolveSchoolCurrency } from '../../../common/finance/school-currency';
+import { AcademicContextService } from '../../academics/academic-years/services/academic-context.service';
 
 export interface OmniboxSearchResultItem {
   id: string;
@@ -38,6 +39,7 @@ export class DashboardService {
     private readonly prisma: PrismaService,
     @Inject(CACHE_MANAGER)
     private readonly cacheManager: Cache,
+    @Optional() private readonly academicContext?: AcademicContextService,
   ) {}
 
   /**
@@ -112,15 +114,23 @@ export class DashboardService {
       }),
 
       // 2. Active Academic Year & Term
-      this.prisma.academicYears.findFirst({
-        where: { schoolId, status: 'Active' },
-        include: {
-          academicTerms: {
-            where: { isDeleted: false },
-            orderBy: { startDate: 'asc' },
-          },
-        },
-      }),
+      this.academicContext
+        ? this.academicContext
+            .getOperationalContext(schoolId)
+            .then(({ currentAcademicYear, currentTerm }) =>
+              currentAcademicYear
+                ? { ...currentAcademicYear, academicTerms: currentTerm ? [currentTerm] : [] }
+                : null,
+            )
+        : this.prisma.academicYears.findFirst({
+            where: { schoolId, status: 'active', deletedAt: null },
+            include: {
+              academicTerms: {
+                where: { isDeleted: false, status: 'active' },
+                orderBy: { startDate: 'asc' },
+              },
+            },
+          }),
 
       // 3. Student Enrollment Counts
       Promise.all([
@@ -175,7 +185,9 @@ export class DashboardService {
       ]),
 
       // 6. Grade Level Academic Averages
-      this.prisma.$queryRawUnsafe<Array<{ grade_id: string; grade_name: string; avg_score: number; student_count: bigint }>>(
+      this.prisma.$queryRawUnsafe<
+        Array<{ grade_id: string; grade_name: string; avg_score: number; student_count: bigint }>
+      >(
         `SELECT gl."_id"::text AS grade_id, gl."name" AS grade_name,
                 COALESCE(AVG(g."score"), 0)::numeric(5,2) AS avg_score,
                 COUNT(DISTINCT s."_id")::bigint AS student_count
@@ -227,17 +239,15 @@ export class DashboardService {
 
     const presentCount = (attMap.Present || 0) + (attMap.Late || 0);
     const totalMarkedToday = presentCount + (attMap.Absent || 0) + (attMap.Excused || 0);
-    const todayAttendanceRate = totalMarkedToday > 0
-      ? Number(((presentCount / totalMarkedToday) * 100).toFixed(1))
-      : 95.0; // Standard nominal benchmark if roll-call not yet taken
+    const todayAttendanceRate =
+      totalMarkedToday > 0 ? Number(((presentCount / totalMarkedToday) * 100).toFixed(1)) : 95.0; // Standard nominal benchmark if roll-call not yet taken
 
     // Academic KPI Synthesis
     const totalGradesCount = academicAggregate[0]._count._all || 0;
     const avgScore = Number((academicAggregate[0]._avg.score || 85).toFixed(1));
     const passingCount = academicAggregate[1] || 0;
-    const passingRate = totalGradesCount > 0
-      ? Number(((passingCount / totalGradesCount) * 100).toFixed(1))
-      : 95.0;
+    const passingRate =
+      totalGradesCount > 0 ? Number(((passingCount / totalGradesCount) * 100).toFixed(1)) : 95.0;
 
     const studentsAbove90 = academicAggregate[2] || 0;
     const studentsBelow60 = academicAggregate[3] || 0;
@@ -245,17 +255,16 @@ export class DashboardService {
     const students65To79 = academicAggregate[5] || 0;
 
     // Student KPI values
-    const [totalActiveStudents, newAdmissionsMonth, pendingPlacements, totalInactiveStudents] = studentCounts;
+    const [totalActiveStudents, newAdmissionsMonth, pendingPlacements, totalInactiveStudents] =
+      studentCounts;
 
     // Operational KPI Synthesis
     const totalClasses = classCount || 1;
-    const averageClassSize = totalActiveStudents > 0
-      ? Math.round(totalActiveStudents / totalClasses)
-      : 0;
+    const averageClassSize =
+      totalActiveStudents > 0 ? Math.round(totalActiveStudents / totalClasses) : 0;
     const totalTeachersCount = teacherCount || 1;
-    const studentTeacherRatio = totalTeachersCount > 0
-      ? Math.round(totalActiveStudents / totalTeachersCount)
-      : 0;
+    const studentTeacherRatio =
+      totalTeachersCount > 0 ? Math.round(totalActiveStudents / totalTeachersCount) : 0;
 
     // Synthesize Risk Center Alerts
     const riskAlerts = this.synthesizeExecutiveRiskAlerts({
@@ -496,7 +505,7 @@ export class DashboardService {
       invoices: invoicesRaw.map((inv) => ({
         id: inv.id,
         title: `#${inv.invoiceNumber} - ${inv.title}`,
-        subtitle: `${inv.totalAmount} SAR • Status: ${inv.status}`,
+        subtitle: `${inv.totalAmount.toString()} SAR • Status: ${inv.status}`,
         url: `/admin/fees/invoices?search=${encodeURIComponent(inv.invoiceNumber)}`,
         category: 'invoices',
       })),
@@ -584,9 +593,8 @@ export class DashboardService {
     const overdue30To60 = Math.round(Number(financeTotals[0]?.overdue_30_to_60 || 0));
     const overdueOver60 = Math.round(Number(financeTotals[0]?.overdue_over_60 || 0));
     const overdueFees = overdueUnder30 + overdue30To60 + overdueOver60;
-    const collectionRate = totalBilled > 0
-      ? Number(((totalCollected / totalBilled) * 100).toFixed(1))
-      : 100.0;
+    const collectionRate =
+      totalBilled > 0 ? Number(((totalCollected / totalBilled) * 100).toFixed(1)) : 100.0;
 
     const billedVsCollectedMonthly = (monthlyTrends || []).map((t) => ({
       month: t.month_name,
@@ -614,7 +622,10 @@ export class DashboardService {
         between30And60Days: overdue30To60,
         over60Days: overdueOver60,
       },
-      dayCloseStatus: (recentDayClose ? 'RECONCILED' : 'PENDING') as 'RECONCILED' | 'PENDING' | 'DISCREPANCY',
+      dayCloseStatus: (recentDayClose ? 'RECONCILED' : 'PENDING') as
+        | 'RECONCILED'
+        | 'PENDING'
+        | 'DISCREPANCY',
     };
   }
 

@@ -124,7 +124,11 @@ export class AcademicYearsController {
     if (schoolId && updateDto.schoolId && updateDto.schoolId !== schoolId) {
       throw new ForbiddenException('Cross-tenant schoolId override is not allowed');
     }
-    return this.academicYearService.update(id, { ...updateDto, schoolId: schoolId ?? updateDto.schoolId });
+    return this.academicYearService.update(
+      id,
+      { ...updateDto, schoolId: schoolId ?? updateDto.schoolId },
+      schoolId,
+    );
   }
 
   /**
@@ -138,8 +142,8 @@ export class AcademicYearsController {
   @Auth({ roles: ['Superadmin', 'ITSupport'] })
   @HttpCode(HttpStatus.OK)
   @ApiDeleteAcademicYear()
-  remove(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.academicYearService.remove(id, user.id);
+  remove(@Param('id') id: string, @CurrentUser() user: any, @CurrentSchool() schoolId?: string) {
+    return this.academicYearService.remove(id, user.id, schoolId);
   }
 
   /**
@@ -150,7 +154,7 @@ export class AcademicYearsController {
   @Post(':id/restore')
   @Auth({ roles: ['Superadmin', 'ITSupport'] })
   @HttpCode(HttpStatus.OK)
-  restore(@Param('id') id: string) {
-    return this.academicYearService.restore(id);
+  restore(@Param('id') id: string, @CurrentSchool() schoolId?: string) {
+    return this.academicYearService.restore(id, schoolId);
   }
 }

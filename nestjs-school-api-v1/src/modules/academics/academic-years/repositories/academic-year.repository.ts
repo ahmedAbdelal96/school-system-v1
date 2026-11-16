@@ -113,8 +113,13 @@ export class AcademicYearRepository {
    * @param includeDeleted - Set to true to include deleted records
    * @returns Academic year with school relation, or null if not found
    */
-  async findById(id: string, includeDeleted = false): Promise<AcademicYears | null> {
-    const academicYear = await this.prisma.academicYears.findUnique({
+  async findById(
+    id: string,
+    includeDeleted = false,
+    tx?: PrismaTransaction,
+  ): Promise<AcademicYears | null> {
+    const client = tx || this.prisma;
+    const academicYear = await client.academicYears.findUnique({
       where: { id },
       include: this.defaultIncludes(),
     });
@@ -342,29 +347,27 @@ export class AcademicYearRepository {
     startDate: Date,
     endDate: Date,
     excludeId?: string,
+    tx?: PrismaTransaction,
   ): Promise<AcademicYears | null> {
-    return this.prisma.academicYears.findFirst({
+    const client = tx || this.prisma;
+    return client.academicYears.findFirst({
       where: {
         schoolId,
         id: excludeId ? { not: excludeId } : undefined,
         ...this.baseWhere(), // Exclude deleted from overlap check
-        OR: [
-          {
-            // New start is within existing year
-            AND: [{ startDate: { lte: startDate } }, { endDate: { gte: startDate } }],
-          },
-          {
-            // New end is within existing year
-            AND: [{ startDate: { lte: endDate } }, { endDate: { gte: endDate } }],
-          },
-        ],
+        AND: [{ startDate: { lt: endDate } }, { endDate: { gt: startDate } }],
       },
       include: this.defaultIncludes(),
     });
   }
 
-  async findActiveYear(schoolId: string, excludeId?: string): Promise<AcademicYears | null> {
-    return this.prisma.academicYears.findFirst({
+  async findActiveYear(
+    schoolId: string,
+    excludeId?: string,
+    tx?: PrismaTransaction,
+  ): Promise<AcademicYears | null> {
+    const client = tx || this.prisma;
+    return client.academicYears.findFirst({
       where: {
         schoolId,
         status: 'active',
@@ -383,8 +386,9 @@ export class AcademicYearRepository {
    * @param schoolId - School UUID
    * @returns true if school exists, false otherwise
    */
-  async schoolExists(schoolId: string): Promise<boolean> {
-    const count = await this.prisma.schools.count({
+  async schoolExists(schoolId: string, tx?: PrismaTransaction): Promise<boolean> {
+    const client = tx || this.prisma;
+    const count = await client.schools.count({
       where: { id: schoolId },
     });
     return count > 0;

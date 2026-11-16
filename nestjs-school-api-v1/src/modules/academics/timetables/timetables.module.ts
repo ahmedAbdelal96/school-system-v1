@@ -9,6 +9,7 @@ import { TimetableQueryService } from './services/timetable-query.service';
 import { TimetableStatisticsService } from './services/timetable-statistics.service';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { CountersModule } from '../../platform/counters/counters.module';
+import { AcademicYearsModule } from '../academic-years/academic-years.module';
 
 /**
  * ============================================================================
@@ -39,6 +40,7 @@ import { CountersModule } from '../../platform/counters/counters.module';
   imports: [
     PrismaModule,
     CountersModule,
+    AcademicYearsModule,
     CacheModule.register({
       ttl: 300, // Default TTL: 5 minutes (in seconds)
       max: 500, // Max 500 items in cache

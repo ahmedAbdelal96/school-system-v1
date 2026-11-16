@@ -1,19 +1,19 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   useAcademicYearList,
   useDeleteAcademicYear,
-} from '@/lib/api/hooks/use-academic-years';
-import { AcademicYearTable } from '@/features/academic-years/components/AcademicYearTable';
-import PageHeader from '@/components/layout/PageHeader';
-import Button from '@/components/ui/button/Button';
-import { PlusIcon } from 'lucide-react';
+} from "@/lib/api/hooks/use-academic-years";
+import { AcademicYearTable } from "@/features/academic-years/components/AcademicYearTable";
+import PageHeader from "@/components/layout/PageHeader";
+import Button from "@/components/ui/button/Button";
+import { PlusIcon } from "lucide-react";
 
 export default function AcademicYearsPage() {
-  const t = useTranslations('academicYears');
+  const t = useTranslations("academicYears");
   const router = useRouter();
   const params = useParams();
   const locale = params.locale as string;
@@ -24,7 +24,7 @@ export default function AcademicYearsPage() {
   const deleteMutation = useDeleteAcademicYear();
 
   const handleDelete = async (id: string) => {
-    if (window.confirm(t('messages.confirmDelete'))) {
+    if (window.confirm(t("messages.confirmDelete"))) {
       await deleteMutation.mutateAsync(id);
     }
   };
@@ -32,13 +32,13 @@ export default function AcademicYearsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('title')}
+        title={t("title")}
         actions={
           <Button
             onClick={() => router.push(`/${locale}/admin/academic-years/new`)}
             startIcon={<PlusIcon className="h-5 w-5" />}
           >
-            {t('new')}
+            {t("new")}
           </Button>
         }
       />
@@ -46,10 +46,10 @@ export default function AcademicYearsPage() {
       <AcademicYearTable
         data={data?.data || []}
         loading={isLoading}
-        total={data?.total}
-        page={data?.page}
-        limit={data?.limit}
-        totalPages={Math.ceil((data?.total || 0) / limit)}
+        total={data?.meta.total}
+        page={data?.meta.page}
+        limit={data?.meta.limit}
+        totalPages={data?.meta.totalPages ?? 1}
         onPageChange={setPage}
         onPageSizeChange={(nextLimit) => {
           setLimit(nextLimit);

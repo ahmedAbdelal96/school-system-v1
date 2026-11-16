@@ -64,3 +64,16 @@ The P1 progression-policy row remains `Blocked by product policy` intentionally:
 - Real PostgreSQL: `student-placement-concurrency.integration.spec.ts` 3/3 passed on guarded `localhost:5432/smart_school_system_test`, including capacity races and concurrent promotion retry; `prisma migrate deploy` applied the new forward migration successfully to that disposable database.
 - Backend `npx tsc --noEmit` passed after final code changes; `npm run build` passed; changed-file ESLint passed with 0 errors and 0 warnings after formatting; `git diff --check` passed.
 - Frontend source consumers for promotion were not found; no frontend contract changed, so frontend build/typecheck was not rerun for this backend-only correction. Existing frontend checks remain historical evidence, not post-change evidence.
+
+## Academic year and school readiness P1 corrective verification — 2026-11-16
+
+| Probe | Verified correction | Evidence | Status |
+|---|---|---|---|
+| ACADEMIC-CONTEXT | One school/timezone-aware resolver requires active, non-deleted, date-effective year and term; cache lifetime is bounded and mutation invalidation is wired. | `academic-context.service.spec.ts` 2/2; setup, student self-service, timetable, dashboard consumers use the resolver. | VERIFIED LOCALLY |
+| CALENDAR-OVERLAP | Enclosing and partial year/term overlaps are rejected with half-open range semantics; active term uniqueness and non-overlap are database-backed. | Repository/terms tests; forward migration `20261116120000_academic_calendar_exclusion_integrity`; disposable `prisma migrate deploy` PASS. | VERIFIED LOCALLY |
+| CALENDAR-CONCURRENCY | Year/term writes lock the school row and re-read within the transaction; ownership and dependent-record protections remain enforced. | Academic lifecycle real HTTP suite 2/2 against guarded disposable PostgreSQL. | VERIFIED LOCALLY |
+| ROLLOVER-IDEMPOTENCY | Rollover creates a draft candidate, never auto-closes/activates the source, and returns the exact candidate on retry. | `academic-year-bulk.service.spec.ts` 2/2. | VERIFIED LOCALLY |
+| SETUP-READINESS | Setup completion state is preserved separately from operational readiness; expired/future/gap calendar states are explicit blockers. | `school-setup.service.spec.ts` 5/5; frontend review contract updated. | VERIFIED LOCALLY |
+| SEED-CALENDAR | Egypt seed dates derive from `SEED_REFERENCE_DATE`, with coherent previous/current/future years and term statuses; downstream academic fixtures use the same reference. | Seed helper/source review; run command remains isolated-only and was not run against development DB. | READY FOR REVIEW |
+
+The P1 product-policy row remains separate: promotion eligibility, repeat, graduation, and final-grade policy are not inferred by this calendar implementation.

@@ -23,7 +23,10 @@
   "status": {
     "active": "Active",
     "future": "Future",
-    "past": "Past"
+    "past": "Past",
+    "draft": "Draft",
+    "closed": "Closed",
+    "archived": "Archived"
   },
   "details": {
     "description": "View and manage academic year details and terms.",

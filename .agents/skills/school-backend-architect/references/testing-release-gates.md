@@ -65,6 +65,10 @@ As confirmed by the project owner on 2026-11-14, the **current Smart School deve
 
 Historical migration collision scenarios should be assessed for actual reachable seeded states. Record migration-chain defects when they block fresh install or an existing supported dev upgrade, and fix them. Do not spend days proving hypothetical real-customer legacy transitions when none exist. This is **not permission to reset the user's existing development database**: the actual DB identity and explicit user permission are required before touching its data. Never weaken fail-closed guards protecting real/shared/staging/production or non-test storage.
 
+## Academic calendar and readiness evidence
+
+For academic-year changes, prove date-effective current-year/term resolution with a school timezone, expired/future/between-term readiness states, half-open overlap (including an enclosing range), active-term uniqueness, school ownership, dependent-record deletion/restore protection, and a retry-idempotent draft rollover. Use a guarded disposable PostgreSQL migration rehearsal for exclusion/unique constraints and a real AppModule HTTP test for authenticated tenant behavior. Seed calendars must be generated from an explicit `SEED_REFERENCE_DATE`; never hard-code a year that can become expired while the seed still reports an active operational calendar.
+
 ## Bulk revocation and route precedence regression
 
 For identity lifecycle tasks, test one **real logged-in session before and after both individual and bulk** suspend/delete/status changes. A 200 from the bulk endpoint is not proof sessions were revoked. Require stale JWT rejection (401), disabled/deleted-user login rejection, no unauthorized write, and actual persistence/tokenVersion checks. Exercise self-password route with concrete HTTP method/path against full AppModule (test route precedence; use actual frontend client URL); confirm current-password change is self-only and admin reset a distinct privileged operation. Avoid substituting policy unit tests for runtime route matches. When a final edit follows a PASS, re-run impacted build/typecheck, or report as NOT RUN.

@@ -26,6 +26,12 @@ NestJS application: `nestjs-school-api-v1/src/app.module.ts`. Backend domains un
 
 `StudentAcademicYears` is the authoritative record for a student's grade/class in a named academic year. `Students.gradeLevelId` and `Students.classId` are current-summary projections only: a transaction may update them when the selected year is the non-deleted active year containing today, but historical corrections and future-year preparation must leave them unchanged. Promotion is distinct from repetition, graduation, withdrawal, and operational status changes. If no approved progression policy exists, promotion must fail closed; an administrative override must be explicit, authorized, reasoned, actor-audited, chronologically valid, and concurrency-safe.
 
+### Academic context and operational readiness rule
+
+The operational academic context is resolved centrally per school: the record must be non-deleted, `active`, and contain the current calendar date interpreted in the school's configured timezone. Terms use the same rule and must belong to that year. Do not substitute “latest active” for “current,” do not silently fall back to the first term, and bound cache lifetime so a date/term boundary cannot remain stale indefinitely. Setup completion is a durable configuration milestone; operational readiness is a derived, date-sensitive result with explicit blockers and must not be reset merely because another setup step is saved.
+
+Academic years may not overlap within a school; terms may not overlap within a year, and each non-deleted year has at most one active term. Enforce these invariants in application transactions with school serialization and in PostgreSQL constraints. Rollover is idempotent and produces a draft candidate; it never implicitly closes or activates a year.
+
 ## Safe refactoring rules
 - Map all direct/indirect callers, jobs and UI routes before altering service signature.
 - Preserve observable behavior except requested fixes; capture fixtures and contract tests.

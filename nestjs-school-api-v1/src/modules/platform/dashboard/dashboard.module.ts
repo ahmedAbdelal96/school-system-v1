@@ -12,6 +12,7 @@ import { OutcomeCalculator } from './services/outcome-calculator';
 import { LearningDatasetBuilder } from './services/learning-dataset-builder';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../../engagement/notifications/notifications.module';
+import { AcademicYearsModule } from '../../academics/academic-years/academic-years.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { NotificationsModule } from '../../engagement/notifications/notification
     }),
     UsersModule,
     forwardRef(() => NotificationsModule),
+    AcademicYearsModule,
   ],
   controllers: [DashboardController, IntelligenceActionController, IntelligenceOutcomeController],
   providers: [

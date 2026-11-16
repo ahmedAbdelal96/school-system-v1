@@ -40,9 +40,19 @@ describe('SchoolSetupService', () => {
     },
     $transaction: jest.fn((callback: (tx: typeof prisma) => unknown) => callback(prisma)),
   } as any;
+  const academicContext = {
+    getOperationalContext: jest.fn().mockResolvedValue({
+      currentAcademicYear: { id: 'year-1', status: 'active' },
+      currentTerm: { id: 'term-1', status: 'active' },
+    }),
+  } as any;
 
   beforeEach(() => {
     jest.clearAllMocks();
+    academicContext.getOperationalContext.mockResolvedValue({
+      currentAcademicYear: { id: 'year-1', status: 'active' },
+      currentTerm: { id: 'term-1', status: 'active' },
+    });
     prisma.schools.findUnique.mockResolvedValue(school);
     prisma.schoolSettings.findUnique.mockResolvedValue(settings);
     prisma.academicYears.findMany.mockResolvedValue([{ id: 'year-1', status: 'active' }]);
@@ -60,15 +70,46 @@ describe('SchoolSetupService', () => {
   });
 
   it('resolves readiness from existing school records', async () => {
-    const result = await new SchoolSetupService(prisma).get('school-1');
+    const result = await new SchoolSetupService(prisma, undefined, academicContext).get('school-1');
 
     expect(result.ready).toBe(true);
     expect(result.currentAcademicYear?.id).toBe('year-1');
     expect(result.currentTerm?.id).toBe('term-1');
   });
 
+  it('does not report an expired active year as the current operational year', async () => {
+    academicContext.getOperationalContext.mockResolvedValueOnce({
+      currentAcademicYear: null,
+      currentTerm: null,
+    });
+    prisma.academicYears.findMany.mockResolvedValueOnce([
+      {
+        id: 'year-expired',
+        status: 'active',
+        startDate: new Date('2025-09-01'),
+        endDate: new Date('2026-08-31'),
+      },
+    ]);
+    prisma.academicTerms.findMany.mockResolvedValueOnce([
+      {
+        id: 'term-old',
+        academicYearId: 'year-expired',
+        status: 'active',
+        startDate: new Date('2026-05-01'),
+        endDate: new Date('2026-08-31'),
+      },
+    ]);
+
+    const result = await new SchoolSetupService(prisma, undefined, academicContext).get('school-1');
+
+    expect(result.currentAcademicYear).toBeNull();
+    expect(result.currentTerm).toBeNull();
+    expect(result.operationalReadiness.status).toBe('expired_active_year');
+    expect(result.status).toBe('in_progress');
+  });
+
   it('saves a step idempotently through one settings upsert', async () => {
-    const service = new SchoolSetupService(prisma);
+    const service = new SchoolSetupService(prisma, undefined, academicContext);
     await service.save('school-1', {
       step: 'modules',
       data: { enableExams: false, ignored: 'field' },
@@ -81,16 +122,16 @@ describe('SchoolSetupService', () => {
 
   it('does not complete when a required check is missing', async () => {
     prisma.gradeLevels.findMany.mockResolvedValueOnce([]);
-    await expect(new SchoolSetupService(prisma).complete('school-1')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    await expect(
+      new SchoolSetupService(prisma, undefined, academicContext).complete('school-1'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('rejects a currency change after an invoice activates finance', async () => {
     prisma.feeInvoices = { count: jest.fn().mockResolvedValue(1) };
 
     await expect(
-      new SchoolSetupService(prisma).save('school-1', {
+      new SchoolSetupService(prisma, undefined, academicContext).save('school-1', {
         step: 'calendar',
         data: { currency: 'EGP' },
       }),

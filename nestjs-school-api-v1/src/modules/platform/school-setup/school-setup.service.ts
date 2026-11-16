@@ -8,6 +8,7 @@ import {
   isSchoolFinanciallyActivated,
 } from '../../../common/finance/school-currency';
 import { SCHOOL_SETUP_STEPS, SaveSchoolSetupDto, SchoolSetupStep } from './dto/school-setup.dto';
+import { AcademicContextService } from '../../academics/academic-years/services/academic-context.service';
 
 const settingsFields = [
   'academicYearStart',
@@ -43,6 +44,7 @@ export class SchoolSetupService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly ledgerService?: LedgerService,
+    @Optional() private readonly academicContext?: AcademicContextService,
   ) {}
 
   async get(schoolId: string) {
@@ -54,21 +56,37 @@ export class SchoolSetupService {
       this.prisma.academicYears.findMany({ where: { schoolId, deletedAt: null } }),
       this.prisma.academicTerms.findMany({ where: { schoolId, deletedAt: null } }),
       this.prisma.gradeLevels.findMany({ where: { schoolId, isDeleted: false } }),
-      this.prisma.classes.findMany({ where: { schoolId, isDeleted: false } }),
+      this.prisma.classes.findMany({
+        where: {
+          schoolId,
+          isDeleted: false,
+          gradeLevels: { schoolId, isDeleted: false },
+        },
+      }),
       this.prisma.gradingScales.findMany({
         where: { schoolId },
         include: { gradingScaleItems: true },
       }),
     ]);
 
-    const activeYear = years.find((year) => year.status === 'active');
-    const activeTerm = activeYear
-      ? terms.find((term) => term.academicYearId === activeYear.id && term.status === 'active')
-      : undefined;
+    const activeYear = years
+      .filter((year) => String(year.status).toLowerCase() === 'active')
+      .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())
+      .at(-1);
+    const activeTerms = activeYear
+      ? terms.filter(
+          (term) =>
+            term.academicYearId === activeYear.id && String(term.status).toLowerCase() === 'active',
+        )
+      : [];
+    if (!this.academicContext) {
+      throw new Error('AcademicContextService is required for school setup readiness');
+    }
+    const operationalContext = await this.academicContext.getOperationalContext(schoolId);
     const snapshot = (settings?.setupProgress ?? {}) as SetupSnapshot;
     const checks = {
       identity: Boolean(school.name?.trim()),
-      calendar: Boolean(activeYear && activeTerm),
+      calendar: Boolean(activeYear && activeTerms.length > 0),
       structure: gradeLevels.length > 0 && classes.length > 0,
       grading: !settings?.enableExams || scales.some((scale) => scale.gradingScaleItems.length > 0),
       modules: Boolean(settings),
@@ -83,10 +101,18 @@ export class SchoolSetupService {
       ...(settings?.enableExams ? ['grading'] : []),
     ] as const;
     const ready = required.every((step) => checks[step]);
+    const operationalReadiness = this.buildOperationalReadiness({
+      activeYear,
+      activeTerms,
+      currentAcademicYear: operationalContext.currentAcademicYear,
+      currentTerm: operationalContext.currentTerm,
+      checks,
+    });
 
     return {
       status: settings?.setupStatus ?? 'not_started',
       ready,
+      operationalReadiness,
       completedSteps: snapshot.completedSteps ?? [],
       requiredSteps: required,
       checks,
@@ -102,8 +128,10 @@ export class SchoolSetupService {
       },
       settings,
       currencyLocked: await isSchoolFinanciallyActivated(this.prisma, schoolId),
-      currentAcademicYear: activeYear ?? null,
-      currentTerm: activeTerm ?? null,
+      configuredAcademicYear: activeYear ?? null,
+      configuredActiveTerms: activeTerms,
+      currentAcademicYear: operationalContext.currentAcademicYear ?? null,
+      currentTerm: operationalContext.currentTerm ?? null,
       counts: {
         academicYears: years.length,
         terms: terms.length,
@@ -179,12 +207,12 @@ export class SchoolSetupService {
         create: {
           schoolId,
           ...settingsData,
-          setupStatus: 'in_progress',
+          setupStatus: current?.setupStatus === 'complete' ? 'complete' : 'in_progress',
           setupProgress: { completedSteps, lastSavedAt: new Date().toISOString() },
         },
         update: {
           ...settingsData,
-          setupStatus: 'in_progress',
+          setupStatus: current?.setupStatus === 'complete' ? 'complete' : 'in_progress',
           setupProgress: { completedSteps, lastSavedAt: new Date().toISOString() },
         },
       });
@@ -218,5 +246,68 @@ export class SchoolSetupService {
       },
     });
     return this.get(schoolId);
+  }
+
+  private buildOperationalReadiness(input: {
+    activeYear: any;
+    activeTerms: any[];
+    currentAcademicYear: any | null;
+    currentTerm: any | null;
+    checks: Record<string, boolean>;
+  }) {
+    const blockers: string[] = [];
+    const recommendedActions: string[] = [];
+    let status = 'ready';
+
+    if (!input.activeYear) {
+      status = 'no_active_year';
+      blockers.push('NO_ACTIVE_ACADEMIC_YEAR');
+      recommendedActions.push('CREATE_OR_ACTIVATE_YEAR');
+    } else if (!input.currentAcademicYear) {
+      const today = new Date();
+      if (input.activeYear.startDate > today) {
+        status = 'future_active_year';
+        blockers.push('ACTIVE_YEAR_STARTS_IN_FUTURE');
+        recommendedActions.push('WAIT_FOR_YEAR_START_OR_ACTIVATE_APPROVED_YEAR');
+      } else if (input.activeYear.endDate < today) {
+        status = 'expired_active_year';
+        blockers.push('ACTIVE_YEAR_HAS_EXPIRED');
+        recommendedActions.push('CLOSE_EXPIRED_YEAR_AND_PREPARE_NEXT_YEAR');
+      } else {
+        status = 'no_current_year';
+        blockers.push('NO_DATE_EFFECTIVE_ACTIVE_YEAR');
+        recommendedActions.push('REVIEW_YEAR_DATES_AND_STATUS');
+      }
+    } else if (!input.activeTerms.length) {
+      status = 'missing_term_configuration';
+      blockers.push('NO_ACTIVE_TERM_CONFIGURED');
+      recommendedActions.push('CONFIGURE_TERM');
+    } else if (!input.currentTerm) {
+      status = 'between_terms';
+      recommendedActions.push('REVIEW_NEXT_TERM_DATES');
+    }
+
+    if (!input.checks.structure) {
+      blockers.push('SCHOOL_STRUCTURE_INCOMPLETE');
+      recommendedActions.push('CONFIGURE_GRADES_AND_CLASSES');
+      if (status === 'ready') status = 'structure_incomplete';
+    }
+    if (!input.checks.identity) {
+      blockers.push('SCHOOL_IDENTITY_INCOMPLETE');
+      recommendedActions.push('COMPLETE_SCHOOL_IDENTITY');
+      if (status === 'ready') status = 'identity_incomplete';
+    }
+    if (!input.checks.grading) {
+      blockers.push('GRADING_CONFIGURATION_INCOMPLETE');
+      recommendedActions.push('CONFIGURE_GRADING_SCALE');
+      if (status === 'ready') status = 'grading_incomplete';
+    }
+
+    return {
+      readyToday: status === 'ready',
+      status,
+      blockers: Array.from(new Set(blockers)),
+      recommendedActions: Array.from(new Set(recommendedActions)),
+    };
   }
 }

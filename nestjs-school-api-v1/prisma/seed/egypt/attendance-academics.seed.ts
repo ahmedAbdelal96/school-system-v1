@@ -9,7 +9,16 @@ import {
   RecordingMethod,
 } from '@prisma/client';
 import { randomUUID } from 'crypto';
-import { Rng, SchoolRuntime, addDays, createManyChunked, dateOnly, nowMinusDays, timeAt, weightedIndex } from './shared';
+import {
+  Rng,
+  SchoolRuntime,
+  addDays,
+  createManyChunked,
+  dateOnly,
+  nowMinusDays,
+  timeAt,
+  weightedIndex,
+} from './shared';
 
 export async function seedAttendanceDomain(
   prisma: PrismaClient,
@@ -22,12 +31,17 @@ export async function seedAttendanceDomain(
 
   for (const student of school.studentUsers) {
     for (const day of days) {
-      const date = dateOnly(nowMinusDays(day));
+      const date = dateOnly(nowMinusDays(day, school.referenceDate));
       const sessionId = randomUUID();
       const checkInAt = new Date(date);
       checkInAt.setHours(7, rng.int(0, 45), 0, 0);
       const statusRoll = weightedIndex(rng, [0.78, 0.1, 0.07, 0.05]);
-      const dailyStatus = [AttendanceStatus.Present, AttendanceStatus.Late, AttendanceStatus.Excused, AttendanceStatus.Absent][statusRoll];
+      const dailyStatus = [
+        AttendanceStatus.Present,
+        AttendanceStatus.Late,
+        AttendanceStatus.Excused,
+        AttendanceStatus.Absent,
+      ][statusRoll];
 
       attendanceRows.push({
         id: randomUUID(),
@@ -38,7 +52,9 @@ export async function seedAttendanceDomain(
         attendanceDate: date,
         eventType: AttendanceEventType.CheckIn,
         timestamp: checkInAt,
-        locationType: rng.chance(0.45) ? AttendanceLocationType.Bus : AttendanceLocationType.SchoolGate,
+        locationType: rng.chance(0.45)
+          ? AttendanceLocationType.Bus
+          : AttendanceLocationType.SchoolGate,
         method: rng.chance(0.55) ? RecordingMethod.NFC : RecordingMethod.Manual,
         status: dailyStatus,
         isDeleted: false,
@@ -56,7 +72,9 @@ export async function seedAttendanceDomain(
           attendanceDate: date,
           eventType: AttendanceEventType.CheckOut,
           timestamp: checkOutAt,
-          locationType: rng.chance(0.4) ? AttendanceLocationType.Bus : AttendanceLocationType.SchoolGate,
+          locationType: rng.chance(0.4)
+            ? AttendanceLocationType.Bus
+            : AttendanceLocationType.SchoolGate,
           method: rng.chance(0.6) ? RecordingMethod.NFC : RecordingMethod.Manual,
           status: dailyStatus === AttendanceStatus.Late ? AttendanceStatus.Present : dailyStatus,
           isDeleted: false,
@@ -78,11 +96,16 @@ export async function seedAttendanceDomain(
     if (!classTimetables.length) continue;
     const scopedTimetables = classTimetables.slice(0, Math.min(5, classTimetables.length));
     for (const sessionDay of sessionDays) {
-      const date = dateOnly(nowMinusDays(sessionDay));
+      const date = dateOnly(nowMinusDays(sessionDay, school.referenceDate));
       for (const tt of scopedTimetables) {
         for (const student of students) {
           const statusRoll = weightedIndex(rng, [0.82, 0.1, 0.06, 0.02]);
-          const status = [AttendanceStatus.Present, AttendanceStatus.Late, AttendanceStatus.Absent, AttendanceStatus.Excused][statusRoll];
+          const status = [
+            AttendanceStatus.Present,
+            AttendanceStatus.Late,
+            AttendanceStatus.Absent,
+            AttendanceStatus.Excused,
+          ][statusRoll];
           classAttendanceRows.push({
             id: randomUUID(),
             schoolId: school.schoolId,
@@ -103,7 +126,15 @@ export async function seedAttendanceDomain(
             timetableId: tt.id,
             attendanceDate: date,
             eventType: AttendanceEventType.CheckIn,
-            timestamp: new Date(date.getFullYear(), date.getMonth(), date.getDate(), 9, rng.int(0, 35), 0, 0),
+            timestamp: new Date(
+              date.getFullYear(),
+              date.getMonth(),
+              date.getDate(),
+              9,
+              rng.int(0, 35),
+              0,
+              0,
+            ),
             locationType: AttendanceLocationType.Class,
             method: RecordingMethod.Manual,
             status,
@@ -115,7 +146,11 @@ export async function seedAttendanceDomain(
   }
 
   await createManyChunked((data) => prisma.attendance.createMany({ data }), attendanceRows, 1200);
-  await createManyChunked((data) => prisma.classAttendance.createMany({ data }), classAttendanceRows, 1200);
+  await createManyChunked(
+    (data) => prisma.classAttendance.createMany({ data }),
+    classAttendanceRows,
+    1200,
+  );
   return { attendance: attendanceRows.length, classAttendance: classAttendanceRows.length };
 }
 
@@ -153,7 +188,7 @@ export async function seedAcademicWork(
         const [marksMin, marksMax] = examScoreRanges[examType];
         const totalMarks = rng.int(marksMin, marksMax);
         const passingMarks = Math.round(totalMarks * 0.5);
-        const examDate = addDays(new Date('2026-01-15'), rng.int(0, 90));
+        const examDate = addDays(school.referenceDate, -90 + rng.int(0, 90));
         examRows.push({
           id: examId,
           schoolId: school.schoolId,
@@ -175,7 +210,14 @@ export async function seedAcademicWork(
         for (const student of students) {
           if (!rng.chance(0.86)) continue;
           const rawScore = rng.int(Math.floor(totalMarks * 0.3), totalMarks);
-          const gradeLabel = rawScore >= passingMarks ? (rawScore > totalMarks * 0.85 ? 'A' : rawScore > totalMarks * 0.7 ? 'B' : 'C') : 'F';
+          const gradeLabel =
+            rawScore >= passingMarks
+              ? rawScore > totalMarks * 0.85
+                ? 'A'
+                : rawScore > totalMarks * 0.7
+                  ? 'B'
+                  : 'C'
+              : 'F';
           gradeRows.push({
             id: randomUUID(),
             schoolId: school.schoolId,
@@ -208,7 +250,7 @@ export async function seedAcademicWork(
           title: `Homework ${hw + 1} - ${classRec.code}`,
           titleAr: `واجب ${hw + 1} - ${classRec.code}`,
           description: 'Solve all required questions and submit before due date.',
-          dueDate: addDays(new Date('2026-02-01'), rng.int(0, 75)),
+          dueDate: addDays(school.referenceDate, -60 + rng.int(0, 75)),
           totalMarks: 20,
         });
       }
@@ -216,7 +258,11 @@ export async function seedAcademicWork(
   }
 
   await createManyChunked((data) => prisma.exams.createMany({ data }), examRows, 1000);
-  await createManyChunked((data) => prisma.grades.createMany({ data, skipDuplicates: true }), gradeRows, 1000);
+  await createManyChunked(
+    (data) => prisma.grades.createMany({ data, skipDuplicates: true }),
+    gradeRows,
+    1000,
+  );
   await createManyChunked((data) => prisma.homework.createMany({ data }), homeworkRows, 800);
 
   const homeworkEntities = await prisma.homework.findMany({
@@ -230,7 +276,9 @@ export async function seedAcademicWork(
     for (const student of students) {
       if (!rng.chance(0.84)) continue;
       const late = rng.chance(0.14);
-      const submittedAt = late ? addDays(hw.dueDate, rng.int(1, 5)) : addDays(hw.dueDate, -rng.int(0, 2));
+      const submittedAt = late
+        ? addDays(hw.dueDate, rng.int(1, 5))
+        : addDays(hw.dueDate, -rng.int(0, 2));
       const graded = rng.chance(0.74);
       const marks = graded ? rng.int(6, Number(hw.totalMarks ?? 20)) : null;
       submissionRows.push({
@@ -248,7 +296,15 @@ export async function seedAcademicWork(
       });
     }
   }
-  await createManyChunked((data) => prisma.homeworkSubmissions.createMany({ data, skipDuplicates: true }), submissionRows, 1000);
-  return { exams: examRows.length, grades: gradeRows.length, homework: homeworkRows.length, submissions: submissionRows.length };
+  await createManyChunked(
+    (data) => prisma.homeworkSubmissions.createMany({ data, skipDuplicates: true }),
+    submissionRows,
+    1000,
+  );
+  return {
+    exams: examRows.length,
+    grades: gradeRows.length,
+    homework: homeworkRows.length,
+    submissions: submissionRows.length,
+  };
 }
-

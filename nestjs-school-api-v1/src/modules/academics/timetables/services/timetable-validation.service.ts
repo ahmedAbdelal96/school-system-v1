@@ -3,10 +3,12 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
 import { AttendanceContextType } from '@prisma/client';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { TimetableRepository } from '../repositories/timetable.repository';
+import { AcademicContextService } from '../../academic-years/services/academic-context.service';
 
 /**
  * Centralized business rules for the Timetable module.
@@ -34,6 +36,7 @@ export class TimetableValidationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly repository: TimetableRepository,
+    @Optional() private readonly academicContext?: AcademicContextService,
   ) {}
 
   // =========================================================================
@@ -194,11 +197,13 @@ export class TimetableValidationService {
     }
 
     // Auto-assign current active academic year
-    const current = await this.prisma.academicYears.findFirst({
-      where: { schoolId, status: 'active' },
-      orderBy: { startDate: 'desc' },
-      select: { id: true },
-    });
+    const current = this.academicContext
+      ? await this.academicContext.getCurrentYear(schoolId)
+      : await this.prisma.academicYears.findFirst({
+          where: { schoolId, status: 'active' },
+          orderBy: { startDate: 'desc' },
+          select: { id: true },
+        });
 
     return current?.id;
   }
@@ -222,11 +227,13 @@ export class TimetableValidationService {
     }
 
     // Auto-assign current active term for that year
-    const current = await this.prisma.academicTerms.findFirst({
-      where: { schoolId, academicYearId, status: 'active' },
-      orderBy: { startDate: 'desc' },
-      select: { id: true },
-    });
+    const current = this.academicContext
+      ? await this.academicContext.getCurrentTerm(schoolId, academicYearId)
+      : await this.prisma.academicTerms.findFirst({
+          where: { schoolId, academicYearId, status: 'active' },
+          orderBy: { startDate: 'desc' },
+          select: { id: true },
+        });
 
     return current?.id;
   }
@@ -235,7 +242,7 @@ export class TimetableValidationService {
    * Validate a timetable can be deleted (no future attendance linked)
    */
   async validateCanDelete(id: string): Promise<void> {
-    const timetable = await this.validateTimetableExistsRaw(id);
+    await this.validateTimetableExistsRaw(id);
 
     // Check if there's attendance linked to this timetable
     const attendanceCount = await this.prisma.attendance.count({
@@ -260,6 +267,7 @@ export class TimetableValidationService {
    * Validate substitution request
    */
   async validateSubstitution(timetableId: string, substituteTeacherId: string, date: Date) {
+    void date;
     const timetable = await this.validateTimetableExists(timetableId);
 
     if (timetable.status === 'cancelled') {

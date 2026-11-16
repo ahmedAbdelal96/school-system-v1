@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { CreateAcademicYearDto } from '../dto';
 import { AcademicYearEntity } from '../entities/academic-year.entity';
 import { AcademicYearRepository } from '../repositories/academic-year.repository';
 import { AcademicYearValidationService } from './academic-year-validation.service';
+import { normalizeAcademicStatus } from '../../academic-lifecycle';
 
 /**
  * Academic Year Bulk Operations Service
@@ -65,11 +66,19 @@ export class AcademicYearBulkService {
     this.logger.log(`Bulk creating ${academicYears.length} academic years for school: ${schoolId}`);
 
     return this.prisma.$transaction(async (tx) => {
+      await this.lockSchool(tx, schoolId);
       // Step 1: Validate school exists once
-      await this.validationService.validateSchoolExists(schoolId);
+      await this.validationService.validateSchoolExists(schoolId, tx as any);
 
       // Step 2: Validate each year's dates
       for (const year of academicYears) {
+        await this.validationService.validateCreate(
+          schoolId,
+          new Date(year.startDate),
+          new Date(year.endDate),
+          year.status ?? 'active',
+          tx as any,
+        );
         this.validationService.validateDateRange(new Date(year.startDate), new Date(year.endDate));
       }
 
@@ -80,7 +89,13 @@ export class AcademicYearBulkService {
         const endDate = new Date(year.endDate);
 
         // Check against existing years
-        const overlapping = await this.repository.findOverlappingYear(schoolId, startDate, endDate);
+        const overlapping = await this.repository.findOverlappingYear(
+          schoolId,
+          startDate,
+          endDate,
+          undefined,
+          tx as any,
+        );
 
         if (overlapping) {
           throw new BadRequestException(
@@ -95,10 +110,7 @@ export class AcademicYearBulkService {
           const otherEnd = new Date(otherYear.endDate);
 
           // Check if dates overlap
-          if (
-            (startDate <= otherEnd && endDate >= otherStart) ||
-            (otherStart <= endDate && otherEnd >= startDate)
-          ) {
+          if (startDate < otherEnd && endDate > otherStart) {
             throw new BadRequestException(
               `Academic years "${year.name}" and "${otherYear.name}" overlap with each other`,
             );
@@ -116,6 +128,7 @@ export class AcademicYearBulkService {
             nameAr: year.nameAr,
             startDate: new Date(year.startDate),
             endDate: new Date(year.endDate),
+            status: year.status ?? 'active',
             schools: {
               connect: { id: schoolId },
             },
@@ -177,48 +190,98 @@ export class AcademicYearBulkService {
     this.logger.log(`Creating year rollover for academic year: ${currentYearId}`);
 
     return this.prisma.$transaction(async (tx) => {
-      // Step 1: Get current year
-      const currentYear = await this.validationService.validateExists(currentYearId);
+      // Lock the school row so concurrent rollover requests serialize.
+      const currentYear = await this.validationService.validateExists(
+        currentYearId,
+        false,
+        tx as any,
+      );
+      if (!currentYear.schoolId)
+        throw new BadRequestException('Academic year must belong to a school');
+      await this.lockSchool(tx, currentYear.schoolId);
+      const lockedYear = await this.validationService.validateExists(
+        currentYearId,
+        false,
+        tx as any,
+      );
+      if (!lockedYear.schoolId)
+        throw new BadRequestException('Academic year must belong to a school');
+      const currentStatus = normalizeAcademicStatus(lockedYear.status);
+      if (!['active', 'closed'].includes(currentStatus)) {
+        throw new ConflictException('Only active or closed academic years can be rolled over');
+      }
 
       // Step 2: Calculate next year dates
-      const nextStartDate = new Date(currentYear.endDate);
-      nextStartDate.setDate(nextStartDate.getDate() + 1); // Day after current year ends
+      const nextStartDate = new Date(lockedYear.endDate);
+      nextStartDate.setUTCDate(nextStartDate.getUTCDate() + 1);
 
+      const durationDays = Math.round(
+        (lockedYear.endDate.getTime() - lockedYear.startDate.getTime()) / 86_400_000,
+      );
       const nextEndDate = new Date(nextStartDate);
-      nextEndDate.setFullYear(nextEndDate.getFullYear() + 1);
-      nextEndDate.setDate(nextEndDate.getDate() - 1); // 1 year minus 1 day
+      nextEndDate.setUTCDate(nextEndDate.getUTCDate() + durationDays);
 
       // Step 3: Generate name (e.g., "2024-2025" becomes "2025-2026")
-      const currentYearNum = parseInt(currentYear.name.split('-')[0]);
-      const nextYearName = `${currentYearNum + 1}-${currentYearNum + 2}`;
+      const nextYearName = this.nextYearName(lockedYear.name);
+      const existingCandidate = await tx.academicYears.findFirst({
+        where: {
+          schoolId: lockedYear.schoolId,
+          name: nextYearName,
+          startDate: nextStartDate,
+          endDate: nextEndDate,
+          deletedAt: null,
+        },
+        include: { schools: { select: { id: true, name: true, nameAr: true } } },
+      });
+      if (existingCandidate) {
+        return new AcademicYearEntity({
+          ...existingCandidate,
+          schoolName: (existingCandidate as any).schools?.name,
+        });
+      }
 
       // Step 4: Validate no overlap
       await this.validationService.validateCreate(
-        currentYear.schoolId!,
+        lockedYear.schoolId,
         nextStartDate,
         nextEndDate,
+        'draft',
+        tx as any,
       );
 
       // Step 5: Create next year
       const nextYear = await this.repository.create(
         {
           name: nextYearName,
-          nameAr: currentYear.nameAr ? `${currentYearNum + 1}-${currentYearNum + 2}` : undefined,
+          nameAr: lockedYear.nameAr ? nextYearName : undefined,
           startDate: nextStartDate,
           endDate: nextEndDate,
+          status: 'draft',
           schools: {
-            connect: { id: currentYear.schoolId! },
+            connect: { id: lockedYear.schoolId },
           },
         },
         tx as any,
       );
 
-      this.logger.log(`Year rollover completed: ${currentYear.name} → ${nextYearName}`);
+      this.logger.log(`Year rollover completed: ${lockedYear.name} → ${nextYearName}`);
 
       return new AcademicYearEntity({
         ...nextYear,
         schoolName: (nextYear as any).schools?.name,
       });
     });
+  }
+
+  private nextYearName(name: string): string {
+    const match = name.trim().match(/^(\d{4})\s*[-/]\s*(\d{4})$/);
+    if (match) return `${Number(match[1]) + 1}-${Number(match[2]) + 1}`;
+    return `${name.trim()} Next`;
+  }
+
+  private async lockSchool(tx: any, schoolId: string): Promise<void> {
+    if (typeof tx.$queryRaw === 'function') {
+      await tx.$queryRaw`SELECT "_id" FROM "schools" WHERE "_id" = ${schoolId}::uuid FOR UPDATE`;
+    }
   }
 }

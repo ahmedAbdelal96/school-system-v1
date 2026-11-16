@@ -6,9 +6,17 @@ import { NotificationsModule } from '../../../engagement/notifications/notificat
 import { HomeworkModule } from '../../../academics/homework/homework.module';
 import { StudentSelfController } from './student-self.controller';
 import { StudentSelfService } from './student-self.service';
+import { AcademicYearsModule } from '../../../academics/academic-years/academic-years.module';
 
 @Module({
-  imports: [PrismaModule, FeesFinanceModule, ComplaintsModule, NotificationsModule, HomeworkModule],
+  imports: [
+    PrismaModule,
+    FeesFinanceModule,
+    ComplaintsModule,
+    NotificationsModule,
+    HomeworkModule,
+    AcademicYearsModule,
+  ],
   controllers: [StudentSelfController],
   providers: [StudentSelfService],
   exports: [StudentSelfService],

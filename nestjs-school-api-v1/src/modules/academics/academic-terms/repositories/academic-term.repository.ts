@@ -19,14 +19,16 @@ export class AcademicTermRepository {
     });
   }
 
-  async findById(id: string) {
-    return this.prisma.academicTerms.findUnique({
+  async findById(id: string, tx?: Prisma.TransactionClient) {
+    const client = tx || this.prisma;
+    return client.academicTerms.findUnique({
       where: { id },
     });
   }
 
-  async findAllByYear(academicYearId: string, schoolId?: string) {
-    return this.prisma.academicTerms.findMany({
+  async findAllByYear(academicYearId: string, schoolId?: string, tx?: Prisma.TransactionClient) {
+    const client = tx || this.prisma;
+    return client.academicTerms.findMany({
       where: {
         academicYearId,
         isDeleted: false,
@@ -36,9 +38,10 @@ export class AcademicTermRepository {
     });
   }
 
-  async findCurrentByYear(academicYearId: string, schoolId: string) {
+  async findCurrentByYear(academicYearId: string, schoolId: string, tx?: Prisma.TransactionClient) {
+    const client = tx || this.prisma;
     const now = new Date();
-    return this.prisma.academicTerms.findFirst({
+    return client.academicTerms.findFirst({
       where: {
         academicYearId,
         schoolId,
@@ -48,6 +51,24 @@ export class AcademicTermRepository {
         endDate: { gte: now },
       },
       orderBy: { startDate: 'asc' },
+    });
+  }
+
+  async findActiveByYear(
+    academicYearId: string,
+    schoolId: string,
+    excludeId?: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const client = tx || this.prisma;
+    return client.academicTerms.findFirst({
+      where: {
+        academicYearId,
+        schoolId,
+        status: 'active',
+        isDeleted: false,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
     });
   }
 

@@ -28,14 +28,27 @@ export type GradeRecord = { id: string; code: string; stage: StageType };
 export type ClassRecord = { id: string; gradeLevelId: string; code: string; stage: StageType };
 export type SubjectRecord = { id: string; code: string; stage: StageType };
 export type TeacherRecord = { userId: string; teacherId: string; schoolId: string };
-export type StudentRecord = { userId: string; studentId: string; classId: string; gradeLevelId: string; schoolId: string };
+export type StudentRecord = {
+  userId: string;
+  studentId: string;
+  classId: string;
+  gradeLevelId: string;
+  schoolId: string;
+};
 export type ParentUserRecord = { userId: string; schoolId: string };
-export type TimetableRecord = { id: string; classId: string; subjectId: string; teacherUserId: string; termId: string };
+export type TimetableRecord = {
+  id: string;
+  classId: string;
+  subjectId: string;
+  teacherUserId: string;
+  termId: string;
+};
 export type ClassSubjectRecord = { classId: string; subjectId: string; teacherUserId: string };
 
 export type SchoolRuntime = {
   plan: SchoolSeedPlan;
   schoolId: string;
+  referenceDate: Date;
   adminUsers: string[];
   staffUsers: string[];
   teacherUsers: TeacherRecord[];
@@ -75,9 +88,76 @@ export type SeedSummary = {
 };
 
 export const DISTRICTS = ['مدينة نصر', 'المعادي', 'الهرم', 'سيدي جابر', 'الزقازيق', 'شبين الكوم'];
-export const MALE_FIRST_NAMES = ['أحمد', 'محمد', 'عمر', 'مصطفى', 'يوسف', 'عبدالله', 'محمود', 'خالد', 'طارق', 'كريم', 'حسين', 'إبراهيم', 'عمرو', 'رامي', 'شريف', 'فادي', 'زياد', 'حسن', 'وليد', 'سيف'];
-export const FEMALE_FIRST_NAMES = ['فاطمة', 'مريم', 'سارة', 'نورا', 'منة', 'رحاب', 'داليا', 'ياسمين', 'آية', 'رانيا', 'سلمى', 'هدى', 'نجلاء', 'هبة', 'شيماء', 'ريم', 'جيهان', 'مي', 'بسملة', 'ملك'];
-export const FAMILY_NAMES = ['عبدالرحمن', 'النجار', 'السيد', 'حسنين', 'عبدالعزيز', 'الشناوي', 'صبري', 'فرج', 'عباس', 'بدوي', 'حجازي', 'الشرقاوي', 'الحسيني', 'السوهاجي', 'المغربي', 'صلاح', 'محمود', 'رفعت', 'سليمان', 'الأنصاري', 'حماد', 'صبحي', 'مرسي', 'فهمي'];
+export const MALE_FIRST_NAMES = [
+  'أحمد',
+  'محمد',
+  'عمر',
+  'مصطفى',
+  'يوسف',
+  'عبدالله',
+  'محمود',
+  'خالد',
+  'طارق',
+  'كريم',
+  'حسين',
+  'إبراهيم',
+  'عمرو',
+  'رامي',
+  'شريف',
+  'فادي',
+  'زياد',
+  'حسن',
+  'وليد',
+  'سيف',
+];
+export const FEMALE_FIRST_NAMES = [
+  'فاطمة',
+  'مريم',
+  'سارة',
+  'نورا',
+  'منة',
+  'رحاب',
+  'داليا',
+  'ياسمين',
+  'آية',
+  'رانيا',
+  'سلمى',
+  'هدى',
+  'نجلاء',
+  'هبة',
+  'شيماء',
+  'ريم',
+  'جيهان',
+  'مي',
+  'بسملة',
+  'ملك',
+];
+export const FAMILY_NAMES = [
+  'عبدالرحمن',
+  'النجار',
+  'السيد',
+  'حسنين',
+  'عبدالعزيز',
+  'الشناوي',
+  'صبري',
+  'فرج',
+  'عباس',
+  'بدوي',
+  'حجازي',
+  'الشرقاوي',
+  'الحسيني',
+  'السوهاجي',
+  'المغربي',
+  'صلاح',
+  'محمود',
+  'رفعت',
+  'سليمان',
+  'الأنصاري',
+  'حماد',
+  'صبحي',
+  'مرسي',
+  'فهمي',
+];
 
 export const SUBJECTS_NURSERY = [
   { code: 'ARB', name: 'Arabic Language', nameAr: 'اللغة العربية' },
@@ -163,8 +243,8 @@ export function makeRng(seed: number): Rng {
   };
   const int = (min: number, max: number): number => min + Math.floor(next() * (max - min + 1));
   const chance = (probability: number): boolean => next() < probability;
-  const pick = <T,>(items: T[]): T => items[int(0, items.length - 1)];
-  const pickMany = <T,>(items: T[], count: number): T[] => {
+  const pick = <T>(items: T[]): T => items[int(0, items.length - 1)];
+  const pickMany = <T>(items: T[], count: number): T[] => {
     if (count >= items.length) return [...items];
     const copy = [...items];
     const selected: T[] = [];
@@ -193,9 +273,9 @@ export async function createManyChunked<T>(
   }
 }
 
-export function nowMinusDays(days: number): Date {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
+export function nowMinusDays(days: number, referenceDate = new Date()): Date {
+  const d = new Date(referenceDate);
+  d.setUTCDate(d.getUTCDate() - days);
   return d;
 }
 export function dateOnly(base: Date): Date {
@@ -203,8 +283,74 @@ export function dateOnly(base: Date): Date {
 }
 export function addDays(base: Date, days: number): Date {
   const d = new Date(base);
-  d.setDate(d.getDate() + days);
+  d.setUTCDate(d.getUTCDate() + days);
   return d;
+}
+
+export function parseSeedReferenceDate(raw = process.env.SEED_REFERENCE_DATE): Date {
+  if (!raw) return dateOnly(new Date());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    throw new Error('SEED_REFERENCE_DATE must use YYYY-MM-DD');
+  }
+  const parsed = new Date(`${raw}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) throw new Error('SEED_REFERENCE_DATE is invalid');
+  return parsed;
+}
+
+export function buildSeedAcademicCalendar(referenceDate: Date) {
+  const currentStart = addDays(referenceDate, -120);
+  const currentEnd = addDays(referenceDate, 245);
+  const previousStart = addDays(currentStart, -365);
+  const previousEnd = addDays(currentStart, -1);
+  const futureStart = addDays(currentEnd, 1);
+  const futureEnd = addDays(futureStart, 364);
+  const term1End = addDays(currentStart, 110);
+  const term2Start = addDays(term1End, 1);
+  const term2End = addDays(currentStart, 230);
+  const term3Start = addDays(term2End, 1);
+  return {
+    previous: {
+      name: `${previousStart.getUTCFullYear()}-${currentStart.getUTCFullYear()}`,
+      startDate: previousStart,
+      endDate: previousEnd,
+      status: 'closed' as const,
+    },
+    current: {
+      name: `${currentStart.getUTCFullYear()}-${currentEnd.getUTCFullYear()}`,
+      startDate: currentStart,
+      endDate: currentEnd,
+      status: 'active' as const,
+    },
+    future: {
+      name: `${futureStart.getUTCFullYear()}-${futureEnd.getUTCFullYear()}`,
+      startDate: futureStart,
+      endDate: futureEnd,
+      status: 'draft' as const,
+    },
+    terms: [
+      {
+        name: 'Term 1',
+        nameAr: 'الفصل الدراسي الأول',
+        startDate: currentStart,
+        endDate: term1End,
+        status: 'closed' as const,
+      },
+      {
+        name: 'Term 2',
+        nameAr: 'الفصل الدراسي الثاني',
+        startDate: term2Start,
+        endDate: term2End,
+        status: 'active' as const,
+      },
+      {
+        name: 'Term 3',
+        nameAr: 'الفصل الدراسي الثالث',
+        startDate: term3Start,
+        endDate: currentEnd,
+        status: 'draft' as const,
+      },
+    ],
+  };
 }
 export function timeAt(hours: number, minutes: number): Date {
   const d = new Date();
@@ -245,6 +391,7 @@ export function assertMinimums(summary: SeedSummary): void {
     ['attendance', summary.attendance, 10000],
   ];
   for (const [label, value, min] of checks) {
-    if (value < min) throw new Error(`Seed check failed: ${label} expected >= ${min}, got ${value}`);
+    if (value < min)
+      throw new Error(`Seed check failed: ${label} expected >= ${min}, got ${value}`);
   }
 }

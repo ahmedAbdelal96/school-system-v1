@@ -6,6 +6,7 @@ import { AcademicYearService } from './services/academic-year.service';
 import { AcademicYearQueryService } from './services/academic-year-query.service';
 import { AcademicYearValidationService } from './services/academic-year-validation.service';
 import { AcademicYearBulkService } from './services/academic-year-bulk.service';
+import { AcademicContextService } from './services/academic-context.service';
 import { CountersModule } from '../../platform/counters/counters.module';
 
 /**
@@ -69,6 +70,7 @@ import { CountersModule } from '../../platform/counters/counters.module';
     AcademicYearQueryService, // Query operations (findAll, findOne, getCurrentYear)
     AcademicYearValidationService, // Business rule validation
     AcademicYearBulkService, // Bulk operations (create multiple, delete multiple, rollover)
+    AcademicContextService,
 
     // For forwardRef circular dependency resolution
     {
@@ -81,6 +83,7 @@ import { CountersModule } from '../../platform/counters/counters.module';
     AcademicYearQueryService, // Export for other modules needing queries
     AcademicYearBulkService, // Export for bulk operations
     AcademicYearRepository, // Export for advanced use cases
+    AcademicContextService,
   ],
 })
 export class AcademicYearsModule {}

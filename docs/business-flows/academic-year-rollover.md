@@ -4,7 +4,7 @@
 
 1. Review the current active year and its terms.
 2. Close the current year explicitly after operational work is complete.
-3. Create the next year as `draft` or `active`, using non-overlapping dates.
+3. Create the next year as `draft` or `active`, using non-overlapping dates. The supported rollover helper is idempotent and returns an existing exact draft candidate on retry; it never closes or activates the source.
 4. Add non-overlapping terms contained by the new year.
 5. Activate the new year only after checking that no other active year exists for the school.
 6. Select the new year explicitly in timetable, attendance, exam, homework/material, report, and finance workflows where a year is required.

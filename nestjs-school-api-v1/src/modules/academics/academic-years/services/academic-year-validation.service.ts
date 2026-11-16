@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { AcademicYearRepository } from '../repositories/academic-year.repository';
 import { assertValidAcademicStatus } from '../../academic-lifecycle';
+import { PrismaTransaction } from '../repositories/academic-year.repository';
 
 /**
  * Academic Year Validation Service
@@ -41,8 +42,10 @@ export class AcademicYearValidationService {
    * @param schoolId - School UUID
    * @throws NotFoundException if school doesn't exist
    */
-  async validateSchoolExists(schoolId: string): Promise<void> {
-    const exists = await this.repository.schoolExists(schoolId);
+  async validateSchoolExists(schoolId: string, tx?: PrismaTransaction): Promise<void> {
+    const exists = tx
+      ? await this.repository.schoolExists(schoolId, tx)
+      : await this.repository.schoolExists(schoolId);
 
     if (!exists) {
       throw new NotFoundException(`School with ID ${schoolId} not found`);
@@ -108,13 +111,22 @@ export class AcademicYearValidationService {
     startDate: Date,
     endDate: Date,
     excludeId?: string,
+    tx?: PrismaTransaction,
   ): Promise<void> {
-    const overlappingYear = await this.repository.findOverlappingYear(
-      schoolId,
-      new Date(startDate),
-      new Date(endDate),
-      excludeId,
-    );
+    const overlappingYear = tx
+      ? await this.repository.findOverlappingYear(
+          schoolId,
+          new Date(startDate),
+          new Date(endDate),
+          excludeId,
+          tx,
+        )
+      : await this.repository.findOverlappingYear(
+          schoolId,
+          new Date(startDate),
+          new Date(endDate),
+          excludeId,
+        );
 
     if (overlappingYear) {
       throw new ConflictException(
@@ -125,14 +137,16 @@ export class AcademicYearValidationService {
     }
   }
 
-  async validateOnlyActiveYear(schoolId: string, excludeId?: string): Promise<void> {
+  async validateOnlyActiveYear(
+    schoolId: string,
+    excludeId?: string,
+    tx?: PrismaTransaction,
+  ): Promise<void> {
     const findActiveYear = (this.repository as any).findActiveYear;
     if (!findActiveYear) return;
-    const activeYear = await findActiveYear.call(this.repository, schoolId, excludeId);
+    const activeYear = await findActiveYear.call(this.repository, schoolId, excludeId, tx);
     if (activeYear) {
-      throw new ConflictException(
-        `School already has an active academic year: ${activeYear.name}`,
-      );
+      throw new ConflictException(`School already has an active academic year: ${activeYear.name}`);
     }
   }
 
@@ -143,8 +157,10 @@ export class AcademicYearValidationService {
    * @throws NotFoundException if not found
    * @returns Academic year (for chaining)
    */
-  async validateExists(id: string) {
-    const academicYear = await this.repository.findById(id);
+  async validateExists(id: string, includeDeleted = false, tx?: PrismaTransaction) {
+    const academicYear = tx
+      ? await this.repository.findById(id, includeDeleted, tx)
+      : await this.repository.findById(id, includeDeleted);
 
     if (!academicYear) {
       throw new NotFoundException(`Academic year with ID ${id} not found`);
@@ -172,9 +188,10 @@ export class AcademicYearValidationService {
     startDate: Date,
     endDate: Date,
     status = 'active',
+    tx?: PrismaTransaction,
   ): Promise<void> {
     // Rule 1: School must exist
-    await this.validateSchoolExists(schoolId);
+    await this.validateSchoolExists(schoolId, tx);
 
     // Rule 2: Date range must be valid
     this.validateDateRange(startDate, endDate);
@@ -182,11 +199,11 @@ export class AcademicYearValidationService {
     assertValidAcademicStatus(status, 'Academic year');
 
     if (status === 'active') {
-      await this.validateOnlyActiveYear(schoolId);
+      await this.validateOnlyActiveYear(schoolId, undefined, tx);
     }
 
     // Rule 3: No overlapping years
-    await this.validateNoOverlap(schoolId, startDate, endDate);
+    await this.validateNoOverlap(schoolId, startDate, endDate, undefined, tx);
   }
 
   /**
@@ -210,13 +227,14 @@ export class AcademicYearValidationService {
     schoolId?: string,
     startDate?: Date,
     endDate?: Date,
+    tx?: PrismaTransaction,
   ): Promise<void> {
     // Rule 1: Must exist
-    const existing = await this.validateExists(id);
+    const existing = await this.validateExists(id, false, tx);
 
     // Rule 2: If school changed, validate new school
     if (schoolId && schoolId !== existing.schoolId) {
-      await this.validateSchoolExists(schoolId);
+      await this.validateSchoolExists(schoolId, tx);
     }
 
     // Determine final values (existing or new)
@@ -231,7 +249,7 @@ export class AcademicYearValidationService {
 
     // Rule 4: Check overlap (if dates or school changed)
     if (schoolId || startDate || endDate) {
-      await this.validateNoOverlap(finalSchoolId, finalStartDate, finalEndDate, id);
+      await this.validateNoOverlap(finalSchoolId, finalStartDate, finalEndDate, id, tx);
     }
   }
 }

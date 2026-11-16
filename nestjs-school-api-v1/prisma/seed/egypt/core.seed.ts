@@ -28,6 +28,7 @@ import {
   makeArabicName,
   makeEgyptianMobile,
   weightedIndex,
+  buildSeedAcademicCalendar,
 } from './shared';
 
 export async function truncatePublicTables(prisma: PrismaClient): Promise<void> {
@@ -255,7 +256,13 @@ export async function seedUploadPermissionsForUsers(prisma: PrismaClient): Promi
   const permissions = await prisma.permissions.findMany({
     where: {
       name: {
-        in: ['uploads:read', 'uploads:upload', 'uploads:manage', 'uploads:restore', 'uploads:hard-delete'],
+        in: [
+          'uploads:read',
+          'uploads:upload',
+          'uploads:manage',
+          'uploads:restore',
+          'uploads:hard-delete',
+        ],
       },
     },
     select: { id: true, name: true },
@@ -452,6 +459,7 @@ export async function seedSchoolCore(
   plan: SchoolSeedPlan,
   roleIds: Record<RoleType, string>,
   passwordHash: string,
+  referenceDate: Date,
 ): Promise<SchoolRuntime> {
   const termIdColumnCheck = await prisma.$queryRaw<Array<{ exists: boolean }>>`
     SELECT EXISTS (
@@ -485,6 +493,7 @@ export async function seedSchoolCore(
     update: {
       emailDomainPolicy: EmailDomainPolicy.STRICT_ALLOWED,
       enforceForSchoolUsers: true,
+      timezone: 'Africa/Cairo',
     },
     create: {
       schoolId: school.id,
@@ -514,65 +523,52 @@ export async function seedSchoolCore(
 
   const activeYearId = randomUUID();
   const previousYearId = randomUUID();
+  const futureYearId = randomUUID();
+  const calendar = buildSeedAcademicCalendar(referenceDate);
 
   await prisma.academicYears.createMany({
     data: [
       {
         id: previousYearId,
         schoolId: school.id,
-        name: '2024-2025',
-        nameAr: '2024-2025',
-        startDate: new Date('2024-09-01'),
-        endDate: new Date('2025-06-30'),
-        status: 'closed',
+        name: calendar.previous.name,
+        nameAr: calendar.previous.name,
+        startDate: calendar.previous.startDate,
+        endDate: calendar.previous.endDate,
+        status: calendar.previous.status,
       },
       {
         id: activeYearId,
         schoolId: school.id,
-        name: '2025-2026',
-        nameAr: '2025-2026',
-        startDate: new Date('2025-09-01'),
-        endDate: new Date('2026-08-31'),
-        status: 'active',
+        name: calendar.current.name,
+        nameAr: calendar.current.name,
+        startDate: calendar.current.startDate,
+        endDate: calendar.current.endDate,
+        status: calendar.current.status,
+      },
+      {
+        id: futureYearId,
+        schoolId: school.id,
+        name: calendar.future.name,
+        nameAr: calendar.future.name,
+        startDate: calendar.future.startDate,
+        endDate: calendar.future.endDate,
+        status: calendar.future.status,
       },
     ],
   });
 
-  const termRows = [
-    {
-      id: randomUUID(),
-      schoolId: school.id,
-      academicYearId: activeYearId,
-      name: 'Term 1',
-      nameAr: 'الفصل الدراسي الأول',
-      startDate: new Date('2025-09-01'),
-      endDate: new Date('2025-12-20'),
-      status: 'closed',
-      isDeleted: false,
-    },
-    {
-      id: randomUUID(),
-      schoolId: school.id,
-      academicYearId: activeYearId,
-      name: 'Term 2',
-      nameAr: 'الفصل الدراسي الثاني',
-      startDate: new Date('2026-01-10'),
-      endDate: new Date('2026-04-30'),
-      status: 'closed',
-      isDeleted: false,
-    },
-    {
-      id: randomUUID(),
-      schoolId: school.id,
-      academicYearId: activeYearId,
-      name: 'Term 3',
-      nameAr: 'الفصل الدراسي الثالث',
-      startDate: new Date('2026-05-01'),
-      endDate: new Date('2026-08-31'),
-      status: 'active',
-      isDeleted: false,
-    },
-  ];
+  const termRows = calendar.terms.map((term) => ({
+    id: randomUUID(),
+    schoolId: school.id,
+    academicYearId: activeYearId,
+    name: term.name,
+    nameAr: term.nameAr,
+    startDate: term.startDate,
+    endDate: term.endDate,
+    status: term.status,
+    isDeleted: false,
+  }));
   await prisma.academicTerms.createMany({ data: termRows });
 
   const adminUsersRows = [
@@ -842,6 +838,7 @@ export async function seedSchoolCore(
   return {
     plan,
     schoolId: school.id,
+    referenceDate,
     adminUsers: adminUsersRows.map((u) => u.id as string),
     staffUsers: staffUsersRows.map((u) => u.id as string),
     teacherUsers: teacherRecords,
@@ -998,10 +995,11 @@ export async function seedAllSchoolCores(
   rng: Rng,
   roleIds: Record<RoleType, string>,
   passwordHash: string,
+  referenceDate: Date,
 ): Promise<SchoolRuntime[]> {
   const contexts: SchoolRuntime[] = [];
   for (const plan of SCHOOL_PLANS) {
-    const ctx = await seedSchoolCore(prisma, rng, plan, roleIds, passwordHash);
+    const ctx = await seedSchoolCore(prisma, rng, plan, roleIds, passwordHash, referenceDate);
     await seedStudentsAndParents(prisma, rng, ctx, roleIds, passwordHash);
     contexts.push(ctx);
   }

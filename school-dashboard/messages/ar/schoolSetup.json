@@ -116,5 +116,35 @@
   "guidance": {
     "structure": "قم بإنشاء مستوى دراسي واحد وفصل واحد على الأقل لاستكمال هذا المتطلب.",
     "grading": "قم بإنشاء سلّم تقييم مفعّل واحد على الأقل لمدرستك."
+  },
+  "readiness": {
+    "todayLabel": "جاهزية التشغيل اليوم",
+    "readyTitle": "المدرسة جاهزة للتشغيل",
+    "incompleteTitle": "متطلبات الإعداد غير مكتملة",
+    "readyDescription": "اكتمل الإعداد المطلوب وأصبح التقويم الأكاديمي سارياً اليوم.",
+    "incompleteDescription": "أكمل المتطلبات وحل عوائق الجاهزية قبل اعتماد الإعداد.",
+    "statuses": {
+      "ready": "جاهزة",
+      "no_active_year": "لا توجد سنة أكاديمية مفعلة",
+      "future_active_year": "السنة المفعلة تبدأ مستقبلاً",
+      "expired_active_year": "انتهت السنة الأكاديمية المفعلة",
+      "no_current_year": "لا توجد سنة أكاديمية حالية",
+      "missing_term_configuration": "لا يوجد فصل مفعّل",
+      "between_terms": "بين فصلين أكاديميين",
+      "structure_incomplete": "الهيكل الأكاديمي غير مكتمل",
+      "identity_incomplete": "بيانات المدرسة غير مكتملة",
+      "grading_incomplete": "إعداد التقييم غير مكتمل",
+      "incomplete": "غير مكتملة"
+    },
+    "blockers": {
+      "NO_ACTIVE_ACADEMIC_YEAR": "أنشئ سنة أكاديمية أو فعّل سنة موجودة.",
+      "ACTIVE_YEAR_STARTS_IN_FUTURE": "لم تبدأ السنة الأكاديمية المفعلة بعد.",
+      "ACTIVE_YEAR_HAS_EXPIRED": "تجاوز تاريخ نهاية السنة الأكاديمية.",
+      "NO_DATE_EFFECTIVE_ACTIVE_YEAR": "راجع تواريخ وحالة السنة الأكاديمية.",
+      "NO_ACTIVE_TERM_CONFIGURED": "أنشئ فصلاً أكاديمياً مفعلاً.",
+      "SCHOOL_STRUCTURE_INCOMPLETE": "أضف مستوى دراسياً وفصلاً واحداً على الأقل.",
+      "SCHOOL_IDENTITY_INCOMPLETE": "أكمل بيانات هوية المدرسة.",
+      "GRADING_CONFIGURATION_INCOMPLETE": "أكمل إعداد سلّم التقييم."
+    }
   }
 }

@@ -116,5 +116,35 @@
   "guidance": {
     "structure": "Create at least one grade level and one class to complete this requirement.",
     "grading": "Create at least one active grading scale for your school."
+  },
+  "readiness": {
+    "todayLabel": "Operational readiness today",
+    "readyTitle": "School is ready for operational use",
+    "incompleteTitle": "Setup requirements are incomplete",
+    "readyDescription": "The required configuration is complete and the calendar is effective today.",
+    "incompleteDescription": "Complete the required setup items and resolve the readiness blockers before finalizing.",
+    "statuses": {
+      "ready": "Ready",
+      "no_active_year": "No active academic year",
+      "future_active_year": "Active year starts in the future",
+      "expired_active_year": "Active year has expired",
+      "no_current_year": "No current academic year",
+      "missing_term_configuration": "No active term configured",
+      "between_terms": "Between academic terms",
+      "structure_incomplete": "Academic structure incomplete",
+      "identity_incomplete": "School identity incomplete",
+      "grading_incomplete": "Grading configuration incomplete",
+      "incomplete": "Incomplete"
+    },
+    "blockers": {
+      "NO_ACTIVE_ACADEMIC_YEAR": "Create or activate an academic year.",
+      "ACTIVE_YEAR_STARTS_IN_FUTURE": "The active year has not started yet.",
+      "ACTIVE_YEAR_HAS_EXPIRED": "The active year end date has passed.",
+      "NO_DATE_EFFECTIVE_ACTIVE_YEAR": "Review the active year dates and status.",
+      "NO_ACTIVE_TERM_CONFIGURED": "Configure an active term.",
+      "SCHOOL_STRUCTURE_INCOMPLETE": "Configure at least one grade and class.",
+      "SCHOOL_IDENTITY_INCOMPLETE": "Complete the school identity.",
+      "GRADING_CONFIGURATION_INCOMPLETE": "Configure a grading scale."
+    }
   }
 }

@@ -140,6 +140,19 @@ function getUserFromToken(request: NextRequest): { role: string; roles?: string[
   if (!token || token.length === 0) return null;
 
   try {
+    // Prefer the current token snapshot to a possibly stale role cookie. This
+    // is for navigation only; the API verifies the token and permissions.
+    const payload = tryDecodeJwtPayload(token);
+    if (payload) {
+      const roleFromPayload = typeof payload.role === 'string' ? payload.role : undefined;
+      const rolesFromPayload = Array.isArray(payload.roles)
+        ? payload.roles.filter((role): role is string => typeof role === 'string' && role.length > 0)
+        : roleFromPayload ? [roleFromPayload] : [];
+      if (rolesFromPayload.length > 0) {
+        return { role: rolesFromPayload[0], roles: rolesFromPayload };
+      }
+    }
+
     // Get role from dedicated cookie (set during login)
     const userRole = request.cookies.get(USER_ROLE_COOKIE)?.value;
 
@@ -154,21 +167,6 @@ function getUserFromToken(request: NextRequest): { role: string; roles?: string[
         // Not JSON, treat as single role
       }
       return { role: userRole, roles: [userRole] };
-    }
-
-    // Fallback to JWT payload instead of assuming Admin.
-    const payload = tryDecodeJwtPayload(token);
-    if (payload) {
-      const roleFromPayload = payload.role as string | undefined;
-      const rolesFromPayload = Array.isArray(payload.roles)
-        ? (payload.roles as string[])
-        : roleFromPayload
-        ? [roleFromPayload]
-        : [];
-
-      if (rolesFromPayload.length > 0) {
-        return { role: rolesFromPayload[0], roles: rolesFromPayload };
-      }
     }
 
     // If we cannot resolve role confidently, treat as unauthenticated
@@ -209,7 +207,10 @@ function getRedirectByRole(role: string, locale: string): string {
     case "Security":
     case "Staff":
     case "Auditor":
-      return `/${locale}/dashboard`;
+    case "Other":
+      // These roles do not have a dedicated dashboard route; profile is an
+      // existing route they can access without redirecting back to /dashboard.
+      return `/${locale}/profile`;
     default:
       return `/${locale}/admin/dashboard`;
   }
@@ -350,6 +351,10 @@ export default async function middleware(
   // Check if user has permission for the route
   // ============================================
   if (isAuthenticated && user) {
+    // The locale root has no page: send signed-in users to their own portal.
+    if (pathWithoutLocale === "/") {
+      return NextResponse.redirect(new URL(getRedirectByRole(user.role, locale), request.url));
+    }
     // Legacy route guard:
     // Some old links still point to /{locale}/dashboard while new app uses role-prefixed dashboards.
     if (pathWithoutLocale === "/dashboard") {
@@ -395,9 +400,10 @@ export default async function middleware(
   // Redirect to login with callback URL
   // ============================================
   if (!isPublic && !isAuthenticated) {
-    const callbackUrl = encodeURIComponent(pathname);
     const loginUrl = new URL(`/${locale}${LOGIN_PAGE}`, request.url);
-    loginUrl.searchParams.set("callbackUrl", callbackUrl);
+    if (pathWithoutLocale !== "/") {
+      loginUrl.searchParams.set("callbackUrl", `${pathname}${request.nextUrl.search}`);
+    }
 
     console.log(`[Middleware] Redirecting to login: ${loginUrl.toString()}`);
     return NextResponse.redirect(loginUrl);

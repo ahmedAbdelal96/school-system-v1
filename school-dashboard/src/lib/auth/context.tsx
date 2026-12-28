@@ -30,6 +30,7 @@ import {
   type ActionResult,
 } from "./actions";
 import { DEFAULT_LOGIN_REDIRECT, LOGIN_PAGE } from "./constants";
+import { resolveLoginRedirect } from "./redirect";
 
 // ============================================
 // Types
@@ -163,9 +164,7 @@ export function AuthProvider({
           // Get callback URL or redirect to dashboard
           const searchParams = new URLSearchParams(window.location.search);
           const callbackUrl = searchParams.get("callbackUrl");
-          const redirectUrl = callbackUrl
-            ? decodeURIComponent(callbackUrl)
-            : `/${locale}${DEFAULT_LOGIN_REDIRECT}`;
+          const redirectUrl = resolveLoginRedirect(callbackUrl, locale);
 
           router.push(redirectUrl);
           router.refresh(); // Refresh server components

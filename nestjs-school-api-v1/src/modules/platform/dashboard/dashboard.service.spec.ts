@@ -183,7 +183,7 @@ describe('DashboardService', () => {
         },
       ]);
 
-      const user = { id: 'u1', schoolId: 'school-1', roles: ['Admin', 'Principal'] } as any;
+      const user = { id: 'u1', schoolId: 'school-1', roles: ['Admin', 'Principal'], permissions: ['finance:reports:read'] } as any;
       const res = await service.getExecutiveDashboard(user);
 
       expect(res.schoolHeader.schoolName).toBe('Rowad Academy');
@@ -238,7 +238,7 @@ describe('DashboardService', () => {
 
       prismaMock.classes.count.mockResolvedValue(0);
       prismaMock.teachers.count.mockResolvedValue(0);
-      const admin = await service.getExecutiveDashboard({ schoolId: 'school-1', roles: ['Admin'] } as any);
+      const admin = await service.getExecutiveDashboard({ schoolId: 'school-1', roles: ['Admin'], permissions: ['finance:reports:read'] } as any);
       expect(admin.financialIntelligence.billedVsCollectedMonthly).toEqual([]);
       expect(admin.kpis.finance.collectionRate).toBeNull();
       expect(admin.operationalTelemetry.totalClasses).toBe(0);
@@ -278,8 +278,8 @@ describe('DashboardService', () => {
           { category: 'ATTENDANCE', message: 'attendance' },
         ],
       });
-      for (const roles of [['Teacher'], []]) {
-        const result = await service.getExecutiveDashboard({ schoolId: 'school-1', roles } as any);
+      for (const roles of [['Teacher'], [], ['Admin'], ['Superadmin']]) {
+        const result = await service.getExecutiveDashboard({ schoolId: 'school-1', roles, permissions: [], permissionsAreExplicit: true } as any);
         expect(result.kpis.finance.collectionRate).toBeNull();
         expect(result.riskCenterAlerts).toEqual([{ category: 'ATTENDANCE', message: 'attendance' }]);
         expect(result.schoolHeader.criticalAlertsCount).toBe(1);
@@ -304,12 +304,33 @@ describe('DashboardService', () => {
       prismaMock.classes.findMany.mockResolvedValue([]);
       prismaMock.feeInvoices.findMany.mockResolvedValue([]);
 
-      const user = { id: 'u1', schoolId: 'school-1' } as any;
+      const user = { id: 'u1', schoolId: 'school-1', roles: ['Admin'], permissions: ['VIEW_STUDENTS', 'VIEW_TEACHERS', 'VIEW_CLASSES', 'finance:reports:read'] } as any;
       const res = await service.searchOmnibox('Omar', user);
 
       expect(res.students.length).toBe(1);
       expect(res.students[0].title).toBe('Omar Khalid');
       expect(res.students[0].category).toBe('students');
+    });
+
+    it('only queries categories permitted to the caller', async () => {
+      prismaMock.students.findMany.mockResolvedValue([]);
+      const result = await service.searchOmnibox('name', {
+        schoolId: 'school-1', roles: ['Manager'], permissions: ['VIEW_STUDENTS'],
+      } as any);
+      expect(prismaMock.students.findMany).toHaveBeenCalledTimes(1);
+      expect(prismaMock.teachers.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.parents.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.classes.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.feeInvoices.findMany).not.toHaveBeenCalled();
+      expect(result.invoices).toEqual([]);
+    });
+
+    it('honors explicit restrictions for a company operator', async () => {
+      await service.searchOmnibox('name', {
+        schoolId: 'school-1', roles: ['Superadmin'], permissions: [], permissionsAreExplicit: true,
+      } as any);
+      expect(prismaMock.students.findMany).not.toHaveBeenCalled();
+      expect(prismaMock.feeInvoices.findMany).not.toHaveBeenCalled();
     });
   });
 });

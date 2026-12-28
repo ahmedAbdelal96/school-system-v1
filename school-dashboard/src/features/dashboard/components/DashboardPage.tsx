@@ -18,7 +18,7 @@ export default function DashboardPage() {
   const { data: me } = useMe();
   const user = me?.user;
   const userName = user?.nameAr || user?.fullName || 'User';
-  const authScope = user ? `${user.id}:${user.schoolId ?? 'global'}` : undefined;
+  const authScope = user ? `${user.id}:${user.schoolId ?? 'global'}:${(user.roles ?? []).slice().sort().join(',')}:${(user.permissions ?? []).slice().sort().join(',')}` : undefined;
 
   const {
     data: executiveData,

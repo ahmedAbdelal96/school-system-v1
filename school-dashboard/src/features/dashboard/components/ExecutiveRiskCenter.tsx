@@ -22,7 +22,7 @@ export function ExecutiveRiskCenter({
   const isAr = locale === 'ar';
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'CRITICAL' | 'WARNING' | 'OPPORTUNITY'>('ALL');
 
-  const { data: interventionTasks = [], isLoading: isTasksLoading } = useInterventionActions();
+  const { data: interventionTasks = [], isLoading: isTasksLoading, isError: isTasksError, error: tasksError, refetch: refetchTasks } = useInterventionActions();
   const { data: effectivenessOverview } = useInterventionEffectiveness();
   const { mutate: completeIntervention } = useCompleteIntervention();
 
@@ -190,15 +190,22 @@ export function ExecutiveRiskCenter({
         </div>
       </div>
 
-      <RiskCenterCard
+      {(!isTasksError || combinedItems.length > 0) && <RiskCenterCard
         title={t('executive.risks.title')}
         subtitle={t('executive.risks.subtitle')}
         alerts={combinedItems}
         nominalTitle={t('executive.header.allSystemsNominal')}
         nominalMessage={t('executive.risks.noRisks')}
         criticalBadgeLabel={t('executive.risks.critical')}
-        isLoading={isLoading}
-      />
+        isLoading={isLoading || isTasksLoading}
+      />}
+      {isTasksError && (
+        <div role="alert" className="rounded-xl border border-border-light bg-surface-secondary p-4 text-sm text-text-secondary">
+          {((tasksError as { response?: { status?: number } })?.response?.status === 403)
+            ? t('executive.risks.tasksRestricted')
+            : <>{t('executive.risks.tasksUnavailable')} <button type="button" className="underline" onClick={() => void refetchTasks()}>{t('executive.errors.retry')}</button></>}
+        </div>
+      )}
     </div>
   );
 }

@@ -112,6 +112,7 @@ describe('OperationalIntelligenceService', () => {
         email: 'admin@school.com',
         schoolId: mockSchoolId,
         roles: ['ADMIN'],
+        permissions: ['finance:reports:read'],
       } as any;
 
       const res = await service.getOperationalIntelligence(user);
@@ -161,7 +162,7 @@ describe('OperationalIntelligenceService', () => {
         return Promise.resolve([]);
       });
 
-      const user = { userId: 'u1', schoolId: mockSchoolId, roles: ['ADMIN'] } as any;
+      const user = { userId: 'u1', schoolId: mockSchoolId, roles: ['ADMIN'], permissions: ['finance:reports:read'] } as any;
       const res = await service.getOperationalIntelligence(user);
 
       expect(res.dailyBrief.attendance.metric).toBe('92%');
@@ -185,7 +186,7 @@ describe('OperationalIntelligenceService', () => {
         return Promise.resolve([]);
       });
 
-      const user = { userId: 'u1', schoolId: mockSchoolId, roles: ['ADMIN'] } as any;
+      const user = { userId: 'u1', schoolId: mockSchoolId, roles: ['ADMIN'], permissions: ['finance:reports:read'] } as any;
       const res = await service.getOperationalIntelligence(user);
 
       expect(res.dailyBrief.attendance.status).toBe('Warning');
@@ -207,7 +208,7 @@ describe('OperationalIntelligenceService', () => {
         return Promise.resolve([]);
       });
 
-      const user = { userId: 'u1', schoolId: mockSchoolId, roles: ['ADMIN'] } as any;
+      const user = { userId: 'u1', schoolId: mockSchoolId, roles: ['ADMIN'], permissions: ['finance:reports:read'] } as any;
       const res = await service.getOperationalIntelligence(user);
 
       expect(res.dailyBrief.attendance.metric).toBe('—');
@@ -232,6 +233,16 @@ describe('OperationalIntelligenceService', () => {
       expect(res.signals.every((s) => s.entityType !== 'FINANCE')).toBe(true);
       expect(res.dailyBrief.financial.metric).toBe('••••••');
       expect(res.dailyBrief.attendance).toBeDefined();
+    });
+
+    it('honors an explicit finance permission denial even for an admin', async () => {
+      const result = await service.getOperationalIntelligence({
+        schoolId: mockSchoolId, roles: ['Admin'], permissions: [], permissionsAreExplicit: true,
+      } as any);
+      expect(result.risks.some((risk) => risk.domain === 'FINANCE')).toBe(false);
+      expect(result.signals.some((signal) => signal.entityType === 'FINANCE')).toBe(false);
+      expect(result.dailyBrief.financial.metric).toBe('••••••');
+      expect(result.summary.criticalCount).toBe(result.risks.filter((risk) => risk.severity === 'CRITICAL').length);
     });
 
     it('masks financial intelligence for the title-cased role returned by the auth context', async () => {

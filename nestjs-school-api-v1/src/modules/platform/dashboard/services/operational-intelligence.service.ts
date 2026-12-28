@@ -46,7 +46,7 @@ export class OperationalIntelligenceService {
     try {
       const cached = await this.cacheManager.get<OperationalIntelligenceResponseDto>(cacheKey);
       if (cached) {
-        return this.applyRoleMasking(cached, user.roles || []);
+        return this.applyRoleMasking(cached, user);
       }
     } catch {
       // Cache lookup fallback
@@ -405,7 +405,7 @@ export class OperationalIntelligenceService {
     // Cache response
     await this.cacheManager.set(cacheKey, response, this.CACHE_TTL_MS);
 
-    return this.applyRoleMasking(response, user.roles || []);
+    return this.applyRoleMasking(response, user);
   }
 
   /**
@@ -413,27 +413,41 @@ export class OperationalIntelligenceService {
    */
   private applyRoleMasking(
     data: OperationalIntelligenceResponseDto,
-    userRoles: string[],
+    user: AuthUserContext,
   ): OperationalIntelligenceResponseDto {
-    const normalizedRoles = userRoles.map((role) => role.toUpperCase());
-    const isTeacherOnly =
-      normalizedRoles.includes('TEACHER') &&
-      !normalizedRoles.includes('ADMIN') &&
-      !normalizedRoles.includes('PRINCIPAL') &&
-      !normalizedRoles.includes('ACCOUNTANT') &&
-      !normalizedRoles.includes('OWNER');
+    const normalizedRoles = (user.roles || []).map((role) => role.toUpperCase());
+    const companyOverride = normalizedRoles.some((role) => ['SUPERADMIN', 'ITSUPPORT'].includes(role)) && !user.permissionsAreExplicit;
+    const canViewFinance = companyOverride || (
+      normalizedRoles.some((role) => ['ADMIN', 'MANAGER', 'ACCOUNTANT', 'PRINCIPAL', 'SUPERADMIN', 'ITSUPPORT'].includes(role)) &&
+      (user.permissions || []).includes('finance:reports:read')
+    );
 
-    if (!isTeacherOnly) {
+    if (canViewFinance) {
       return data;
     }
 
+    const risks = data.risks.filter((r) => r.domain !== 'FINANCE');
+    const opportunities = data.opportunities.filter((o) => !o.domain.includes('REVENUE'));
+    const visibleCriticalCount = risks.filter((r) => r.severity === 'CRITICAL').length;
     return {
       ...data,
-      risks: data.risks.filter((r) => r.domain !== 'FINANCE'),
-      opportunities: data.opportunities.filter((o) => !o.domain.includes('REVENUE')),
+      summary: {
+        ...data.summary,
+        criticalCount: visibleCriticalCount,
+        warningCount: risks.filter((r) => r.severity === 'WARNING').length,
+        opportunityCount: opportunities.length,
+      },
+      risks,
+      opportunities,
       signals: data.signals.filter((s) => s.entityType !== 'FINANCE'),
       dailyBrief: {
         ...data.dailyBrief,
+        headline: visibleCriticalCount > 0
+          ? `${visibleCriticalCount} critical operational items require executive triage today.`
+          : 'No critical alerts are currently recorded.',
+        headlineAr: visibleCriticalCount > 0
+          ? `يوجد ${visibleCriticalCount} بنود تشغيلية حرجة تتطلب تدخلاً قيادياً اليوم.`
+          : 'لا توجد تنبيهات حرجة مسجلة حالياً.',
         financial: {
           status: 'Restricted',
           highlight: 'Financial metrics masked for role.',

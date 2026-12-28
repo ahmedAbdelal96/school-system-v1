@@ -165,36 +165,24 @@ describe('InterventionOutcomeService', () => {
   });
 
   describe('getEffectivenessOverview', () => {
-    it('computes institutional effectiveness overview, employee role intelligence, and AI dataset health', async () => {
+    it('does not invent outcomes or readiness when no records exist', async () => {
       const overview = await service.getEffectivenessOverview(mockSchoolId);
 
       expect(overview).toBeDefined();
-      expect(overview.totalEvaluated).toBeGreaterThan(0);
-      expect(overview.overallEffectivenessScore).toBeGreaterThan(50);
-      expect(overview.byRole.length).toBeGreaterThan(0);
-      expect(overview.byDomain.length).toBeGreaterThan(0);
+      expect(overview.totalEvaluated).toBe(0);
+      expect(overview.byRole).toEqual([]);
+      expect(overview.byDomain).toEqual([]);
       expect(overview.aiDatasetSummary).toBeDefined();
-      expect(overview.aiDatasetSummary.readinessScore).toBeGreaterThan(50);
-
-      const financeRole = overview.byRole.find((r) => r.role === 'Finance Officer');
-      expect(financeRole).toBeDefined();
-      expect(financeRole?.successRate).toBeGreaterThanOrEqual(0);
+      expect(overview.aiDatasetSummary.readinessScore).toBe(0);
     });
   });
 
   describe('getLearningDataset', () => {
-    it('exports clean tabular AI learning records matching Q3 ML preparation schema', async () => {
+    it('does not export invented learning records when no outcomes exist', async () => {
       const dataset = await service.getLearningDataset(mockSchoolId);
 
       expect(Array.isArray(dataset)).toBe(true);
-      expect(dataset.length).toBeGreaterThan(0);
-      const first = dataset[0];
-      expect(first.recordId).toBeDefined();
-      expect(first.domain).toBeDefined();
-      expect(first.actionType).toBeDefined();
-      expect(first.metricsBefore).toBeDefined();
-      expect(first.metricsAfter).toBeDefined();
-      expect(typeof first.normalizedEffectiveness).toBe('number');
+      expect(dataset).toEqual([]);
     });
   });
 });

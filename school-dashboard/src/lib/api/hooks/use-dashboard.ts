@@ -12,14 +12,15 @@ import type {
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import { AxiosError } from 'axios';
+import { useMe } from './use-auth';
 
 // Query Keys
 export const dashboardKeys = {
   executive: (authScope?: string) => ['dashboard', 'executive', authScope ?? 'anonymous'] as const,
   intelligence: (authScope?: string) => ['dashboard', 'intelligence', authScope ?? 'anonymous'] as const,
-  interventions: (params?: Record<string, any>) => ['dashboard', 'interventions', params] as const,
-  outcomes: (params?: Record<string, any>) => ['dashboard', 'outcomes', params] as const,
-  effectiveness: ['dashboard', 'effectiveness'] as const,
+  interventions: (scope?: string, params?: Record<string, any>) => ['dashboard', 'interventions', scope, params] as const,
+  outcomes: (scope?: string, params?: Record<string, any>) => ['dashboard', 'outcomes', scope, params] as const,
+  effectiveness: (scope?: string) => ['dashboard', 'effectiveness', scope] as const,
   stats: (schoolId?: string) => ['dashboard', 'stats', schoolId ?? 'no-school'] as const,
   calendar: {
     all: ['calendar'] as const,
@@ -60,27 +61,38 @@ export function useOperationalIntelligence(authScope?: string) {
 }
 
 
+function useInterventionScope() {
+  const user = useMe().data?.user;
+  return user ? `${user.id}:${user.schoolId ?? 'global'}:${(user.roles ?? []).slice().sort().join(',')}:${(user.permissions ?? []).slice().sort().join(',')}` : undefined;
+}
+
 export function useInterventionActions(params?: { domain?: string; status?: string; priority?: string }) {
+  const scope = useInterventionScope();
   return useQuery({
-    queryKey: dashboardKeys.interventions(params),
+    queryKey: dashboardKeys.interventions(scope, params),
     queryFn: () => dashboardApi.getInterventionActions(params).then((res) => res.data),
+    enabled: Boolean(scope),
     staleTime: 30 * 1000,
     refetchOnWindowFocus: true,
   });
 }
 
 export function useInterventionOutcomes(params?: { domain?: string; classification?: string; role?: string }) {
+  const scope = useInterventionScope();
   return useQuery({
-    queryKey: dashboardKeys.outcomes(params),
+    queryKey: dashboardKeys.outcomes(scope, params),
     queryFn: () => dashboardApi.getInterventionOutcomes(params).then((res) => res.data),
+    enabled: Boolean(scope),
     staleTime: 60 * 1000,
   });
 }
 
 export function useInterventionEffectiveness() {
+  const scope = useInterventionScope();
   return useQuery({
-    queryKey: dashboardKeys.effectiveness,
+    queryKey: dashboardKeys.effectiveness(scope),
     queryFn: () => dashboardApi.getInterventionEffectiveness().then((res) => res.data),
+    enabled: Boolean(scope),
     staleTime: 60 * 1000,
   });
 }

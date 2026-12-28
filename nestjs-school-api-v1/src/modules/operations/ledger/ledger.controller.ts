@@ -270,6 +270,7 @@ export class LedgerController {
   }
 
   @Get('students/:studentId/statement')
+  @Auth({ roles: ['Admin', 'Manager', 'Accountant'], permissions: ['finance:reports:read'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get student ledger statement' })
   @ApiResponse({ status: 200, type: LedgerStudentStatementResponseEntity })
   getStudentStatement(

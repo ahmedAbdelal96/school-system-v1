@@ -44,7 +44,7 @@ export class DashboardController {
   }
 
   @Get('omnibox')
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'] })
   @ApiOperation({ summary: 'Universal Omnibox global entity search (Ctrl+K)' })
   @ApiQuery({ name: 'q', required: true, description: 'Search query string' })
   async searchOmnibox(

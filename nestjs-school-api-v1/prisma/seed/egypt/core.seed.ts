@@ -221,6 +221,28 @@ export async function seedComplaintPermissionsForUsers(
   });
 }
 
+/** Core defaults for synthetic school administrators; explicit denials remain separate. */
+export async function seedSchoolAdminCorePermissions(prisma: PrismaClient): Promise<number> {
+  const [users, permissions] = await Promise.all([
+    prisma.users.findMany({
+      where: { roles: { name: 'Admin' }, isDeleted: false },
+      select: { id: true },
+    }),
+    prisma.permissions.findMany({
+      where: { name: { in: ['VIEW_STUDENTS', 'VIEW_TEACHERS', 'VIEW_CLASSES', 'finance:reports:read', 'finance:journals:read', 'finance:reconciliation:read'] } },
+      select: { id: true },
+    }),
+  ]);
+  if (!users.length || !permissions.length) return 0;
+  const result = await prisma.userPermissions.createMany({
+    data: users.flatMap((user) => permissions.map((permission) => ({
+      userId: user.id, permissionId: permission.id, granted: true, isRoleDefault: true,
+    }))),
+    skipDuplicates: true,
+  });
+  return result.count;
+}
+
 export async function seedOperationalRequestPermissionsForUsers(
   prisma: PrismaClient,
   userIds: string[],

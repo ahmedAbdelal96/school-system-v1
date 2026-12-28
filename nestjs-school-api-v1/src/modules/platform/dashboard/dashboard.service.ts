@@ -88,7 +88,7 @@ export class DashboardService {
     try {
       const cached = await this.cacheManager.get<ExecutiveDashboardDto>(cacheKey);
       if (cached) {
-        return this.applyRoleMasking(cached, user.roles || []);
+        return this.applyRoleMasking(cached, user);
       }
     } catch {
       // Cache lookup fallback
@@ -380,7 +380,7 @@ export class DashboardService {
       // ignore cache failure
     }
 
-    return this.applyRoleMasking(result, user.roles || []);
+    return this.applyRoleMasking(result, user);
   }
 
   /**
@@ -400,10 +400,13 @@ export class DashboardService {
     }
 
     const schoolId = user.schoolId;
+    const roles = (user.roles || []).map((role) => role.toUpperCase());
+    const companyOperator = roles.some((role) => ['SUPERADMIN', 'ITSUPPORT'].includes(role)) && !user.permissionsAreExplicit;
+    const can = (permission: string) => companyOperator || (user.permissions || []).includes(permission);
 
     const [studentsRaw, teachersRaw, parentsRaw, classesRaw, invoicesRaw] = await Promise.all([
       // 1. Students Search
-      this.prisma.students.findMany({
+      can('VIEW_STUDENTS') ? this.prisma.students.findMany({
         where: {
           schoolId,
           isDeleted: false,
@@ -420,10 +423,10 @@ export class DashboardService {
           classes: { select: { name: true, nameAr: true } },
           gradeLevels: { select: { name: true, nameAr: true } },
         },
-      }),
+      }) : Promise.resolve([]),
 
       // 2. Teachers Search
-      this.prisma.teachers.findMany({
+      can('VIEW_TEACHERS') ? this.prisma.teachers.findMany({
         where: {
           schoolId,
           isDeleted: false,
@@ -438,10 +441,10 @@ export class DashboardService {
         include: {
           users: { select: { fullName: true, nameAr: true, email: true, phone: true } },
         },
-      }),
+      }) : Promise.resolve([]),
 
       // 3. Parents Search
-      this.prisma.parents.findMany({
+      (companyOperator || roles.includes('ADMIN')) ? this.prisma.parents.findMany({
         where: {
           schoolId,
           isDeleted: false,
@@ -456,10 +459,10 @@ export class DashboardService {
         include: {
           users: { select: { fullName: true, nameAr: true, email: true, phone: true } },
         },
-      }),
+      }) : Promise.resolve([]),
 
       // 4. Classes Search
-      this.prisma.classes.findMany({
+      can('VIEW_CLASSES') ? this.prisma.classes.findMany({
         where: {
           schoolId,
           isDeleted: false,
@@ -472,10 +475,10 @@ export class DashboardService {
         include: {
           gradeLevels: { select: { name: true, nameAr: true } },
         },
-      }),
+      }) : Promise.resolve([]),
 
       // 5. Fee Invoices Search
-      this.prisma.feeInvoices.findMany({
+      can('finance:reports:read') ? this.prisma.feeInvoices.findMany({
         where: {
           schoolId,
           isVoided: false,
@@ -493,7 +496,7 @@ export class DashboardService {
           status: true,
           studentId: true,
         },
-      }),
+      }) : Promise.resolve([]),
     ]);
 
     return {
@@ -502,35 +505,35 @@ export class DashboardService {
         title: s.users?.fullName || 'Unknown Student',
         subtitle: `${s.gradeLevels?.name || ''} ${s.classes ? `• ${s.classes.name}` : ''}`.trim(),
         url: `/students/${s.id}?tab=overview`,
-        category: 'students',
+        category: 'students' as const,
       })),
       teachers: teachersRaw.map((t) => ({
         id: t.id,
         title: t.users?.fullName || 'Unknown Teacher',
         subtitle: t.users?.phone || t.users?.email || 'Teacher',
         url: `/admin/teachers/${t.id}`,
-        category: 'teachers',
+        category: 'teachers' as const,
       })),
       parents: parentsRaw.map((p) => ({
         id: p.id,
         title: p.users?.fullName || 'Unknown Parent',
         subtitle: p.users?.phone || p.users?.email || 'Parent / Guardian',
         url: `/admin/parents/${p.id}`,
-        category: 'parents',
+        category: 'parents' as const,
       })),
       classes: classesRaw.map((c) => ({
         id: c.id,
         title: c.name,
         subtitle: c.gradeLevels?.name || 'Class Section',
         url: `/admin/classes/${c.id}`,
-        category: 'classes',
+        category: 'classes' as const,
       })),
       invoices: invoicesRaw.map((inv) => ({
         id: inv.id,
         title: `#${inv.invoiceNumber} - ${inv.title}`,
-        subtitle: `${inv.totalAmount.toString()} SAR • Status: ${inv.status}`,
+        subtitle: inv.status,
         url: `/admin/fees/invoices?search=${encodeURIComponent(inv.invoiceNumber)}`,
-        category: 'invoices',
+        category: 'invoices' as const,
       })),
     };
   }
@@ -718,11 +721,13 @@ export class DashboardService {
 
   private applyRoleMasking(
     dashboard: ExecutiveDashboardDto,
-    userRoles: string[],
+    user: AuthUserContext,
   ): ExecutiveDashboardDto {
-    const roles = userRoles.map((r) => r.toUpperCase());
-    const hasFinancialAccess = roles.some((r) =>
-      ['SUPERADMIN', 'ADMIN', 'ACCOUNTANT', 'MANAGER', 'PRINCIPAL'].includes(r),
+    const roles = (user.roles || []).map((r) => r.toUpperCase());
+    const companyOverride = roles.some((r) => ['SUPERADMIN', 'ITSUPPORT'].includes(r)) && !user.permissionsAreExplicit;
+    const hasFinancialAccess = companyOverride || (
+      roles.some((r) => ['SUPERADMIN', 'ITSUPPORT', 'ADMIN', 'ACCOUNTANT', 'MANAGER', 'PRINCIPAL'].includes(r)) &&
+      (user.permissions || []).includes('finance:reports:read')
     );
 
     if (hasFinancialAccess) {

@@ -13,6 +13,7 @@ import {
   seedComplaintPermissionsForUsers,
   seedOperationalRequestPermissionsForUsers,
   seedUploadPermissionsForUsers,
+  seedSchoolAdminCorePermissions,
   seedRolesAndPermissions,
   seedSuperAdmins,
   truncatePublicTables,
@@ -64,6 +65,7 @@ export async function runEgyptLargeSeed(): Promise<void> {
     await seedSuperAdmins(prisma, passwordHash, roleIds);
     const schools = await seedAllSchoolCores(prisma, rng, roleIds, passwordHash, referenceDate);
     await seedUploadPermissionsForUsers(prisma);
+    await seedSchoolAdminCorePermissions(prisma);
 
     const complaintAccessUsers = await prisma.users.findMany({
       where: {

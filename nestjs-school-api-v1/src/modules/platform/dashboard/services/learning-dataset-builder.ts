@@ -49,7 +49,7 @@ export class LearningDatasetBuilder {
     const totalRecords = records.length;
 
     // Readiness score based on volume and domain coverage
-    let readiness = 50;
+    let readiness = totalRecords > 0 ? 50 : 0;
     if (totalRecords >= 10) readiness += 20;
     if (totalRecords >= 50) readiness += 15;
     if (domains.length >= 3) readiness += 15;

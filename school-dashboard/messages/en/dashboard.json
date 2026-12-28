@@ -84,6 +84,8 @@
       "upcomingMilestones": "Upcoming Institution Milestones"
     },
     "risks": {
+      "tasksRestricted": "Your account cannot access the follow-up list.",
+      "tasksUnavailable": "The follow-up list could not be loaded.",
       "title": "Executive Risk & Action Center",
       "subtitle": "Real-time decision stream for critical alerts and operational blockers",
       "noRisks": "Zero critical risks detected across school operations",

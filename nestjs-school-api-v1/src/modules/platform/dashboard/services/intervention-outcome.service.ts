@@ -18,7 +18,7 @@ import { InterventionDomain } from '../dto/intervention-engine.dto';
 
 @Injectable()
 export class InterventionOutcomeService {
-  private readonly CACHE_PREFIX = 'intervention:outcomes';
+  private readonly CACHE_PREFIX = 'intervention:outcomes:v2';
   private readonly CACHE_TTL_MS = 600000; // 10 minutes cache
 
   constructor(
@@ -119,10 +119,7 @@ export class InterventionOutcomeService {
     const cacheKey = `${this.CACHE_PREFIX}:${schoolId}`;
     let outcomes = await this.cacheManager.get<InterventionOutcomeDto[]>(cacheKey);
 
-    if (!outcomes || outcomes.length === 0) {
-      outcomes = this.seedBaselineOutcomes(schoolId);
-      await this.cacheManager.set(cacheKey, outcomes, this.CACHE_TTL_MS);
-    }
+    if (!outcomes) outcomes = [];
 
     if (!filters) return outcomes;
 
@@ -248,96 +245,4 @@ export class InterventionOutcomeService {
     return this.datasetBuilder.buildDataset(outcomes);
   }
 
-  /**
-   * Seed realistic baseline historical outcomes for institutional intelligence continuity
-   */
-  private seedBaselineOutcomes(schoolId: string): InterventionOutcomeDto[] {
-    const now = Date.now();
-    return [
-      {
-        id: 'out-seed-1',
-        taskId: 'task-fin-seed-1',
-        schoolId,
-        domain: 'FINANCE',
-        actionType: 'FEE_RECONCILIATION',
-        targetEntityType: 'INVOICE',
-        targetEntityId: 'inv-101',
-        targetEntityName: 'INV-2026-089',
-        assignedRole: 'Finance Officer',
-        assignedToName: 'Finance Lead',
-        classification: 'SUCCESS',
-        effectivenessScore: 94.5,
-        metricsBefore: { outstandingBalance: 15000, daysOverdue: 65, engagementScore: 42 },
-        metricsAfter: { outstandingBalance: 5000, daysOverdue: 0, engagementScore: 68 },
-        deltaMetrics: { outstandingBalanceDelta: -10000, engagementScoreDelta: 26 },
-        firstResponseTimeMinutes: 30,
-        completionTimeMinutes: 120,
-        resolutionNotes: 'Parent agreed to two installment payments. First payment received.',
-        evaluatedAt: new Date(now - 86400000 * 3).toISOString(),
-      },
-      {
-        id: 'out-seed-2',
-        taskId: 'task-acad-seed-2',
-        schoolId,
-        domain: 'ACADEMIC',
-        actionType: 'COUNSELOR_INTERVENTION',
-        targetEntityType: 'STUDENT',
-        targetEntityId: 'std-202',
-        targetEntityName: 'Tariq Al-Mansoor',
-        assignedRole: 'Academic Counselor',
-        assignedToName: 'Counselor Lead',
-        classification: 'SUCCESS',
-        effectivenessScore: 88.0,
-        metricsBefore: { gradeAverage: 52, attendanceRate: 74 },
-        metricsAfter: { gradeAverage: 71, attendanceRate: 90 },
-        deltaMetrics: { gradeAverageDelta: 19, attendanceRateDelta: 16 },
-        firstResponseTimeMinutes: 40,
-        completionTimeMinutes: 200,
-        resolutionNotes: 'Completed 3 tutoring sessions. Student passed diagnostic quiz.',
-        evaluatedAt: new Date(now - 86400000 * 5).toISOString(),
-      },
-      {
-        id: 'out-seed-3',
-        taskId: 'task-cmp-seed-3',
-        schoolId,
-        domain: 'COMPLAINTS',
-        actionType: 'ESCALATE_TO_PRINCIPAL',
-        targetEntityType: 'COMPLAINT',
-        targetEntityId: 'cmp-303',
-        targetEntityName: 'Transport Delay Grievance',
-        assignedRole: 'Principal',
-        assignedToName: 'School Principal',
-        classification: 'SUCCESS',
-        effectivenessScore: 92.0,
-        metricsBefore: { grievanceStatus: 'PENDING_16_DAYS' },
-        metricsAfter: { grievanceStatus: 'RESOLVED_SATISFIED' },
-        deltaMetrics: { grievanceTransition: 'PENDING_16_DAYS -> RESOLVED_SATISFIED' },
-        firstResponseTimeMinutes: 20,
-        completionTimeMinutes: 90,
-        resolutionNotes: 'Principal called guardian directly and adjusted bus route timing.',
-        evaluatedAt: new Date(now - 86400000 * 7).toISOString(),
-      },
-      {
-        id: 'out-seed-4',
-        taskId: 'task-place-seed-4',
-        schoolId,
-        domain: 'OPERATIONS',
-        actionType: 'ASSIGN_CLASS_SECTION',
-        targetEntityType: 'STUDENT',
-        targetEntityId: 'std-404',
-        targetEntityName: 'Mariam Khaled',
-        assignedRole: 'Registrar',
-        assignedToName: 'Admissions Lead',
-        classification: 'SUCCESS',
-        effectivenessScore: 96.0,
-        metricsBefore: { classPlacement: 'UNPLACED' },
-        metricsAfter: { classPlacement: 'GRADE_5_SECTION_B' },
-        deltaMetrics: { placementTransition: 'UNPLACED -> GRADE_5_SECTION_B' },
-        firstResponseTimeMinutes: 15,
-        completionTimeMinutes: 45,
-        resolutionNotes: 'Allocated to Grade 5-B within capacity limits.',
-        evaluatedAt: new Date(now - 86400000 * 10).toISOString(),
-      },
-    ];
-  }
 }

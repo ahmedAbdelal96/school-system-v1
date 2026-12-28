@@ -584,6 +584,7 @@ export class LedgerService {
         id: string;
         amount: any;
         reason: string;
+        createdAt?: Date;
       };
       payment: {
         id: string;
@@ -603,19 +604,11 @@ export class LedgerService {
     },
   ): Promise<LedgerJournalEntity | null> {
     if (context.originalJournalId) {
-      return this.reverseJournal(
-        context.originalJournalId,
-        context.reversal.reason,
-        context.userId ?? null,
-        tx,
-        {
-          sourceType: 'FeePaymentReversal',
-          sourceId: context.reversal.id,
-          sourceEventType: 'CREATED',
-          sourceIdempotencyKey: `ledger:fee-payment-reversal-created:${context.reversal.id}`,
-          description: `Payment reversal: ${context.payment.receiptNumber}`,
-        },
-      );
+      return this.createPaymentReversalJournal({
+        schoolId: context.schoolId, paymentId: context.payment.id, originalJournalId: context.originalJournalId,
+        reversalId: context.reversal.id, amount: this.toNumber(context.reversal.amount), reason: context.reversal.reason,
+        receiptNumber: context.payment.receiptNumber, createdBy: context.userId, journalDate: context.reversal.createdAt,
+      }, tx);
     }
 
     const debitAccountCode = this.resolveBackfillPaymentDebitAccountCode(context.payment.method);
@@ -657,7 +650,7 @@ export class LedgerService {
     return this.createJournal(
       {
         schoolId: context.schoolId,
-        journalDate: new Date(),
+        journalDate: context.reversal.createdAt ?? new Date(),
         sourceType: 'FeePaymentReversal',
         sourceId: context.reversal.id,
         sourceEventType: 'CREATED',
@@ -819,6 +812,58 @@ export class LedgerService {
     return this.prisma.$transaction(async (transaction) =>
       this.createJournalWithRetry(transaction, normalizedInput),
     );
+  }
+
+  /** Posts only the reversed portion against the accounts used by the original payment. */
+  async createPaymentReversalJournal(input: {
+    schoolId: string; paymentId: string; originalJournalId: string; reversalId: string;
+    amount: number; reason: string; receiptNumber: string; createdBy?: string | null; journalDate?: Date;
+  }, tx: Prisma.TransactionClient): Promise<LedgerJournalEntity> {
+    await this.lockJournalNumberGeneration(tx, input.schoolId);
+    const existing = await tx.ledgerJournal.findFirst({
+      where: { schoolId: input.schoolId, sourceType: 'FeePaymentReversal', sourceId: input.reversalId, sourceEventType: 'CREATED' },
+      include: { _count: { select: { postings: true } } },
+    });
+    if (existing) {
+      if (existing.reversalOfJournalId !== input.originalJournalId || !new Prisma.Decimal(existing.totalDebit).eq(input.amount)) {
+        throw new ConflictException('Payment reversal key was reused with different details');
+      }
+      return this.mapJournal(existing);
+    }
+    const original = await tx.ledgerJournal.findFirst({
+      where: { id: input.originalJournalId, schoolId: input.schoolId, sourceType: 'FeePayment', sourceId: input.paymentId },
+      include: { postings: { orderBy: { lineNo: 'asc' } } },
+    });
+    if (!original || original.status !== LedgerJournalStatus.POSTED || original.postings.length !== 2) {
+      throw new ConflictException('Original payment journal is unavailable or cannot be partially reversed');
+    }
+    const debit = original.postings.find((line) => line.direction === 'DEBIT');
+    const credit = original.postings.find((line) => line.direction === 'CREDIT');
+    const amount = new Prisma.Decimal(input.amount);
+    if (!debit || !credit || !new Prisma.Decimal(debit.amount).eq(credit.amount) || amount.lte(0)) {
+      throw new ConflictException('Original payment journal cannot be safely reversed');
+    }
+    const prior = await tx.ledgerJournal.aggregate({
+      where: { schoolId: input.schoolId, sourceType: 'FeePaymentReversal', reversalOfJournalId: original.id, status: LedgerJournalStatus.POSTED },
+      _sum: { totalDebit: true },
+    });
+    if (new Prisma.Decimal(prior._sum.totalDebit ?? 0).plus(amount).gt(debit.amount)) {
+      throw new ConflictException('Payment reversal would exceed the original journal amount');
+    }
+    return this.createJournal({
+      schoolId: input.schoolId, journalDate: input.journalDate ?? new Date(),
+      sourceType: 'FeePaymentReversal', sourceId: input.reversalId, sourceEventType: 'CREATED',
+      sourceIdempotencyKey: `ledger:fee-payment-reversal-created:${input.reversalId}`,
+      currency: original.currency,
+      reversalOfJournalId: original.id, description: `Payment reversal: ${input.receiptNumber}`,
+      createdBy: input.createdBy ?? null,
+      lines: original.postings.map((line) => ({
+        accountId: line.accountId, direction: line.direction === 'DEBIT' ? 'CREDIT' : 'DEBIT',
+        amount: amount.toNumber(), studentId: line.studentId, invoiceId: line.invoiceId,
+        paymentId: line.paymentId, reversalId: input.reversalId, termId: line.termId,
+        classId: line.classId, memo: input.reason,
+      })),
+    }, tx);
   }
 
   async listFinancialPeriods(schoolId: string) {
@@ -1372,10 +1417,20 @@ export class LedgerService {
     query: QueryLedgerDto,
   ): Promise<LedgerStudentStatementResponseEntity> {
     const journalIds = await this.getMatchingJournalIds(schoolId, query);
+    const receivableAccount = {
+      schoolId,
+      OR: [
+        { type: LedgerAccountType.RECEIVABLE },
+        { accountingMappings: { some: { schoolId, mappingKey: 'STUDENT_RECEIVABLE', isActive: true } } },
+      ],
+    };
     const where: Record<string, unknown> = {
       schoolId,
       studentId,
+      account: receivableAccount,
       ...(query.accountId ? { accountId: query.accountId } : {}),
+      ...(query.invoiceId ? { invoiceId: query.invoiceId } : {}),
+      journal: { status: query.status ?? { in: [LedgerJournalStatus.POSTED, LedgerJournalStatus.REVERSED] } },
       ...(journalIds ? { journalId: { in: journalIds } } : {}),
     };
 
@@ -1393,28 +1448,51 @@ export class LedgerService {
     });
 
     const mappedEntries: LedgerStatementEntryEntity[] = [];
-    let runningBalance = 0;
-    let debitTotal = 0;
-    let creditTotal = 0;
+    let openingBalance = new Prisma.Decimal(0);
+    if (query.dateFrom) {
+      const priorJournalWhere = this.buildJournalWhere(schoolId, { ...query, dateFrom: undefined, dateTo: undefined });
+      const priorEntries = await this.prisma.ledgerPosting.findMany({
+        where: {
+          schoolId,
+          studentId,
+          account: receivableAccount,
+          ...(query.accountId ? { accountId: query.accountId } : {}),
+          ...(query.invoiceId ? { invoiceId: query.invoiceId } : {}),
+          journal: {
+            ...priorJournalWhere,
+            status: query.status ?? { in: [LedgerJournalStatus.POSTED, LedgerJournalStatus.REVERSED] },
+            journalDate: { lt: new Date(query.dateFrom) },
+          },
+        },
+        select: { amount: true, direction: true },
+      });
+      for (const entry of priorEntries) {
+        const amount = new Prisma.Decimal(entry.amount);
+        openingBalance = entry.direction === 'DEBIT' ? openingBalance.plus(amount) : openingBalance.minus(amount);
+      }
+    }
+    let runningBalance = openingBalance;
+    let debitTotal = new Prisma.Decimal(0);
+    let creditTotal = new Prisma.Decimal(0);
 
     for (const entry of entries) {
-      const amount = this.toNumber(entry.amount);
+      const amount = new Prisma.Decimal(entry.amount);
       if (entry.direction === 'DEBIT') {
-        debitTotal += amount;
-        runningBalance += amount;
+        debitTotal = debitTotal.plus(amount);
+        runningBalance = runningBalance.plus(amount);
       } else {
-        creditTotal += amount;
-        runningBalance -= amount;
+        creditTotal = creditTotal.plus(amount);
+        runningBalance = runningBalance.minus(amount);
       }
 
-      mappedEntries.push(this.mapStatementEntry(entry, runningBalance));
+      mappedEntries.push(this.mapStatementEntry(entry, runningBalance.toNumber()));
     }
 
     const summary: LedgerStudentStatementSummaryEntity = {
-      openingBalance: 0,
-      debitTotal,
-      creditTotal,
-      closingBalance: runningBalance,
+      openingBalance: openingBalance.toNumber(),
+      debitTotal: debitTotal.toNumber(),
+      creditTotal: creditTotal.toNumber(),
+      closingBalance: runningBalance.toNumber(),
     };
 
     const schoolCurrency = await resolveSchoolCurrency(this.prisma, schoolId);

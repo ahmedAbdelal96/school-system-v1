@@ -105,6 +105,44 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
     return { service, ledgerService, loggerMock };
   };
 
+  it('posts a manually created adjustment to the ledger in the same transaction', async () => {
+    const adjustment = { id: 'adj-1', invoiceId: 'invoice-1', studentId: 'student-1', type: 'Credit', amount: 10, reason: 'Correction' };
+    const tx = { feeAdjustments: { create: jest.fn().mockResolvedValue(adjustment) } };
+    const prisma: any = {
+      schoolSettings: { findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
+      $transaction: jest.fn(async (callback) => callback(tx)),
+    };
+    const service = new FeesFinanceService(prisma, createLoggerMock() as any, new LedgerService(prisma));
+    const invoice = { id: 'invoice-1', studentId: 'student-1' };
+    jest.spyOn(service as any, 'assertDateNotClosed').mockResolvedValue(undefined);
+    jest.spyOn(service as any, 'requireInvoice').mockResolvedValue(invoice);
+    jest.spyOn(service as any, 'ensureInvoiceWritable').mockReturnValue(undefined);
+    const writeJournal = jest.spyOn(service as any, 'tryCreateAdjustmentLedgerJournal').mockResolvedValue(undefined);
+    const recompute = jest.spyOn(service, 'recomputeInvoiceState').mockResolvedValue(undefined);
+    const user = { id: 'admin', schoolId: 'school-1', roles: ['Admin'] };
+    await service.createAdjustment({ invoiceId: 'invoice-1', studentId: 'student-1', type: 'Credit', amount: 10, reason: 'Correction' } as any, user, 'school-1');
+    expect(writeJournal).toHaveBeenCalledWith(tx, { adjustment, invoice, user, schoolId: 'school-1' });
+    expect(writeJournal.mock.invocationCallOrder[0]).toBeLessThan(recompute.mock.invocationCallOrder[0]);
+  });
+
+  it.each([true, false])('uses immutable gross when recomputing a discounted invoice (installments=%s)', async (withInstallments) => {
+    const { service } = createService();
+    const tx = {
+      feeInvoices: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'inv', totalAmount: 900, financialIdentitySnapshot: { grossAmount: '1000.00' }, dueDate: new Date('2026-12-31'), isVoided: false }),
+        update: jest.fn(),
+      },
+      feeInstallments: { findMany: jest.fn().mockResolvedValue(withInstallments ? [{ amount: 900 }] : []) },
+      feePayments: { findMany: jest.fn().mockResolvedValue([{ amount: 200, reversedAmount: 0 }]) },
+      feeAdjustments: { findMany: jest.fn().mockResolvedValue([{ type: 'Credit', amount: 100 }]) },
+    };
+    await service.recomputeInvoiceState(tx, 'inv', 'school-1');
+    const written = tx.feeInvoices.update.mock.calls[0][0].data;
+    expect(written.totalAmount.toString()).toBe('900');
+    expect(written.paidAmount.toString()).toBe('200');
+    expect(written.balanceAmount.toString()).toBe('700');
+  });
+
   it('creates a credit adjustment ledger journal', async () => {
     const { service, ledgerService } = createService();
     const txMock = createTxMock([createAccount('4100'), createAccount('1400')]);
@@ -206,7 +244,7 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
     expect(loggerMock.warn).toHaveBeenCalled();
   });
 
-  it('reverses the original payment ledger when it exists', async () => {
+  it('posts the exact partial reversal against the original payment journal', async () => {
     const { service, ledgerService } = createService();
     const txMock = createTxMock([createAccount('1100'), createAccount('1400')]);
     txMock.ledgerJournal.findFirst.mockImplementation(({ where }: any) => {
@@ -220,7 +258,7 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
 
       return null;
     });
-    const reverseSpy = jest.spyOn(ledgerService, 'reverseJournal').mockResolvedValue({ id: 'jr-1' } as any);
+    const reverseSpy = jest.spyOn(ledgerService, 'createPaymentReversalJournal').mockResolvedValue({ id: 'jr-1' } as any);
 
     await (service as any).tryCreatePaymentReversalLedgerJournal(txMock, {
       payment: {
@@ -238,24 +276,17 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
       },
       reversal: {
         id: 'rev-1',
-        amount: 100,
+        amount: 30,
         reason: 'Refund',
       },
       user: { id: 'user-1' },
       schoolId: 'school-1',
     });
 
-    expect(reverseSpy).toHaveBeenCalledWith(
-      'original-payment-journal',
-      'Refund',
-      'user-1',
-      txMock,
-      expect.objectContaining({
-        sourceType: 'FeePaymentReversal',
-        sourceId: 'rev-1',
-        sourceEventType: 'CREATED',
-      }),
-    );
+    expect(reverseSpy).toHaveBeenCalledWith(expect.objectContaining({
+      schoolId: 'school-1', paymentId: 'payment-1', originalJournalId: 'original-payment-journal',
+      reversalId: 'rev-1', amount: 30, reason: 'Refund', createdBy: 'user-1',
+    }), txMock);
   });
 
   it('falls back to an explicit payment reversal journal when the original journal is missing', async () => {

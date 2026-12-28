@@ -17,7 +17,7 @@ export function DashboardClient() {
   const isAr = locale === 'ar';
   const meQuery = useMe();
   const user = meQuery.data?.user;
-  const authScope = user ? `${user.id}:${user.schoolId ?? 'global'}` : undefined;
+  const authScope = user ? `${user.id}:${user.schoolId ?? 'global'}:${(user.roles ?? []).slice().sort().join(',')}:${(user.permissions ?? []).slice().sort().join(',')}` : undefined;
   const dashboardQuery = useExecutiveDashboard(authScope);
 
   return (

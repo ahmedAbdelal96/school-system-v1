@@ -19,7 +19,7 @@ export class IntelligenceActionController {
   constructor(private readonly interventionEngineService: InterventionEngineService) {}
 
   @Get()
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'], permissions: ['VIEW_STUDENTS', 'finance:reports:read', 'complaints:view'] })
   @ApiOperation({ summary: 'Get active intervention actions & workflow task queue' })
   @ApiOkResponse({ type: [InterventionTaskDto] })
   async getActions(
@@ -30,7 +30,7 @@ export class IntelligenceActionController {
   }
 
   @Post(':id/complete')
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'], permissions: ['VIEW_STUDENTS', 'finance:reports:read', 'complaints:manage'] })
   @ApiOperation({ summary: 'Mark an intervention action workflow as completed' })
   @ApiOkResponse({ type: InterventionTaskDto })
   async completeAction(
@@ -42,7 +42,7 @@ export class IntelligenceActionController {
   }
 
   @Post(':id/assign')
-  @Auth({ schoolScoped: true, roles: ['ADMIN', 'PRINCIPAL', 'MANAGER'] })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'], permissions: ['VIEW_STUDENTS', 'finance:reports:read', 'complaints:manage'] })
   @ApiOperation({ summary: 'Assign an intervention action to a staff member or role' })
   @ApiOkResponse({ type: InterventionTaskDto })
   async assignAction(
@@ -54,7 +54,7 @@ export class IntelligenceActionController {
   }
 
   @Post(':id/escalate')
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'], permissions: ['VIEW_STUDENTS', 'finance:reports:read', 'complaints:manage'] })
   @ApiOperation({ summary: 'Escalate an intervention action priority to Principal' })
   @ApiOkResponse({ type: InterventionTaskDto })
   async escalateAction(

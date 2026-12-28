@@ -1710,6 +1710,7 @@ export class FeesFinanceService {
         id: string;
         amount: any;
         reason: string;
+        createdAt?: Date;
       };
       user: any;
       schoolId: string;
@@ -1727,19 +1728,12 @@ export class FeesFinanceService {
 
     if (original) {
       try {
-        await this.ledgerService.reverseJournal(
-          original.id,
-          context.reversal.reason,
-          context.user?.id ?? null,
-          tx,
-          {
-            sourceType: 'FeePaymentReversal',
-            sourceId: context.reversal.id,
-            sourceEventType: 'CREATED',
-            sourceIdempotencyKey: `ledger:fee-payment-reversal-created:${context.reversal.id}`,
-            description: `Payment reversal: ${context.payment.receiptNumber}`,
-          },
-        );
+        await this.ledgerService.createPaymentReversalJournal({
+          schoolId: context.schoolId, paymentId: context.payment.id, originalJournalId: original.id,
+          reversalId: context.reversal.id, amount: this.decimalToNumber(context.reversal.amount),
+          reason: context.reversal.reason, receiptNumber: context.payment.receiptNumber,
+          createdBy: context.user?.id ?? null, journalDate: context.reversal.createdAt,
+        }, tx);
         return;
       } catch (error) {
         await this.handleLedgerFailure(
@@ -1866,6 +1860,8 @@ export class FeesFinanceService {
     this.requireControlRole(user);
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
     return this.prisma.$transaction(async (tx) => {
+      // Serialize reversals of the same payment before reading its available balance.
+      await tx.$queryRaw`SELECT "_id" FROM "fee_payments" WHERE "_id" = ${paymentId}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
       const payment = await tx.feePayments.findFirst({
         where: { id: paymentId, schoolId: scopedSchoolId },
         include: {
@@ -2175,6 +2171,12 @@ export class FeesFinanceService {
             createdAt: new Date().toISOString(),
           },
         },
+      });
+      await this.tryCreateAdjustmentLedgerJournal(tx, {
+        adjustment,
+        invoice,
+        user,
+        schoolId: scopedSchoolId,
       });
       await this.recomputeInvoiceState(tx, invoice.id, scopedSchoolId);
       return { ...adjustment, currency };
@@ -3727,38 +3729,43 @@ export class FeesFinanceService {
     ]);
     if (!invoice) throw new NotFoundException('Invoice not found');
     const installmentsTotal = installments.reduce(
-      (sum, item) => sum + this.decimalToNumber(item.amount),
-      0,
+      (sum, item) => sum.plus(item.amount), new Prisma.Decimal(0),
     );
     const paid = payments.reduce(
-      (sum, item) =>
-        sum +
-        this.toMoney(this.decimalToNumber(item.amount) - this.decimalToNumber(item.reversedAmount)),
-      0,
+      (sum, item) => sum.plus(new Prisma.Decimal(item.amount ?? 0).minus(item.reversedAmount ?? 0)),
+      new Prisma.Decimal(0),
     );
     const credits = adjustments
       .filter((a) => a.type === 'Credit')
-      .reduce((sum, item) => sum + this.decimalToNumber(item.amount), 0);
+      .reduce((sum, item) => sum.plus(item.amount), new Prisma.Decimal(0));
     const debits = adjustments
       .filter((a) => a.type === 'Debit')
-      .reduce((sum, item) => sum + this.decimalToNumber(item.amount), 0);
-    const baseTotal = installments.length
-      ? installmentsTotal
-      : this.decimalToNumber(invoice.totalAmount);
-    const total = this.toMoney(baseTotal + debits - credits);
-    const balance = this.toMoney(total - paid);
+      .reduce((sum, item) => sum.plus(item.amount), new Prisma.Decimal(0));
+    const snapshot = invoice.financialIdentitySnapshot;
+    const gross = snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot)
+      ? snapshot.grossAmount
+      : undefined;
+    const snapshotGross = typeof gross === 'string' || typeof gross === 'number' ? Number(gross) : NaN;
+    // The installment schedule can already include the sibling discount, and
+    // totalAmount is updated after adjustments. Generated invoices therefore
+    // need their immutable original gross, not either mutable projection.
+    const baseTotal = Number.isFinite(snapshotGross) && snapshotGross >= 0
+      ? snapshotGross
+      : installments.length ? installmentsTotal : invoice.totalAmount;
+    const total = new Prisma.Decimal(baseTotal).plus(debits).minus(credits);
+    const balance = total.minus(paid);
     const status = this.determineInvoiceStatus(
-      balance,
-      paid,
+      balance.toNumber(),
+      paid.toNumber(),
       invoice.dueDate,
       this.startOfDay(new Date()),
     );
     await tx.feeInvoices.update({
       where: { id: invoiceId },
       data: {
-        totalAmount: this.toDecimal(total),
-        paidAmount: this.toDecimal(paid),
-        balanceAmount: this.toDecimal(balance),
+        totalAmount: total,
+        paidAmount: paid,
+        balanceAmount: balance,
         status,
         isClosed: status === FeeInvoiceStatus.Paid || invoice.isVoided,
       },

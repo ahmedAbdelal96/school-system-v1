@@ -27,7 +27,7 @@ export class IntelligenceOutcomeController {
   constructor(private readonly outcomeService: InterventionOutcomeService) {}
 
   @Get('outcomes')
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'], permissions: ['VIEW_STUDENTS', 'finance:reports:read', 'complaints:view'] })
   @ApiOperation({ summary: 'Query historical intervention outcomes with before/after metric snapshots' })
   @ApiResponse({ status: 200, type: [InterventionOutcomeDto] })
   @ApiQuery({ name: 'domain', required: false })
@@ -44,7 +44,7 @@ export class IntelligenceOutcomeController {
   }
 
   @Get('effectiveness')
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'], permissions: ['VIEW_STUDENTS', 'finance:reports:read', 'complaints:view'] })
   @ApiOperation({ summary: 'Get institutional effectiveness score, role metrics & AI readiness summary' })
   @ApiResponse({ status: 200, type: EffectivenessOverviewDto })
   async getEffectivenessOverview(
@@ -56,7 +56,7 @@ export class IntelligenceOutcomeController {
 
   @Post(':id/outcome')
   @HttpCode(HttpStatus.CREATED)
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'], permissions: ['VIEW_STUDENTS', 'finance:reports:read', 'complaints:manage'] })
   @ApiOperation({ summary: 'Record evaluation and outcome metrics for an intervention task' })
   @ApiResponse({ status: 201, type: InterventionOutcomeDto })
   async recordOutcome(
@@ -70,7 +70,7 @@ export class IntelligenceOutcomeController {
   }
 
   @Get('learning-dataset')
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'], permissions: ['VIEW_STUDENTS', 'finance:reports:read', 'complaints:view'] })
   @ApiOperation({ summary: 'Export clean normalized AI dataset for Q3 predictive models' })
   @ApiResponse({ status: 200, type: [LearningDatasetRecordDto] })
   async getLearningDataset(

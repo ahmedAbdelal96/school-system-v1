@@ -50,6 +50,31 @@ describe('LedgerService journal writer', () => {
     return { service, prismaMock };
   };
 
+  it('builds a student receivable statement without cancelling both sides of a journal and includes opening balance', async () => {
+    const { service, prismaMock } = createService();
+    const entry = (id: string, direction: string, amount: string) => ({
+      id, journalId: `journal-${id}`, direction, amount, currency: 'EGP',
+      accountId: 'receivable', account: { code: '1400', name: 'Student receivables' },
+      journal: { journalNo: id, journalDate: new Date('2026-02-10'), status: 'POSTED', sourceType: 'FeePayment' },
+      createdAt: new Date('2026-02-10'),
+    });
+    prismaMock.ledgerJournal.findMany.mockResolvedValue([{ id: 'journal-payment' }, { id: 'journal-charge' }]);
+    prismaMock.ledgerPosting.findMany
+      .mockResolvedValueOnce([entry('payment', 'CREDIT', '20.10'), entry('charge', 'DEBIT', '5.03')])
+      .mockResolvedValueOnce([{ direction: 'DEBIT', amount: '100.10' }]);
+
+    const statement = await service.getStudentStatement('school-1', 'student-1', { dateFrom: '2026-02-01' });
+    expect(statement.summary).toEqual({ openingBalance: 100.1, debitTotal: 5.03, creditTotal: 20.1, closingBalance: 85.03 });
+    expect(statement.entries.map((row) => row.runningBalance)).toEqual([80, 85.03]);
+    expect(prismaMock.ledgerPosting.findMany.mock.calls[0][0].where).toEqual(expect.objectContaining({
+      schoolId: 'school-1', studentId: 'student-1', account: { schoolId: 'school-1', OR: [
+        { type: 'RECEIVABLE' },
+        { accountingMappings: { some: { schoolId: 'school-1', mappingKey: 'STUDENT_RECEIVABLE', isActive: true } } },
+      ] },
+    }));
+    expect(prismaMock.ledgerPosting.findMany.mock.calls[1][0].where.journal.journalDate).toEqual({ lt: new Date('2026-02-01') });
+  });
+
   it('creates a balanced journal successfully', async () => {
     const { service, prismaMock } = createService();
 

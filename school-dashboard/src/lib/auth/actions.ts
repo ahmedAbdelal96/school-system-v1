@@ -23,6 +23,7 @@ import {
 } from "./server";
 import { AUTH_ENDPOINTS } from "./constants";
 import { revalidatePath } from "next/cache";
+import { classifyError, type ErrorKind } from "@/lib/errors/classify";
 
 // ============================================
 // Types
@@ -32,6 +33,7 @@ export interface ActionResult<T = void> {
   success: boolean;
   data?: T;
   error?: string;
+  errorCode?: ErrorKind;
 }
 
 // Current Backend AuthController response contract.
@@ -138,22 +140,29 @@ export type AuthActionResult = ActionResult<{
 export async function loginAction(
   credentials: LoginCredentials
 ): Promise<AuthActionResult> {
+  let response: Response;
   try {
     // 1. إرسال request للـ API
-    const response = await fetch(AUTH_ENDPOINTS.login, {
+    response = await fetch(AUTH_ENDPOINTS.login, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(credentials),
+      signal: AbortSignal.timeout(15000),
     });
+  } catch (error) {
+    console.error("[Auth] Login service connection failed:", error);
+    return { success: false, errorCode: error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'connection' };
+  }
 
+  try {
     // 2. التحقق من الاستجابة
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
       return {
         success: false,
-        error: errorData.message || "Invalid credentials",
+        errorCode: classifyError({ status: response.status, response: { status: response.status, data: errorData } }, 'login'),
       };
     }
 
@@ -188,7 +197,7 @@ export async function loginAction(
     console.error("[Auth] Login error:", error);
     return {
       success: false,
-      error: "An error occurred during login",
+      errorCode: "unexpected",
     };
   }
 }

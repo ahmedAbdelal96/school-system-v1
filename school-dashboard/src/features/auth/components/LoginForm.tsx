@@ -5,13 +5,15 @@ import { useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 
 import Label from '@/components/form/Label';
 import Input from '@/components/form/input/InputField';
 import Button from '@/components/ui/button/Button';
 import { useAuth } from '@/lib/auth';
+import { errorMessage } from '@/lib/errors/messages';
+import type { ErrorKind } from '@/lib/errors/classify';
 
 type QuickLoginAccount = {
   label: string;
@@ -21,8 +23,9 @@ type QuickLoginAccount = {
 
 export default function LoginForm() {
   const t = useTranslations('auth');
+  const locale = useLocale();
   const { login, isLoading: isPending } = useAuth();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<ErrorKind | null>(null);
   const searchParams = useSearchParams();
   const passwordChanged = searchParams.get('passwordChanged') === '1';
 
@@ -62,10 +65,12 @@ export default function LoginForm() {
   });
 
   const onSubmit = async (data: LoginFormValues) => {
-    setErrorMessage(null);
-    const result = await login(data.email, data.password);
-    if (!result.success) {
-      setErrorMessage(result.error || t('loginError'));
+    setErrorCode(null);
+    try {
+      const result = await login(data.email, data.password);
+      if (!result.success) setErrorCode(result.errorCode || 'unexpected');
+    } catch (error) {
+      setErrorCode(error instanceof TypeError ? 'connection' : 'unexpected');
     }
   };
 
@@ -86,9 +91,9 @@ export default function LoginForm() {
         </p>
       </div>
 
-      {errorMessage && (
-        <div className="mb-6 p-4 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl dark:bg-red-900/10 dark:text-red-400 dark:border-red-900/20">
-          {errorMessage}
+      {errorCode && (
+        <div role="alert" className="mb-6 p-4 text-sm text-red-600 bg-red-50 border border-red-100 rounded-xl dark:bg-red-900/10 dark:text-red-400 dark:border-red-900/20">
+          {errorMessage(errorCode, locale)}
         </div>
       )}
 

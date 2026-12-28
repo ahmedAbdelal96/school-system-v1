@@ -1,4 +1,19 @@
 {
+  "systemErrors": {
+    "outcomeUnknown": "We could not confirm whether the action completed. Check its status before trying again, or contact support.",
+    "connection": "Unable to connect to the service. Check your internet connection and try again.",
+    "timeout": "The request took too long. Please try again.",
+    "invalidCredentials": "The email or password is incorrect. Check your details and try again.",
+    "accountUnavailable": "This account cannot sign in right now. Contact your administrator.",
+    "sessionExpired": "Your session has expired. Sign in again to continue.",
+    "forbidden": "You do not have permission for this action. Contact your administrator.",
+    "notFound": "The requested information is unavailable. Refresh the page and try again.",
+    "conflict": "The request conflicts with current data. Refresh the page, review your changes, and try again.",
+    "invalidInput": "Unable to complete the request. Check the information and try again.",
+    "rateLimited": "Too many attempts in a short time. Wait a moment and try again.",
+    "serviceUnavailable": "The service is currently unavailable. Please try again later.",
+    "unexpected": "Unable to complete the request. Try again, and contact support if the problem continues."
+  },
   "nav": {
     "dashboard": "Dashboard",
     "bookings": "Bookings",

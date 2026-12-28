@@ -10,6 +10,8 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { useState, useCallback, ReactNode } from "react";
 import { toast } from "sonner";
 import { TIME } from "@/lib/api/hooks/config";
+import { browserErrorMessage } from "@/lib/errors/messages";
+import { classifyError } from "@/lib/errors/classify";
 
 interface QueryProviderProps {
   children: ReactNode;
@@ -17,7 +19,7 @@ interface QueryProviderProps {
 
 // معالجة الأخطاء العامة
 function handleQueryError(error: unknown) {
-  const message = getErrorMessage(error);
+  const message = browserErrorMessage(error, { mutation: true });
 
   // لا نعرض toast للأخطاء الخاصة بالمصادقة (سيتم معالجتها بشكل منفصل)
   if (isAuthError(error)) {
@@ -28,24 +30,9 @@ function handleQueryError(error: unknown) {
 }
 
 // استخراج رسالة الخطأ
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-  if (typeof error === "object" && error !== null) {
-    const err = error as { message?: string; error?: string };
-    return err.message || err.error || "حدث خطأ غير متوقع";
-  }
-  return "حدث خطأ غير متوقع";
-}
-
 // التحقق من خطأ المصادقة
 function isAuthError(error: unknown): boolean {
-  if (typeof error === "object" && error !== null) {
-    const err = error as { status?: number; statusCode?: number };
-    return err.status === 401 || err.statusCode === 401;
-  }
-  return false;
+  return classifyError(error) === "sessionExpired";
 }
 
 // تحديد عدد المحاولات حسب نوع الخطأ
@@ -86,8 +73,9 @@ export function QueryProvider({ children }: QueryProviderProps) {
             throwOnError: false,
           },
           mutations: {
-            // إعادة المحاولة مرة واحدة
-            retry: 1,
+            // A lost response may follow a committed write. Retry only when a
+            // specific mutation is known to be safe and idempotent.
+            retry: false,
             // معالجة الخطأ للـ mutations
             onError: handleQueryError,
           },

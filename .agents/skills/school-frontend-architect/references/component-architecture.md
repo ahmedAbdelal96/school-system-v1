@@ -60,6 +60,8 @@ Always use query key factories for predictable cache invalidation:
 
 ```typescript
 // features/students/hooks/use-students.ts
+import { browserErrorMessage } from "@/lib/errors/messages";
+
 export const studentKeys = {
   all: ['students'] as const,
   lists: () => [...studentKeys.all, 'list'] as const,
@@ -85,11 +87,13 @@ export function useCreateStudent() {
       toast.success("تم تسجيل بيانات الطالب بنجاح");
     },
     onError: (err) => {
-      toast.error(err.response?.data?.message || "تعذر إتمام التسجيل");
+      toast.error(browserErrorMessage(err, { mutation: true }));
     },
   });
 }
 ```
+
+For user-facing API failures use `classifyError` and `errorMessage` or `browserErrorMessage` from `src/lib/errors/`, with the active locale. Never render raw server messages, stack traces, Axios messages, or internal error codes. Preserve the original error for field-contract mapping and diagnostics. Distinguish network, timeout, authentication, permissions, conflict and service failures; preserve form input and give a safe next step. For financial and other non-idempotent submissions, a timeout does not prove failure: check the authoritative result before offering another submission. Existing screens that bypass this interface must be migrated and verified per workflow, not assumed covered.
 
 ### Rule 3: Form Validation with `react-hook-form` & `zod`
 - Never handle form state with unvalidated standard `useState`.

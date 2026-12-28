@@ -1,5 +1,7 @@
 # Authentication, authorization, tenant isolation and child privacy
 
+Administrative portal access must fail closed against a backend-verified current session; never rely on a browser role cookie or an unsigned token payload as authorization. Company-wide administration requires a verified company-level actor, not merely an elevated role string on a school-scoped account. School record identifiers named `id` do not automatically establish ownership: school-scoped actors must be restricted to their own school in list, detail and statistics queries. Verify real HTTP denial across two schools and test stale or forged browser identity separately.
+
 ## Verified code patterns (inspect current checkout)
 - `src/modules/platform/auth/auth.module.ts` registers **global** JwtAuthGuard, RoleGuard, PersonaGuard, PermissionGuard, SchoolScopeGuard through APP_GUARD.
 - `src/modules/platform/auth/decorators/auth.decorator.ts` provides `@Auth({roles,personas,permissions,schoolScoped})`. `@Public()` may skip JWT without bypassing other class-level guard metadata. Test complete HTTP guard execution.

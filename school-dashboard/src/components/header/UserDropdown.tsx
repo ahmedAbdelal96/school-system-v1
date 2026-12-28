@@ -4,14 +4,14 @@ import React, { useState } from "react";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { useLogout } from "@/lib/api/hooks/use-auth";
-import { useAuthState } from "@/stores";
+import { useAuth } from "@/lib/auth";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
-  const { user, tenant } = useAuthState();
-  const role = user?.roles?.[0];
+  const { user, tenant } = useAuth();
+  const role = user?.role;
   const { mutate: logout, isPending: isLoading } = useLogout();
   const t = useTranslations("common.nav");
   const tAuth = useTranslations("auth");
@@ -34,7 +34,7 @@ export default function UserDropdown() {
   // Get display name
   const displayName = user
     ? `${user.firstName} ${user.lastName}`.trim() || user.email
-    : "Guest";
+    : tAuth("accountSettings");
 
   const userEmail = user?.email || "";
 
@@ -98,7 +98,7 @@ export default function UserDropdown() {
           <span className="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400">
             {userEmail}
           </span>
-          {tenant && (
+          {tenant?.name && (
             <div className="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
               <span className="block text-theme-2xs text-gray-500 dark:text-gray-500">
                 {tAuth("currentSchool")}

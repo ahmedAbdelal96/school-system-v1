@@ -2,25 +2,16 @@ const assert = require('node:assert/strict');
 
 async function main() {
   const origin = process.env.LOGIN_TEST_ORIGIN || 'http://localhost:3000';
-  // Synthetic payloads only test routing decisions, not token verification.
-  const token = (role) => `x.${Buffer.from(JSON.stringify({ roles: [role] })).toString('base64url')}.x`;
-  const cases = [
-    ['Admin', 'ITSupport', '/ar', '/ar/admin/dashboard'],
-    ['ITSupport', 'Admin', '/ar', '/ar/super-admin/dashboard'],
-    ['Admin', 'Admin', '/ar/super-admin/dashboard', '/ar/admin/dashboard'],
-    ['ITSupport', 'ITSupport', '/ar/admin/dashboard', '/ar/super-admin/dashboard'],
-    ['Teacher', 'Teacher', '/en', '/en/teacher/homework'],
-    ['Staff', 'Staff', '/ar/dashboard', '/ar/profile'],
-  ];
-  for (const [role, cookieRole, route, target] of cases) {
+  const forgedToken = `x.${Buffer.from(JSON.stringify({ roles: ['ITSupport'] })).toString('base64url')}.x`;
+  for (const route of ['/ar/super-admin/dashboard', '/en/super-admin/schools', '/ar/admin/dashboard']) {
     const response = await fetch(`${origin}${route}`, {
       redirect: 'manual',
-      headers: { cookie: `school_access_token=${token(role)}; school_user_role=${cookieRole}` },
+      headers: { cookie: `school_access_token=${forgedToken}; school_user_role=ITSupport` },
       signal: AbortSignal.timeout(30000),
     });
-    assert.equal(response.status, 307, route);
-    assert.equal(new URL(response.headers.get('location'), origin).pathname, target);
+    assert.equal(response.status, 307, `${route} must reject forged credentials`);
+    assert.match(new URL(response.headers.get('location'), origin).pathname, /^\/(ar|en)\/signin$/);
   }
-  console.log(`Proxy role routing passed (${cases.length} cases).`);
+  console.log('Proxy rejected forged credentials for both administrative portals.');
 }
 main().catch((error) => { console.error(error.message); process.exitCode = 1; });

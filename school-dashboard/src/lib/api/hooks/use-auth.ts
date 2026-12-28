@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { authApi } from '../auth';
 import { tokenManager } from '../http-client';
+import { useAuthStore } from '@/stores/auth-store';
 import type { LoginDto, ForceChangePasswordDto } from '@/types/auth';
 
 interface MutationToastOptions {
@@ -134,6 +135,7 @@ export function useLogin() {
  */
 export function useLogout() {
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async () => {
@@ -147,6 +149,8 @@ export function useLogout() {
       }
     },
     onSuccess: () => {
+      queryClient.clear();
+      useAuthStore.getState().logout();
       tokenManager.clearAll();
       const Cookies = require('js-cookie');
       Cookies.remove('school_user_role');
@@ -154,6 +158,8 @@ export function useLogout() {
     },
     onError: () => {
       // Force logout on error
+      queryClient.clear();
+      useAuthStore.getState().logout();
       tokenManager.clearAll();
       router.push('/signin');
     },

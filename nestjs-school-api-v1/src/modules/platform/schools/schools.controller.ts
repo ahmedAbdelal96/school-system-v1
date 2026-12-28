@@ -38,6 +38,7 @@ import { UploadsService } from '../../operations/uploads/uploads.service';
 import { FileCategory, FileAccessLevel } from '../../operations/uploads/dto/upload-file.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Auth } from '../auth/decorators/auth.decorator';
+import { AuthUserContext, isCompanyLevelUser } from '../auth/interface/auth-user-context.interface';
 
 /**
  * =================================================================
@@ -55,6 +56,12 @@ export class SchoolsController {
     private readonly schoolsService: SchoolsService,
     private readonly uploadsService: UploadsService,
   ) {}
+
+  private assertSchoolAccess(actor: AuthUserContext, schoolId: string): void {
+    if (!actor || (!isCompanyLevelUser(actor) && (!actor.schoolId || actor.schoolId !== schoolId))) {
+      throw new ForbiddenException('School scope mismatch');
+    }
+  }
 
   /**
    * =================================================================
@@ -223,7 +230,7 @@ export class SchoolsController {
    * =================================================================
    */
   @Get()
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'] })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], schoolScoped: false })
   @ApiOperation({
     summary: 'Get Schools List',
     description: 'Get Schools List with search, filter and pagination',
@@ -253,8 +260,11 @@ export class SchoolsController {
       },
     },
   })
-  findAll(@Query() query: QuerySchoolsDto) {
-    return this.schoolsService.findAll(query);
+  findAll(@Query() query: QuerySchoolsDto, @CurrentUser() actor: AuthUserContext) {
+    if (!actor || (!isCompanyLevelUser(actor) && !actor.schoolId)) {
+      throw new ForbiddenException('School scope required');
+    }
+    return this.schoolsService.findAll(query, isCompanyLevelUser(actor) ? undefined : actor.schoolId!);
   }
 
   /**
@@ -264,7 +274,7 @@ export class SchoolsController {
    * =================================================================
    */
   @Get(':id')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'] })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], schoolScoped: false })
   @ApiOperation({
     summary: 'Get School Details',
     description: 'Get School Details by ID',
@@ -286,7 +296,8 @@ export class SchoolsController {
     status: 403,
     description: 'Not allowed - only Super Admin, Admin, Manager can get school details',
   })
-  findOne(@Param('id') id: string): Promise<SchoolEntity> {
+  findOne(@Param('id') id: string, @CurrentUser() actor: AuthUserContext): Promise<SchoolEntity> {
+    this.assertSchoolAccess(actor, id);
     return this.schoolsService.findOne(id);
   }
 
@@ -500,7 +511,7 @@ export class SchoolsController {
    * =================================================================
    */
   @Get(':id/stats')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'] })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], schoolScoped: false })
   @ApiOperation({
     summary: 'School Statistics',
     description:
@@ -529,7 +540,8 @@ export class SchoolsController {
       },
     },
   })
-  getStats(@Param('id') id: string) {
+  getStats(@Param('id') id: string, @CurrentUser() actor: AuthUserContext) {
+    this.assertSchoolAccess(actor, id);
     return this.schoolsService.getStats(id);
   }
 

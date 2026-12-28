@@ -20,6 +20,7 @@
 import { NextRequest, NextResponse, type NextRequest as NextRequestType } from "next/server";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
+import { identityCookieMatches, portalAccess, verifyPortalSession } from "./lib/auth/verified-portal-session";
 
 // ============================================
 // Auth Constants (inline for Edge Runtime)
@@ -317,16 +318,55 @@ export default async function middleware(
   // Skip middleware for static files and API routes
   if (
     pathname.startsWith("/_next") ||
-    pathname.startsWith("/api") ||
-    pathname.includes(".") // Static files (images, css, etc.)
+    pathname.startsWith("/api")
   ) {
     return NextResponse.next();
   }
 
   // Get auth status
-  const user = getUserFromToken(request);
-  const isAuthenticated = !!user;
   const locale = getCurrentLocale(pathname);
+  let user = getUserFromToken(request);
+  const platformRoute = isSuperAdminRoute(pathname);
+  const schoolAdminRoute = isAdminAppRoute(pathname);
+
+  if (platformRoute || schoolAdminRoute) {
+    const token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+    if (!token) {
+      const loginUrl = new URL(`/${locale}${LOGIN_PAGE}`, request.url);
+      loginUrl.searchParams.set('callbackUrl', `${pathname}${request.nextUrl.search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+    const session = await verifyPortalSession(token);
+    if (session.status === 'unauthenticated' ||
+        (session.status === 'authenticated' && !identityCookieMatches(request.cookies.get('school_user_data')?.value, session.user))) {
+      const loginUrl = new URL(`/${locale}${LOGIN_PAGE}`, request.url);
+      loginUrl.searchParams.set('callbackUrl', `${pathname}${request.nextUrl.search}`);
+      const response = NextResponse.redirect(loginUrl);
+      response.cookies.delete(ACCESS_TOKEN_COOKIE);
+      response.cookies.delete(USER_ROLE_COOKIE);
+      response.cookies.delete('school_user_data');
+      return response;
+    }
+    if (session.status === 'unavailable') {
+      return new NextResponse(locale === 'ar'
+        ? 'تعذّر التحقق من صلاحية الدخول حاليًا. حاول مرة أخرى بعد قليل.'
+        : 'Unable to verify access right now. Please try again shortly.',
+      { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+    if (session.status === 'forbidden') {
+      return new NextResponse(locale === 'ar' ? 'لا يمكن الدخول إلى هذه الصفحة.' : 'You cannot access this page.', { status: 403 });
+    }
+    const { roles, schoolId } = session.user;
+    const platformUser = schoolId === null && roles.some((role) => role === 'Superadmin' || role === 'ITSupport');
+    const access = portalAccess(session.user, platformRoute ? 'platform' : 'school');
+    if (access === 'school') return NextResponse.redirect(new URL(`/${locale}/admin/dashboard`, request.url));
+    if (access === 'platform') return NextResponse.redirect(new URL(`/${locale}/super-admin/dashboard`, request.url));
+    if (access === 'forbidden') {
+      return new NextResponse(locale === 'ar' ? 'ليس لديك صلاحية لدخول هذه الصفحة.' : 'You do not have permission to access this page.', { status: 403 });
+    }
+    user = { role: platformUser ? roles.find((role) => role === 'Superadmin' || role === 'ITSupport')! : roles.find((role) => ['Admin', 'Manager', 'ITSchool', 'Developer'].includes(role))!, roles };
+  }
+  const isAuthenticated = !!user;
   const isPublic = isPublicRoute(pathname);
   const isAuth = isAuthRoute(pathname);
   const pathWithoutLocale = getPathWithoutLocale(pathname);

@@ -134,7 +134,7 @@ export class AuthController {
   // ------------------------------------------------------------------
   // CURRENT AUTH CONTEXT
   // ------------------------------------------------------------------
-  @Auth()
+  @Auth({ schoolScoped: false })
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({

@@ -22,6 +22,9 @@ import {
 } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useLocale } from "next-intl";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAuthStore } from "@/stores/auth-store";
+import { tokenManager } from "@/lib/api/http-client";
 import {
   loginAction,
   registerAction,
@@ -108,6 +111,7 @@ export function AuthProvider({
   const router = useRouter();
   const pathname = usePathname();
   const locale = useLocale();
+  const queryClient = useQueryClient();
 
   // ============================================
   // Load User on Mount (if not provided initially)
@@ -152,6 +156,9 @@ export function AuthProvider({
         const result = await loginAction({ email, password });
 
         if (result.success && result.data) {
+          // Never retain the previous account's data when changing schools.
+          queryClient.clear();
+          useAuthStore.getState().logout();
           setUser(result.data.user);
           setTenant(result.data.tenant);
 
@@ -175,7 +182,7 @@ export function AuthProvider({
         setIsLoading(false);
       }
     },
-    [router, locale]
+    [router, locale, queryClient]
   );
 
   // ============================================
@@ -223,6 +230,9 @@ export function AuthProvider({
     try {
       await logoutAction();
 
+      queryClient.clear();
+      useAuthStore.getState().logout();
+      tokenManager.clearAll();
       setUser(null);
       setTenant(null);
 
@@ -232,7 +242,7 @@ export function AuthProvider({
     } finally {
       setIsLoading(false);
     }
-  }, [router, locale]);
+  }, [router, locale, queryClient]);
 
   // ============================================
   // Refresh User

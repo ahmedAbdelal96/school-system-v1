@@ -58,6 +58,8 @@ export default async function StudentsPage({ params }: { params: Promise<{ local
 ### Rule 2: TanStack Query v5 Hook Conventions
 Always use query key factories for predictable cache invalidation:
 
+Administrative portals must validate the current session against the backend before rendering. Browser cookies and decoded JWT payloads are navigation hints, never proof of authorization. Clear user-specific query and legacy authentication state on account changes; a mismatched displayed identity and verified session must fail closed. Test school and platform accounts, forged credentials, backend unavailability and switching accounts.
+
 ```typescript
 // features/students/hooks/use-students.ts
 import { browserErrorMessage } from "@/lib/errors/messages";

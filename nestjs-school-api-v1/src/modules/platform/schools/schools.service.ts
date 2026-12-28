@@ -124,7 +124,7 @@ export class SchoolsService {
   /**
    * Get schools list with Pagination and Filtering
    */
-  async findAll(query: QuerySchoolsDto) {
+  async findAll(query: QuerySchoolsDto, schoolId?: string) {
     const {
       page = 1,
       limit = 10,
@@ -142,6 +142,7 @@ export class SchoolsService {
     // Build search conditions
     const where: Prisma.SchoolsWhereInput = {
       isDeleted: false, // Filter out soft-deleted schools
+      ...(schoolId ? { id: schoolId } : {}),
     };
 
     if (search) {

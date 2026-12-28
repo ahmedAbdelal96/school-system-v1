@@ -11,6 +11,9 @@
   },
   "fields": {
     "student": "Student",
+    "studentCode": "Student number",
+    "studentCodeUnavailable": "Student number not recorded",
+    "studentUnavailable": "Student name unavailable",
     "status": "Status",
     "eventType": "Event Type",
     "location": "Location",

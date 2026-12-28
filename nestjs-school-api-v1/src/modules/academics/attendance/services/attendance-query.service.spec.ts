@@ -11,6 +11,7 @@ describe('AttendanceQueryService', () => {
     prisma = {
       students: {
         findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       parentStudents: {
         findMany: jest.fn(),
@@ -98,5 +99,47 @@ describe('AttendanceQueryService', () => {
         roles: ['Parent'],
       }),
     ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.students.findMany).not.toHaveBeenCalled();
+  });
+
+  it('loads names and admission numbers in one school-scoped query', async () => {
+    repository.findMany.mockResolvedValue([
+      { id: 'record-1', schoolId: 'school-a', studentId: 'student-1' },
+      { id: 'record-2', schoolId: 'school-a', studentId: 'student-2' },
+      { id: 'record-3', schoolId: 'school-b', studentId: 'student-3' },
+    ]);
+    prisma.students.findMany.mockResolvedValue([
+      { id: 'student-1', admissionNumber: 'A-123', users: { schoolId: 'school-a', fullName: 'Student One', nameAr: 'الطالب الأول' } },
+      { id: 'student-2', admissionNumber: null, users: { schoolId: 'school-b', fullName: 'Foreign Name', nameAr: null } },
+    ]);
+
+    const result = await service.findAll(
+      { schoolId: 'school-a' }, { page: 1, limit: 10 },
+      { sub: 'admin-a', roles: ['SchoolAdmin'] },
+    );
+
+    expect(prisma.students.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.students.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { schoolId: 'school-a', id: { in: ['student-1', 'student-2'] } },
+    }));
+    expect(result.data[0]).toEqual(expect.objectContaining({ studentName: 'Student One', studentNameAr: 'الطالب الأول', studentCode: 'A-123' }));
+    expect(result.data[1]).toEqual(expect.objectContaining({ studentName: null, studentNameAr: null, studentCode: null }));
+    expect(result.data[2]).toEqual(expect.objectContaining({ studentName: null, studentNameAr: null, studentCode: null }));
+  });
+
+  it('returns student identity in an authorized attendance detail', async () => {
+    repository.findById.mockResolvedValue({ id: 'record-1', schoolId: 'school-a', studentId: 'student-1' });
+    prisma.students.findMany.mockResolvedValue([
+      { id: 'student-1', admissionNumber: 'A-123', users: { schoolId: 'school-a', fullName: 'Student One', nameAr: null } },
+    ]);
+    const record = await service.findOne('record-1', false, 'school-a', { sub: 'admin-a', roles: ['SchoolAdmin'] });
+    expect(record).toEqual(expect.objectContaining({ studentName: 'Student One', studentNameAr: null, studentCode: 'A-123' }));
+  });
+
+  it('does not look up identity without a school scope', async () => {
+    repository.findMany.mockResolvedValue([{ id: 'record-1', schoolId: 'school-a', studentId: 'student-1' }]);
+    const result = await service.findAll({}, { page: 1, limit: 10 });
+    expect(prisma.students.findMany).not.toHaveBeenCalled();
+    expect(result.data[0]).toEqual(expect.objectContaining({ studentName: null, studentNameAr: null, studentCode: null }));
   });
 });

@@ -50,7 +50,7 @@ export function useAttendanceList(
 export function useAttendance(id: string) {
   return useQuery({
     queryKey: attendanceKeys.detail(id),
-    queryFn: () => attendanceApi.getById(id).then((res) => res.data.data),
+    queryFn: () => attendanceApi.getById(id).then((res) => res.data),
     enabled: !!id,
   });
 }

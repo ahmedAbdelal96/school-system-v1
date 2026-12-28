@@ -5,6 +5,12 @@ import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AttendanceRepository } from '../repositories/attendance.repository';
 import { Attendance, AttendanceLocationType, Prisma } from '@prisma/client';
 
+type AttendanceDisplayRecord = Attendance & {
+  studentName: string | null;
+  studentNameAr: string | null;
+  studentCode: string | null;
+};
+
 @Injectable()
 export class AttendanceQueryService {
   private readonly logger = new Logger(AttendanceQueryService.name);
@@ -30,6 +36,32 @@ export class AttendanceQueryService {
       .join(':');
 
     return `attendance:${type}:${sortedParams}`;
+  }
+
+  /** Join only the student fields needed for display, within the record's school. */
+  private async attachStudentIdentity(records: Attendance[], schoolId?: string): Promise<AttendanceDisplayRecord[]> {
+    const ids = [...new Set(records.filter((record) => record.schoolId === schoolId).map((record) => record.studentId))];
+    const students = schoolId && ids.length
+      ? await this.prisma.students.findMany({
+          where: { schoolId, id: { in: ids } },
+          select: {
+            id: true,
+            admissionNumber: true,
+            users: { select: { schoolId: true, fullName: true, nameAr: true } },
+          },
+        })
+      : [];
+    const byId = new Map(students.map((student) => [student.id, student]));
+    return records.map((record) => {
+      const student = record.schoolId === schoolId ? byId.get(record.studentId) : undefined;
+      const user = student?.users && student.users.schoolId === schoolId ? student.users : undefined;
+      return {
+        ...record,
+        studentName: user?.fullName?.trim() || null,
+        studentNameAr: user?.nameAr?.trim() || null,
+        studentCode: student?.admissionNumber?.trim() || null,
+      };
+    });
   }
 
   async invalidateCache(pattern?: string): Promise<void> {
@@ -158,7 +190,7 @@ export class AttendanceQueryService {
     },
     user?: { sub?: string; roles?: string[] },
   ): Promise<{
-    data: Attendance[];
+    data: AttendanceDisplayRecord[];
     total: number;
     page: number;
     limit: number;
@@ -174,7 +206,7 @@ export class AttendanceQueryService {
       user,
     );
 
-    const cacheKey = this.getCacheKey('list', {
+    const cacheKey = this.getCacheKey('list-student-identity-v2', {
       ...filters,
       ...this.serializeStudentFilter(accessibleStudentFilter),
       page,
@@ -234,7 +266,7 @@ export class AttendanceQueryService {
     ]);
 
     const result = {
-      data,
+      data: await this.attachStudentIdentity(data, filters.schoolId),
       total,
       page,
       limit,
@@ -255,8 +287,8 @@ export class AttendanceQueryService {
     includeDeleted = false,
     schoolId?: string,
     user?: { sub?: string; roles?: string[] },
-  ): Promise<Attendance | null> {
-    const cacheKey = this.getCacheKey('one', {
+  ): Promise<AttendanceDisplayRecord | null> {
+    const cacheKey = this.getCacheKey('one-student-identity-v2', {
       id,
       includeDeleted,
       schoolId: schoolId || 'all',
@@ -265,7 +297,7 @@ export class AttendanceQueryService {
     });
 
     try {
-      const cached = await this.cacheManager.get<Attendance | null>(cacheKey);
+      const cached = await this.cacheManager.get<AttendanceDisplayRecord | null>(cacheKey);
       if (cached !== undefined) {
         this.logger.debug(`Cache HIT: ${cacheKey}`);
         return cached;
@@ -278,14 +310,15 @@ export class AttendanceQueryService {
 
     const record = await this.repository.findById(id, includeDeleted);
     await this.assertAttendanceAccess(record, schoolId, user);
+    const displayed = record ? (await this.attachStudentIdentity([record], schoolId))[0] : null;
 
     try {
-      await this.cacheManager.set(cacheKey, record, this.CACHE_TTL.LIST);
+      await this.cacheManager.set(cacheKey, displayed, this.CACHE_TTL.LIST);
     } catch (error) {
       this.logger.warn(`Cache set failed: ${error.message}`);
     }
 
-    return record;
+    return displayed;
   }
 
   async getStatistics(

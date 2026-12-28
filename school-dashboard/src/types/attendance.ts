@@ -117,8 +117,9 @@ export interface AttendanceEntity {
   createdAt?: string;
   updatedAt?: string;
   // Joined fields
-  studentName?: string;
-  studentNameAr?: string;
+  studentName?: string | null;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   studentClass?: string;
   deviceLocation?: string;
   // Relations

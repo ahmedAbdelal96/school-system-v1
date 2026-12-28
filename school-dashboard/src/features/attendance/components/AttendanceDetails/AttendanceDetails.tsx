@@ -71,8 +71,10 @@ export function AttendanceDetails({ id, locale }: AttendanceDetailsProps) {
     );
   }
 
-  const studentName = record.studentName || record.student?.user?.fullName || '-';
-  const studentNameAr = record.studentNameAr || record.student?.user?.nameAr;
+  const studentName = locale === 'ar'
+    ? record.studentNameAr || record.studentName || t('fields.studentUnavailable')
+    : record.studentName || record.studentNameAr || t('fields.studentUnavailable');
+  const secondaryName = locale === 'ar' ? record.studentName : record.studentNameAr;
   const className = record.studentClass || record.student?.class?.name;
   const grade = record.student?.gradeLevel?.name;
 
@@ -119,9 +121,12 @@ export function AttendanceDetails({ id, locale }: AttendanceDetailsProps) {
           value={
             <div>
               <span>{studentName}</span>
-              {studentNameAr && (
-                <span className="text-muted-foreground text-xs ml-2">({studentNameAr})</span>
+              {secondaryName && secondaryName !== studentName && (
+                <span className="text-muted-foreground text-xs ms-2">({secondaryName})</span>
               )}
+              <p className="text-xs text-text-muted mt-0.5">
+                {record.studentCode ? <>{t('fields.studentCode')}: <bdi>{record.studentCode}</bdi></> : t('fields.studentCodeUnavailable')}
+              </p>
               {(grade || className) && (
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {[grade, className].filter(Boolean).join(' — ')}

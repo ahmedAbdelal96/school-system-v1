@@ -34,16 +34,23 @@ export const useAttendanceColumns = (locale: string): ColumnDef<AttendanceEntity
     {
       id: 'student',
       header: t('fields.student'),
-      accessor: (row) => row.studentName || row.student?.user?.fullName || '-',
+      accessor: (row) => locale === 'ar'
+        ? row.studentNameAr || row.studentName || ''
+        : row.studentName || row.studentNameAr || '',
       cell: (row) => {
-        const name = row.studentName || row.student?.user?.fullName || '-';
-        const nameAr = row.studentNameAr || row.student?.user?.nameAr;
+        const name = locale === 'ar'
+          ? row.studentNameAr || row.studentName || t('fields.studentUnavailable')
+          : row.studentName || row.studentNameAr || t('fields.studentUnavailable');
+        const secondaryName = locale === 'ar' ? row.studentName : row.studentNameAr;
         const className = row.studentClass || row.student?.class?.name;
         const grade = row.student?.gradeLevel?.name;
         return (
           <div className="flex flex-col gap-0.5">
             <span className="font-medium text-sm">{name}</span>
-            {nameAr && <span className="text-xs text-muted-foreground">{nameAr}</span>}
+            {secondaryName && secondaryName !== name && <span className="text-xs text-muted-foreground">{secondaryName}</span>}
+            <span className="text-xs text-text-muted">
+              {row.studentCode ? <>{t('fields.studentCode')}: <bdi>{row.studentCode}</bdi></> : t('fields.studentCodeUnavailable')}
+            </span>
             {(className || grade) && (
               <span className="text-xs text-muted-foreground">
                 {[grade, className].filter(Boolean).join(' — ')}

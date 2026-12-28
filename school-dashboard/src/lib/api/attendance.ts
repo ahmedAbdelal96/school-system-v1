@@ -23,7 +23,7 @@ export const attendanceApi = {
 
   // GET by ID
   getById: (id: string) =>
-    httpClient.get<{ success: boolean; data: AttendanceEntity }>(`${BASE_URL}/${id}`),
+    httpClient.get<AttendanceEntity>(`${BASE_URL}/${id}`),
 
   // POST check-in (manual attendance recording)
   checkIn: (data: CheckInDto) =>

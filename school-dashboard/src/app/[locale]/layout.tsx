@@ -5,6 +5,7 @@ import { setRequestLocale, getMessages } from "next-intl/server";
 import { AuthProvider } from "@/lib/auth";
 import { getUserData } from "@/lib/auth/server";
 import { TransportSocketProvider } from "@/features/transport/context/socket-context";
+import { LocaleDocumentSync } from "@/components/providers/LocaleDocumentSync";
 
 type Props = {
   children: React.ReactNode;
@@ -26,8 +27,10 @@ export default async function LocaleLayout({ children, params }: Props) {
   // Enable static rendering
   setRequestLocale(locale);
 
-  // Providing all messages to the client
+  // Shared auth screens need only these namespaces. Portal layouts provide the
+  // full catalog beneath this boundary, so client navigation keeps its messages.
   const messages = await getMessages();
+  const sharedMessages = { common: messages.common, auth: messages.auth };
 
   // Get user data for AuthProvider (server-side)
   const userData = await getUserData();
@@ -37,7 +40,8 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   return (
     <div dir={dir} className={locale === "ar" ? "font-arabic" : ""}>
-      <NextIntlClientProvider locale={locale} messages={messages}>
+      <NextIntlClientProvider locale={locale} messages={sharedMessages}>
+        <LocaleDocumentSync locale={locale} />
         <AuthProvider
           initialUser={userData ? {
             id: userData.id,

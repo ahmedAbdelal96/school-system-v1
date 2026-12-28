@@ -1,13 +1,6 @@
-"use client";
+import { FullMessagesProvider } from "@/i18n/full-messages-provider";
+import PortalLayout from "./layout-client";
 
-import DashboardLayout from "@/layout/DashboardLayout";
-import { parentNavigation } from "@/config/navigation-items";
-import { ParentProvider } from "@/features/parent-dashboard/context/ParentContext";
-
-export default function ParentLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <DashboardLayout navigation={parentNavigation} basePathPrefix="/parent">
-      <ParentProvider>{children}</ParentProvider>
-    </DashboardLayout>
-  );
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <FullMessagesProvider><PortalLayout>{children}</PortalLayout></FullMessagesProvider>;
 }

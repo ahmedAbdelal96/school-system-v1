@@ -1,12 +1,6 @@
-"use client";
+import { FullMessagesProvider } from "@/i18n/full-messages-provider";
+import PortalLayout from "./layout-client";
 
-import DashboardLayout from "@/layout/DashboardLayout";
-import { teacherNavigation } from "@/config/navigation-items";
-
-export default function TeacherLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <DashboardLayout navigation={teacherNavigation} basePathPrefix="/teacher">
-      {children}
-    </DashboardLayout>
-  );
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <FullMessagesProvider><PortalLayout>{children}</PortalLayout></FullMessagesProvider>;
 }

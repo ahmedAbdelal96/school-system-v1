@@ -1,19 +1,6 @@
-"use client";
+import { FullMessagesProvider } from "@/i18n/full-messages-provider";
+import PortalLayout from "./layout-client";
 
-import DashboardLayout from "@/layout/DashboardLayout";
-import { adminNavigation } from "@/config/navigation-items";
-
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <DashboardLayout 
-      navigation={adminNavigation}
-      basePathPrefix="/admin"
-    >
-      {children}
-    </DashboardLayout>
-  );
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <FullMessagesProvider><PortalLayout>{children}</PortalLayout></FullMessagesProvider>;
 }

@@ -1,19 +1,6 @@
-"use client";
+import { FullMessagesProvider } from "@/i18n/full-messages-provider";
+import PortalLayout from "./layout-client";
 
-import DashboardLayout from "@/layout/DashboardLayout";
-import { superAdminNavigation } from "@/config/navigation-items";
-
-export default function SuperAdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <DashboardLayout 
-      navigation={superAdminNavigation}
-      basePathPrefix="/super-admin"
-    >
-      {children}
-    </DashboardLayout>
-  );
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <FullMessagesProvider><PortalLayout>{children}</PortalLayout></FullMessagesProvider>;
 }

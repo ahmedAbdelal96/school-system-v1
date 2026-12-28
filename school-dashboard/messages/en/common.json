@@ -14,6 +14,12 @@
     "serviceUnavailable": "The service is currently unavailable. Please try again later.",
     "unexpected": "Unable to complete the request. Try again, and contact support if the problem continues."
   },
+  "serviceUnavailablePage": {
+    "title": "Service temporarily unavailable",
+    "description": "We couldn't reach the sign-in verification service. Please try again shortly.",
+    "help": "If the problem continues, contact your system administrator.",
+    "retry": "Try again"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "bookings": "Bookings",

@@ -39,6 +39,7 @@ const PUBLIC_ROUTES = [
   "/reset-password",
   "/forgot-password",
   "/verify-email",
+  "/service-unavailable",
 ];
 
 /**
@@ -348,10 +349,13 @@ export default async function middleware(
       return response;
     }
     if (session.status === 'unavailable') {
-      return new NextResponse(locale === 'ar'
-        ? 'تعذّر التحقق من صلاحية الدخول حاليًا. حاول مرة أخرى بعد قليل.'
-        : 'Unable to verify access right now. Please try again shortly.',
-      { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+      const errorUrl = request.nextUrl.clone();
+      errorUrl.pathname = `/${locale}/service-unavailable`;
+      const requestHeaders = new Headers(request.headers);
+      requestHeaders.set('x-school-locale', locale);
+      const response = NextResponse.rewrite(errorUrl, { status: 503, request: { headers: requestHeaders } });
+      response.headers.set('Cache-Control', 'no-store');
+      return response;
     }
     if (session.status === 'forbidden') {
       return new NextResponse(locale === 'ar' ? 'لا يمكن الدخول إلى هذه الصفحة.' : 'You cannot access this page.', { status: 403 });

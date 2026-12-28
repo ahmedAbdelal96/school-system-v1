@@ -10,7 +10,7 @@ npm --prefix nestjs-school-api-v1 run test:unit -- --runInBand
 npm --prefix nestjs-school-api-v1 run test:integration -- --runInBand
 npm --prefix nestjs-school-api-v1 run test:e2e -- --runInBand
 ```
-From `nestjs-school-api-v1`: `npx tsc --noEmit`, `npx prisma validate`, `npx prisma generate`, `npx prisma migrate status`. Only on authorized **disposable** database: `npx prisma migrate deploy`; test upgrade from prior schema AND clean migration if schema changed. Check Jest configuration and environment; do not assume every suite can run without PostgreSQL/Redis.
+From `nestjs-school-api-v1`: use `npx tsc --noEmit`, `npx prisma validate`, `npx prisma generate`, and `npx prisma migrate status` when applicable. Apply relevant migrations and run targeted tests against the owner's existing local development environment. Test a clean install or supported upgrade only when relevant to the change, not as an automatic requirement for every task. Check Jest configuration and environment; do not assume every suite can run without PostgreSQL/Redis.
 
 ## Evidence by risk
 - **Pure logic:** focused units, build, types, lint, regression.
@@ -38,9 +38,9 @@ For student lifecycle integrity, a focused proof must include at least one real 
 
 Use `../assets/completion-report.template.md`. Do not declare full module done solely from freshly written unit tests.
 
-## Destructive-test isolation (non-negotiable)
+## Local test data and target
 
-Before any migration, integration fixture, or cleanup: assert the exact configured database is a disposable test target (not merely `NODE_ENV=test`), using explicit allowlisted name/host and an affirmative test-only flag. Reject missing/ambiguous `DATABASE_URL`. Never run shared database `TRUNCATE`, `DROP`, `migrate reset`, or migration rehearsal without this guard and authorized environment. Put file fixtures in a unique OS temporary directory and recursively remove **only the directory created by that test run**; never remove shared `uploads/documents`, `uploads/schools` or user data folders. Always make cleanup robust under a failed `beforeAll`.
+The owner authorizes work and relevant tests on the existing local seed/test environment; do not create a separate DB or seek repeated permission to use its development data. Check the configured target before data-changing commands and use fixtures appropriate to the task. Avoid unnecessary whole-database cleanup that would disrupt the current workflow; inspect the actual effect of test setup and cleanup. If existing test tooling only permits a separate database, adapt the relevant test setup to the owner's confirmed local environment when within the task scope, verify the target, and report any remaining blocker rather than claiming success. Keep file-fixture cleanup scoped to files created for the test and do not delete unrelated workspace files.
 
 ## End-to-end security evidence
 
@@ -52,21 +52,21 @@ For every change touching account create/update, role assignment, permissions, o
 
 ## Existing-data permission upgrade rehearsal
 
-For permission provenance or precedence migrations, **new synthetic user tests are not enough**. Seed a representative DB at the prior migration version, including automatically provisioned legacy role grants, known explicit denies/custom exceptions, and school membership. Apply forward migrations in a disposable DB. Test privilege downgrade (Admin/Manager -> Teacher/Parent), revoked and reissued tokens, access to unrelated same-school private documents, role restoration, and user/tenant permission reports. Verify migrated-row provenance is correctly classified: a defaulted flag must not convert an old automatically provisioned elevated permission into an irrevocable explicit override. Distinguish what cannot be inferred from historical rows and use least-privilege audited remediation. Keep all destructive tests isolated.
+For permission provenance or precedence migrations, exercise relevant existing seed states and real role changes, including downgrade, revocation, cross-user access, and explicit denies. Verify effective permissions rather than only row shape. Rehearse a historical upgrade only if the current supported environment or the requested change actually requires it; do not create hypothetical customer-data migrations in the seed-only stage.
 
 ## Permission provenance migrations and unique-key collision tests
 
-For a migration that changes a uniqueness-key column (e.g., `isRoleDefault`), construct the full set of rows legal in the **old** schema, including both `true` and `false` for the same user and permission. Do not run bulk `UPDATE false -> true` without collision-safe consolidation and proven preservation of explicit denies, trusted grants, audit evidence and effective permissions. A SQL replay on a database where all migrations are already applied is not an end-to-end historical `prisma migrate deploy` rehearsal. Prove the real forward chain from a previous application/database snapshot, compare row counts and effective role/tenant permissions before and after, and verify no existing migration becomes an unresolvable upgrade blocker.
+For a migration that changes a uniqueness-key column (e.g., `isRoleDefault`), test relevant collision cases and effective role/tenant permissions for the supported local seeded state. A SQL replay on an already migrated database is not proof of a historical forward chain; run a historical upgrade rehearsal only if that supported scenario is relevant to the actual change.
 
 ## Seed-only development baseline — practical acceptance policy
 
-As confirmed by the project owner on 2026-11-14, the **current Smart School development database contains only seed/test data**. For this stage, the primary persistence acceptance gate is: create a verified disposable database -> `prisma migrate deploy` from zero -> run deterministic seed -> verify sample accounts, role defaults/explicit grants/denies, tenant isolation and core API journey. Test fresh checkout/build and applicable integrations. If the actual local seeded database has already traversed intermediate migrations, test that supported state too; do not invent production-data obligations.
+The owner confirms the **current Smart School local development database contains seed/test data**. Use the existing environment and seeded fixtures for applicable migration, login, permission, tenant and journey checks. Do not create a database or run a full fresh migrate/seed cycle for each task. Test a clean install only when that behavior is specifically requested or is essential to the change.
 
-Historical migration collision scenarios should be assessed for actual reachable seeded states. Record migration-chain defects when they block fresh install or an existing supported dev upgrade, and fix them. Do not spend days proving hypothetical real-customer legacy transitions when none exist. This is **not permission to reset the user's existing development database**: the actual DB identity and explicit user permission are required before touching its data. Never weaken fail-closed guards protecting real/shared/staging/production or non-test storage.
+Assess migration collisions against actual reachable seeded states. Fix migration-chain defects that block the current environment or a genuinely required clean install. The owner has already authorized use of the existing local development data; do not repeatedly request permission merely to use it. Identify the target before changing data and do not extend the assumption to another environment or unrelated storage.
 
 ## Academic calendar and readiness evidence
 
-For academic-year changes, prove date-effective current-year/term resolution with a school timezone, expired/future/between-term readiness states, inclusive overlap (including shared-endpoint and enclosing ranges), next-day adjacency, active-term uniqueness, school ownership, dependent-record deletion/restore protection, and a retry-idempotent draft rollover. Use a guarded disposable PostgreSQL migration rehearsal for exclusion/unique constraints and a real AppModule HTTP test for authenticated tenant behavior. Seed calendars must be generated from an explicit `SEED_REFERENCE_DATE`; never hard-code a year that can become expired while the seed still reports an active operational calendar.
+For academic-year changes, verify applicable date-effective year/term resolution, timezone, overlap/uniqueness, ownership, dependent records and retry behavior in the existing local environment. Use relevant real HTTP or PostgreSQL tests for the change; do not require a fresh database on every task. Seed calendars must be generated from an explicit `SEED_REFERENCE_DATE`; never hard-code a year that can become expired while the seed still reports an active operational calendar.
 
 ## Bulk revocation and route precedence regression
 

@@ -6,7 +6,7 @@ Use for changes or reviews touching the relevant journey. These are regression p
 
 - External callbacks fail closed when authentication configuration is absent, including outside production; local simulation must be explicit, isolated, and impossible to enable accidentally in a deployed environment. Follow the provider's actual signing contract; do not assume all providers sign the raw body.
 - Bind verified provider event, merchant account, intent, amount, currency, transaction status and provider reference before posting. Reject or reconcile mismatches; never overwrite a confirmed state with an out-of-order failure. Keep secrets and sensitive payloads out of logs.
-- Persist state and accounting changes atomically; prove duplicate/reordered callbacks, retries, expired intents, concurrent settlement, changed balances, reconciliation and failure recovery with real HTTP and a guarded disposable PostgreSQL database where appropriate. Mocked signatures do not prove authentication.
+- Persist state and accounting changes atomically; prove duplicate/reordered callbacks, retries, expired intents, concurrent settlement, changed balances, reconciliation and failure recovery with real HTTP and the existing local PostgreSQL environment where appropriate. Mocked signatures do not prove authentication.
 - Every writer of a wallet balance, including refunds and corrections, shares the same lock/atomic-update boundary. Use decimal-safe values through calculation and posting; verify concurrent mixed writes and idempotency-key reuse with different payloads.
 
 ## Admission, placement and promotion
@@ -21,4 +21,4 @@ Use for changes or reviews touching the relevant journey. These are regression p
 
 ## Evidence
 
-For each affected invariant, record the concrete path, code/behavior evidence, test and scope. Add focused tests for the failure mode, including denied access and concurrency; do not reset or truncate an unverified database or user data. Unit-only checks are not proof of database serialization or real provider integration.
+For each affected invariant, record the concrete path, code/behavior evidence, test and scope. Add focused tests for the failure mode, including denied access and concurrency, using the owner's existing local seed/test environment. Identify the target before data-changing operations. Unit-only checks are not proof of database serialization or real provider integration.

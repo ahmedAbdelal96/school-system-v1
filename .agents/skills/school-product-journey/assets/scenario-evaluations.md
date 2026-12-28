@@ -1,6 +1,6 @@
 # Scenario evaluation set
 
-Use these independently on a copy or safe read-only checkout when evaluating a skill change. Give the evaluator the prompt and necessary project context, without giving it the expected checks. Review the observed actions, code and evidence; do not mark a case passed because the agent repeats the rules. Do not use real student data or destructive databases.
+Use these independently when evaluating a skill change. Give the evaluator the prompt and necessary project context, without giving it the expected checks. Review observed actions, code and evidence; do not mark a case passed because the agent repeats the rules. Use the owner's existing local seed/test environment where runtime verification is relevant, following root `AGENTS.md`; isolate prototype source changes when needed for a fair comparison.
 
 ## Registrar: faster admission
 

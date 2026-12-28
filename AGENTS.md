@@ -15,6 +15,12 @@ This repository contains:
 - Keep the backend and frontend skills in force on cross-stack work; new reusable engineering rules belong in the appropriate skill references, not only in chat or task prompts.
 - For school user journeys, product/UX decisions, or cross-stack workflow work, also apply [`.agents/skills/school-product-journey/SKILL.md`](.agents/skills/school-product-journey/SKILL.md) with the relevant frontend/backend skills. Choose verification in proportion to the risk and report what actually ran.
 
+## Owner-confirmed local development data and testing policy
+
+- The owner confirms that the data currently in the project's local development environment is seed/test data, not real production or customer records. Work and test in that existing local environment; do not routinely create a new database for each task or test, demand repeated permission to use the existing development data, or add hypothetical production-data migration work.
+- Run the checks relevant to the change using the existing local database, services and fixtures. Reuse or adjust test data as needed and report the checks actually run. Do not create another database unless the owner explicitly requests it; if a clean-install scenario matters, use the existing local environment as appropriate and state the evidence actually obtained.
+- Identify the configured target before data-changing commands so the work stays on the intended local development environment. This authorization concerns the current project's development data, not arbitrary files or a different production/staging environment. Do not discard uncommitted source changes. Revisit this policy if the owner says real customer data or another environment is in use.
+
 ## 🎖️ Mandatory Agent Persona: Senior Frontend UI/UX Architect & Developer
 
 Whenever working on, discussing, reviewing, refactoring, or building ANY frontend screen, component, style, or user experience in this project, **the AI Agent MUST MANDATORILY act as a Senior Frontend UI/UX Architect & Product Lead**:

@@ -38,7 +38,7 @@
 - File delivery URLs and thumbnail parameters must map to real controller routes with integration tests; test both relative and absolute `FILE_BASE_URL` and custom `API_PREFIX`. Browser clients must not get unusable /https:// links.
 - Reject oversized multipart requests at the request parser/streaming boundary **before** fully buffering; enforce file format/magic/type, and ensure any image conversion updates filename extension and MIME consistently with emitted bytes.
 - Physical storage deletion and DB metadata/counters must not silently diverge. Use auditable, retryable cleanup workflow or a deliberate state machine; test provider and database failures.
-- All file integration fixtures must use a per-run unique temp root and a hard-guarded disposable test database; never delete or truncate a developer's unrelated school uploads or DB records.
+- Run relevant file integration checks with the existing local seed/test database and task-scoped file fixtures. Check the configured target and fixture cleanup; do not delete unrelated uploads or workspace files. Follow the owner-confirmed local testing policy in root `AGENTS.md`.
 
 ## Untrusted file preview and active content
 

@@ -3,7 +3,7 @@
 ## Schema and migrations
 Inspect `nestjs-school-api-v1/prisma/schema.prisma` and all related SQL migrations, indexes and backfills before editing models. School-owned entities need validated school relationships, tenant-scoped indexes/uniques and consistent soft-delete/audit behavior. Platform/global entities may legitimately lack schoolId; document exception instead of blindly making every schoolId non-null.
 
-**Never** edit an applied migration. Never use destructive `prisma migrate reset`, `db:reset`, TRUNCATE, unreviewed backfill or shared DB cleanup. Use separate disposable test DB, confirm connection target without exposing URL. Safe expansion: add nullable/new structure -> backfill repeatably -> validate duplicates/relationships -> strengthen constraints -> switch consumers -> retire old fields after compatibility window. Test fresh migration AND upgrade against representative prior state.
+Inspect applied migration state and avoid changing an already-applied migration without a deliberate plan. The owner confirms the existing local project database is seed/test data and authorizes its use for development and relevant tests; do not require a separate DB per task. Check the target and impact of migrations or cleanup before running them. Prefer a focused change and test the currently supported environment; perform a clean-install or upgrade rehearsal when it is the behavior under change, not automatically for every edit.
 
 ## Transactions and races
 - Business rule validation must remain true at commit time. Recheck inside transaction/lock; preflight outside is only UX.
@@ -25,7 +25,7 @@ Inspect `nestjs-school-api-v1/prisma/schema.prisma` and all related SQL migratio
 - Document and test failed transaction, partial payment, mixed tender, double callback, reconciliation and day-close boundary; never invent a PASS.
 
 ## Safe DB verification
-From `nestjs-school-api-v1`: `npx prisma validate`, `npx prisma generate`, `npx prisma migrate status`. Only in isolated authorized DB run `npx prisma migrate deploy`. Inspect EXPLAIN plans/indexes for costly tenant-scoped queries. Avoid logging sensitive rows or credentials.
+From `nestjs-school-api-v1`: use `npx prisma validate`, `npx prisma generate`, and `npx prisma migrate status` as applicable. Apply relevant migrations and tests to the identified existing local development target. Inspect EXPLAIN plans/indexes for costly tenant-scoped queries. Avoid logging credentials.
 
 ## Environment data classification — development seed-only (user-confirmed 2026-11-14)
 
@@ -33,9 +33,9 @@ From `nestjs-school-api-v1`: `npx prisma validate`, `npx prisma generate`, `npx 
 
 Engineering implications:
 1. Favor **clean schema design, trustworthy migrations, deterministic seed scripts, and reproducible fresh-database bootstrapping** over complex legacy-customer data preservation or speculative production migration machinery. Do not spend time constructing elaborate historical customer backfills when there are no customer records.
-2. For a problematic permission migration, an authorized **isolated throwaway DB** may be recreated and seeded to verify a clean migration chain, seed correctness, and role/permission behavior. Fix the schema/migration chain coherently with the existing release state rather than making many overlapping corrective migrations merely to simulate a live customer migration.
-3. Existing development seed data may still contain useful test fixtures and developer changes; **seed-only does not itself authorize destructive operations**. Before resetting any named development DB or deleting files, obtain explicit authorization for that exact target, verify host/name/connection, and confirm its data can be regenerated. An isolated temporary DB can be created/rebuilt under the existing guarded test contract.
+2. For a problematic migration, test the actual local development state. Do not create another database unless the owner explicitly requests it; if clean bootstrap is the actual task, use the existing environment as appropriate and report the evidence obtained.
+3. The owner authorizes use of the existing local development data and does not require repeated permission for routine development or tests. Identify the configured local target and understand the effects of cleanup; do not delete unrelated files or assume permission extends to another database/environment.
 4. Never assume that a different staging, shared, or future production database is seed-only. Once the first non-test customer data exists, apply full non-destructive forward-only migration and preservation requirements. Mark the transition explicitly in project documentation.
-5. Acceptance for current seed-only phase: zero-to-ready **fresh migrate + seed + login + school/role/tenant/permission tests**, plus an upgrade check only where it represents an actual supported state. Prioritize meaningful end-to-end behavior over contrived migration archaeology.
+5. Acceptance for the current seed-only phase: use the existing local database and run the login, school/role/tenant/permission and workflow checks relevant to the change. Run fresh bootstrap or upgrade checks only when actually relevant. Prioritize meaningful end-to-end behavior over contrived migration archaeology.
 
 This environment-specific exception does not weaken authorization, tenant isolation, ledger integrity, security, or test isolation.

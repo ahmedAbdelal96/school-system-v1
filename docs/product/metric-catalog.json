@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "metrics": [
+    {
+      "id": "executive-today-attendance-rate",
+      "status": "draft",
+      "name": "Executive dashboard attendance rate",
+      "owner": "UNKNOWN",
+      "source": "DashboardService todayAttendanceRows; inspect source query and all other writers",
+      "definition": "Current code divides Present plus Late by Present plus Late plus Absent plus Excused and uses 95 when no attendance rows are marked; approved business definition is UNKNOWN",
+      "scope": "School; exact authorized audience and source-query scope require reconciliation",
+      "period": "Today as calculated by DashboardService; timezone and historical behavior require verification",
+      "unit": "percent",
+      "freshness": "UNKNOWN",
+      "missingData": "Current code returns 95 for no marked attendance; desired unavailable-state policy is UNKNOWN",
+      "consumers": ["DashboardService executive response; downstream screens require inventory"],
+      "evidence": "Source review: nestjs-school-api-v1/src/modules/platform/dashboard/dashboard.service.ts lines 273-282; not a runtime or business-acceptance verification"
+    },
+    {
+      "id": "executive-outstanding-balance",
+      "status": "draft",
+      "name": "Executive dashboard outstanding balance",
+      "owner": "UNKNOWN",
+      "source": "DashboardService finance aggregation; compare invoices and ledger",
+      "definition": "Current code rounds total billed and collected separately and subtracts them with a zero floor; approved definition and precision are UNKNOWN",
+      "scope": "School; invoice status, actor permissions and accounting scope require reconciliation",
+      "period": "UNKNOWN",
+      "unit": "school currency; precision requires verification",
+      "freshness": "UNKNOWN",
+      "missingData": "UNKNOWN",
+      "consumers": ["school-dashboard/src/features/dashboard/components/FinancialIntelligenceCard.tsx; other consumers require inventory"],
+      "evidence": "Source review: nestjs-school-api-v1/src/modules/platform/dashboard/dashboard.service.ts lines 628-630; not a runtime or business-acceptance verification"
+    }
+  ]
+}

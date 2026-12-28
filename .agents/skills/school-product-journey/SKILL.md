@@ -28,8 +28,13 @@ Load the relevant references for the task, not every file:
 - [Natural school language](references/school-language.md): write Arabic and English from the actor's situation; review in context.
 - [Canonical facts and metrics](references/canonical-facts.md): define ownership and reconcile numbers across screens, roles and periods.
 - [Module boundaries and reuse](references/module-boundaries.md): organize feature slices without inventing parallel systems or blindly moving existing code.
+- [Workflow recovery and trust](references/recovery-and-trust.md): pending, retry, partial success, correction and safe handoffs.
+- [Measurement and verification](references/measurement-and-verification.md): measurable usability and performance baselines, local test levels and evidence.
+- [Design system and content operations](references/design-and-content.md): reusable patterns, accessibility, content review and cross-portal consistency.
 
 For substantive journeys use [the journey canvas](assets/journey-canvas.md); for a shared metric use [the metric contract](assets/metric-contract.md). These are lightweight working tools, not a requirement to create repository files for every task. For UI work follow the frontend skill's token and visual validation references.
+
+For a maintained machine-readable metric catalog, follow [catalog guidance](references/metric-catalog.md) and validate it with `node .agents/skills/school-product-journey/scripts/check-metric-catalog.mjs <catalog.json>`. The validator checks completeness and consistency of declarations, not whether financial definitions or data are correct.
 
 When maintaining these skills, use [the scenario evaluation set](assets/scenario-evaluations.md) to check whether another agent can make the right decisions on realistic tasks. Record actual observations separately; these scenarios describe expected behavior, not proof of execution.
 

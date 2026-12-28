@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "metrics": [
+    {
+      "id": "example-unverified-student-count",
+      "status": "draft",
+      "name": "Example only: student count",
+      "owner": "UNKNOWN",
+      "source": "UNKNOWN",
+      "definition": "UNKNOWN",
+      "scope": "UNKNOWN",
+      "period": "UNKNOWN",
+      "unit": "students",
+      "freshness": "UNKNOWN",
+      "missingData": "UNKNOWN",
+      "consumers": ["UNKNOWN"],
+      "evidence": "UNKNOWN"
+    }
+  ]
+}

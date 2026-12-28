@@ -1,0 +1,5 @@
+# Metric catalog
+
+Use `docs/product/metric-catalog.json` as the initial research inventory; entries marked draft are not approved definitions. One record describes one precisely scoped business fact, not a vaguely named number. Copy `../assets/metric-catalog.example.json` as a format example; its sample is illustrative and must never be treated as an approved school definition. Mark research as `draft`, `verified` only after evidence supports the exact definition and consumers, and `retired` for historical entries. Missing details are explicit `UNKNOWN`, not invented defaults.
+
+Validate structure locally with `node .agents/skills/school-product-journey/scripts/check-metric-catalog.mjs path/to/catalog.json`. The checker verifies required fields, enum values, duplicate IDs and basic consumer shape. It deliberately does not inspect database truth, ownership, authorization, cross-screen equivalence, arithmetic or tests. Those require code tracing and executable reconciliation with representative data and authorized roles. Do not turn its exit code into a release claim.

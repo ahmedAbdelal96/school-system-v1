@@ -11,3 +11,5 @@ Words must describe the actual action and outcome for the actor, not the interna
 5. A dictionary is guidance, not proof of native field usage. Flag uncertain region-specific wording for school-staff review where possible; do not claim such review happened unless it did.
 
 Illustrative checks: a registrar completing an admission should see an action describing registration, not a generic translation of “submit”; a cashier should see the legally accurate name of the document and an amount in the school's actual currency; a teacher should see the class and academic context of the attendance being recorded.
+
+For changed Arabic locale files or components, optionally run `node .agents/skills/school-product-journey/scripts/audit-language.mjs <file> [file ...]` to flag a small set of suspect phrases for contextual review. It is a warning tool: it neither proves natural wording nor reliably detects region-specific terminology; comments, documentation and legitimate quotations can be false positives. Do not replace every hit mechanically or alter unrelated existing copy.

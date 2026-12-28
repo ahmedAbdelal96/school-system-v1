@@ -1,0 +1,7 @@
+[
+  { "phrase": "تقديم الإدخال", "note": "Describe the actual school action." },
+  { "phrase": "رسوم التدريس", "note": "Check whether the context means school fees." },
+  { "phrase": "مستوى الدرجة", "note": "Check whether this means school grade or stage." },
+  { "phrase": "ورقة التواجد", "note": "Check whether this means an attendance register." },
+  { "phrase": "إرسال التقديرات", "note": "Check whether this means recording or publishing marks." }
+]

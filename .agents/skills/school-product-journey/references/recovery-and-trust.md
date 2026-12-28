@@ -1,0 +1,9 @@
+# Workflow recovery, handoff and trust
+
+For each substantive action trace the user-visible states to actual server state: unsaved draft, submitting, accepted/pending, confirmed, partial, failed and unknown after timeout. Only show success at the stage the server actually confirms. Disable unsafe repeated submission while in flight, keep a stable idempotency key for retries where the backend supports it, and use a status lookup or reconciliation path when the outcome is unknown. Do not blindly retry non-idempotent actions. Preserve entered data without persisting sensitive information insecurely.
+
+For conflicts or stale data explain what changed, preserve safe input, refresh the authoritative record and allow an informed retry. In bulk actions show which records succeeded or failed and why without exposing other tenants. Never silently skip errors, fabricate zero values or replace access denial with an empty state. Design a clear next action for each state.
+
+For a multi-step form, validate on forward navigation and again at final submission, including direct step navigation and conditional sections. Put the error at the affected field or step, move focus or announce it accessibly, and preserve other input. If a person starts an optional related record, do not silently drop incomplete values: let them complete it or explicitly discard it. Match server validation; do not assume client checks replace it.
+
+For finalized attendance, financial, enrollment, transport or health events, use the domain's authorized correction, cancellation or reversal flow with appropriate reason and audit; do not invent a destructive undo. Follow a handoff to its recipient: who sees it, when it becomes actionable, how they complete it and how the initiator learns the outcome. Check authorization, school/resource ownership, duplicate delivery, delayed events and accessibility.

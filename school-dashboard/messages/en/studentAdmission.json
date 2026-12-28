@@ -1,7 +1,17 @@
 {
-  "title": "Student admission wizard",
-  "description": "Register a student, link a guardian, and manage academic enrollment and class placement.",
-  "loading": "Loading admission wizard…",
+  "title": "Register a student",
+  "description": "Enter the student's details, add a guardian, and choose a class when needed.",
+  "loading": "Preparing registration…",
+  "sessionUnavailable": "We couldn't load your account or school. Try again or contact your administrator.",
+  "progressLabel": "Student registration steps",
+  "additionalDetails": "Additional student details (optional)",
+  "checkingDuplicates": "Checking existing records…",
+  "duplicateCheckUnavailable": "Couldn't check now; details will be checked when you register.",
+  "academicLoading": "Loading years and grades…",
+  "academicError": "Couldn't load the year, grade, or class details.",
+  "optional": "(optional)",
+  "success": "Student registered successfully",
+  "gender": { "male": "Male", "female": "Female" },
   "select": "Select option…",
   "notProvided": "Not provided",
   "steps": {
@@ -23,12 +33,13 @@
     "enrollNow": "Enroll and assign class now"
   },
   "placementBadges": {
-    "pending": "Pending class placement",
-    "assigned": "Class assigned",
-    "none": "Profile created (No enrollment)"
+    "pending": "Student will be enrolled without a class",
+    "assigned": "Student will be enrolled in the selected class",
+    "none": "Only the student profile will be created"
   },
+  "placementDescriptions": { "profile_only": "Academic enrollment can be completed later.", "enroll_later": "A class can be assigned later.", "enroll_now": "Check the year, grade, and class before registering." },
   "fields": {
-    "fullName": "Full name (English)",
+    "fullName": "Student name",
     "nameAr": "Arabic name",
     "email": "Email address",
     "phone": "Phone number",
@@ -45,21 +56,41 @@
     "relationship": "Relationship",
     "academicYear": "Academic year",
     "gradeLevel": "Grade level",
-    "class": "Class section (Optional)"
+    "class": "Class section"
   },
   "guardian": {
     "existing": "Link existing parent",
     "new": "Create new guardian",
-    "search": "Search parents by name or email"
+    "search": "Search by name or email",
+    "searchLabel": "Find a guardian",
+    "optionalHint": "You can link a guardian now or add one later.",
+    "selected": "Selected guardian: {name}",
+    "remove": "Remove selection",
+    "loading": "Loading guardians…",
+    "loadError": "Couldn't load guardians.",
+    "empty": "No guardians found. Try another search or add a new guardian.",
+    "searchHint": "Enter a name to narrow the results.",
+    "relationshipPlaceholder": "For example: father or mother"
   },
   "actions": {
     "back": "Back",
     "continue": "Continue",
-    "enroll": "Submit admission"
+    "enroll": "Register student",
+    "retry": "Try again",
+    "retryOriginal": "Retry the same registration",
+    "viewStudents": "View students"
   },
   "validation": {
     "required": "Please complete all required fields for the selected admission mode.",
     "duplicate": "A student with matching identifiers already exists.",
-    "failed": "Admission could not be processed. Please check details and try again."
+    "failed": "Couldn't register the student. Check the connection and details, then try again.",
+    "nameRequired": "Enter the student's name to continue.",
+    "emailInvalid": "Enter a valid student email address.",
+    "guardianRequired": "Complete the guardian's name and email, or clear their details to continue without adding them.",
+    "guardianEmailInvalid": "Enter a valid guardian email address.",
+    "guardianSelection": "Select a guardian, or clear the search and relationship to continue without one.",
+    "conflict": "Some details already exist or the class is full. Check the details and try again.",
+    "forbidden": "You don't have permission to register this student.",
+    "uncertain": "We couldn't confirm the result. Retry the same request or check the student list before starting a new registration."
   }
 }

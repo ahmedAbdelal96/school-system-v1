@@ -40,6 +40,9 @@
 
   /* Focus */
   --ring-focus: rgba(58, 104, 216, 0.24);
+  --domain-people: #075985;
+  --domain-people-soft: #e0f2fe;
+  --domain-people-border: #bae6fd;
 
   /* Radius */
   --radius-xs: 0.375rem;
@@ -90,6 +93,9 @@
 
   /* Focus */
   --ring-focus: rgba(136, 173, 255, 0.34);
+  --domain-people: #bae6fd;
+  --domain-people-soft: #0c304a;
+  --domain-people-border: #27648a;
 }
 /* Normalize legacy dark borders to semantic token to avoid mixed border shades */
 .dark .border-gray-100,
@@ -165,6 +171,9 @@
      Usage: bg-primary, text-primary, border-primary, etc.
      ============================================ */
   --color-primary: var(--primary);
+  --color-domain-people: var(--domain-people);
+  --color-domain-people-soft: var(--domain-people-soft);
+  --color-domain-people-border: var(--domain-people-border);
   --color-primary-hover: var(--primary-hover);
   --color-primary-active: var(--primary-active);
   --color-primary-light: var(--primary-light);

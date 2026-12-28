@@ -16,6 +16,11 @@ export function useCreateStudentAdmission() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: CreateStudentAdmissionDto) => studentAdmissionsApi.create(data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: studentAdmissionKeys.all }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: studentAdmissionKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['students'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-parents'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 }

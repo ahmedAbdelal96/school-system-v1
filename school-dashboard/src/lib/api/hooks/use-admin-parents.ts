@@ -8,9 +8,10 @@ export const adminParentsKeys = {
   list: (filters: ParentAdminQueryDto) => [...adminParentsKeys.lists(), filters] as const,
 };
 
-export function useAdminParentsList(params?: ParentAdminQueryDto) {
+export function useAdminParentsList(params?: ParentAdminQueryDto, enabled = true) {
   return useQuery({
     queryKey: adminParentsKeys.list(params || {}),
     queryFn: () => adminParentsApi.getAll(params).then((res) => res.data),
+    enabled,
   });
 }

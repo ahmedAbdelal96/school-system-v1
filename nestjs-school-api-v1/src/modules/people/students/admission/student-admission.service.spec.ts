@@ -17,8 +17,9 @@ describe('StudentAdmissionService', () => {
       },
       users: { findUnique: jest.fn() },
       $transaction: jest.fn((callback) => callback(prisma)),
+      $queryRaw: jest.fn(),
       roles: { findFirst: jest.fn() },
-      studentAcademicYears: { create: jest.fn(), findFirst: jest.fn() },
+      studentAcademicYears: { create: jest.fn(), findFirst: jest.fn(), count: jest.fn() },
       parentStudents: { create: jest.fn(), findUnique: jest.fn() },
       parents: { create: jest.fn(), findFirst: jest.fn() },
     };
@@ -95,7 +96,7 @@ describe('StudentAdmissionService', () => {
     prisma.academicYears.findFirst.mockResolvedValue({ id: 'year-1', status: 'active' });
     prisma.gradeLevels.findFirst.mockResolvedValue({ id: 'grade-1' });
     prisma.classes.findFirst.mockResolvedValue({ id: 'class-1', maxStudents: 30 });
-    prisma.students.count.mockResolvedValue(10); // Under capacity
+    prisma.studentAcademicYears.count.mockResolvedValue(10); // Under capacity
 
     prisma.users.create = jest.fn().mockResolvedValue({ id: 'user-1' });
     prisma.students.create = jest.fn().mockResolvedValue({
@@ -123,7 +124,24 @@ describe('StudentAdmissionService', () => {
     expect(result.student).toBeDefined();
     expect(result.enrollment.placementStatus).toBe('assigned');
     expect(result.enrollment.classId).toBe('class-1');
-    expect(prisma.students.count).toHaveBeenCalled();
+    expect(prisma.$queryRaw).toHaveBeenCalled();
+    expect(prisma.studentAcademicYears.count).toHaveBeenCalledWith({
+      where: { schoolId, academicYearId: 'year-1', classId: 'class-1', placementStatus: 'assigned' },
+    });
+  });
+
+  it('rejects admission before creating a user when the selected year is full', async () => {
+    const { service, prisma } = createService();
+    prisma.schools.findUnique.mockResolvedValue({ id: schoolId, isDeleted: false });
+    prisma.academicYears.findFirst.mockResolvedValue({ id: 'year-1', status: 'active' });
+    prisma.gradeLevels.findFirst.mockResolvedValue({ id: 'grade-1' });
+    prisma.classes.findFirst.mockResolvedValue({ id: 'class-1', maxStudents: 1 });
+    prisma.studentAcademicYears.count.mockResolvedValue(1);
+    prisma.users.create = jest.fn();
+    await expect(service.create(schoolId, {
+      fullName: 'Student', academicYearId: 'year-1', gradeLevelId: 'grade-1', classId: 'class-1',
+    } as any)).rejects.toThrow('Selected class is at capacity');
+    expect(prisma.users.create).not.toHaveBeenCalled();
   });
 
   it('rejects invalid partial academic combinations (year without grade)', async () => {
@@ -134,6 +152,11 @@ describe('StudentAdmissionService', () => {
         academicYearId: 'year-1',
       } as any),
     ).rejects.toThrow('Grade level is required when academic year is selected');
+  });
+
+  it('rejects a whitespace-only student name', async () => {
+    const { service } = createService();
+    await expect(service.create(schoolId, { fullName: '   ' })).rejects.toThrow('Student name is required');
   });
 
   it('rejects invalid partial academic combinations (grade without year)', async () => {

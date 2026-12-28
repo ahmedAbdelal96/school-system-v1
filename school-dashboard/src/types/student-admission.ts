@@ -18,9 +18,9 @@ export interface CreateStudentAdmissionDto {
   address?: string;
   nationalId?: string;
   admissionNumber?: string;
-  academicYearId: string;
-  gradeLevelId: string;
-  classId: string;
+  academicYearId?: string;
+  gradeLevelId?: string;
+  classId?: string;
   admissionStatus?: StudentAdmissionStatus;
   admissionKey?: string;
   guardians?: StudentAdmissionGuardian[];

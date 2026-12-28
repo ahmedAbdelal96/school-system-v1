@@ -11,6 +11,7 @@ import { CountersService } from '../../../platform/counters/counters.service';
 import { isCurrentAcademicYear } from '../student-academic-policy';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
+import { Prisma } from '@prisma/client';
 import {
   CreateStudentAdmissionDto,
   CheckStudentAdmissionDuplicatesDto,
@@ -33,22 +34,25 @@ export class StudentAdmissionService {
     private readonly countersService: CountersService,
   ) {}
 
-  async checkDuplicates(schoolId: string, dto: CheckStudentAdmissionDuplicatesDto) {
+  async checkDuplicates(schoolId: string, dto: CheckStudentAdmissionDuplicatesDto, tx?: Prisma.TransactionClient) {
+    const db = tx ?? this.prisma;
+    const nationalId = dto.nationalId?.trim();
+    const admissionNumber = dto.admissionNumber?.trim();
     const [emailUser, nationalIdStudent, admissionNumberStudent] = await Promise.all([
       dto.email
-        ? this.prisma.users.findUnique({
+        ? db.users.findUnique({
             where: { email: dto.email.trim().toLowerCase() },
             include: { students: true },
           })
         : null,
-      dto.nationalId
-        ? this.prisma.students.findFirst({
-            where: { schoolId, nationalId: dto.nationalId, isDeleted: false },
+      nationalId
+        ? db.students.findFirst({
+            where: { schoolId, nationalId, isDeleted: false },
           })
         : null,
-      dto.admissionNumber
-        ? this.prisma.students.findFirst({
-            where: { schoolId, admissionNumber: dto.admissionNumber, isDeleted: false },
+      admissionNumber
+        ? db.students.findFirst({
+            where: { schoolId, admissionNumber, isDeleted: false },
           })
         : null,
     ]);
@@ -60,6 +64,13 @@ export class StudentAdmissionService {
   }
 
   async create(schoolId: string, dto: CreateStudentAdmissionDto, createdBy?: string) {
+    dto = {
+      ...dto,
+      fullName: dto.fullName?.trim() ?? '',
+      nationalId: dto.nationalId?.trim() || undefined,
+      admissionNumber: dto.admissionNumber?.trim() || undefined,
+    };
+    if (!dto.fullName) throw new BadRequestException('Student name is required');
     if (dto.admissionKey) {
       const existing = await this.prisma.students.findUnique({
         where: { admissionKey: dto.admissionKey },
@@ -116,13 +127,6 @@ export class StudentAdmissionService {
       if (!classRow)
         throw new BadRequestException('Class does not belong to the selected grade and school');
 
-      if (classRow.maxStudents) {
-        const enrolledCount = await this.prisma.students.count({
-          where: { schoolId, classId: classRow.id, isDeleted: false },
-        });
-        if (enrolledCount >= classRow.maxStudents)
-          throw new ConflictException('Selected class is at capacity');
-      }
     }
 
     const requestedStatus =
@@ -149,6 +153,31 @@ export class StudentAdmissionService {
     }
 
     return this.prisma.$transaction(async (tx) => {
+      // Coordinate admission writers within the school before rechecking identity.
+      await tx.$queryRaw`SELECT "_id" FROM "schools" WHERE "_id" = ${schoolId}::uuid FOR UPDATE`;
+      if (dto.admissionKey) {
+        const existing = await tx.students.findUnique({ where: { admissionKey: dto.admissionKey } });
+        if (existing && existing.schoolId === schoolId) return { student: existing, idempotent: true };
+        if (existing) throw new ForbiddenException('Admission key belongs to another school');
+      }
+      const currentDuplicate = await this.checkDuplicates(schoolId, dto, tx);
+      if (currentDuplicate.email || currentDuplicate.nationalId || currentDuplicate.admissionNumber)
+        throw new ConflictException({ message: 'Student already exists', duplicate: currentDuplicate });
+      if (hasClass && dto.classId && dto.academicYearId) {
+        // Share the class lock and academic-year occupancy used by placement.
+        await tx.$queryRaw`SELECT "_id" FROM "classes" WHERE "_id" = ${dto.classId}::uuid AND "schoolId" = ${schoolId}::uuid AND "isDeleted" = false FOR UPDATE`;
+        const lockedClass = await tx.classes.findFirst({
+          where: { id: dto.classId, schoolId, gradeLevelId: dto.gradeLevelId, isDeleted: false },
+        });
+        if (!lockedClass) throw new ConflictException('Selected class is no longer available');
+        if (lockedClass.maxStudents !== null) {
+          const occupancy = await tx.studentAcademicYears.count({
+            where: { schoolId, academicYearId: dto.academicYearId, classId: dto.classId, placementStatus: 'assigned' },
+          });
+          if (occupancy >= lockedClass.maxStudents)
+            throw new ConflictException('Selected class is at capacity');
+        }
+      }
       const studentRole = await tx.roles.findFirst({ where: { name: 'Student' } });
       if (!studentRole) throw new BadRequestException('Student role is not configured');
       const studentUser = await tx.users.create({

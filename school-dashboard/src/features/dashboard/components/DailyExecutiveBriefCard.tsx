@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
-  HeartPulse,
 } from 'lucide-react';
 import Badge from '@/components/ui/badge/Badge';
 import type { DailyExecutiveBrief, OperationalIntelligenceSummary } from '@/types/operational-intelligence';
@@ -47,8 +46,18 @@ export function DailyExecutiveBriefCard({
 
   if (!brief) return null;
 
-  const healthScore = summary?.campusHealthScore ?? 95;
-  const isHealthGood = healthScore >= 85;
+  const statusLabels: Record<string, string> = {
+    Healthy: t('executive.brief.statusHealthy'),
+    'Action Required': t('executive.brief.statusAction'),
+    Unavailable: t('executive.management.status.unavailable'),
+    Restricted: t('executive.management.status.restricted'),
+    'Intervention Needed': t('executive.brief.statusAction'),
+    Nominal: t('executive.brief.statusNormal'),
+    Warning: t('executive.brief.statusAction'),
+    Opportunity: t('executive.brief.statusReview'),
+    'Good Standing': t('executive.brief.statusNormal'),
+  };
+  const statusLabel = (value: string) => statusLabels[value] ?? t('executive.management.status.unavailable');
 
   return (
     <div className="rounded-2xl border border-border-light bg-surface-elevated p-5 sm:p-6 shadow-theme-xs space-y-5">
@@ -62,10 +71,6 @@ export function DailyExecutiveBriefCard({
             <h2 className="text-lg sm:text-xl font-black text-text-primary tracking-tight">
               {isAr && brief.greetingAr ? brief.greetingAr : brief.greeting}
             </h2>
-            <Badge variant="light" color={isHealthGood ? 'success' : 'warning'} size="sm">
-              <HeartPulse className="h-3 w-3 mr-1" />
-              {healthScore}% {t('executive.brief.campusHealth')}
-            </Badge>
           </div>
           <p className="text-xs sm:text-sm text-text-secondary font-medium">
             {isAr && brief.headlineAr ? brief.headlineAr : brief.headline}
@@ -106,7 +111,7 @@ export function DailyExecutiveBriefCard({
               color={brief.financial.status === 'Healthy' ? 'success' : 'warning'}
               size="sm"
             >
-              {brief.financial.status}
+              {statusLabel(brief.financial.status)}
             </Badge>
           </div>
           <p className="text-xs text-text-primary font-semibold leading-relaxed">
@@ -132,7 +137,7 @@ export function DailyExecutiveBriefCard({
               color={brief.academic.status === 'Nominal' ? 'success' : 'primary'}
               size="sm"
             >
-              {brief.academic.status}
+              {statusLabel(brief.academic.status)}
             </Badge>
           </div>
           <p className="text-xs text-text-primary font-semibold leading-relaxed">
@@ -158,7 +163,7 @@ export function DailyExecutiveBriefCard({
               color={brief.attendance.status === 'Nominal' ? 'success' : 'warning'}
               size="sm"
             >
-              {brief.attendance.status}
+              {statusLabel(brief.attendance.status)}
             </Badge>
           </div>
           <p className="text-xs text-text-primary font-semibold leading-relaxed">
@@ -184,7 +189,7 @@ export function DailyExecutiveBriefCard({
               color={brief.family.status === 'Good Standing' ? 'success' : 'primary'}
               size="sm"
             >
-              {brief.family.status}
+              {statusLabel(brief.family.status)}
             </Badge>
           </div>
           <p className="text-xs text-text-primary font-semibold leading-relaxed">

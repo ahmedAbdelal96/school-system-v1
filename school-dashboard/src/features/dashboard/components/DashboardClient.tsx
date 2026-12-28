@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import StatsOverview from '@/features/dashboard/components/StatsOverview';
 import CalendarWidget from '@/features/dashboard/components/CalendarWidget';
 import { useMe } from '@/lib/api/hooks/use-auth';
+import { useExecutiveDashboard } from '@/lib/api/hooks/use-dashboard';
+import { DashboardFailureState } from '@/features/dashboard/components/DashboardFailureState';
 import { Link } from '@/i18n/navigation';
 import { CalendarClock, Megaphone, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,8 +15,10 @@ export function DashboardClient() {
   const t = useTranslations('dashboard');
   const locale = useLocale();
   const isAr = locale === 'ar';
-  const { data: me } = useMe();
-  const user = me?.user;
+  const meQuery = useMe();
+  const user = meQuery.data?.user;
+  const authScope = user ? `${user.id}:${user.schoolId ?? 'global'}` : undefined;
+  const dashboardQuery = useExecutiveDashboard(authScope);
 
   return (
     <div className="space-y-6">
@@ -48,7 +52,14 @@ export function DashboardClient() {
       </div>
 
       {/* Stats Cards */}
-      <StatsOverview />
+      {meQuery.isError || dashboardQuery.isError ? (
+        <DashboardFailureState onRetry={() => {
+          if (meQuery.isError) void meQuery.refetch();
+          if (dashboardQuery.isError) void dashboardQuery.refetch();
+        }} />
+      ) : (
+        <StatsOverview kpis={dashboardQuery.data?.kpis} isLoading={meQuery.isLoading || dashboardQuery.isLoading} />
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Main Content - Calendar */}

@@ -60,7 +60,7 @@ export interface OperationalIntelligenceSummary {
   criticalCount: number;
   warningCount: number;
   opportunityCount: number;
-  campusHealthScore: number;
+  campusHealthScore: number | null;
 }
 
 export type ManagementIndicatorDomain = 'COMPLAINTS' | 'STAFF_OPERATIONS' | 'PARTNERS' | 'HEALTH';

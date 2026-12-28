@@ -32,6 +32,7 @@ export function StatsOverview({ kpis, isLoading }: StatsOverviewProps) {
   }
 
   const { students, attendance, academic, finance } = kpis;
+  const attendanceRate = attendance.todayAttendanceRate;
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -50,12 +51,14 @@ export function StatsOverview({ kpis, isLoading }: StatsOverviewProps) {
         iconColor="text-brand-600 dark:text-brand-400"
         linkHref="/admin/students"
         footer={
-          students.pendingPlacement > 0 ? (
+          students.pendingPlacement === null ? (
+            <span>{t('stats.noCurrentYear')}</span>
+          ) : students.pendingPlacement > 0 ? (
             <span className="text-amber-600 font-medium">
               {students.pendingPlacement} {t('stats.pendingPlacements')}
             </span>
           ) : (
-            <span>{t('executive.header.allSystemsNominal')}</span>
+            <span>{t('stats.noPendingPlacements')}</span>
           )
         }
       />
@@ -63,28 +66,28 @@ export function StatsOverview({ kpis, isLoading }: StatsOverviewProps) {
       {/* 2. Attendance Pillar */}
       <KpiCard
         title={t('stats.todayAttendance')}
-        value={`${attendance.todayAttendanceRate}%`}
-        delta={{
+        value={attendanceRate === null ? '—' : `${attendanceRate}%`}
+        delta={attendanceRate === null ? undefined : {
           value: `${attendance.absencesToday} ${t('stats.absences')}`,
-          isPositive: attendance.todayAttendanceRate >= 90,
-          label: `• ${attendance.lateToday} ${t('stats.users')}`,
+          isPositive: attendanceRate >= 90,
+          label: `• ${attendance.lateToday} ${t('stats.late')}`,
         }}
         icon={<Clock className="h-4 w-4" />}
         iconBg="bg-emerald-500/10"
         iconColor="text-emerald-600 dark:text-emerald-400"
         linkHref="/admin/attendance"
         footer={
-          <div className="w-full bg-surface-tertiary rounded-full h-1.5 overflow-hidden">
+          attendanceRate === null ? <span>{t('stats.noAttendance')}</span> : <div className="w-full bg-surface-tertiary rounded-full h-1.5 overflow-hidden">
             <div
               className={`h-full rounded-full ${
-                attendance.todayAttendanceRate >= 90
+                attendanceRate >= 90
                   ? 'bg-emerald-500'
-                  : attendance.todayAttendanceRate >= 80
+                  : attendanceRate >= 80
                   ? 'bg-amber-500'
                   : 'bg-rose-500'
               }`}
               style={{
-                width: `${Math.min(100, Math.max(0, attendance.todayAttendanceRate))}%`,
+                width: `${Math.min(100, Math.max(0, attendanceRate))}%`,
               }}
             />
           </div>
@@ -94,8 +97,8 @@ export function StatsOverview({ kpis, isLoading }: StatsOverviewProps) {
       {/* 3. Academic Standard Pillar */}
       <KpiCard
         title={t('stats.academicAvg')}
-        value={`${academic.averageGrade.toFixed(1)}%`}
-        delta={{
+        value={academic.averageGrade === null ? '—' : `${academic.averageGrade.toFixed(1)}%`}
+        delta={academic.passingRate === null ? undefined : {
           value: `${academic.passingRate.toFixed(0)}%`,
           label: t('stats.passingRate'),
           isPositive: academic.passingRate >= 80,
@@ -107,7 +110,7 @@ export function StatsOverview({ kpis, isLoading }: StatsOverviewProps) {
         linkHref="/admin/gradebook"
         footer={
           <span>
-            {academic.studentsAbove90} Distinction • {academic.studentsBelow60} Needs Help
+            {academic.averageGrade === null ? t('stats.noGrades') : t('stats.gradeCounts', { high: academic.studentsAbove90, low: academic.studentsBelow60 })}
           </span>
         }
       />
@@ -116,7 +119,7 @@ export function StatsOverview({ kpis, isLoading }: StatsOverviewProps) {
       <KpiCard
         title={t('stats.tuitionCollected')}
         value={`${finance.totalCollected.toLocaleString()} ${finance.currency}`}
-        delta={{
+        delta={finance.collectionRate === null ? undefined : {
           value: `${finance.collectionRate.toFixed(1)}%`,
           label: t('stats.collectionRate'),
           isPositive: finance.collectionRate >= 70,
@@ -135,7 +138,7 @@ export function StatsOverview({ kpis, isLoading }: StatsOverviewProps) {
               {finance.overdueFees.toLocaleString()} {finance.currency} {t('stats.overdueTuition')}
             </span>
           ) : (
-            <span className="text-emerald-600 font-semibold">All Invoices Clear</span>
+            <span>{t('stats.noOverdue')}</span>
           )
         }
       />

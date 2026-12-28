@@ -10,6 +10,7 @@ import { AuditLogsService } from '../../../platform/audit-logs/audit-logs.servic
 import { AuditAction, AuditEntity } from '../../../platform/audit-logs/dto';
 import { ClassQueryService } from '../../../academics/classes/services/class-query.service';
 import { StudentQueryService } from '../services/student-query.service';
+import { pendingPlacementWhere } from './pending-placement-where';
 import {
   AssignStudentPlacementDto,
   BulkAssignStudentPlacementDto,
@@ -44,11 +45,7 @@ export class StudentPlacementService {
     const limit = query.limit ?? 50;
     const search = query.search?.trim();
     const where: any = {
-      schoolId,
-      academicYearId: query.academicYearId,
-      gradeLevelId: query.gradeLevelId,
-      placementStatus: 'pending',
-      classId: null,
+      ...pendingPlacementWhere(schoolId, query.academicYearId, query.gradeLevelId),
       students: {
         isDeleted: false,
         ...(search

@@ -62,7 +62,7 @@ export function OperationalTelemetryCard({
             {totalClasses.toLocaleString()}
           </p>
           <p className="text-[11px] text-text-muted mt-0.5">
-            ~{averageClassSize} {t('executive.operations.avgClassSize')}
+            {averageClassSize === null ? '—' : `~${averageClassSize}`} {t('executive.operations.avgClassSize')}
           </p>
         </div>
 
@@ -75,7 +75,7 @@ export function OperationalTelemetryCard({
             {totalTeachers.toLocaleString()}
           </p>
           <p className="text-[11px] text-text-muted mt-0.5">
-            1 : {studentTeacherRatio} {t('executive.operations.teacherRatio')}
+            {studentTeacherRatio === null ? '—' : `1 : ${studentTeacherRatio}`} {t('executive.operations.teacherRatio')}
           </p>
         </div>
       </div>

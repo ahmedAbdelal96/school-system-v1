@@ -103,7 +103,7 @@ export function AcademicIntelligenceCard({
         </h4>
         <RankingList
           items={rankingItems}
-          emptyMessage="No assessment records recorded for current term"
+          emptyMessage={t('stats.noGrades')}
         />
       </div>
     </IntelligenceCard>

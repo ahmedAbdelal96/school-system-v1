@@ -23,6 +23,9 @@ describe('DashboardService', () => {
       count: jest.fn(),
       findMany: jest.fn(),
     },
+    studentAcademicYears: {
+      count: jest.fn(),
+    },
     teachers: {
       count: jest.fn(),
       findMany: jest.fn(),
@@ -103,15 +106,17 @@ describe('DashboardService', () => {
         ],
       });
 
-      // Student counts: active 1200, month new 20, pending placement 5, inactive 10
+      // Student counts: active 1200, month new 20, inactive 10
       prismaMock.students.count
         .mockResolvedValueOnce(1200)
         .mockResolvedValueOnce(20)
-        .mockResolvedValueOnce(5)
         .mockResolvedValueOnce(10);
 
       // Database query raw mock
       prismaMock.$queryRawUnsafe.mockImplementation((query: string) => {
+        if (query.includes('normalized_grades')) {
+          return Promise.resolve([{ avg_percent: '86.4', total: 500, passing: 480, above90: 120, below60: 15, from80: 200, from65: 145, below65: 35 }]);
+        }
         if (query.includes('FROM "attendance"') || query.includes('FROM attendance')) {
           return Promise.resolve([
             { status: 'Present', count: BigInt(900) },
@@ -130,10 +135,10 @@ describe('DashboardService', () => {
             {
               total_billed: 1000000,
               total_collected: 900000,
-              total_outstanding: 100000,
-              overdue_under_30: 0,
-              overdue_30_to_60: 100000,
-              overdue_over_60: 0,
+              total_outstanding: '100000.23',
+              overdue_under_30: '0.10',
+              overdue_30_to_60: '100000.20',
+              overdue_over_60: '0.03',
             },
           ]);
         }
@@ -160,7 +165,8 @@ describe('DashboardService', () => {
         .mockResolvedValueOnce(120) // score >= 90
         .mockResolvedValueOnce(15)  // score < 60
         .mockResolvedValueOnce(200) // score 80-89
-        .mockResolvedValueOnce(145); // score 65-79
+        .mockResolvedValueOnce(145) // score 65-79
+        .mockResolvedValueOnce(35); // score below 65, including 60-64
 
       prismaMock.feeDayCloseSnapshots.findFirst.mockResolvedValue({ status: 'RECONCILED' });
 
@@ -182,13 +188,20 @@ describe('DashboardService', () => {
 
       expect(res.schoolHeader.schoolName).toBe('Rowad Academy');
       expect(res.kpis.students.totalActive).toBe(1200);
+      expect(res.kpis.students.pendingPlacement).toBeNull();
       expect(res.kpis.attendance.todayAttendanceRate).toBe(95.0); // (950 / 1000) * 100
       expect(res.kpis.academic.averageGrade).toBe(86.4);
       expect(res.kpis.finance.totalBilled).toBe(1000000);
       expect(res.kpis.finance.totalCollected).toBe(900000);
+      expect(res.kpis.finance.collectionRate).toBe(90);
+      expect(res.financialIntelligence.billedVsCollectedMonthly[0].collectionRate).toBe(90);
       expect(res.kpis.finance.isMasked).toBe(false);
-      expect(res.financialIntelligence.overdueAging.between30And60Days).toBe(100000);
+      expect(res.kpis.finance.outstandingBalance).toBe(100000.23);
+      expect(res.financialIntelligence.dayCloseStatus).toBeNull();
+      expect(res.kpis.finance.overdueFees).toBe(100000.33);
+      expect(res.financialIntelligence.overdueAging.between30And60Days).toBe(100000.2);
       expect(res.academicIntelligence.byGradeLevel.length).toBe(1);
+      expect(res.academicIntelligence.gradeDistribution.needsSupport).toBe(35);
       expect(res.operationalTelemetry.totalClasses).toBe(40);
       expect(res.riskCenterAlerts.length).toBeGreaterThan(0);
     });
@@ -217,6 +230,60 @@ describe('DashboardService', () => {
       expect(res.kpis.finance.totalBilled).toBe(0);
       expect(res.kpis.finance.totalCollected).toBe(0);
       expect(res.financialIntelligence.billedVsCollectedMonthly.length).toBe(0);
+      expect(res.kpis.attendance.todayAttendanceRate).toBeNull();
+      expect(res.kpis.academic.averageGrade).toBeNull();
+      expect(res.kpis.academic.passingRate).toBeNull();
+      expect(res.kpis.finance.collectionRate).toBeNull();
+      expect(res.riskCenterAlerts.some((alert) => alert.category === 'ATTENDANCE')).toBe(false);
+
+      prismaMock.classes.count.mockResolvedValue(0);
+      prismaMock.teachers.count.mockResolvedValue(0);
+      const admin = await service.getExecutiveDashboard({ schoolId: 'school-1', roles: ['Admin'] } as any);
+      expect(admin.financialIntelligence.billedVsCollectedMonthly).toEqual([]);
+      expect(admin.kpis.finance.collectionRate).toBeNull();
+      expect(admin.operationalTelemetry.totalClasses).toBe(0);
+      expect(admin.operationalTelemetry.totalTeachers).toBe(0);
+      expect(admin.operationalTelemetry.averageClassSize).toBeNull();
+      expect(admin.operationalTelemetry.studentTeacherRatio).toBeNull();
+
+      prismaMock.$queryRawUnsafe.mockImplementation((query: string) => Promise.resolve(
+        query.includes('normalized_grades')
+          ? [{ avg_percent: '0', total: 1, passing: 0, above90: 0, below60: 1, from80: 0, from65: 0, below65: 1 }]
+          : [],
+      ));
+      const zeroGrade = await service.getExecutiveDashboard({ schoolId: 'school-1', roles: ['Admin'] } as any);
+      expect(zeroGrade.kpis.academic.averageGrade).toBe(0);
+      expect(zeroGrade.kpis.academic.passingRate).toBe(0);
+
+      const academicContext = {
+        getCurrentYear: jest.fn().mockResolvedValue({ id: 'year-1' }),
+        getOperationalContext: jest.fn().mockResolvedValue({ currentAcademicYear: { id: 'year-1', name: '2026' }, currentTerm: null }),
+      };
+      prismaMock.studentAcademicYears.count.mockResolvedValue(3);
+      service = new DashboardService(userQueryServiceMock, prismaMock, cacheManagerMock, academicContext as any);
+      const pending = await service.getExecutiveDashboard({ schoolId: 'school-1', roles: ['Admin'] } as any);
+      expect(pending.kpis.students.pendingPlacement).toBe(3);
+      expect(prismaMock.studentAcademicYears.count).toHaveBeenCalledWith({
+        where: { schoolId: 'school-1', academicYearId: 'year-1', placementStatus: 'pending', classId: null, students: { isDeleted: false } },
+      });
+    });
+
+    it('removes financial alerts and ratios from the cached response for unprivileged roles', async () => {
+      cacheManagerMock.get.mockResolvedValue({
+        schoolHeader: { criticalAlertsCount: 2 },
+        kpis: { finance: { totalBilled: 100, totalCollected: 20, outstandingBalance: 80, overdueFees: 50, collectionRate: 20 } },
+        financialIntelligence: {},
+        riskCenterAlerts: [
+          { category: 'FINANCIAL', message: 'private amount' },
+          { category: 'ATTENDANCE', message: 'attendance' },
+        ],
+      });
+      for (const roles of [['Teacher'], []]) {
+        const result = await service.getExecutiveDashboard({ schoolId: 'school-1', roles } as any);
+        expect(result.kpis.finance.collectionRate).toBeNull();
+        expect(result.riskCenterAlerts).toEqual([{ category: 'ATTENDANCE', message: 'attendance' }]);
+        expect(result.schoolHeader.criticalAlertsCount).toBe(1);
+      }
     });
   });
 

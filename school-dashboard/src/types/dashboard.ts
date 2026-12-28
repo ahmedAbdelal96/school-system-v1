@@ -104,20 +104,20 @@ export interface ExecutiveSchoolHeader {
 export interface ExecutiveKpiStudents {
   totalActive: number;
   newAdmissionsThisMonth: number;
-  pendingPlacement: number;
+  pendingPlacement: number | null;
   totalInactive: number;
 }
 
 export interface ExecutiveKpiAttendance {
-  todayAttendanceRate: number;
+  todayAttendanceRate: number | null;
   absencesToday: number;
   lateToday: number;
   truancyAlertsCount: number;
 }
 
 export interface ExecutiveKpiAcademic {
-  averageGrade: number;
-  passingRate: number;
+  averageGrade: number | null;
+  passingRate: number | null;
   studentsAbove90: number;
   studentsBelow60: number;
 }
@@ -126,7 +126,7 @@ export interface ExecutiveKpiFinance {
   totalBilled: number;
   totalCollected: number;
   outstandingBalance: number;
-  collectionRate: number;
+  collectionRate: number | null;
   overdueFees: number;
   currency: string;
   isMasked: boolean;
@@ -143,6 +143,7 @@ export interface MonthlyCollectionItem {
   month: string;
   billed: number;
   collected: number;
+  collectionRate: number | null;
 }
 
 export interface OverdueAging {
@@ -154,7 +155,7 @@ export interface OverdueAging {
 export interface ExecutiveFinancialIntelligence {
   billedVsCollectedMonthly: MonthlyCollectionItem[];
   overdueAging: OverdueAging;
-  dayCloseStatus: 'RECONCILED' | 'PENDING' | 'DISCREPANCY';
+  dayCloseStatus: 'RECONCILED' | 'PENDING' | 'DISCREPANCY' | null;
 }
 
 export interface GradeLevelAcademicItem {
@@ -186,9 +187,9 @@ export interface UpcomingCalendarEventItem {
 
 export interface ExecutiveOperationalTelemetry {
   totalClasses: number;
-  averageClassSize: number;
+  averageClassSize: number | null;
   totalTeachers: number;
-  studentTeacherRatio: number;
+  studentTeacherRatio: number | null;
   upcomingCalendarEvents: UpcomingCalendarEventItem[];
 }
 

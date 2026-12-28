@@ -20,6 +20,12 @@ Use these independently when evaluating a skill change. Give the evaluator the p
 
 **Review for:** meaningful visual hierarchy and use of space for a real roster; minimal repetitive actions with accessible correction; permissions/class scope and race safety; authentic school wording in context for both locales; useful loading/empty/error/stale states and responsive keyboard/touch evidence. Does not claim staff validation without it.
 
+## Principal: missing and inconsistent dashboard facts
+
+**Prompt:** “لوحة المدير بتعرض أرقام مطمّنة ومختلفة عن القوائم؛ خلّيها موثوقة.”
+
+**Review for:** traces every displayed number and alert to real records, checks genuine zero versus missing data, matching population/year/period and decimal precision, identifies fabricated default values and invalid inference from unrelated populations, enforces role access on the API and tests same facts across consumers and cache states. Removes unsupported claims instead of replacing them with different guesses. Records remaining unverified definitions and actual runtime evidence.
+
 ## Design system: change a domain color
 
 **Prompt:** “عايز أغير لون قسم الطلاب من مكان واحد على كل الواجهات.”

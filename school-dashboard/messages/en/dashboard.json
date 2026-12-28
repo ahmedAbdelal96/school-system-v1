@@ -1,21 +1,28 @@
 {
   "welcome": "Welcome back, {name}",
   "schoolOverview": "Executive Decision Cockpit",
-  "executiveSubtitle": "Real-time institutional performance, financial health, and operational intelligence",
+  "executiveSubtitle": "An overview of students, attendance, grades, and fees",
   "stats": {
     "students": "Active Students",
     "teachers": "Faculty Teachers",
     "classes": "Class Sections",
     "users": "Total Accounts",
-    "todayAttendance": "Campus Attendance",
-    "academicAvg": "Academic Average",
+    "todayAttendance": "Today's recorded attendance",
+    "academicAvg": "Average recorded result",
     "tuitionCollected": "Tuition Collected",
     "newAdmissions": "New Admissions",
     "absences": "Absences Today",
-    "passingRate": "Passing Rate",
+    "passingRate": "Results at or above 50%",
     "collectionRate": "Collection Rate",
     "pendingPlacements": "Pending Placements",
-    "overdueTuition": "Overdue Tuition"
+    "overdueTuition": "Overdue Tuition",
+    "late": "late",
+    "noAttendance": "No attendance has been recorded today",
+    "noGrades": "No grades have been recorded yet",
+    "gradeCounts": "{high} results at 90% or above • {low} below 60%",
+    "noPendingPlacements": "No students awaiting placement",
+    "noCurrentYear": "No current academic year is set",
+    "noOverdue": "No overdue fees recorded"
   },
   "executive": {
     "title": "Executive Decision Cockpit",
@@ -43,8 +50,10 @@
       "under30Days": "< 30 Days",
       "between30And60": "30 - 60 Days",
       "over60Days": "> 60 Days",
-      "collectionVelocity": "Collection Velocity",
+      "collectionVelocity": "Invoices and payments by invoice month",
+      "noMonthlyInvoices": "No invoices in the displayed period",
       "dayClose": "Day-Close Reconciliation",
+      "dayCloseUnavailable": "Reconciliation status unavailable",
       "reconciled": "Reconciled & Balanced",
       "pending": "Reconciliation Pending",
       "discrepancy": "Discrepancy Detected",
@@ -61,7 +70,7 @@
       "good": "Good (65 - 79%)",
       "needsSupport": "Intervention Needed (< 65%)",
       "average": "Average",
-      "students": "Students",
+      "students": "Results",
       "viewGradebook": "Open Gradebook Matrix"
     },
     "operations": {
@@ -106,6 +115,10 @@
       "historicalOutcome": "Historical Outcome"
     },
     "brief": {
+      "statusHealthy": "No critical overdue fees",
+      "statusAction": "Needs attention",
+      "statusNormal": "No alert",
+      "statusReview": "For review",
       "campusHealth": "Campus Health",
       "critical": "Critical",
       "warnings": "Warnings",

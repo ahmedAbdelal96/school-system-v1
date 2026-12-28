@@ -36,7 +36,7 @@ export function FinancialIntelligenceCard({
   }
 
   const { overdueAging, billedVsCollectedMonthly, dayCloseStatus } = financial;
-  const currency = financeKpi.currency || 'SAR';
+  const currency = financeKpi.currency;
 
   const agingBucketItems = [
     {
@@ -115,16 +115,14 @@ export function FinancialIntelligenceCard({
             {t('executive.financial.collectionVelocity')}
           </span>
           <span className="text-theme-xs text-text-muted font-semibold">
-            {financeKpi.collectionRate.toFixed(1)}% {t('stats.collectionRate')}
+            {financeKpi.collectionRate === null ? '—' : `${financeKpi.collectionRate.toFixed(1)}%`} {t('stats.collectionRate')}
           </span>
         </div>
 
         <div className="space-y-2">
+          {billedVsCollectedMonthly.length === 0 && <p className="text-xs text-text-muted">{t('executive.financial.noMonthlyInvoices')}</p>}
           {billedVsCollectedMonthly.map((item, idx) => {
-            const pct =
-              item.billed > 0
-                ? Math.min(100, (item.collected / item.billed) * 100)
-                : 0;
+            const pct = item.collectionRate;
             return (
               <div key={idx} className="space-y-1">
                 <div className="flex items-center justify-between text-theme-xs">
@@ -132,13 +130,13 @@ export function FinancialIntelligenceCard({
                     {item.month}
                   </span>
                   <span className="text-text-muted">
-                    {item.collected.toLocaleString()} / {item.billed.toLocaleString()} {currency} ({pct.toFixed(0)}%)
+                    {item.collected.toLocaleString()} / {item.billed.toLocaleString()} {currency} ({pct === null ? '—' : `${pct}%`})
                   </span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-surface-secondary overflow-hidden">
                   <div
                     className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                    style={{ width: `${pct}%` }}
+                    style={{ width: `${pct === null ? 0 : Math.min(100, Math.max(0, pct))}%` }}
                   />
                 </div>
               </div>
@@ -152,7 +150,9 @@ export function FinancialIntelligenceCard({
         <span className="text-text-muted">
           {t('executive.financial.dayClose')}:
         </span>
-        {dayCloseStatus === 'RECONCILED' ? (
+        {dayCloseStatus === null ? (
+          <span className="text-text-muted">{t('executive.financial.dayCloseUnavailable')}</span>
+        ) : dayCloseStatus === 'RECONCILED' ? (
           <span className="inline-flex items-center gap-1 text-emerald-600 font-bold">
             <ShieldCheck className="h-3.5 w-3.5" />
             {t('executive.financial.reconciled')}

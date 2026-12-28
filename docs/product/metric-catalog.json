@@ -2,34 +2,64 @@
   "version": 1,
   "metrics": [
     {
+      "id": "current-year-pending-class-placement",
+      "status": "draft",
+      "name": "Students awaiting class placement in the current academic year",
+      "owner": "Student placement domain; business owner UNKNOWN",
+      "source": "studentAcademicYears through the shared pendingPlacementWhere predicate",
+      "definition": "Current-year enrollment records with placementStatus pending, classId null and a non-deleted student; placement queue can additionally filter by grade and search",
+      "scope": "Authenticated school; role and route restrictions apply",
+      "period": "The school's current academic year; absent year means no summary count",
+      "unit": "enrollment records, unique per student and academic year",
+      "freshness": "Executive and operational dashboard caches use different configured TTLs; invalidation after placement requires verification",
+      "missingData": "No current academic year yields null on the executive count and no operational placement alert",
+      "consumers": ["StudentPlacementService.getPending", "DashboardService executive pendingPlacement", "OperationalIntelligenceService placement risk"],
+      "evidence": "Shared predicate and focused unit tests; real-database reconciliation and all-portal consumers require verification"
+    },
+    {
+      "id": "executive-recorded-grade-average",
+      "status": "draft",
+      "name": "Average of recorded grade percentages",
+      "owner": "Grades domain; approved business owner UNKNOWN",
+      "source": "Non-deleted grades in the school with a score and a positive maxScore",
+      "definition": "Unweighted average of each grade row's score divided by its own maximum, multiplied by 100; this is a result-level average, not a student-level average",
+      "scope": "School; grade approval states and full authorization review remain UNKNOWN",
+      "period": "All matching grade records; not limited to the current academic year or term",
+      "unit": "percent, rounded to one decimal place for display",
+      "freshness": "Executive cache TTL and mutation invalidation need verification",
+      "missingData": "Null if no grade row has a score and a positive maximum",
+      "consumers": ["DashboardService executive response", "StatsOverview average grade; other reports require reconciliation"],
+      "evidence": "Dashboard source and focused service tests; real-database smoke compares to normalized grade rows, not curriculum/business acceptance"
+    },
+    {
       "id": "executive-today-attendance-rate",
       "status": "draft",
       "name": "Executive dashboard attendance rate",
       "owner": "UNKNOWN",
       "source": "DashboardService todayAttendanceRows; inspect source query and all other writers",
-      "definition": "Current code divides Present plus Late by Present plus Late plus Absent plus Excused and uses 95 when no attendance rows are marked; approved business definition is UNKNOWN",
+      "definition": "Current code divides Present plus Late attendance rows by Present plus Late plus Absent plus Excused attendance rows; it returns null when no recognized rows are marked. Whether rows represent unique students and the approved business definition remain UNKNOWN",
       "scope": "School; exact authorized audience and source-query scope require reconciliation",
       "period": "Today as calculated by DashboardService; timezone and historical behavior require verification",
       "unit": "percent",
-      "freshness": "UNKNOWN",
-      "missingData": "Current code returns 95 for no marked attendance; desired unavailable-state policy is UNKNOWN",
-      "consumers": ["DashboardService executive response; downstream screens require inventory"],
-      "evidence": "Source review: nestjs-school-api-v1/src/modules/platform/dashboard/dashboard.service.ts lines 273-282; not a runtime or business-acceptance verification"
+      "freshness": "Executive dashboard cache uses configured TTL 180; units and mutation invalidation need verification",
+      "missingData": "Null means no recognized attendance records were marked for the selected day",
+      "consumers": ["DashboardService executive response", "school-dashboard/src/features/dashboard/components/StatsOverview.tsx; other consumers require inventory"],
+      "evidence": "Source and focused service tests: nestjs-school-api-v1/src/modules/platform/dashboard/dashboard.service.ts and dashboard.service.spec.ts; not cross-report reconciliation or business acceptance"
     },
     {
       "id": "executive-outstanding-balance",
       "status": "draft",
       "name": "Executive dashboard outstanding balance",
       "owner": "UNKNOWN",
-      "source": "DashboardService finance aggregation; compare invoices and ledger",
-      "definition": "Current code rounds total billed and collected separately and subtracts them with a zero floor; approved definition and precision are UNKNOWN",
+      "source": "DashboardService aggregates fee_invoices.balanceAmount for non-void invoices; compare invoice balance writers and ledger",
+      "definition": "Sum of stored balanceAmount for non-void school invoices without rounding each component to whole currency units; approved accounting definition and reconciliation to the ledger remain UNKNOWN",
       "scope": "School; invoice status, actor permissions and accounting scope require reconciliation",
-      "period": "UNKNOWN",
-      "unit": "school currency; precision requires verification",
-      "freshness": "UNKNOWN",
-      "missingData": "UNKNOWN",
+      "period": "All non-void invoices in the school; no academic-year or due-date filter",
+      "unit": "School currency; aggregate returns two decimal places",
+      "freshness": "Executive dashboard cache uses configured TTL 180; units and mutation invalidation need verification",
+      "missingData": "SQL aggregation returns zero when there are no matching invoices; query failures are not treated as zero",
       "consumers": ["school-dashboard/src/features/dashboard/components/FinancialIntelligenceCard.tsx; other consumers require inventory"],
-      "evidence": "Source review: nestjs-school-api-v1/src/modules/platform/dashboard/dashboard.service.ts lines 628-630; not a runtime or business-acceptance verification"
+      "evidence": "Source and focused service tests: dashboard.service.ts and dashboard.service.spec.ts; not a real-ledger reconciliation or business-acceptance verification"
     }
   ]
 }

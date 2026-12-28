@@ -1,0 +1,23 @@
+# Product operating system: implementation status
+
+This is a working inventory, not a claim that the platform or the ten-part product study is complete. Source and runnable tests, rather than historical document status, establish implementation. Update this inventory as remaining journeys are traced and verified.
+
+## Implemented slice: admissions and executive dashboard
+
+- Student admission has a guided bilingual journey, current-year suggestion, guardian validation, retry recovery, school-scoped duplicate rechecks and class-capacity locking. See `docs/business-flows/student-admission-and-enrollment.md` for limits and verification.
+- Executive dashboard and operational intelligence share the pending-placement predicate with the actual placement queue and share attendance and invoice collection percentage logic. Unknown values are not replaced with default attendance, grades, collections, reconciliation or a health score. The invoice balance comes from stored non-void invoice balances; the monthly breakdown is grouped by invoice issue month, not payment date.
+- Both executive endpoints require an administrative role; role masking also removes financial risk alerts and collection ratio. The local smoke script reconciles selected API results with the configured local seed database and checks an admin and a denied teacher. The browser script exercises Arabic/English empty states, using intercepted response fixtures to simulate missing data; it does not replace real-user research.
+- `docs/product/metric-catalog.json` records observed definitions and explicitly keeps unapproved or unreconciled facts in draft.
+
+## Remaining work, ordered by consequence
+
+1. **Authorization and privacy:** Review intervention action/outcome endpoints and omnibox through their guards, record ownership and all response fields. Some controllers currently declare school scope without explicit role metadata; whether their service-level checks sufficiently restrict each read and mutation needs direct negative HTTP tests before claiming safety.
+2. **Financial and attendance truth:** Reconcile invoice balances against the ledger, account statements and payment/reversal behavior. Define attendance population, timezone, academic context, precision and freshness across all reports and portals; the dashboard aggregates attendance rows, which are not yet proven to equal distinct students.
+3. **Placement freshness:** The list and dashboard share the same predicate, but executive and operational caches have different policies. Verify invalidation after assignment, school/year changes and correction, then make freshness explicit or coordinate invalidation. Matching code is not evidence that independently cached results are always simultaneous.
+4. **Academic interpretation:** Dashboard percentages normalize each recorded score against its maximum and exclude deleted or invalid records. Confirm grade approval, year/term, passing rules and assessment semantics before describing a result as student achievement or intervention eligibility; reconcile with gradebook reports.
+5. **School-day journeys:** Trace staff, teacher, cashier, manager, parent and transport workflows in running code, record baseline actions and handoffs, implement and test the highest-impact reductions in repeated input. Admission is only one journey.
+6. **Design and language:** Inventory and consolidate real components, tokens, density, keyboard, RTL/LTR, mobile and missing/error/permission states across portals. Existing hardcoded palette utilities and translated-sounding labels remain outside the focused dashboard fixes. Validate context-specific language with actual school staff.
+7. **Architecture and reuse:** Map domain ownership, API contracts and module boundaries; remove competing business logic based on observed consumers rather than moving folders for appearance.
+8. **Performance:** Establish reproducible representative baselines for roster, attendance, account and payment workflows; measure browser/API/database and cache effects before and after each change. No speed improvement is claimed without measurements.
+9. **Recovery:** Exercise interruption, retry, concurrency, stale state, correction and partial success across high-risk finance, attendance and transport workflows. Admission retry coverage does not establish these other paths.
+10. **Skill evaluation:** Run independent agents through the scenario set, inspect their actual diffs and test evidence, and revise the rules based on recurring failures. The existing admission evaluation is a limited sample, not a guarantee of compliance.

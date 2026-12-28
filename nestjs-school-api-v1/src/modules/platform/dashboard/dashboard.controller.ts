@@ -26,7 +26,7 @@ export class DashboardController {
   }
 
   @Get('executive')
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager', 'Accountant'] })
   @ApiOperation({ summary: 'Get complete executive decision-making cockpit metrics for School Owner & Principal' })
   @ApiOkResponse({ type: ExecutiveDashboardDto })
   async getExecutiveDashboard(@CurrentUser() user: AuthUserContext): Promise<ExecutiveDashboardDto> {
@@ -34,7 +34,7 @@ export class DashboardController {
   }
 
   @Get('intelligence')
-  @Auth({ schoolScoped: true })
+  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager', 'Accountant'] })
   @ApiOperation({ summary: 'Get centralized cross-domain Operational Intelligence & Priority Risk Queue' })
   @ApiOkResponse({ type: OperationalIntelligenceResponseDto })
   async getOperationalIntelligence(

@@ -236,8 +236,8 @@ export class OperationalIntelligenceSummaryDto {
   @ApiProperty({ description: 'Total opportunities count' })
   opportunityCount: number;
 
-  @ApiProperty({ example: 92, description: 'Composite campus health score (0-100)' })
-  campusHealthScore: number;
+  @ApiProperty({ nullable: true, example: null, description: 'Unavailable until an approved health indicator is defined' })
+  campusHealthScore: number | null;
 }
 
 export class OperationalIntelligenceResponseDto {

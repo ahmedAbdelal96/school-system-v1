@@ -1,21 +1,28 @@
 {
   "welcome": "مرحباً بعودتك، {name}",
   "schoolOverview": "لوحة القيادة التنفيذية",
-  "executiveSubtitle": "مؤشرات الأداء المؤسسي الشامل، الموقف المالي، والذكاء التشغيلي اللحظي",
+  "executiveSubtitle": "نظرة على الطلاب والحضور والدرجات والرسوم",
   "stats": {
     "students": "الطلاب المقيدون",
     "teachers": "الكادر التعليمي",
     "classes": "الفصول الدراسية",
     "users": "إجمالي الحسابات",
-    "todayAttendance": "حضور الحرم المدرسي",
-    "academicAvg": "المعدل الأكاديمي العام",
+    "todayAttendance": "حضور اليوم المسجل",
+    "academicAvg": "متوسط النتائج المسجلة",
     "tuitionCollected": "المتحصلات الدراسية",
     "newAdmissions": "قبول جديد هذا الشهر",
     "absences": "الغياب اليوم",
-    "passingRate": "نسبة النجاح",
+    "passingRate": "نتائج ٥٠٪ فأكثر",
     "collectionRate": "نسبة التحصيل",
     "pendingPlacements": "بانتظار التسكين",
-    "overdueTuition": "الرسوم المتأخرة"
+    "overdueTuition": "الرسوم المتأخرة",
+    "late": "تأخير",
+    "noAttendance": "لم يُسجل الحضور اليوم بعد",
+    "noGrades": "لا توجد درجات مسجلة بعد",
+    "gradeCounts": "{high} نتيجة ٩٠٪ فأكثر • {low} نتيجة أقل من ٦٠٪",
+    "noPendingPlacements": "لا يوجد طلاب بانتظار التسكين",
+    "noCurrentYear": "لم يُحدد العام الدراسي الحالي",
+    "noOverdue": "لا توجد رسوم متأخرة مسجلة"
   },
   "executive": {
     "title": "لوحة القيادة التنفيذية",
@@ -43,8 +50,10 @@
       "under30Days": "أقل من 30 يوم",
       "between30And60": "30 - 60 يوم",
       "over60Days": "أكثر من 60 يوم",
-      "collectionVelocity": "سرعة وكفاءة التحصيل",
+      "collectionVelocity": "الفواتير والتحصيل حسب شهر إصدار الفاتورة",
+      "noMonthlyInvoices": "لا توجد فواتير في الفترة المعروضة",
       "dayClose": "مطابقة الإقفال اليومي",
+      "dayCloseUnavailable": "حالة المطابقة غير متاحة",
       "reconciled": "مطابق ومغلق",
       "pending": "بانتظار المطابقة",
       "discrepancy": "يوجد فارق تسوية",
@@ -61,7 +70,7 @@
       "good": "جيد (65 - 79%)",
       "needsSupport": "بحاجة لدعم (< 65%)",
       "average": "المعدل",
-      "students": "طالب",
+      "students": "نتيجة",
       "viewGradebook": "فتح سجل الدرجات السريع"
     },
     "operations": {
@@ -106,6 +115,10 @@
       "historicalOutcome": "النتائج التاريخية السابقة"
     },
     "brief": {
+      "statusHealthy": "لا توجد رسوم متأخرة حرجة",
+      "statusAction": "يحتاج متابعة",
+      "statusNormal": "لا يوجد تنبيه",
+      "statusReview": "للمراجعة",
       "campusHealth": "المؤشر الصحي للمدرسة",
       "critical": "حرج",
       "warnings": "تحذيرات",

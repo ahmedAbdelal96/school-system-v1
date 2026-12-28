@@ -44,16 +44,16 @@ export class ExecutiveKpiStudentsDto {
   @ApiProperty({ example: 24, description: 'New enrollments this month' })
   newAdmissionsThisMonth: number;
 
-  @ApiProperty({ example: 8, description: 'Students pending section placement' })
-  pendingPlacement: number;
+  @ApiProperty({ example: 8, nullable: true, description: 'Pending placement records in the current academic year; null if no year is selected' })
+  pendingPlacement: number | null;
 
   @ApiProperty({ example: 14, description: 'Total inactive or withdrawn students' })
   totalInactive: number;
 }
 
 export class ExecutiveKpiAttendanceDto {
-  @ApiProperty({ example: 94.2, description: 'Today campus attendance percentage' })
-  todayAttendanceRate: number;
+  @ApiProperty({ example: 94.2, nullable: true, description: 'Percentage of marked attendance; null if no records are marked' })
+  todayAttendanceRate: number | null;
 
   @ApiProperty({ example: 42, description: 'Absences recorded today' })
   absencesToday: number;
@@ -66,11 +66,11 @@ export class ExecutiveKpiAttendanceDto {
 }
 
 export class ExecutiveKpiAcademicDto {
-  @ApiProperty({ example: 86.4, description: 'School-wide average grade' })
-  averageGrade: number;
+  @ApiProperty({ example: 86.4, nullable: true, description: 'Unweighted mean of recorded grade percentages, or null if none are available' })
+  averageGrade: number | null;
 
-  @ApiProperty({ example: 94.8, description: 'Passing percentage' })
-  passingRate: number;
+  @ApiProperty({ example: 94.8, nullable: true, description: 'Share of recorded grade percentages at or above 50, or null if none are available; not a school-specific passing rule' })
+  passingRate: number | null;
 
   @ApiProperty({ example: 312, description: 'High achievers (>= 90%)' })
   studentsAbove90: number;
@@ -89,8 +89,8 @@ export class ExecutiveKpiFinanceDto {
   @ApiProperty({ example: 780000, description: 'Outstanding pending balance' })
   outstandingBalance: number;
 
-  @ApiProperty({ example: 91.5, description: 'Collection velocity rate %' })
-  collectionRate: number;
+  @ApiProperty({ example: 91.5, nullable: true, description: 'Collection percentage, or null if nothing is billed' })
+  collectionRate: number | null;
 
   @ApiProperty({ example: 190000, description: 'Overdue balance amount' })
   overdueFees: number;
@@ -125,6 +125,9 @@ export class MonthlyCollectionItemDto {
 
   @ApiProperty({ example: 1350000, description: 'Collected amount' })
   collected: number;
+
+  @ApiProperty({ example: 90, nullable: true, description: 'Paid proportion of these invoices; null when billed total is zero' })
+  collectionRate: number | null;
 }
 
 export class OverdueAgingDto {
@@ -147,10 +150,11 @@ export class ExecutiveFinancialIntelligenceDto {
 
   @ApiProperty({
     enum: ['RECONCILED', 'PENDING', 'DISCREPANCY'],
-    example: 'RECONCILED',
-    description: 'General Ledger Day-Close status',
+    nullable: true,
+    example: null,
+    description: 'Reconciliation status; null until an authoritative status is available',
   })
-  dayCloseStatus: 'RECONCILED' | 'PENDING' | 'DISCREPANCY';
+  dayCloseStatus: 'RECONCILED' | 'PENDING' | 'DISCREPANCY' | null;
 }
 
 export class GradeLevelAcademicItemDto {
@@ -210,14 +214,14 @@ export class ExecutiveOperationalTelemetryDto {
   @ApiProperty({ example: 42, description: 'Total active class sections' })
   totalClasses: number;
 
-  @ApiProperty({ example: 28, description: 'Average students per class' })
-  averageClassSize: number;
+  @ApiProperty({ example: 28, nullable: true, description: 'Average students per class, or null if there are no classes' })
+  averageClassSize: number | null;
 
   @ApiProperty({ example: 84, description: 'Total active faculty teachers' })
   totalTeachers: number;
 
-  @ApiProperty({ example: 15, description: 'Student-to-teacher ratio' })
-  studentTeacherRatio: number;
+  @ApiProperty({ example: 15, nullable: true, description: 'Student-to-teacher ratio, or null if there are no teachers' })
+  studentTeacherRatio: number | null;
 
   @ApiProperty({ type: [UpcomingCalendarEventDto] })
   upcomingCalendarEvents: UpcomingCalendarEventDto[];

@@ -1,4 +1,4 @@
-import { Injectable, Inject, ForbiddenException } from '@nestjs/common';
+import { Injectable, Inject, ForbiddenException, Optional } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
@@ -13,6 +13,10 @@ import {
   IntelligenceSignalDto,
 } from '../dto/operational-intelligence.dto';
 import { ManagementIntelligenceReadModelService } from './management-intelligence-read-model.service';
+import { AcademicContextService } from '../../../academics/academic-years/services/academic-context.service';
+import { pendingPlacementWhere } from '../../../people/students/placement/pending-placement-where';
+import { attendanceRate } from '../attendance-rate';
+import { financePercentage } from '../finance-percentage';
 
 @Injectable()
 export class OperationalIntelligenceService {
@@ -24,6 +28,7 @@ export class OperationalIntelligenceService {
     private readonly logger: AppLoggerService,
     private readonly managementIntelligenceReadModel: ManagementIntelligenceReadModelService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    @Optional() private readonly academicContext?: AcademicContextService,
   ) {
     this.logger.setContext(OperationalIntelligenceService.name);
   }
@@ -35,8 +40,9 @@ export class OperationalIntelligenceService {
     const schoolId = user.schoolId;
     if (!schoolId) throw new ForbiddenException('School context is required for operational intelligence');
 
+    const currentYearId = (await this.academicContext?.getCurrentYear(schoolId))?.id ?? null;
     const audience = [...new Set([...(user.roles ?? []), ...(user.permissions ?? [])])].sort().join('|') || 'restricted';
-    const cacheKey = `${this.CACHE_PREFIX}:${schoolId}:${audience}`;
+    const cacheKey = `${this.CACHE_PREFIX}:v2:${schoolId}:${currentYearId || 'no-year'}:${audience}`;
     try {
       const cached = await this.cacheManager.get<OperationalIntelligenceResponseDto>(cacheKey);
       if (cached) {
@@ -66,21 +72,24 @@ export class OperationalIntelligenceService {
         where: { id: schoolId },
         select: { name: true, nameAr: true },
       }),
-      this.prisma.students.count({
-        where: { schoolId, isDeleted: false, classId: null },
-      }),
+      currentYearId
+        ? this.prisma.studentAcademicYears.count({ where: pendingPlacementWhere(schoolId, currentYearId) })
+        : Promise.resolve(null),
       this.prisma.$queryRawUnsafe<
         Array<{
           at_risk_count: string | number | bigint | null;
           high_achiever_count: string | number | bigint | null;
+          total_results: string | number | bigint | null;
         }>
       >(
         `SELECT
-           COUNT(DISTINCT CASE WHEN g."score" < 60 THEN g."studentId" END) AS at_risk_count,
-           COUNT(DISTINCT CASE WHEN g."score" >= 90 THEN g."studentId" END) AS high_achiever_count
+           COUNT(DISTINCT CASE WHEN 100 * g."score" / g."maxScore" < 60 THEN g."studentId" END) AS at_risk_count,
+           COUNT(DISTINCT CASE WHEN 100 * g."score" / g."maxScore" >= 90 THEN g."studentId" END) AS high_achiever_count,
+           COUNT(g."score") AS total_results
          FROM "grades" g
          JOIN "students" s ON s."_id" = g."studentId"
-         WHERE s."schoolId" = $1::uuid AND s."isDeleted" = false`,
+         WHERE s."schoolId" = $1::uuid AND s."isDeleted" = false AND g."schoolId" = $1::uuid
+           AND g."isDeleted" = false AND g."score" IS NOT NULL AND g."maxScore" > 0`,
         schoolId,
       ),
       this.prisma.$queryRawUnsafe<
@@ -91,7 +100,7 @@ export class OperationalIntelligenceService {
         }>
       >(
         `SELECT
-           COUNT(*)::int AS total_checks,
+           COUNT(CASE WHEN LOWER(a."status"::text) IN ('present', 'late', 'absent', 'excused') THEN 1 END)::int AS total_checks,
            COUNT(CASE WHEN LOWER(a."status"::text) IN ('present', 'late') THEN 1 END)::int AS present_checks,
            COUNT(DISTINCT CASE WHEN LOWER(a."status"::text) = 'absent' THEN a."studentId" END)::int AS absent_students
          FROM "attendance" a
@@ -132,7 +141,6 @@ export class OperationalIntelligenceService {
       this.prisma.$queryRawUnsafe<
         Array<{
           multi_child_family_count: string | number | bigint | null;
-          sibling_discount_count: string | number | bigint | null;
         }>
       >(
         `SELECT
@@ -140,15 +148,8 @@ export class OperationalIntelligenceService {
               SELECT "parentId" FROM "parentStudents"
               WHERE "schoolId" = $1::uuid AND "parentId" IS NOT NULL
               GROUP BY "parentId"
-              HAVING COUNT("studentId") >= 2
-           ) mcf) AS multi_child_family_count,
-           (SELECT COUNT(DISTINCT "studentId")::int FROM "fee_adjustments"
-            WHERE "schoolId" = $1::uuid
-              AND "type" = 'Credit'
-              AND (
-                LOWER("reason") LIKE '%sibling%'
-                OR "auditMeta"::text LIKE '%SIBLING%'
-              )) AS sibling_discount_count`,
+              HAVING COUNT(DISTINCT "studentId") >= 2
+           ) mcf) AS multi_child_family_count`,
         schoolId,
       ),
     ]);
@@ -160,12 +161,10 @@ export class OperationalIntelligenceService {
     // =========================================================================
     // 1. FINANCIAL RISK & OPPORTUNITY SIGNALS
     // =========================================================================
-    const totalBilled = Number(financeAgg?.[0]?.total_billed || 0);
-    const totalCollected = Number(financeAgg?.[0]?.total_collected || 0);
     const overdue60PlusAmount = Number(financeAgg?.[0]?.overdue_60_plus_amount || 0);
     const delinquentStudentCount = Number(financeAgg?.[0]?.delinquent_student_count || 0);
 
-    const collectionRate = totalBilled > 0 ? Math.round((totalCollected / totalBilled) * 100) : 100;
+    const collectionRate = financePercentage(financeAgg?.[0]?.total_collected, financeAgg?.[0]?.total_billed);
 
     if (overdue60PlusAmount > 0) {
       risks.push({
@@ -201,6 +200,7 @@ export class OperationalIntelligenceService {
     // =========================================================================
     const atRiskStudentCount = Number(academicAgg?.[0]?.at_risk_count || 0);
     const highAchieverStudentCount = Number(academicAgg?.[0]?.high_achiever_count || 0);
+    const totalGradeResults = Number(academicAgg?.[0]?.total_results || 0);
 
     if (atRiskStudentCount > 0) {
       risks.push({
@@ -208,10 +208,10 @@ export class OperationalIntelligenceService {
         domain: 'ACADEMIC',
         severity: atRiskStudentCount > 15 ? 'CRITICAL' : 'WARNING',
         entity: 'At-Risk Cohort',
-        title: `${atRiskStudentCount} Students Require Academic Intervention`,
-        titleAr: `${atRiskStudentCount} طالباً بحاجة إلى تدخل أكاديمي`,
-        message: `${atRiskStudentCount} students scored below passing threshold (<60%) in recent assessments.`,
-        messageAr: `${atRiskStudentCount} طالباً حصلوا على درجات أقل من نسبة النجاح (<60%) في التقييمات الأخيرة.`,
+        title: `${atRiskStudentCount} Students Have Results to Review`,
+        titleAr: `نتائج تحتاج مراجعة لدى ${atRiskStudentCount} طالب`,
+        message: `${atRiskStudentCount} students have at least one recorded result below 60%.`,
+        messageAr: `${atRiskStudentCount} طالب لديهم نتيجة مسجلة واحدة على الأقل أقل من ٦٠٪.`,
         actionLabel: 'Open Gradebook Matrix',
         actionLabelAr: 'فتح مصفوفة الدرجات',
         actionUrl: '/admin/grades/reports',
@@ -225,8 +225,8 @@ export class OperationalIntelligenceService {
         signalType: 'ACADEMIC_PERFORMANCE_DROP',
         severity: 'WARNING',
         confidence: 0.92,
-        title: 'Academic Performance Drop',
-        message: `${atRiskStudentCount} students identified needing remedial tutoring.`,
+        title: 'Results Below 60%',
+        message: `${atRiskStudentCount} students have at least one recorded result below 60%.`,
         createdAt: now.toISOString(),
       });
     }
@@ -235,10 +235,10 @@ export class OperationalIntelligenceService {
       opportunities.push({
         id: 'opp-acad-honor-roll',
         domain: 'ACADEMICS',
-        title: `${highAchieverStudentCount} Honor Roll Candidates`,
-        titleAr: `${highAchieverStudentCount} مرشحاً للائحة الشرف والتميز`,
-        message: `${highAchieverStudentCount} students achieved >=90% top tier scores across subjects.`,
-        messageAr: `${highAchieverStudentCount} طالباً حققوا درجات تفوق (>=90%) في المواد الدراسية.`,
+        title: `${highAchieverStudentCount} Students With Results at or Above 90%`,
+        titleAr: `${highAchieverStudentCount} طالب لديهم نتائج ٩٠٪ فأكثر`,
+        message: `${highAchieverStudentCount} students have at least one recorded result at or above 90%.`,
+        messageAr: `${highAchieverStudentCount} طالب لديهم نتيجة مسجلة واحدة على الأقل ٩٠٪ فأكثر.`,
         actionLabel: 'View Honors',
         actionLabelAr: 'عرض المتفوقين',
         actionUrl: '/admin/grades/reports',
@@ -252,10 +252,9 @@ export class OperationalIntelligenceService {
     const presentAttendanceChecks = Number(attendanceAgg?.[0]?.present_checks || 0);
     const absentStudentCount = Number(attendanceAgg?.[0]?.absent_students || 0);
 
-    const campusAttendanceRate =
-      totalAttendanceChecks > 0 ? Math.round((presentAttendanceChecks / totalAttendanceChecks) * 100) : 95;
+    const campusAttendanceRate = attendanceRate(presentAttendanceChecks, totalAttendanceChecks);
 
-    if (campusAttendanceRate < 88) {
+    if (campusAttendanceRate !== null && campusAttendanceRate < 88) {
       risks.push({
         id: 'risk-att-drop',
         domain: 'ATTENDANCE',
@@ -288,42 +287,13 @@ export class OperationalIntelligenceService {
     // 4. FAMILY & SIBLING POLICY OPPORTUNITY SIGNALS
     // =========================================================================
     const multiChildFamilyCount = Number(familyAgg?.[0]?.multi_child_family_count || 0);
-    const siblingDiscountAppliedCount = Number(familyAgg?.[0]?.sibling_discount_count || 0);
-
-    const eligibleFamiliesWithoutDiscounts = multiChildFamilyCount > siblingDiscountAppliedCount
-      ? multiChildFamilyCount - siblingDiscountAppliedCount
-      : 0;
-
-    if (eligibleFamiliesWithoutDiscounts > 0) {
-      opportunities.push({
-        id: 'opp-sibling-policy-cohort',
-        domain: 'FAMILY & REVENUE',
-        title: `${eligibleFamiliesWithoutDiscounts} Multi-Child Families Eligible for Sibling Policy`,
-        titleAr: `${eligibleFamiliesWithoutDiscounts} أسرة متعددة الأبناء مؤهلة لخصم الإخوة`,
-        message: `${eligibleFamiliesWithoutDiscounts} enrolled families have 2+ active students and can be simulated under automated sibling tiers.`,
-        messageAr: `${eligibleFamiliesWithoutDiscounts} أسرة مقيدة لديها طالبان أو أكثر يمكن محاكاتها وتطبيق خصومات الإخوة التلقائية عليها.`,
-        actionLabel: 'Simulate Sibling Cohort',
-        actionLabelAr: 'محاكاة خصومات الإخوة',
-        actionUrl: '/admin/fees-finance/sibling-policy',
-      });
-
-      signals.push({
-        id: `sig-fam-sibling-${Date.now()}`,
-        entityType: 'FAMILY',
-        entityId: schoolId,
-        signalType: 'SIBLING_DISCOUNT_ELIGIBILITY',
-        severity: 'OPPORTUNITY',
-        confidence: 0.96,
-        title: 'Sibling Discount Cohort Opportunity',
-        message: `${eligibleFamiliesWithoutDiscounts} multi-child families detected.`,
-        createdAt: now.toISOString(),
-      });
-    }
+    // A guardian count and a discounted-student count are different populations;
+    // neither establishes eligibility for a sibling discount.
 
     // =========================================================================
     // 5. OPERATIONAL CAPACITY & BOTTLENECK SIGNALS
     // =========================================================================
-    if (unplacedStudentsCount > 0) {
+    if (unplacedStudentsCount !== null && unplacedStudentsCount > 0) {
       risks.push({
         id: 'risk-ops-unplaced-students',
         domain: 'OPERATIONS',
@@ -331,7 +301,7 @@ export class OperationalIntelligenceService {
         entity: 'Admissions & Placement',
         title: `${unplacedStudentsCount} Students Pending Class Section Placement`,
         titleAr: `${unplacedStudentsCount} طالب بانتظار التسكين وتوزيع الفصول`,
-        message: `${unplacedStudentsCount} active students are currently not placed in any classroom section.`,
+        message: `${unplacedStudentsCount} enrolled students are awaiting class placement.`,
         messageAr: `${unplacedStudentsCount} طالب مقيد غير مسكنين في فصول دراسية حتى الآن.`,
         actionLabel: 'Zero-Typing Class Placement',
         actionLabelAr: 'تسكين الفصول السريع',
@@ -362,12 +332,6 @@ export class OperationalIntelligenceService {
     const warningCount = risks.filter((r) => r.severity === 'WARNING').length;
     const opportunityCount = opportunities.length;
 
-    // Composite Campus Health Score (0-100)
-    let campusHealthScore = 100;
-    campusHealthScore -= criticalCount * 12;
-    campusHealthScore -= warningCount * 4;
-    campusHealthScore = Math.max(20, Math.min(100, campusHealthScore));
-
     const schoolNameEn = schoolInfo?.name || 'School';
     const schoolNameAr = schoolInfo?.nameAr || schoolNameEn;
 
@@ -377,52 +341,46 @@ export class OperationalIntelligenceService {
       headline:
         criticalCount > 0
           ? `${criticalCount} critical operational items require executive triage today.`
-          : `Campus operations are running smoothly with ${opportunityCount} strategic opportunities.`,
+          : `No critical alerts are currently recorded.`,
       headlineAr:
         criticalCount > 0
           ? `يوجد ${criticalCount} بنود تشغيلية حرجة تتطلب تدخلاً قيادياً اليوم.`
-          : `العمليات المدرسية تسير بسلاسة مع ${opportunityCount} فرص استراتيجية للنمو.`,
+          : `لا توجد تنبيهات حرجة مسجلة حالياً.`,
       financial: {
-        status: overdue60PlusAmount > 0 ? 'Action Required' : 'Healthy',
+        status: overdue60PlusAmount > 0 ? 'Action Required' : collectionRate === null ? 'Unavailable' : 'Healthy',
         highlight:
           overdue60PlusAmount > 0
             ? `${overdue60PlusAmount.toLocaleString()} ${currency} overdue past 60 days.`
-            : `Collection velocity is at ${collectionRate}% with zero critical defaults.`,
+            : collectionRate === null ? 'No invoices have been recorded.' : `Collection rate is ${collectionRate}%.`,
         highlightAr:
           overdue60PlusAmount > 0
             ? `${overdue60PlusAmount.toLocaleString()} ${currency} مستحقات متأخرة تجاوزت 60 يوماً.`
-            : `معدل التحصيل عند ${collectionRate}% بدون تعثرات حرجة.`,
-        metric: `${collectionRate}% Collection Rate`,
+            : collectionRate === null ? 'لا توجد فواتير مسجلة.' : `نسبة التحصيل ${collectionRate}٪.`,
+        metric: collectionRate === null ? '—' : `${collectionRate}%`,
       },
       academic: {
-        status: atRiskStudentCount > 0 ? 'Intervention Needed' : 'Nominal',
+        status: totalGradeResults === 0 ? 'Unavailable' : atRiskStudentCount > 0 ? 'Intervention Needed' : 'Nominal',
         highlight:
           atRiskStudentCount > 0
-            ? `${atRiskStudentCount} students identified needing subject tutoring.`
-            : `School-wide academic performance is on target.`,
+            ? `${atRiskStudentCount} students have a recorded result below 60%.`
+            : totalGradeResults === 0 ? 'No grades have been recorded yet.' : 'No results below 60% were recorded.',
         highlightAr:
           atRiskStudentCount > 0
-            ? `${atRiskStudentCount} طالب بحاجة لبرامج دعم أكاديمي وتقوية.`
-            : `الأداء الأكاديمي العام للمدرسة ضمن المستهدفات.`,
-        metric: `${highAchieverStudentCount} Honors`,
+            ? `${atRiskStudentCount} طالب لديهم نتيجة مسجلة أقل من ٦٠٪.`
+            : totalGradeResults === 0 ? 'لا توجد درجات مسجلة بعد.' : 'لا توجد نتائج مسجلة أقل من ٦٠٪.',
+        metric: totalGradeResults === 0 ? '—' : String(highAchieverStudentCount),
       },
       attendance: {
-        status: campusAttendanceRate >= 90 ? 'Nominal' : 'Warning',
-        highlight: `Overall attendance rate is ${campusAttendanceRate}% today.`,
-        highlightAr: `نسبة الحضور الإجمالية اليوم ${campusAttendanceRate}%.`,
-        metric: `${campusAttendanceRate}% Attendance`,
+        status: campusAttendanceRate === null ? 'Unavailable' : campusAttendanceRate >= 90 ? 'Nominal' : 'Warning',
+        highlight: campusAttendanceRate === null ? 'No attendance has been recorded today.' : `Recorded attendance is ${campusAttendanceRate}% today.`,
+        highlightAr: campusAttendanceRate === null ? 'لم يُسجل الحضور اليوم بعد.' : `نسبة الحضور المسجل اليوم ${campusAttendanceRate}٪.`,
+        metric: campusAttendanceRate === null ? '—' : `${campusAttendanceRate}%`,
       },
       family: {
-        status: eligibleFamiliesWithoutDiscounts > 0 ? 'Opportunity' : 'Good Standing',
-        highlight:
-          eligibleFamiliesWithoutDiscounts > 0
-            ? `${eligibleFamiliesWithoutDiscounts} multi-child families ready for automated sibling billing.`
-            : `${multiChildFamilyCount} multi-child household accounts in good standing.`,
-        highlightAr:
-          eligibleFamiliesWithoutDiscounts > 0
-            ? `${eligibleFamiliesWithoutDiscounts} أسرة متعددة الأبناء جاهزة لتطبيق خصم الإخوة الآلي.`
-            : `${multiChildFamilyCount} أسرة متعددة الأبناء بحالة ممتازة.`,
-        metric: `${multiChildFamilyCount} Multi-Child Families`,
+        status: 'Nominal',
+        highlight: `${multiChildFamilyCount} guardians are linked to two or more students.`,
+        highlightAr: `${multiChildFamilyCount} من أولياء الأمور مرتبطون بطالبين أو أكثر.`,
+        metric: String(multiChildFamilyCount),
       },
     };
 
@@ -431,7 +389,7 @@ export class OperationalIntelligenceService {
         criticalCount,
         warningCount,
         opportunityCount,
-        campusHealthScore,
+        campusHealthScore: null,
       },
       dailyBrief,
       risks,

@@ -2,7 +2,7 @@ import { Injectable, Inject, NotFoundException, Optional } from '@nestjs/common'
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { UserQueryService } from '../users/services/user-query.service';
-import { RoleType, StudentStatus } from '@prisma/client';
+import { Prisma, RoleType, StudentStatus } from '@prisma/client';
 import {
   DashboardSummaryDto,
   ExecutiveDashboardDto,
@@ -12,6 +12,9 @@ import { AuthUserContext } from '../auth/interface/auth-user-context.interface';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { resolveSchoolCurrency } from '../../../common/finance/school-currency';
 import { AcademicContextService } from '../../academics/academic-years/services/academic-context.service';
+import { pendingPlacementWhere } from '../../people/students/placement/pending-placement-where';
+import { attendanceRate } from './attendance-rate';
+import { financePercentage } from './finance-percentage';
 
 export interface OmniboxSearchResultItem {
   id: string;
@@ -32,7 +35,7 @@ export interface OmniboxResponse {
 @Injectable()
 export class DashboardService {
   private readonly CACHE_TTL = 180; // 3 minutes TTL in seconds
-  private readonly CACHE_PREFIX = 'dashboard:executive';
+  private readonly CACHE_PREFIX = 'dashboard:executive:v2';
 
   constructor(
     private readonly userQueryService: UserQueryService,
@@ -111,21 +114,6 @@ export class DashboardService {
       : currentAcademicYearId === null
         ? { id: { in: [] } }
         : {};
-    const unassignedCurrentEnrollmentWhere = currentAcademicYearId
-      ? {
-          studentAcademicYears: {
-            none: {
-              academicYearId: currentAcademicYearId,
-              status: {
-                in: [StudentStatus.Active, StudentStatus.Inactive, StudentStatus.Suspended],
-              },
-            },
-          },
-        }
-      : currentAcademicYearId === null
-        ? { id: { in: [] as string[] } }
-        : {};
-
     // Parallel multi-domain aggregation
     const [
       school,
@@ -172,14 +160,11 @@ export class DashboardService {
         this.prisma.students.count({
           where: { schoolId, isDeleted: false, createdAt: { gte: startOfMonth } },
         }),
-        this.prisma.students.count({
-          where: {
-            schoolId,
-            isDeleted: false,
-            status: 'Active',
-            ...unassignedCurrentEnrollmentWhere,
-          },
-        }),
+        currentAcademicYearId
+          ? this.prisma.studentAcademicYears.count({
+              where: pendingPlacementWhere(schoolId, currentAcademicYearId),
+            })
+          : Promise.resolve(null),
         this.prisma.students.count({
           where: { schoolId, isDeleted: false, status: { not: 'Active' } },
         }),
@@ -200,41 +185,37 @@ export class DashboardService {
       ),
 
       // 5. Academic Performance Aggregates
-      Promise.all([
-        this.prisma.grades.aggregate({
-          where: { schoolId, isDeleted: false, score: { not: null } },
-          _avg: { score: true },
-          _count: { _all: true },
-        }),
-        this.prisma.grades.count({
-          where: { schoolId, isDeleted: false, score: { gte: 50 } },
-        }),
-        this.prisma.grades.count({
-          where: { schoolId, isDeleted: false, score: { gte: 90 } },
-        }),
-        this.prisma.grades.count({
-          where: { schoolId, isDeleted: false, score: { lt: 60 } },
-        }),
-        this.prisma.grades.count({
-          where: { schoolId, isDeleted: false, score: { gte: 80, lt: 90 } },
-        }),
-        this.prisma.grades.count({
-          where: { schoolId, isDeleted: false, score: { gte: 65, lt: 80 } },
-        }),
-      ]),
+      this.prisma.$queryRawUnsafe<Array<{
+        avg_percent: number | string | null; total: bigint; passing: bigint;
+        above90: bigint; below60: bigint; from80: bigint; from65: bigint; below65: bigint;
+      }>>(
+        `SELECT AVG(pct) AS avg_percent, COUNT(*)::bigint AS total,
+                COUNT(*) FILTER (WHERE pct >= 50)::bigint AS passing,
+                COUNT(*) FILTER (WHERE pct >= 90)::bigint AS above90,
+                COUNT(*) FILTER (WHERE pct < 60)::bigint AS below60,
+                COUNT(*) FILTER (WHERE pct >= 80 AND pct < 90)::bigint AS from80,
+                COUNT(*) FILTER (WHERE pct >= 65 AND pct < 80)::bigint AS from65,
+                COUNT(*) FILTER (WHERE pct < 65)::bigint AS below65
+         FROM (SELECT 100 * g."score" / g."maxScore" AS pct
+               FROM "grades" g
+               WHERE g."schoolId" = $1::uuid AND g."isDeleted" = false
+                 AND g."score" IS NOT NULL AND g."maxScore" > 0) normalized_grades`,
+        schoolId,
+      ),
 
       // 6. Grade Level Academic Averages
       this.prisma.$queryRawUnsafe<
         Array<{ grade_id: string; grade_name: string; avg_score: number; student_count: bigint }>
       >(
         `SELECT gl."_id"::text AS grade_id, gl."name" AS grade_name,
-                COALESCE(AVG(g."score"), 0)::numeric(5,2) AS avg_score,
+                AVG(100 * g."score" / NULLIF(g."maxScore", 0))::numeric(8,2) AS avg_score,
                 COUNT(DISTINCT s."_id")::bigint AS student_count
          FROM "gradeLevels" gl
          LEFT JOIN "students" s ON s."gradeLevelId" = gl."_id" AND s."isDeleted" = false
-         LEFT JOIN "grades" g ON g."studentId" = s."_id" AND g."isDeleted" = false AND g."score" IS NOT NULL
+         LEFT JOIN "grades" g ON g."studentId" = s."_id" AND g."schoolId" = $1::uuid AND g."isDeleted" = false AND g."score" IS NOT NULL AND g."maxScore" > 0
          WHERE gl."schoolId" = $1::uuid
          GROUP BY gl."_id", gl."name"
+         HAVING COUNT(g."score") > 0
          ORDER BY avg_score DESC`,
         schoolId,
       ),
@@ -278,32 +259,35 @@ export class DashboardService {
 
     const presentCount = (attMap.Present || 0) + (attMap.Late || 0);
     const totalMarkedToday = presentCount + (attMap.Absent || 0) + (attMap.Excused || 0);
-    const todayAttendanceRate =
-      totalMarkedToday > 0 ? Number(((presentCount / totalMarkedToday) * 100).toFixed(1)) : 95.0; // Standard nominal benchmark if roll-call not yet taken
+    const todayAttendanceRate = attendanceRate(presentCount, totalMarkedToday);
 
     // Academic KPI Synthesis
-    const totalGradesCount = academicAggregate[0]._count._all || 0;
-    const avgScore = Number((academicAggregate[0]._avg.score || 85).toFixed(1));
-    const passingCount = academicAggregate[1] || 0;
+    const gradeTotals = academicAggregate[0];
+    const totalGradesCount = Number(gradeTotals?.total || 0);
+    const avgScore = gradeTotals?.avg_percent == null
+      ? null
+      : Number(Number(gradeTotals.avg_percent).toFixed(1));
+    const passingCount = Number(gradeTotals?.passing || 0);
     const passingRate =
-      totalGradesCount > 0 ? Number(((passingCount / totalGradesCount) * 100).toFixed(1)) : 95.0;
+      totalGradesCount > 0 ? Number(((passingCount / totalGradesCount) * 100).toFixed(1)) : null;
 
-    const studentsAbove90 = academicAggregate[2] || 0;
-    const studentsBelow60 = academicAggregate[3] || 0;
-    const students80To89 = academicAggregate[4] || 0;
-    const students65To79 = academicAggregate[5] || 0;
+    const studentsAbove90 = Number(gradeTotals?.above90 || 0);
+    const studentsBelow60 = Number(gradeTotals?.below60 || 0);
+    const students80To89 = Number(gradeTotals?.from80 || 0);
+    const students65To79 = Number(gradeTotals?.from65 || 0);
+    const resultsBelow65 = Number(gradeTotals?.below65 || 0);
 
     // Student KPI values
     const [totalActiveStudents, newAdmissionsMonth, pendingPlacements, totalInactiveStudents] =
       studentCounts;
 
     // Operational KPI Synthesis
-    const totalClasses = classCount || 1;
+    const totalClasses = classCount;
     const averageClassSize =
-      totalActiveStudents > 0 ? Math.round(totalActiveStudents / totalClasses) : 0;
-    const totalTeachersCount = teacherCount || 1;
+      totalClasses > 0 ? Math.round(totalActiveStudents / totalClasses) : null;
+    const totalTeachersCount = teacherCount;
     const studentTeacherRatio =
-      totalTeachersCount > 0 ? Math.round(totalActiveStudents / totalTeachersCount) : 0;
+      totalTeachersCount > 0 ? Math.round(totalActiveStudents / totalTeachersCount) : null;
 
     // Synthesize Risk Center Alerts
     const riskAlerts = this.synthesizeExecutiveRiskAlerts({
@@ -336,7 +320,7 @@ export class DashboardService {
           todayAttendanceRate,
           absencesToday: attMap.Absent || 0,
           lateToday: attMap.Late || 0,
-          truancyAlertsCount: todayAttendanceRate < 85 ? 1 : 0,
+          truancyAlertsCount: todayAttendanceRate !== null && todayAttendanceRate < 85 ? 1 : 0,
         },
         academic: {
           averageGrade: avgScore,
@@ -370,7 +354,7 @@ export class DashboardService {
           excellent: studentsAbove90,
           veryGood: students80To89,
           good: students65To79,
-          needsSupport: studentsBelow60,
+          needsSupport: resultsBelow65,
         },
       },
       operationalTelemetry: {
@@ -556,15 +540,10 @@ export class DashboardService {
   // =========================================================================
 
   private async computeFinancialIntelligence(schoolId: string) {
-    let currency = 'SAR';
-    try {
-      currency = await resolveSchoolCurrency(this.prisma, schoolId);
-    } catch {
-      currency = 'SAR';
-    }
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
 
     const now = new Date();
-    const [financeTotals, monthlyTrends, recentDayClose] = await Promise.all([
+    const [financeTotals, monthlyTrends] = await Promise.all([
       this.prisma.$queryRawUnsafe<
         Array<{
           total_billed: string | number | null;
@@ -619,26 +598,25 @@ export class DashboardService {
          ORDER BY month_order ASC`,
         schoolId,
       ),
-      this.prisma.feeDayCloseSnapshots.findFirst({
-        where: { schoolId },
-        orderBy: { closeDate: 'desc' },
-      }),
     ]);
 
-    const totalBilled = Math.round(Number(financeTotals[0]?.total_billed || 0));
-    const totalCollected = Math.round(Number(financeTotals[0]?.total_collected || 0));
-    const outstandingBalance = Math.max(0, totalBilled - totalCollected);
-    const overdueUnder30 = Math.round(Number(financeTotals[0]?.overdue_under_30 || 0));
-    const overdue30To60 = Math.round(Number(financeTotals[0]?.overdue_30_to_60 || 0));
-    const overdueOver60 = Math.round(Number(financeTotals[0]?.overdue_over_60 || 0));
-    const overdueFees = overdueUnder30 + overdue30To60 + overdueOver60;
-    const collectionRate =
-      totalBilled > 0 ? Number(((totalCollected / totalBilled) * 100).toFixed(1)) : 100.0;
+    const totalBilled = Number(financeTotals[0]?.total_billed || 0);
+    const totalCollected = Number(financeTotals[0]?.total_collected || 0);
+    const outstandingBalance = Number(financeTotals[0]?.total_outstanding || 0);
+    const overdueUnder30 = Number(financeTotals[0]?.overdue_under_30 || 0);
+    const overdue30To60 = Number(financeTotals[0]?.overdue_30_to_60 || 0);
+    const overdueOver60 = Number(financeTotals[0]?.overdue_over_60 || 0);
+    const overdueFees = new Prisma.Decimal(financeTotals[0]?.overdue_under_30 || 0)
+      .plus(financeTotals[0]?.overdue_30_to_60 || 0)
+      .plus(financeTotals[0]?.overdue_over_60 || 0)
+      .toNumber();
+    const collectionRate = financePercentage(financeTotals[0]?.total_collected, financeTotals[0]?.total_billed);
 
     const billedVsCollectedMonthly = (monthlyTrends || []).map((t) => ({
       month: t.month_name,
-      billed: Math.round(Number(t.billed || 0)),
-      collected: Math.round(Number(t.collected || 0)),
+      billed: Number(t.billed || 0),
+      collected: Number(t.collected || 0),
+      collectionRate: financePercentage(t.collected, t.billed),
     }));
 
     return {
@@ -648,23 +626,14 @@ export class DashboardService {
       collectionRate,
       overdueFees,
       currency,
-      billedVsCollectedMonthly:
-        billedVsCollectedMonthly.length > 0
-          ? billedVsCollectedMonthly
-          : [
-              { month: 'Jul', billed: 1200000, collected: 1100000 },
-              { month: 'Aug', billed: 1800000, collected: 1650000 },
-              { month: 'Sep', billed: 2200000, collected: 2050000 },
-            ],
+      billedVsCollectedMonthly,
       overdueAging: {
         under30Days: overdueUnder30,
         between30And60Days: overdue30To60,
         over60Days: overdueOver60,
       },
-      dayCloseStatus: (recentDayClose ? 'RECONCILED' : 'PENDING') as
-        | 'RECONCILED'
-        | 'PENDING'
-        | 'DISCREPANCY',
+      // Snapshot existence alone does not establish today's reconciliation status.
+      dayCloseStatus: null,
     };
   }
 
@@ -674,9 +643,9 @@ export class DashboardService {
 
   private synthesizeExecutiveRiskAlerts(data: {
     financeAggregate: any;
-    todayAttendanceRate: number;
+    todayAttendanceRate: number | null;
     studentsBelow60: number;
-    pendingPlacements: number;
+    pendingPlacements: number | null;
   }): ExecutiveRiskAlertDto[] {
     const alerts: ExecutiveRiskAlertDto[] = [];
 
@@ -697,7 +666,7 @@ export class DashboardService {
     }
 
     // 2. Attendance Drop Risk
-    if (data.todayAttendanceRate < 85) {
+    if (data.todayAttendanceRate !== null && data.todayAttendanceRate < 85) {
       alerts.push({
         id: 'risk-att-rate',
         category: 'ATTENDANCE',
@@ -729,14 +698,14 @@ export class DashboardService {
     }
 
     // 4. Operational Placement Backlog
-    if (data.pendingPlacements > 0) {
+    if (data.pendingPlacements !== null && data.pendingPlacements > 0) {
       alerts.push({
         id: 'risk-ops-placements',
         category: 'OPERATIONAL',
         severity: 'INFO',
         title: 'Pending Class Section Placements',
         titleAr: 'طلاب بانتظار التسكين في الفصول',
-        message: `${data.pendingPlacements} active students not yet assigned to class sections`,
+        message: `${data.pendingPlacements} enrolled students are awaiting class placement`,
         messageAr: `يوجد ${data.pendingPlacements} طالب مسجل بانتظار التسكين في فصول دراسية`,
         actionUrl: '/admin/classes/placement',
         actionLabel: 'Class Placement',
@@ -756,7 +725,7 @@ export class DashboardService {
       ['SUPERADMIN', 'ADMIN', 'ACCOUNTANT', 'MANAGER', 'PRINCIPAL'].includes(r),
     );
 
-    if (hasFinancialAccess || userRoles.length === 0) {
+    if (hasFinancialAccess) {
       return dashboard;
     }
 
@@ -769,6 +738,7 @@ export class DashboardService {
           totalBilled: 0,
           totalCollected: 0,
           outstandingBalance: 0,
+          collectionRate: null,
           overdueFees: 0,
           isMasked: true,
         },
@@ -776,7 +746,12 @@ export class DashboardService {
       financialIntelligence: {
         billedVsCollectedMonthly: [],
         overdueAging: { under30Days: 0, between30And60Days: 0, over60Days: 0 },
-        dayCloseStatus: 'RECONCILED',
+        dayCloseStatus: null,
+      },
+      riskCenterAlerts: dashboard.riskCenterAlerts.filter((alert) => alert.category !== 'FINANCIAL'),
+      schoolHeader: {
+        ...dashboard.schoolHeader,
+        criticalAlertsCount: dashboard.riskCenterAlerts.filter((alert) => alert.category !== 'FINANCIAL').length,
       },
     };
   }

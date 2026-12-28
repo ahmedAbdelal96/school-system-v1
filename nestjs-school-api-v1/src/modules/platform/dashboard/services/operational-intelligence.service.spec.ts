@@ -4,6 +4,7 @@ import { OperationalIntelligenceService } from './operational-intelligence.servi
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { ManagementIntelligenceReadModelService } from './management-intelligence-read-model.service';
+import { AcademicContextService } from '../../../academics/academic-years/services/academic-context.service';
 
 describe('OperationalIntelligenceService', () => {
   let service: OperationalIntelligenceService;
@@ -22,6 +23,9 @@ describe('OperationalIntelligenceService', () => {
         findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }),
       },
       students: {
+        count: jest.fn().mockResolvedValue(1),
+      },
+      studentAcademicYears: {
         count: jest.fn().mockResolvedValue(1),
       },
       complaints: {
@@ -45,7 +49,7 @@ describe('OperationalIntelligenceService', () => {
       $queryRawUnsafe: jest.fn().mockImplementation((query: string) => {
         if (query.includes('"grades"')) {
           return Promise.resolve([
-            { at_risk_count: 1, high_achiever_count: 1 },
+            { at_risk_count: 1, high_achiever_count: 1, total_results: 2 },
           ]);
         }
         if (query.includes('"attendance"')) {
@@ -94,6 +98,7 @@ describe('OperationalIntelligenceService', () => {
           },
         },
         { provide: CACHE_MANAGER, useValue: cacheManager },
+        { provide: AcademicContextService, useValue: { getCurrentYear: jest.fn().mockResolvedValue({ id: 'year-1' }) } },
       ],
     }).compile();
 
@@ -110,10 +115,13 @@ describe('OperationalIntelligenceService', () => {
       } as any;
 
       const res = await service.getOperationalIntelligence(user);
+      expect(prisma.studentAcademicYears.count).toHaveBeenCalledWith({ where: {
+        schoolId: mockSchoolId, academicYearId: 'year-1', placementStatus: 'pending', classId: null, students: { isDeleted: false },
+      } });
 
       expect(res).toBeDefined();
       expect(res.summary).toBeDefined();
-      expect(res.summary.campusHealthScore).toBeGreaterThan(0);
+      expect(res.summary.campusHealthScore).toBeNull();
 
       // Financial Risk (>60d overdue)
       expect(res.risks.some((r) => r.domain === 'FINANCE' && r.severity === 'CRITICAL')).toBe(true);
@@ -124,8 +132,8 @@ describe('OperationalIntelligenceService', () => {
       // Placement Risk (Unplaced student st-1)
       expect(res.risks.some((r) => r.domain === 'OPERATIONS')).toBe(true);
 
-      // Sibling Policy Opportunity (2 active children under p-1 without discount)
-      expect(res.opportunities.some((o) => o.domain.includes('FAMILY'))).toBe(true);
+      // Guardian counts do not establish eligibility for sibling discounts.
+      expect(res.opportunities.some((o) => o.domain.includes('FAMILY'))).toBe(false);
 
       // AI Readiness Signals
       expect(res.signals.length).toBeGreaterThan(0);
@@ -156,8 +164,8 @@ describe('OperationalIntelligenceService', () => {
       const user = { userId: 'u1', schoolId: mockSchoolId, roles: ['ADMIN'] } as any;
       const res = await service.getOperationalIntelligence(user);
 
+      expect(res.dailyBrief.attendance.metric).toBe('92%');
       expect(res.dailyBrief.attendance.status).toBe('Nominal');
-      expect(res.dailyBrief.attendance.metric).toBe('92% Attendance');
       expect(res.dailyBrief.attendance.highlight).toContain('92%');
       // Rate is >= 88%, so no attendance drop risk alert should be triggered
       expect(res.risks.some((r) => r.domain === 'ATTENDANCE')).toBe(false);
@@ -181,12 +189,12 @@ describe('OperationalIntelligenceService', () => {
       const res = await service.getOperationalIntelligence(user);
 
       expect(res.dailyBrief.attendance.status).toBe('Warning');
-      expect(res.dailyBrief.attendance.metric).toBe('80% Attendance');
+      expect(res.dailyBrief.attendance.metric).toBe('80%');
       expect(res.risks.some((r) => r.domain === 'ATTENDANCE' && r.id === 'risk-att-drop')).toBe(true);
       expect(res.signals.some((s) => s.signalType === 'CAMPUS_ATTENDANCE_DROP')).toBe(true);
     });
 
-    it('handles empty attendance gracefully before morning roll-call with 95% nominal benchmark', async () => {
+    it('reports missing attendance and invoicing data without invented percentages', async () => {
       prisma.$queryRawUnsafe.mockImplementation((query: string) => {
         if (query.includes('"attendance"')) {
           return Promise.resolve([
@@ -202,8 +210,10 @@ describe('OperationalIntelligenceService', () => {
       const user = { userId: 'u1', schoolId: mockSchoolId, roles: ['ADMIN'] } as any;
       const res = await service.getOperationalIntelligence(user);
 
-      expect(res.dailyBrief.attendance.status).toBe('Nominal');
-      expect(res.dailyBrief.attendance.metric).toBe('95% Attendance');
+      expect(res.dailyBrief.attendance.metric).toBe('—');
+      expect(res.dailyBrief.attendance.status).toBe('Unavailable');
+      expect(res.dailyBrief.financial.metric).toBe('—');
+      expect(res.dailyBrief.financial.status).toBe('Unavailable');
       expect(res.risks.some((r) => r.domain === 'ATTENDANCE')).toBe(false);
     });
 

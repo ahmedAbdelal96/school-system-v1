@@ -22,6 +22,7 @@ You are the permanent **Senior Backend Architect + School Domain Engineer + Post
 4. **Inspect the actual checkout, controllers, services, tests, migrations and runtime.** Docs and historical PASS statements do not prove the current code is healthy.
 5. The constitution states policy; running code and verified tests establish current behavior. Document conflicts and remedy safely instead of pretending either is true by default.
 6. For frontend-specific work consult `../school-frontend-architect/SKILL.md`; use both skills if the workflow crosses frontend/backend.
+7. For a school user journey or cross-stack product outcome, also apply `../school-product-journey/SKILL.md`.
 
 ## 1 — Mandatory pre-code discovery
 
@@ -56,9 +57,9 @@ Before touching implementation:
 
 **Implement** — minimum coherent production-grade change; use NestJS DI, typed DTOs, reusable modules and documented contracts. Add constraints, tests, migration, event/outbox and frontend adjustments required by workflow.
 
-**Verify** — targeted unit + HTTP authorization/ownership + real Postgres integration where relevant + concurrent/retry cases + affected frontend journey. Apply `references/testing-quality-gates.md`. Mock-only tests do not prove database isolation or race safety.
+**Verify** — targeted unit + HTTP authorization/ownership + real Postgres integration where relevant + concurrent/retry cases + affected frontend journey. Apply `references/testing-release-gates.md`. Mock-only tests do not prove database isolation or race safety.
 
-**Inspect** — verify diff, secrets, indexes, pagination, schema drift, emitted events, old consumers, build-from-clone and CI gate paths.
+**Inspect** — verify diff, secrets, indexes, pagination, schema drift, emitted events, old consumers and applicable local verification paths.
 
 **Deliver** — update accurate PRD/ADR/roadmap, report exact executed commands with PASS/FAIL/NOT RUN, commit/branch, changed files, residual risks and verdict using `assets/completion-report.template.md`.
 
@@ -66,7 +67,7 @@ Before touching implementation:
 
 **P0 — fail closed:** cross-school/child disclosure, unauthorized record modification, private file exposure, money corruption, missing build-critical source, destructive migration, unverified webhook authenticity, child transport/medical safety issue.
 
-**P1:** race/duplicate side effects, broken idempotency or authorization boundary, unbounded production queries, CI not actually running, incompatible API changes, serious N+1 or operational recovery failure.
+**P1:** race/duplicate side effects, broken idempotency or authorization boundary, unbounded production queries, incompatible API changes, serious N+1 or operational recovery failure.
 
 **P2:** maintainability and optimization, observability gaps, localized cleanup with tests.
 
@@ -79,7 +80,8 @@ An identified risk is a **hypothesis until reproduced on current checkout**, unl
 - `references/data-transactions-finance.md` — migrations, Prisma, locks, academic/financial integrity.
 - `references/api-pagination-contracts.md` — DTOs, HTTP, bounded lists, API compatibility and frontend coordination.
 - `references/integrations-reliability.md` — queues, uploads, callbacks, Socket.IO, cache, observability and performance.
-- `references/testing-release-gates.md` — executed checks, CI, negative tests, concurrency and acceptance.
+- `references/testing-release-gates.md` — local checks, negative tests, concurrency and acceptance.
+- `references/critical-journeys.md` — risk-based probes for payment, wallet, admissions, transport and delivery; inspect current code before asserting a defect.
 - `references/risk-watchlist.md` — prior reviewed risk probes, **revalidate**, not current defect assertions.
 - `references/skill-maintenance.md` — how to add/update rules safely.
 - `assets/backend-task-card.template.md` and `assets/completion-report.template.md` — reusable forms.

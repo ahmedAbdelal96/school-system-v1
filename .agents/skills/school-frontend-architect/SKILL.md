@@ -19,11 +19,13 @@ The primary mandate of this skill: **The code you ship must be production-ready,
 ## 🌟 Foundational Governance & Precedence
 
 All frontend implementations must strictly follow this hierarchy of authority:
-1. **The Project Constitution (Supreme Engineering Law):** [`docs/constitution/SMART_SCHOOL_CONSTITUTION.md`](file:///g:/Web/Projects/full%20projects/school-system/docs/constitution/SMART_SCHOOL_CONSTITUTION.md) (CONST-001)
-2. **Frontend Agent Guidance:** [`school-dashboard/AGENTS.md`](file:///g:/Web/Projects/full%20projects/school-system/school-dashboard/AGENTS.md)
-3. **Frontend Design Taste Guidance:** [`docs/development/FRONTEND_DESIGN_TASTE_GUIDANCE.md`](file:///g:/Web/Projects/full%20projects/school-system/docs/development/FRONTEND_DESIGN_TASTE_GUIDANCE.md)
-4. **Dashboard Design System Architecture:** [`docs/architecture/dashboard-design-system.md`](file:///g:/Web/Projects/full%20projects/school-system/docs/architecture/dashboard-design-system.md)
+1. **The Project Constitution (Supreme Engineering Law):** `docs/constitution/SMART_SCHOOL_CONSTITUTION.md` (CONST-001)
+2. **Frontend Agent Guidance:** `school-dashboard/AGENTS.md`
+3. **Frontend Design Taste Guidance:** `docs/development/FRONTEND_DESIGN_TASTE_GUIDANCE.md`
+4. **Dashboard Design System Architecture:** `docs/architecture/dashboard-design-system.md`
 5. **Backend Authoritative Contracts:** `nestjs-school-api-v1/src/modules/` (Prisma schema, DTOs, Controllers)
+
+For product journeys and cross-stack workflows, also apply `../school-product-journey/SKILL.md` and the backend skill as applicable. Inspect existing code and actual contracts before assuming a feature slice or shared component exists.
 
 ---
 
@@ -102,7 +104,7 @@ Before writing any markup or hooks, explicitly resolve these 10 product question
 ## Step 3 — Smart School Architectural & Design Laws
 
 ### 1. Inviolable Governance: The 7 Canonical Dashboard Widgets
-All dashboards and management cockpits must be constructed exclusively from the 7 shared widgets defined in [`docs/architecture/dashboard-design-system.md`](file:///g:/Web/Projects/full%20projects/school-system/docs/architecture/dashboard-design-system.md) (implemented in `src/components/dashboard/`):
+All dashboards and management cockpits must be constructed exclusively from the 7 shared widgets defined in `docs/architecture/dashboard-design-system.md` (implemented in `src/components/dashboard/`):
 - `KpiCard`: Single metric / ratio + delta indicator + micro-status.
 - `TrendCard`: Historical time-series / velocity curves (ApexCharts, max 3 series, 240–320px height).
 - `IntelligenceCard`: Multi-dimensional insights, 4-quadrant student health radar, aging buckets.
@@ -163,6 +165,8 @@ Match the exact dials for operational B2B SaaS:
 ---
 
 ## Step 4 — Quality Gates & Verification Ladder
+
+For an end-to-end journey, also apply `../school-product-journey/SKILL.md` and the relevant backend skill. Use `references/journey-performance.md` for interaction, accessibility, session isolation and measured performance. Match the depth of the checks to the change; report blocked or unrun checks honestly.
 
 Before declaring any frontend task complete, run the project verification ladder from `school-dashboard/`:
 

@@ -9,7 +9,7 @@
 
 ## Payment callbacks
 - Genuine external ingress cannot require an interactive JWT; review global + class-level guards and actually test anonymous HTTP path.
-- Public route is still protected by HMAC/signature on RAW body, timestamp/replay controls, event uniqueness, known intent, school/currency/amount match, legal state transition and atomic duplicate prevention.
+- Public route is still protected by provider-specific signature verification over the provider's documented signed bytes or fields, timestamp/replay controls where supported, event uniqueness, known intent, school/currency/amount match, legal state transition and atomic duplicate prevention. Fail closed when verification configuration is unavailable.
 - Provider redirect and callback ordering do not prove payment. Reconcile provider-success/local-failure and retry without extra charge.
 - Log metadata only, never provider credentials or raw private payload.
 

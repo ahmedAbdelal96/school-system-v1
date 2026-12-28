@@ -9,7 +9,6 @@ npm --prefix nestjs-school-api-v1 run build
 npm --prefix nestjs-school-api-v1 run test:unit -- --runInBand
 npm --prefix nestjs-school-api-v1 run test:integration -- --runInBand
 npm --prefix nestjs-school-api-v1 run test:e2e -- --runInBand
-npm --prefix nestjs-school-api-v1 run test:ci
 ```
 From `nestjs-school-api-v1`: `npx tsc --noEmit`, `npx prisma validate`, `npx prisma generate`, `npx prisma migrate status`. Only on authorized **disposable** database: `npx prisma migrate deploy`; test upgrade from prior schema AND clean migration if schema changed. Check Jest configuration and environment; do not assume every suite can run without PostgreSQL/Redis.
 
@@ -23,8 +22,8 @@ From `nestjs-school-api-v1`: `npx tsc --noEmit`, `npx prisma validate`, `npx pri
 - **Queue/webhook/socket/upload:** real protocol or integration fixtures where possible; authenticated/anonymous behavior, signature, retry, double delivery and cross-school scope.
 - **Cross-portal:** at least one full authorized workflow linking backend state, read model, report and frontend consumer. Invoke frontend skill and its quality gates as appropriate.
 
-## CI is a release gate
-GitHub Actions workflows must be inside **repository-root** `.github/workflows/`; a nested `nestjs-school-api-v1/.github/workflows/` is not automatically discovered by Actions. Verify real workflow run on actual commit/PR, correct `working-directory` or `npm --prefix`, lockfile and PostgreSQL/Redis setup. Critical checks must fail the pipeline (no `continue-on-error` for mandatory gates). Do not call CI working until a run is observed.
+## Local verification is the release gate
+Follow the owner-confirmed local development policy in `SKILL.md`. Run applicable checks locally with reproducible commands and report results and skips. Do not add or depend on GitHub Actions or hosted CI unless the owner explicitly changes that policy. A script named `test:ci` is not evidence of a hosted run and need not be run solely because of its name.
 
 ## Honest completion
 Record exact command, environment/DB class, exit status, passed/failed/skipped tests and failures. Never synthesize counts, weaken tests, use `.only`, broad mocks or `|| true` to claim green. Distinguish baseline failures from regressions with evidence. Inspect `git diff --check`, untracked sources, ignored essential source, secrets, compiled artifacts, migration and API changes.

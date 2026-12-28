@@ -13,6 +13,7 @@ This repository contains:
 - Before editing, verify local branch, working tree, tracking branch and remote head. The user's local project is authoritative for uncommitted work; never discard, reset, force-push, or silently switch away from existing changes.
 - If the local `dev` branch does not exist, fetch and track `origin/dev` safely. Do not create unnecessary task branches by default. Verify the final pushed SHA matches `origin/dev` and include it in the delivery report.
 - Keep the backend and frontend skills in force on cross-stack work; new reusable engineering rules belong in the appropriate skill references, not only in chat or task prompts.
+- For school user journeys, product/UX decisions, or cross-stack workflow work, also apply [`.agents/skills/school-product-journey/SKILL.md`](.agents/skills/school-product-journey/SKILL.md) with the relevant frontend/backend skills. Choose verification in proportion to the risk and report what actually ran.
 
 ## 🎖️ Mandatory Agent Persona: Senior Frontend UI/UX Architect & Developer
 

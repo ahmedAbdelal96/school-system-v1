@@ -25,7 +25,7 @@ All frontend implementations must strictly follow this hierarchy of authority:
 4. **Dashboard Design System Architecture:** `docs/architecture/dashboard-design-system.md`
 5. **Backend Authoritative Contracts:** `nestjs-school-api-v1/src/modules/` (Prisma schema, DTOs, Controllers)
 
-For product journeys and cross-stack workflows, also apply `../school-product-journey/SKILL.md` and the backend skill as applicable. Inspect existing code and actual contracts before assuming a feature slice or shared component exists.
+For product journeys and cross-stack workflows, also apply `../school-product-journey/SKILL.md` and the backend skill as applicable. Inspect existing code and actual contracts before assuming a feature slice or shared component exists. For design token ownership and the scoped color audit, use `references/token-governance.md`.
 
 ---
 
@@ -118,11 +118,7 @@ Never write hardcoded hex values (`#1E293B`, `#3B82F6`) inside JSX. Use semantic
 - **Surfaces**: `bg-surface-primary`, `bg-surface-secondary`, `bg-surface-tertiary`, `bg-surface-elevated`
 - **Borders**: `border-border-light`, `border-border-strong`
 - **Text**: `text-text-primary`, `text-text-secondary`, `text-text-muted`
-- **Semantic Badges**:
-  - Success / Active / Present: `bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800`
-  - Warning / Pending / Late: `bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800`
-  - Danger / Absent / Overdue: `bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800`
-  - Info / Draft: `bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800`
+- **Semantic Badges:** use centrally defined semantic success, warning, danger and info tokens, including accessible light/dark variants. Add missing semantic mappings centrally when needed; do not embed raw palette shades in components.
 
 ### 3. Visual Taste Standards (Anti-Slop Discipline) & Colored Icon Badges
 Match the exact dials for operational B2B SaaS:
@@ -131,12 +127,7 @@ Match the exact dials for operational B2B SaaS:
 - `VISUAL_DENSITY: 6-7` — Compact yet readable forms, structured DataTables, high-clarity operational density.
 - **Tinted Colored Icon Badges (الأيقونات الملونة ذات الحاويات الناعمة)**:
   - Never use bare, floating monochrome icons without container styling.
-  - Every metric card, KPI, modal header, and list row must use **domain-tinted icon badges** (`w-11 h-11 rounded-xl bg-[domain]-50 text-[domain]-600 border border-[domain]-100`) providing high aesthetic polish and instant cognitive recognition:
-    - 🎓 **Academics & Exams**: `bg-indigo-50 text-indigo-600 border-indigo-100` (`GraduationCap`, `Award`, `BookOpen`)
-    - 👥 **Students & Teachers**: `bg-sky-50 text-sky-600 border-sky-100` (`Users`, `UserCheck`, `UserPlus`)
-    - 💰 **Fees & Cashier**: `bg-emerald-50 text-emerald-600 border-emerald-100` (`Receipt`, `Wallet`, `CreditCard`)
-    - 🚌 **Operations & Transport**: `bg-amber-50 text-amber-600 border-amber-100` (`Bus`, `MapPin`, `Utensils`)
-    - 📢 **Engagement & Alerts**: `bg-rose-50 text-rose-600 border-rose-100` (`Bell`, `Megaphone`, `HeartPulse`)
+  - Use domain-tinted icon badges where the project design system calls for them, with central semantic domain tokens for background, foreground and border. Preserve the canonical academic indigo, people sky, finance emerald, operations amber and alerts rose signatures without hardcoding palette shades in components.
   - Icons must use `@lucide-react` with standard stroke width (`strokeWidth={1.75}`).
   - Full details: [`references/visual-styling-and-colored-icons.md`](./references/visual-styling-and-colored-icons.md).
 - **Asymmetric Grid Balance**: Prefer 1 primary focal card + 2 supporting indicators over 3 identical monotonous boxes.

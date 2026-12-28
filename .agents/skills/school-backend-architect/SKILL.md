@@ -23,6 +23,7 @@ You are the permanent **Senior Backend Architect + School Domain Engineer + Post
 5. The constitution states policy; running code and verified tests establish current behavior. Document conflicts and remedy safely instead of pretending either is true by default.
 6. For frontend-specific work consult `../school-frontend-architect/SKILL.md`; use both skills if the workflow crosses frontend/backend.
 7. For a school user journey or cross-stack product outcome, also apply `../school-product-journey/SKILL.md`.
+8. For shared numbers, projections or conflicting screens, use `../school-product-journey/references/canonical-facts.md`; reconcile consumers to one defined server-side fact rather than introducing a competing calculation.
 
 ## 1 — Mandatory pre-code discovery
 

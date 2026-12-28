@@ -38,19 +38,15 @@ For operational B2B SaaS surfaces (School Management System for school staff, ad
 ### A. Typography & Text Hierarchy
 - **Font Stack:** Primary font loaded via `next-intl` and Next.js font optimization (Arabic: Cairo/Tajawal; English: Inter/Geist).
 - **Hierarchy:**
-  - Page Titles: `text-xl` to `text-2xl`, `font-bold`, `text-slate-900 dark:text-white`.
-  - Section Headers: `text-base`, `font-bold`, `text-slate-800 dark:text-slate-100`.
-  - Body Text: `text-sm`, `font-normal`, `text-slate-700 dark:text-slate-300`.
-  - Muted Metadata / Subtitles: `text-xs`, `text-slate-500 dark:text-slate-400`.
+  - Page Titles: `text-xl` to `text-2xl`, `font-bold`, `text-text-primary`.
+  - Section Headers: `text-base`, `font-bold`, `text-text-primary`.
+  - Body Text: `text-sm`, `font-normal`, `text-text-secondary`.
+  - Muted Metadata / Subtitles: `text-xs`, `text-text-muted`.
 - **Anti-Slop Rule:** Avoid uniform text weight. Always pair strong bold titles with muted secondary metadata.
 
 ### B. Colors, Borders & Cards
-- **Card Containers:** Muted borders (`border border-slate-200 dark:border-slate-800`), soft rounded corners (`rounded-xl` or `rounded-2xl`), clean white/dark background (`bg-white dark:bg-slate-900`). Avoid heavy drop shadows or bright neon borders.
-- **Status Badges:** Use semantic background/border pairs:
-  - Active/Success/Approved: `bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800`.
-  - Pending/Warning/Draft: `bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800`.
-  - Suspended/Danger/Rejected: `bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800`.
-  - Neutral/Info/Draft: `bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700`.
+- **Card Containers:** Use semantic surface and border tokens (`bg-surface-elevated`, `border-border-light`), soft rounded corners and restrained shadows.
+- **Status Badges:** Use centrally defined semantic success, warning, danger and info background, border and text tokens, including accessible light/dark mappings. Do not embed palette shades per component.
 
 ### C. Layouts, Spacing & Grid Discipline
 - **Spacing:** Use consistent vertical rhythm (`space-y-6` for page sections, `gap-4` for form grids, `p-6` for cards/dialogs).
@@ -58,7 +54,7 @@ For operational B2B SaaS surfaces (School Management System for school staff, ad
 
 ### D. Form Inputs & Dialogs
 - **Inputs:** Clean rounded inputs (`rounded-xl`), explicit focus ring (`focus:ring-2 focus:ring-primary/20 focus:border-primary`), clear label above input.
-- **Modals/Drawers:** Fixed backdrop (`bg-slate-900/60 backdrop-blur-xs`), header with clear title + subtitle + close button, explicit action footer with primary action on the end (RTL aware).
+- **Modals/Drawers:** Use the shared semantic backdrop token, a clear title and close button, and an action footer with the primary action on the end (RTL aware).
 
 ---
 

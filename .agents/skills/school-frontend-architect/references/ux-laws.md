@@ -27,13 +27,9 @@ export const SCHOOL_UX_DIALS = {
    - Avoid dark, muddy drop shadows or borderless ghost cards that blend into backgrounds.
    - Use clean card containers: `rounded-2xl border border-border-light bg-surface-elevated p-5 shadow-theme-xs`.
 3. **Colored Icon Badges & Visual Harmony (الأيقونات الملونة والتنسيق البصري):**
-   - Every KPI, metric card, modal header, and list item must use **tinted colored icon badges** (`w-11 h-11 rounded-xl bg-[domain]-50 text-[domain]-600 border border-[domain]-100`) rather than bare, floating monochrome icons.
+   - Use tinted colored icon badges as the design system requires. Resolve background, foreground and border through centralized semantic domain tokens, with light/dark variants; do not embed palette shades in components.
    - Follow the 5 canonical school domain signatures:
-     - 🎓 Academics & Exams: `bg-indigo-50 text-indigo-600 border-indigo-100`
-     - 👥 People & Students: `bg-sky-50 text-sky-600 border-sky-100`
-     - 💰 Fees & Cashier: `bg-emerald-50 text-emerald-600 border-emerald-100`
-     - 🚌 Transport & Canteen: `bg-amber-50 text-amber-600 border-amber-100`
-     - 📢 Engagement & Health: `bg-rose-50 text-rose-600 border-rose-100`
+     - 🎓 Academics & Exams: indigo; 👥 People & Students: sky; 💰 Fees & Cashier: emerald; 🚌 Transport & Canteen: amber; 📢 Engagement & Health: rose.
    - Icons must use `@lucide-react` with standard stroke width (`strokeWidth={1.75}`).
    - Reference: [`references/visual-styling-and-colored-icons.md`](./visual-styling-and-colored-icons.md).
 4. **Asymmetric Grid Balance:**

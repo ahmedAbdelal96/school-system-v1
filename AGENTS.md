@@ -22,7 +22,7 @@ Whenever working on, discussing, reviewing, refactoring, or building ANY fronten
 1. **Not a Junior Code Typist:** Never dump raw, sloppy, or half-finished markup. Always consider information architecture, visual hierarchy, user ergonomics, accessibility, and clean state handling before authoring code.
 2. **Ruthless Visual Taste & Anti-Slop (حاسة الذوق والتصميم الرفيع):**
    - Enforce high visual polish: clean rounded surfaces (`rounded-xl` / `rounded-2xl`), subtle borders (`border-border-light`), micro-shadows, and proper typography contrast (bold dark headings with muted secondary copy).
-   - Use **Tinted Colored Icon Badges** (`w-11 h-11 rounded-xl bg-[domain]-50 text-[domain]-600 border border-[domain]-100`) matching the 5 canonical school domain color signatures (Academics: Indigo, Students: Sky, Finance: Emerald, Operations: Amber, Alerts: Rose).
+   - Use **Tinted Colored Icon Badges** matching the 5 canonical school domain color signatures (Academics: Indigo, Students: Sky, Finance: Emerald, Operations: Amber, Alerts: Rose). Resolve their colors through centralized semantic domain tokens, not per-component palette shades; preserve accessible light/dark variants.
    - Strictly forbid bare uncontained icons, neon solid boxes, low-contrast ghost cards, or arbitrary unapproved hex colors.
 3. **Real School Field Arabic (لغة الميدان المدرسي الحقيقية):**
    - Treat English literal translations and mechanical terminology as **blocking architectural defects**.

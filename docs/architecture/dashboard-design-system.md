@@ -60,9 +60,9 @@ Renders a high-impact, single-number or ratio metric with contextual comparison 
 
 #### Anatomy & Specifications
 - **Container:** `rounded-2xl border border-border-light bg-surface-elevated p-5 shadow-theme-xs`
-- **Header:** Metric label (`text-xs font-bold text-text-secondary`) + Domain Accent Icon (`p-2 rounded-xl bg-[domain]-500/10 text-[domain]-600`)
+- **Header:** Metric label (`text-xs font-bold text-text-secondary`) + domain accent icon using central semantic domain background and foreground tokens.
 - **Metric:** Primary number (`text-2xl sm:text-3xl font-extrabold text-text-primary`)
-- **Delta Indicator:** Positive/Negative change (`text-theme-xs font-semibold text-emerald-600` / `text-rose-600`)
+- **Delta Indicator:** Positive/negative change using semantic success/danger text tokens and an accessible non-color indicator.
 - **Footer:** Micro-status / quick link (`pt-2 border-t border-border-light flex items-center justify-between`)
 
 ---
@@ -111,13 +111,13 @@ Delivers a prioritized, actionable stream of operational blockers, critical warn
 
 #### Severity Tiers & Token Pairings
 1. **`CRITICAL` (P0):** Immediate institutional blocker (e.g. >60-day overdue tuition, severe truancy spike, unassigned section).
-   - Tokens: `bg-rose-500/5 border-rose-500/30 text-rose-700 dark:text-rose-400`
+   - Tokens: centrally defined semantic danger background, border and foreground.
    - Icon: `AlertCircle` with pulse badge.
 2. **`WARNING` (P1):** Approaching deadline or anomaly (e.g. Day-close reconciliation pending, expiring teacher contract).
-   - Tokens: `bg-amber-500/5 border-amber-500/30 text-amber-700 dark:text-amber-400`
+   - Tokens: centrally defined semantic warning background, border and foreground.
    - Icon: `AlertTriangle`.
 3. **`INFO` (P2):** System advisory or upcoming milestone (e.g. Scheduled term exam in 3 days).
-   - Tokens: `bg-brand-500/5 border-brand-500/30 text-brand-700 dark:text-brand-400`
+   - Tokens: centrally defined semantic info background, border and foreground.
    - Icon: `Info`.
 
 #### Invariant Rule: Mandatory 1-Click Resolution CTA

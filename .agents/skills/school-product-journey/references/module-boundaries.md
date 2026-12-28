@@ -1,0 +1,7 @@
+# Module boundaries and reusable code
+
+Identify domain ownership, call sites, shared UI, API contract and existing tests before creating or moving code. Organize new or materially changed work around a cohesive feature, with components, view/page composition, hooks, typed API and types as needed; a folder is useful only when it has a real responsibility. Next.js App Router `page.tsx` remains at its framework route and should compose feature-owned views. Do not create empty folders or duplicate a client because an older module uses shared `src/lib/api`.
+
+Backend modules keep controllers as HTTP/auth boundaries, validated DTOs as contracts, services for domain operations, repositories/query services when warranted, and persistence/transaction ownership explicit. Locate existing school, finance, admission and authorization services before adding another implementation. Keep dependencies directional; avoid cycles and side effects in presentation components.
+
+Extract a shared component or service when multiple real consumers have the same semantics and lifecycle, or an existing shared abstraction already owns the rule. Keep domain-specific differences explicit; a generic wrapper must not conceal permissions, tenant scope, accessibility, errors or money rules. Refactor incrementally within the authorized task, preserve routes and contracts, and verify all consumers. Report structural debt outside scope instead of moving unrelated code merely to make directories look uniform.

@@ -95,7 +95,7 @@ school-dashboard/src/
 
 ## Article 5: Color & Token Usage Rules
 
-Never use hardcoded arbitrary hex colors (`#1E293B`, `#3B82F6`) inside JSX. Always use semantic design tokens:
+Keep color values in the centrally owned theme/token layer. New or changed components use semantic tokens for surfaces, text, status, domain accents and charts, including light/dark variants; do not embed hex values or direct palette shades in individual components. When a token is missing, add a semantic mapping centrally and preserve the intended domain color and contrast. Migrate existing components incrementally within the authorized task.
 
 ```
 ========================================================================================================
@@ -112,10 +112,10 @@ Text                    text-text-primary                       Headings, active
                         text-text-secondary                     Captions, timestamps, secondary labels
                         text-text-muted                         Disabled placeholders, breadcrumbs
 
-Semantic States         bg-emerald-50 text-emerald-700          Success, Active, Paid, Present
-                        bg-amber-50 text-amber-700              Warning, Pending, Due, Late
-                        bg-red-50 text-red-700                  Danger, Overdue, Absent, Suspended
-                        bg-blue-50 text-blue-700                Informational, Draft, Calculated
+Semantic States         centrally defined success tokens        Success, Active, Paid, Present
+                        centrally defined warning tokens        Warning, Pending, Due, Late
+                        centrally defined danger tokens         Danger, Overdue, Absent, Suspended
+                        centrally defined info tokens           Informational, Draft, Calculated
 ========================================================================================================
 ```
 

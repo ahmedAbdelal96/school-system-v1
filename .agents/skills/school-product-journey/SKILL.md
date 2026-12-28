@@ -19,6 +19,20 @@ Reduce typing and unnecessary decisions; prioritize common actions and show the 
 
 For critical finance, attendance, health, child transport, private records or enrollment, establish the actor/resource/school matrix, canonical record, transaction and correction/retry boundary with the backend skill. Never bypass server authorization or substitute client-side financial calculations for authoritative values.
 
+## Focused operating system
+
+Load the relevant references for the task, not every file:
+
+- [Journey and effort design](references/journey-and-effort.md): reduce user actions, preserve control and measure the whole task.
+- [Information design and visual critique](references/information-design.md): choose data presentation, use space, design hierarchy and review actual layouts.
+- [Natural school language](references/school-language.md): write Arabic and English from the actor's situation; review in context.
+- [Canonical facts and metrics](references/canonical-facts.md): define ownership and reconcile numbers across screens, roles and periods.
+- [Module boundaries and reuse](references/module-boundaries.md): organize feature slices without inventing parallel systems or blindly moving existing code.
+
+For substantive journeys use [the journey canvas](assets/journey-canvas.md); for a shared metric use [the metric contract](assets/metric-contract.md). These are lightweight working tools, not a requirement to create repository files for every task. For UI work follow the frontend skill's token and visual validation references.
+
+When maintaining these skills, use [the scenario evaluation set](assets/scenario-evaluations.md) to check whether another agent can make the right decisions on realistic tasks. Record actual observations separately; these scenarios describe expected behavior, not proof of execution.
+
 ## Verify the outcome
 
 Test a representative allowed journey and relevant denied, empty, failure/recovery, duplicate/concurrent and cross-school paths, proportional to risk. For UI changes verify actual behavior across Arabic/English, responsive sizes and keyboard where possible. For performance, measure a reproducible baseline and result on a representative journey; preserve security and correctness. Use existing local checks and safe test fixtures; distinguish unit mocks, real HTTP/database, browser and provider evidence. Report exact checks, limitations and remaining gaps; never infer the entire product is complete from a green unit test.

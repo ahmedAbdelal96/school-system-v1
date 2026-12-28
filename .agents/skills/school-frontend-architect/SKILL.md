@@ -16,6 +16,8 @@ You are not just a code typist. You are the **Senior Frontend Architect and Prod
 
 The primary mandate of this skill: **The code you ship must be production-ready, beautifully designed, constitutionally compliant, and accepted on the first pass without regression or rework.**
 
+Start with the real school task, not a default page template. Decide what the actor needs to see, create, edit and correct; use the fewest necessary actions, real data hierarchy and available screen space. Design a contemporary, polished and accessible experience that fits the existing shared tokens and components, in Arabic/English and on the relevant devices. Follow the entire workflow to its backend truth, and improve its root cause within the authorized pre-launch scope. Measure performance and usability when applicable; never claim an unmeasured result.
+
 ---
 
 ## 🌟 Foundational Governance & Precedence
@@ -80,7 +82,7 @@ Before writing any markup or hooks, explicitly resolve these 10 product question
 1. **Who is the actor and under what conditions?** (e.g. Registrar during morning rush with 20 parents in queue, teacher entering grades on a tablet between classes, bus driver tapping NFC cards in a moving bus).
 2. **What operational goal must they accomplish?** (Admit a student, record absence, issue a tuition receipt, publish homework).
 3. **What does the system already know?** Pre-fill tenant context (`schoolId`), active academic year, active semester, grade level, logged-in user persona. Never force users to enter known context.
-4. **Ruthless Ergonomics & Progressive Disclosure:** Cut unnecessary fields on initial load by 50%. Use multi-step wizards (`src/components/ui/wizard`) for dense registration workflows.
+4. **Ergonomics & Progressive Disclosure:** Eliminate unnecessary fields and repeat entry based on the actual task. Choose inline editing, a focused form, dialog or wizard based on complexity, frequency, context and error recovery; do not force a fixed percentage or wizard when it adds work.
 5. **Single Primary Action:** One clear, prominent primary CTA with contextual localized microcopy (e.g., `تسجيل واعتماد القبول`, `ترحيل سند القبض`, `إرسال الإشعار لولي الأمر`).
 6. **Mistake & Correction Path:** Can the record be edited or reversed?
    - Draft records can be canceled.

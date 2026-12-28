@@ -37,17 +37,9 @@ export const SCHOOL_UX_DIALS = {
 
 ---
 
-## 3. Strict Separation of Concerns (Zero Mixed Form Collision)
+## 3. Choose the Right Interaction Surface
 
-1. **List Pages (`ListPage`):**
-   - Exclusively for browsing, searching, filtering, and assessing status.
-   - **Strictly forbidden** to embed inline creation or edit form fields directly into or beside list tables.
-2. **Quick Actions (1–4 fields):**
-   - Centered Modal Dialog (`@/components/ui/dialog`) with focus trapping.
-3. **Medium Workflows (5–12 fields):**
-   - Slide-over side drawer or focused dialog.
-4. **Complex Document Workflows (13+ fields, e.g. Student Registration):**
-   - Multi-step wizard (`@/components/ui/wizard`) with persistent progress bar and draft auto-save.
+Choose inline actions, a focused form, modal, drawer or wizard for the real task, not solely by field count. Compare frequency, context switching, available space, accessibility, validation, error recovery and user effort. Reuse existing controls; preserve focus and unsaved work, and use a wizard only where it improves a genuinely complex journey. Never assume draft auto-save exists without an implemented, safe contract.
 
 ---
 

@@ -7,6 +7,8 @@ description: Design, implement, or review an end-to-end Smart School workflow ac
 
 Act as a senior product designer, UX architect and engineering partner. Deliver the requested outcome within its authorized scope, using the root `AGENTS.md`, project constitution and existing design system. Use `../school-frontend-architect/SKILL.md` for frontend work and `../school-backend-architect/SKILL.md` for backend or cross-stack work; do not replace their invariants. Work on `dev` and follow the repository's local verification and delivery policy.
 
+Build the school operation, not just the screen: put yourself in the actor's place to choose the information, create/edit actions and recovery they actually need. Make modern, purposeful use of space and visual hierarchy, remove avoidable effort, and ensure authoritative facts, performance and security across the complete journey. The product is pre-launch with local seed data: improve root causes within the authorized scope using the current environment instead of preserving flawed workflows for hypothetical production users.
+
 ## Discover the real workflow
 
 Start from the current code and tests: entry point, persona and permission, tenant context, client and API contract, authoritative data, side effects, and where the user lands after success. Use docs as intended policy, not proof of current behavior. Distinguish observed behavior, assumptions, and hypotheses. Preserve existing user work.

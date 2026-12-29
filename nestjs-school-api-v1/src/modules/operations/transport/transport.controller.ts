@@ -13,6 +13,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { DriverRoutesService } from './services/driver-routes.service';
+import { DriverTripsService } from './services/driver-trips.service';
+import { DriverTripActionDto, StartDriverTripDto } from './dto/driver-trip.dto';
 
 import {
   BusService,
@@ -56,6 +58,7 @@ export class TransportController {
     private readonly busAttendanceService: BusAttendanceService,
     private readonly tripService: TripService,
     private readonly driverRoutesService: DriverRoutesService,
+    private readonly driverTripsService: DriverTripsService,
   ) {}
 
   // ===============================
@@ -459,6 +462,30 @@ export class TransportController {
   @Auth({ roles: ['BusDriver'], requireSchoolAccess: true })
   async driverRoute(@Param('id', ParseUUIDPipe) routeId: string, @CurrentUser('schoolId') schoolId: string, @CurrentUser('id') userId: string) {
     return this.driverRoutesService.roster(schoolId, userId, routeId);
+  }
+
+  @Post('driver/trips')
+  @Auth({ roles: ['BusDriver'], requireSchoolAccess: true })
+  async startDriverTrip(@Body() body: StartDriverTripDto, @CurrentUser('schoolId') schoolId: string, @CurrentUser('id') userId: string) {
+    return this.driverTripsService.start(schoolId, userId, body.routeId);
+  }
+
+  @Get('driver/trips/:id')
+  @Auth({ roles: ['BusDriver'], requireSchoolAccess: true })
+  async driverTrip(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('schoolId') schoolId: string, @CurrentUser('id') userId: string) {
+    return this.driverTripsService.detail(schoolId, userId, id);
+  }
+
+  @Post('driver/trips/:id/events')
+  @Auth({ roles: ['BusDriver'], requireSchoolAccess: true })
+  async driverTripEvent(@Param('id', ParseUUIDPipe) id: string, @Body() body: DriverTripActionDto, @CurrentUser('schoolId') schoolId: string, @CurrentUser('id') userId: string) {
+    return this.driverTripsService.record(schoolId, userId, id, body.studentId, body.action, body.requestId);
+  }
+
+  @Post('driver/trips/:id/end')
+  @Auth({ roles: ['BusDriver'], requireSchoolAccess: true })
+  async endDriverTrip(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('schoolId') schoolId: string, @CurrentUser('id') userId: string) {
+    return this.driverTripsService.end(schoolId, userId, id);
   }
 
   @Get('trips/active')

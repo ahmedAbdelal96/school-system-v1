@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useTranslations } from 'next-intl';
 import { ActivityAttendanceEntity, AttendanceStatus } from '@/types/activities';
@@ -46,14 +46,15 @@ export const useActivityAttendanceColumns = (locale: string): ColumnDef<Activity
       header: t('attendanceList.student'),
       accessor: (row) => row.studentName || row.student?.user?.fullName || '-',
       cell: (row) => {
-        const name = row.studentName || row.student?.user?.fullName || '-';
+        const fullName = row.studentName || row.student?.user?.fullName;
         const nameAr = row.studentNameAr || row.student?.user?.nameAr;
+        const name = locale === 'ar' ? nameAr || fullName || '—' : fullName || nameAr || '—';
         const className = row.studentClass || row.student?.class?.name;
         const grade = row.student?.gradeLevel?.name;
         return (
           <div className="flex flex-col gap-0.5">
             <span className="font-medium text-sm">{name}</span>
-            {nameAr && <span className="text-xs text-muted-foreground">{nameAr}</span>}
+            {row.studentCode && <span className="text-xs text-muted-foreground"><bdi>{row.studentCode}</bdi></span>}
             {(className || grade) && (
               <span className="text-xs text-muted-foreground">
                 {[grade, className].filter(Boolean).join(' - ')}

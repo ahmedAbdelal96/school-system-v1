@@ -19,6 +19,7 @@ export async function seedOperationsDomains(
     buses.push({
       id: busId,
       schoolId: school.schoolId,
+      busDriverId: school.driverUsers?.[i],
       busNumber: `BUS-${school.plan.key.slice(0, 3).toUpperCase()}-${i + 1}`,
       capacity: busCapacity,
       plateNumber: `EG-${rng.int(1000, 9999)}`,

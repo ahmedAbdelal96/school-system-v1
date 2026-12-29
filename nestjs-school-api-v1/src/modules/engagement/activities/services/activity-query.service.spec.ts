@@ -69,6 +69,11 @@ describe('ActivityQueryService', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('includes the student code and bilingual names in registration details', () => {
+    const row = (service as any).mapRegistrationToEntity({ id: 'reg', studentId: 'student', schoolId: 'school', activityId: 'activity', students: { id: 'student', studentCode: 'ST-000001', users: { fullName: 'Student', nameAr: 'الطالب' } } });
+    expect(row.student).toEqual(expect.objectContaining({ studentCode: 'ST-000001', fullName: 'Student', nameAr: 'الطالب' }));
+  });
+
   it('prevents a parent from querying an unlinked child attendance', async () => {
     prisma.students.findFirst.mockResolvedValue({ id: 'student-profile-1' });
     prisma.parentStudents.findFirst.mockResolvedValue(null);

@@ -144,6 +144,12 @@ export class MedicalOverviewDetailRowEntity {
   studentName: string;
 
   @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
   gradeLevelName?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
@@ -281,6 +287,12 @@ export class MedicalHighRiskStudentRowEntity {
   studentName: string;
 
   @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
   gradeLevelName?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
@@ -358,6 +370,12 @@ export class MedicalConditionFollowUpRowEntity {
   studentName: string;
 
   @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
   className?: string | null;
 
   @ApiProperty()
@@ -404,6 +422,12 @@ export class MedicalRecurringIncidentRowEntity {
 
   @ApiProperty()
   studentName: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   className?: string | null;

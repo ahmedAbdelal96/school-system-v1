@@ -162,6 +162,12 @@ export class LibraryOverviewDetailRowEntity {
   studentName: string;
 
   @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
   className?: string | null;
 
   @ApiPropertyOptional({ nullable: true })

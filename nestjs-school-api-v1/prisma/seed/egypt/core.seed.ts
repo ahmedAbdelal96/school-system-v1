@@ -66,6 +66,7 @@ export async function seedRolesAndPermissions(
     RoleType.Nurse,
     RoleType.Librarian,
     RoleType.ITSchool,
+    RoleType.BusDriver,
   ];
 
   const permissions = [
@@ -644,6 +645,16 @@ export async function seedSchoolCore(
   ];
   await prisma.users.createMany({ data: adminUsersRows });
 
+  const driverUsersRows: Prisma.UsersCreateManyInput[] = Array.from({ length: plan.isNursery ? 4 : 8 }, (_, index) => ({
+    id: randomUUID(), schoolId: school.id,
+    fullName: `سائق الحافلة ${index + 1} - ${plan.city}`,
+    nameAr: `سائق الحافلة ${index + 1} - ${plan.city}`,
+    email: `driver${index + 1}.${plan.key}@${plan.emailDomain}`,
+    roleId: roleIds[RoleType.BusDriver], passwordHash, status: UserStatus.Active,
+    emailVerified: true, emailVerifiedAt: new Date(), mustChangePassword: false, backupCodes: [],
+  }));
+  await prisma.users.createMany({ data: driverUsersRows });
+
   const staffUsersRows: Array<Prisma.UsersCreateManyInput> = [];
   const staffRows: Array<Prisma.StaffCreateManyInput> = [];
   const positions = ['مشرف دور', 'موظف شئون', 'موظف استقبال', 'أخصائي تقني', 'عامل خدمات'];
@@ -864,6 +875,7 @@ export async function seedSchoolCore(
     schoolId: school.id,
     referenceDate,
     adminUsers: adminUsersRows.map((u) => u.id as string),
+    driverUsers: driverUsersRows.map((u) => u.id as string),
     staffUsers: staffUsersRows.map((u) => u.id as string),
     teacherUsers: teacherRecords,
     studentUsers: [],

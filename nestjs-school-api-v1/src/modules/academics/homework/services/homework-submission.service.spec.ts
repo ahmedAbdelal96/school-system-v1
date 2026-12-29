@@ -8,6 +8,12 @@ describe('HomeworkSubmissionService', () => {
   let submissionRepository: any;
   let validationService: any;
 
+  it('maps the student code with both localized names', () => {
+    const mapper = new HomeworkSubmissionService({} as any, { setContext: jest.fn() } as any, {} as any, {} as any);
+    const result = (mapper as any).mapToEntity({ student: { studentCode: 'ST-000001', users: { fullName: 'Student', nameAr: 'الطالب' } } });
+    expect(result).toEqual(expect.objectContaining({ studentCode: 'ST-000001', studentName: 'Student', studentNameAr: 'الطالب' }));
+  });
+
   beforeEach(() => {
     prisma = {
       students: {

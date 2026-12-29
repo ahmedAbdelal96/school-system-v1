@@ -31,6 +31,8 @@ type InternalBorrowRow = {
   bookTitle: string;
   studentId: string;
   studentName: string;
+  studentNameAr: string | null;
+  studentCode: string | null;
   classId: string | null;
   className: string | null;
   borrowerType: string;
@@ -202,10 +204,12 @@ export class LibraryReportsService {
           students: {
             select: {
               id: true,
+              studentCode: true,
               classId: true,
               users: {
                 select: {
                   fullName: true,
+                  nameAr: true,
                 },
               },
               classes: {
@@ -246,6 +250,8 @@ export class LibraryReportsService {
           bookTitle: row.libraryBooks?.title || 'Unknown Book',
           studentId: row.studentId as string,
           studentName: row.students?.users?.fullName || 'Unknown Student',
+          studentNameAr: row.students?.users?.nameAr || null,
+          studentCode: row.students?.studentCode || null,
           classId: row.students?.classId || null,
           className: row.students?.classes?.name || null,
           borrowerType,
@@ -479,6 +485,8 @@ export class LibraryReportsService {
       bookTitle: row.bookTitle,
       studentId: row.studentId,
       studentName: row.studentName,
+      studentNameAr: row.studentNameAr,
+      studentCode: row.studentCode,
       className: row.className,
       borrowerType: row.borrowerType,
       status: row.status,

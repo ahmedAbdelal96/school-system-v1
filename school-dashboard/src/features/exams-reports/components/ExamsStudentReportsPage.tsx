@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
@@ -128,6 +129,7 @@ function TrendList({
 
 export default function ExamsStudentReportsPage() {
   const t = useTranslations('examsReports');
+  const isAr = useLocale() === 'ar';
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [draftFilters, setDraftFilters] = useState<StudentExamReportQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<StudentExamReportQueryDto>(createInitialFilters);
@@ -388,7 +390,7 @@ export default function ExamsStudentReportsPage() {
             <div className='grid gap-4 md:grid-cols-2'>
               <div className='rounded-xl border border-border-light bg-surface-elevated p-4'>
                 <p className='text-sm text-text-secondary'>{t('student.summary.student')}</p>
-                <p className='mt-2 text-lg font-semibold text-text-primary'>{summary.studentName}</p>
+                <p className='mt-2 text-lg font-semibold text-text-primary'><StudentNameWithCode name={isAr ? summary.studentNameAr || summary.studentName : summary.studentName} code={summary.studentCode} /></p>
                 {summary.className ? <p className='text-xs text-text-secondary'>{summary.className}</p> : null}
               </div>
               <div className='rounded-xl border border-border-light bg-surface-elevated p-4'>

@@ -89,6 +89,8 @@ export interface MedicalOverviewDetailRow {
   date: string;
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   gradeLevelName?: string | null;
   className?: string | null;
   conditionType: MedicalConditionType;
@@ -160,6 +162,8 @@ export type MedicalRiskLevel = 'high' | 'medium';
 export interface MedicalHighRiskStudentRow {
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   gradeLevelName?: string | null;
   className?: string | null;
   totalRecords: number;
@@ -195,6 +199,8 @@ export interface MedicalConditionFollowUpSummary {
 export interface MedicalConditionFollowUpRow {
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   className?: string | null;
   chronicRecords: number;
   medicationRecords: number;
@@ -218,6 +224,8 @@ export interface MedicalRecurringIncidentSummary {
 export interface MedicalRecurringIncidentRow {
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   className?: string | null;
   incidentRecords: number;
   criticalIncidents: number;

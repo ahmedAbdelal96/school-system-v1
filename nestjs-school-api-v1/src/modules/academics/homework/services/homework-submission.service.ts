@@ -185,6 +185,7 @@ export class HomeworkSubmissionService {
       updatedAt: submission.updatedAt,
       studentName: submission.student?.users?.fullName || undefined,
       studentNameAr: submission.student?.users?.nameAr || undefined,
+      studentCode: submission.student?.studentCode || undefined,
       graderName: submission.grader?.fullName || undefined,
       homeworkTitle: submission.homework?.title || undefined,
     });

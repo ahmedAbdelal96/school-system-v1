@@ -42,6 +42,7 @@ export interface ActivityRegistrationEntity {
   student?: {
     id: string;
     userId: string;
+    studentCode?: string;
     // Normalized for frontend convenience if backend differs, but typically:
     user?: {
         fullName: string;
@@ -84,6 +85,7 @@ export interface ActivityAttendanceEntity {
   activityCategory?: string;
   studentName?: string;
   studentNameAr?: string;
+  studentCode?: string;
   studentClass?: string;
   student?: {
     id: string;

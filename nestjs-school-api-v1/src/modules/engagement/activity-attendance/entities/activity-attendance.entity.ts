@@ -82,6 +82,9 @@ export class ActivityAttendanceEntity {
   })
   studentNameAr?: string;
 
+  @ApiPropertyOptional({ description: 'Student code within the school' })
+  studentCode?: string;
+
   @ApiPropertyOptional({
     description: 'Student class',
     example: 'Grade 10A',

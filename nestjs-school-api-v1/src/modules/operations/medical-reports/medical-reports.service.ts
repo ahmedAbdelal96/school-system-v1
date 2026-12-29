@@ -45,6 +45,8 @@ type InternalMedicalRow = {
   date: Date;
   studentId: string;
   studentName: string;
+  studentNameAr: string | null;
+  studentCode: string | null;
   gradeLevelId: string | null;
   gradeLevelName: string | null;
   classId: string | null;
@@ -336,11 +338,13 @@ export class MedicalReportsService {
           students: {
             select: {
               id: true,
+              studentCode: true,
               classId: true,
               gradeLevelId: true,
               users: {
                 select: {
                   fullName: true,
+                  nameAr: true,
                 },
               },
               classes: {
@@ -400,6 +404,8 @@ export class MedicalReportsService {
           date: new Date(record.date || new Date()),
           studentId: record.students!.id,
           studentName: record.students?.users?.fullName || 'Unknown Student',
+          studentNameAr: record.students?.users?.nameAr || null,
+          studentCode: record.students?.studentCode || null,
           gradeLevelId: record.students?.gradeLevelId || null,
           gradeLevelName: record.students?.gradeLevels?.name || null,
           classId: record.students?.classId || null,
@@ -615,6 +621,8 @@ export class MedicalReportsService {
       date: row.date.toISOString().slice(0, 10),
       studentId: row.studentId,
       studentName: row.studentName,
+      studentNameAr: row.studentNameAr,
+      studentCode: row.studentCode,
       gradeLevelName: row.gradeLevelName,
       className: row.className,
       conditionType: row.conditionType,
@@ -685,6 +693,8 @@ export class MedicalReportsService {
         return {
           studentId: rows[0].studentId,
           studentName: rows[0].studentName,
+          studentNameAr: rows[0].studentNameAr,
+          studentCode: rows[0].studentCode,
           gradeLevelName: rows[0].gradeLevelName,
           className: rows[0].className,
           totalRecords: rows.length,
@@ -740,6 +750,8 @@ export class MedicalReportsService {
       return {
         studentId: rows[0].studentId,
         studentName: rows[0].studentName,
+        studentNameAr: rows[0].studentNameAr,
+        studentCode: rows[0].studentCode,
         className: rows[0].className,
         chronicRecords,
         medicationRecords,
@@ -784,6 +796,8 @@ export class MedicalReportsService {
         return {
           studentId: rows[0].studentId,
           studentName: rows[0].studentName,
+          studentNameAr: rows[0].studentNameAr,
+          studentCode: rows[0].studentCode,
           className: rows[0].className,
           incidentRecords,
           criticalIncidents,

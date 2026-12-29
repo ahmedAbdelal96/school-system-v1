@@ -1,4 +1,5 @@
 import { startTransition, useState, useEffect, useMemo, memo } from 'react';
+import { useLocale } from 'next-intl';
 import { ActivityEntity, AttendanceStatus, MarkActivityAttendanceDto, ActivityRegistrationEntity } from '@/types/activities';
 import { useActivityAttendance } from '@/lib/api/hooks/use-activity-attendance';
 import { Button } from '@/components/ui/button/Button';
@@ -70,7 +71,8 @@ const StudentAttendanceRow = memo(({
   status: AttendanceStatus | undefined; 
   onStatusChange: (id: string, status: AttendanceStatus) => void;
 }) => {
-  const studentName = reg.student?.user?.fullName || reg.student?.fullName || 'Unknown Student';
+  const locale = useLocale();
+  const studentName = (locale === 'ar' ? reg.student?.nameAr : undefined) || reg.student?.user?.fullName || reg.student?.fullName || '—';
   const studentInitials = studentName.charAt(0);
   const gradeInfo = `${reg.student?.gradeLevel?.name || '-'} - ${reg.student?.class?.name || '-'}`;
 
@@ -88,6 +90,7 @@ const StudentAttendanceRow = memo(({
             <div className="text-sm font-medium text-gray-900 dark:text-white">
               {studentName}
             </div>
+            {reg.student?.studentCode && <div className="text-xs text-text-muted"><bdi>{reg.student.studentCode}</bdi></div>}
             <div className="text-sm text-gray-500 dark:text-gray-400">
               {gradeInfo}
             </div>

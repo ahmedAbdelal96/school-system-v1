@@ -234,6 +234,7 @@ export class ActivityAttendanceService {
       activityCategory: attendance.activities?.category,
       studentName: attendance.students?.users?.fullName,
       studentNameAr: attendance.students?.users?.nameAr,
+      studentCode: attendance.students?.studentCode,
       studentClass: attendance.students?.classes?.name,
     });
   }

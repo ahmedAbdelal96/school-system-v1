@@ -22,6 +22,7 @@ export type ActivityWithRelations = PrismaActivity & {
     registeredAt: Date;
     students?: {
       id: string;
+      studentCode: string;
       users?: { fullName: string; nameAr: string | null } | null;
       gradeLevels?: { name: string; nameAr: string | null } | null;
       classes?: { name: string; nameAr: string | null } | null;

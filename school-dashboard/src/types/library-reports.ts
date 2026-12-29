@@ -93,6 +93,8 @@ export interface LibraryOverviewDetailRow {
   bookTitle: string;
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   className?: string | null;
   borrowerType?: string | null;
   status: LibraryOverviewStatusFilter;

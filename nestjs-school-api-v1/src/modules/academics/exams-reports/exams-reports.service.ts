@@ -107,6 +107,7 @@ type StudentScope = {
   classId: string | null;
   className: string | null;
   fullName: string;
+  studentCode: string;
   nameAr: string | null;
 };
 
@@ -474,6 +475,7 @@ export class ExamsReportsService {
       select: {
         id: true,
         schoolId: true,
+        studentCode: true,
         classId: true,
         classes: {
           select: {
@@ -499,6 +501,7 @@ export class ExamsReportsService {
       classId: student.classId ?? null,
       className: student.classes?.name ?? null,
       fullName: student.users?.fullName?.trim() || student.id,
+      studentCode: student.studentCode,
       nameAr: student.users?.nameAr ?? null,
     };
   }
@@ -597,6 +600,7 @@ export class ExamsReportsService {
     return {
       studentId: context.student.id,
       studentName: context.student.fullName,
+      studentCode: context.student.studentCode,
       studentNameAr: context.student.nameAr,
       classId: context.student.classId,
       className: context.student.className,

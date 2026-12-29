@@ -219,6 +219,7 @@ export class ActivityService {
         student: reg.students?.users
           ? {
               id: reg.students.id,
+              studentCode: reg.students.studentCode,
               fullName: reg.students.users.fullName,
               nameAr: reg.students.users.nameAr || undefined,
             }

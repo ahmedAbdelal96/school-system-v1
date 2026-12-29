@@ -132,6 +132,9 @@ export class HomeworkSubmissionEntity {
   @ApiPropertyOptional({ description: 'Student name in Arabic' })
   studentNameAr?: string;
 
+  @ApiPropertyOptional({ description: 'Student code within the school' })
+  studentCode?: string;
+
   @ApiPropertyOptional({ description: 'Grader name' })
   graderName?: string;
 

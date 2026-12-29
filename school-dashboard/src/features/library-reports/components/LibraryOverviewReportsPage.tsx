@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
@@ -84,9 +85,10 @@ function DetailsTable({
   rows: LibraryOverviewDetailRow[];
   t: ReturnType<typeof useTranslations>;
 }) {
+  const isAr = useLocale() === 'ar';
   const columns: ColumnDef<LibraryOverviewDetailRow>[] = [
     { id: 'bookTitle', header: t('table.book'), accessor: (row) => row.bookTitle },
-    { id: 'studentName', header: t('table.student'), accessor: (row) => row.studentName },
+    { id: 'studentName', header: t('table.student'), accessor: (row) => isAr ? row.studentNameAr || row.studentName : row.studentName, cell: (row) => <StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /> },
     { id: 'className', header: t('table.class'), accessor: (row) => row.className || '-' },
     { id: 'borrowerType', header: t('table.borrowerType'), accessor: (row) => row.borrowerType || '-' },
     {

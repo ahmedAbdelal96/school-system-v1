@@ -156,7 +156,8 @@ export function SubmissionsList({
                     </TableCell>
                   )}
                   <TableCell className="font-medium">
-                    {submission.student?.user?.fullName || 'Unknown Student'}
+                    <span>{locale === 'ar' ? submission.studentNameAr || submission.studentName || submission.student?.user?.fullName || '—' : submission.studentName || submission.studentNameAr || submission.student?.user?.fullName || '—'}</span>
+                    {submission.studentCode && <span className="block text-xs text-text-muted"><bdi>{submission.studentCode}</bdi></span>}
                   </TableCell>
                   <TableCell>{getStatusBadge(submission)}</TableCell>
                   <TableCell>

@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { BusRepository, BusWithRelations } from '../repositories/bus.repository';
@@ -25,7 +26,7 @@ export class BusService {
     await this.validation.validateBusNumberUnique(dto.busNumber, schoolId);
 
     if (dto.busDriverId) {
-      await this.validation.validateDriverExists(dto.busDriverId);
+      await this.validation.validateDriverExists(dto.busDriverId, schoolId);
     }
 
     const bus = await this.prisma.$transaction(async (tx) => {
@@ -69,10 +70,11 @@ export class BusService {
     }
 
     if (dto.busDriverId) {
-      await this.validation.validateDriverExists(dto.busDriverId);
+      await this.validation.validateDriverExists(dto.busDriverId, schoolId);
     }
 
     const bus = await this.prisma.$transaction(async (tx) => {
+      if (dto.busDriverId !== undefined) await this.assertNoActiveTrip(tx, busId, schoolId);
       const currentBus = await tx.buses.findFirst({
         where: { id: busId, schoolId, isDeleted: false },
         select: { status: true },
@@ -127,6 +129,7 @@ export class BusService {
     await this.validation.validateBusCanBeDeleted(busId, schoolId);
 
     await this.prisma.$transaction(async (tx) => {
+      await this.assertNoActiveTrip(tx, busId, schoolId);
       const existingBus = await tx.buses.findFirst({
         where: { id: busId, schoolId, isDeleted: false },
         select: { status: true },
@@ -190,9 +193,10 @@ export class BusService {
     this.logger.log(`Assigning driver to bus: ${busId}`, 'BusService.assignDriver');
 
     await this.validation.validateBusExists(busId, schoolId);
-    await this.validation.validateDriverExists(dto.driverId);
+    await this.validation.validateDriverExists(dto.driverId, schoolId);
 
     const bus = await this.prisma.$transaction(async (tx) => {
+      await this.assertNoActiveTrip(tx, busId, schoolId);
       return this.busRepo.update(busId, schoolId, { users: { connect: { id: dto.driverId } } }, tx);
     });
 
@@ -205,6 +209,7 @@ export class BusService {
     await this.validation.validateBusExists(busId, schoolId);
 
     const bus = await this.prisma.$transaction(async (tx) => {
+      await this.assertNoActiveTrip(tx, busId, schoolId);
       return this.busRepo.update(busId, schoolId, { users: { disconnect: true } }, tx);
     });
 
@@ -212,6 +217,13 @@ export class BusService {
   }
 
   // ===== SUPERVISOR MANAGEMENT =====
+
+  private async assertNoActiveTrip(tx: Prisma.TransactionClient, busId: string, schoolId: string): Promise<void> {
+    const buses = await tx.$queryRaw<Array<{ id: string }>>`SELECT "_id" AS id FROM "buses" WHERE "_id" = ${busId}::uuid AND "schoolId" = ${schoolId}::uuid AND "isDeleted" = false FOR UPDATE`;
+    if (!buses.length) throw new NotFoundException('Bus not found');
+    const trips = await tx.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "driver_trips" WHERE "busId" = ${busId}::uuid AND "schoolId" = ${schoolId}::uuid AND "endedAt" IS NULL LIMIT 1`;
+    if (trips.length) throw new ConflictException('End the active trip before changing the bus driver or removing the bus');
+  }
 
   async addSupervisor(
     busId: string,

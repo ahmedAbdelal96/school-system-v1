@@ -57,6 +57,9 @@ export interface HomeworkSubmissionEntity {
   schoolId: string;
   homeworkId: string;
   studentId: string;
+  studentName?: string;
+  studentNameAr?: string;
+  studentCode?: string;
   submissionUrl?: string; // Optional file upload from student
   submittedText?: string; // Optional text answer
   submittedAt: string;

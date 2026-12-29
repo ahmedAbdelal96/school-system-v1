@@ -44,9 +44,9 @@ export class TransportValidationService {
     }
   }
 
-  async validateDriverExists(driverId: string): Promise<void> {
+  async validateDriverExists(driverId: string, schoolId: string): Promise<void> {
     const driver = await this.prisma.users.findFirst({
-      where: { id: driverId },
+      where: { id: driverId, schoolId, isDeleted: false, status: 'Active', roles: { name: 'BusDriver', isDeleted: false } },
     });
     if (!driver) {
       throw new BadRequestException('Invalid driver ID');

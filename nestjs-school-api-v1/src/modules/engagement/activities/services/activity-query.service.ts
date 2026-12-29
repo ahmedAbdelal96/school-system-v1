@@ -380,6 +380,7 @@ export class ActivityQueryService {
         student: reg.students?.users
           ? {
               id: reg.students.id,
+              studentCode: reg.students.studentCode,
               fullName: reg.students.users.fullName,
               nameAr: reg.students.users.nameAr || undefined,
             }
@@ -412,6 +413,7 @@ export class ActivityQueryService {
     if (reg.students) {
       entity.student = {
         id: reg.students.id,
+        studentCode: reg.students.studentCode,
         fullName: reg.students.users?.fullName || 'Unknown',
         nameAr: reg.students.users?.nameAr || undefined,
         gradeLevel: reg.students.gradeLevels

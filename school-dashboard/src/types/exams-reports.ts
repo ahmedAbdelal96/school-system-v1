@@ -235,6 +235,7 @@ export interface SubjectExamPerformanceSummaryResponse {
 export interface StudentExamSummary {
   studentId: string;
   studentName: string;
+  studentCode: string;
   studentNameAr?: string | null;
   classId?: string | null;
   className?: string | null;

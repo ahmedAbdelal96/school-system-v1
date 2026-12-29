@@ -17,6 +17,9 @@ export class StudentExamSummaryEntity extends ExamPerformanceSummaryEntity {
   @ApiProperty()
   studentName: string;
 
+  @ApiProperty()
+  studentCode: string;
+
   @ApiPropertyOptional({ nullable: true })
   studentNameAr?: string | null;
 

@@ -5,6 +5,7 @@ import { Prisma, HomeworkSubmissions as PrismaSubmission } from '@prisma/client'
 export type SubmissionWithRelations = PrismaSubmission & {
   student?: {
     id: string;
+    studentCode: string;
     users?: { fullName: string; nameAr: string | null } | null;
   } | null;
   homework?: {

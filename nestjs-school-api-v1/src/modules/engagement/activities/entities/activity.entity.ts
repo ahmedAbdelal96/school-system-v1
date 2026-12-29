@@ -117,6 +117,7 @@ export class ActivityEntity {
     registeredAt: Date;
     student?: {
       id: string;
+      studentCode?: string;
       fullName: string;
       nameAr?: string;
     };
@@ -230,6 +231,7 @@ export class ActivityRegistrationEntity {
   })
   student?: {
     id: string;
+    studentCode?: string;
     fullName: string;
     nameAr?: string;
     gradeLevel?: {

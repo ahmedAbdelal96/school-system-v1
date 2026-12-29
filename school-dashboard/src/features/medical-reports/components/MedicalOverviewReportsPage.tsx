@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
@@ -100,9 +101,10 @@ function DetailsTable({
   rows: MedicalOverviewDetailRow[];
   t: ReturnType<typeof useTranslations>;
 }) {
+  const isAr = useLocale() === 'ar';
   const columns: ColumnDef<MedicalOverviewDetailRow>[] = [
     { id: 'date', header: t('table.date'), accessor: (row) => row.date },
-    { id: 'studentName', header: t('table.student'), accessor: (row) => row.studentName },
+    { id: 'studentName', header: t('table.student'), accessor: (row) => isAr ? row.studentNameAr || row.studentName : row.studentName, cell: (row) => <StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /> },
     { id: 'gradeLevelName', header: t('table.grade'), accessor: (row) => row.gradeLevelName || '-' },
     { id: 'className', header: t('table.class'), accessor: (row) => row.className || '-' },
     {
@@ -142,6 +144,7 @@ function DetailsTable({
 
 export default function MedicalOverviewReportsPage() {
   const t = useTranslations('medicalReports');
+  const isAr = useLocale() === 'ar';
   const [draftFilters, setDraftFilters] = useState<MedicalOverviewQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<MedicalOverviewQueryDto>(createInitialFilters);
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(undefined);
@@ -511,7 +514,7 @@ export default function MedicalOverviewReportsPage() {
               {actionQueueQuery.data.rows.slice(0, 8).map((row) => (
                 <div key={row.recordId} className='rounded-lg border border-border-light bg-surface-elevated p-3 text-sm'>
                   <div className='flex items-center justify-between gap-3'>
-                    <p className='font-medium text-text-primary'>{row.studentName}</p>
+                    <p className='font-medium text-text-primary'><StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /></p>
                     <p className='text-text-secondary'>
                       {t('phase2.actionQueue.riskScore', { value: row.riskScore })}
                     </p>
@@ -540,7 +543,7 @@ export default function MedicalOverviewReportsPage() {
                   className='w-full rounded-lg border border-border-light bg-surface-elevated p-3 text-start text-sm transition hover:bg-surface-tertiary'
                 >
                   <div className='flex items-center justify-between gap-3'>
-                    <p className='font-medium text-text-primary'>{row.studentName}</p>
+                    <p className='font-medium text-text-primary'><StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /></p>
                     <span className={`rounded-full px-2 py-0.5 text-xs ${riskTone(row.riskLevel)}`}>
                       {t(`phase2.highRisk.levels.${row.riskLevel}`)}
                     </span>
@@ -566,7 +569,7 @@ export default function MedicalOverviewReportsPage() {
               {followUpQuery.data.rows.slice(0, 10).map((row) => (
                 <div key={row.studentId} className='rounded-lg border border-border-light bg-surface-elevated p-3 text-sm'>
                   <div className='flex items-center justify-between gap-3'>
-                    <p className='font-medium text-text-primary'>{row.studentName}</p>
+                    <p className='font-medium text-text-primary'><StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /></p>
                     <p className={row.followUpSeverity === 'critical' ? 'text-error-600' : 'text-warning-600'}>
                       {t(`alertLevels.${row.followUpSeverity}`)}
                     </p>
@@ -590,7 +593,7 @@ export default function MedicalOverviewReportsPage() {
               {recurringQuery.data.rows.slice(0, 10).map((row) => (
                 <div key={row.studentId} className='rounded-lg border border-border-light bg-surface-elevated p-3 text-sm'>
                   <div className='flex items-center justify-between gap-3'>
-                    <p className='font-medium text-text-primary'>{row.studentName}</p>
+                    <p className='font-medium text-text-primary'><StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /></p>
                     <p className='text-text-secondary'>
                       {t('phase2.recurring.incidentCount', { count: row.incidentRecords })}
                     </p>
@@ -635,7 +638,7 @@ export default function MedicalOverviewReportsPage() {
           ) : studentDetailQuery.data?.rows.length ? (
             <div className='space-y-2'>
               <p className='text-sm font-medium text-text-primary'>
-                {studentDetailQuery.data.summary.studentName} · {t(`phase2.highRisk.levels.${studentDetailQuery.data.summary.riskLevel}`)}
+                <StudentNameWithCode name={isAr ? studentDetailQuery.data.summary.studentNameAr || studentDetailQuery.data.summary.studentName : studentDetailQuery.data.summary.studentName} code={studentDetailQuery.data.summary.studentCode} /> · {t(`phase2.highRisk.levels.${studentDetailQuery.data.summary.riskLevel}`)}
               </p>
               {studentDetailQuery.data.rows.slice(0, 10).map((row) => (
                 <div key={row.recordId} className='rounded-lg border border-border-light bg-surface-elevated p-3 text-xs'>

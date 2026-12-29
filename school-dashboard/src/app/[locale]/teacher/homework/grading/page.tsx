@@ -139,7 +139,8 @@ export default function GradingDashboardPage() {
                       <User className="h-4 w-4 text-text-muted" />
                       <span className="text-text-muted">{t('fields.student')}:</span>
                       <span className="font-medium">
-                        {submission.student?.user?.fullName || 'Unknown Student'}
+                        {locale === 'ar' ? submission.studentNameAr || submission.studentName || submission.student?.user?.fullName || '—' : submission.studentName || submission.studentNameAr || submission.student?.user?.fullName || '—'}
+                        {submission.studentCode && <span className="block text-xs text-text-muted"><bdi>{submission.studentCode}</bdi></span>}
                       </span>
                     </div>
 

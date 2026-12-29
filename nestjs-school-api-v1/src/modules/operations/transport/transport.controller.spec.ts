@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { TransportController } from './transport.controller';
 import { TenantAuthorizationService } from '../../../common/tenant/tenant-authorization.service';
 import { DriverRoutesService } from './services/driver-routes.service';
+import { DriverTripsService } from './services/driver-trips.service';
 import {
   BusService,
   RouteService,
@@ -24,6 +25,7 @@ describe('TransportController', () => {
         { provide: BusAttendanceService, useValue: {} },
         { provide: TripService, useValue: {} },
         { provide: DriverRoutesService, useValue: {} },
+        { provide: DriverTripsService, useValue: {} },
       ],
     }).compile();
 

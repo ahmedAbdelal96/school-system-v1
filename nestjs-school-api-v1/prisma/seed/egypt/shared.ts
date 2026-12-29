@@ -51,6 +51,7 @@ export type SchoolRuntime = {
   referenceDate: Date;
   adminUsers: string[];
   staffUsers: string[];
+  driverUsers?: string[];
   teacherUsers: TeacherRecord[];
   studentUsers: StudentRecord[];
   parentUsers: ParentUserRecord[];

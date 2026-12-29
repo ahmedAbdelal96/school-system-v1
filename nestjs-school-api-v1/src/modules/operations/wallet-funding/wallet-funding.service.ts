@@ -622,13 +622,21 @@ export class WalletFundingService {
     }
 
     const { intent, schoolId, providerTransactionId, providerOrderId, providerReference } = intentMatch;
+    const event = body.obj && typeof body.obj === 'object' ? body.obj : body;
+    const successful = event.success === true || event.success === 'true';
+    const pending = event.pending === true || event.pending === 'true';
+    if (!successful || pending) {
+      await this.recordRejectedWebhook({ webhookLogId: webhookLog.id, schoolId, intentId: intent.id,
+        providerTransactionId, providerOrderId, providerReference, reason: 'Payment is not confirmed successful', body });
+      throw new BadRequestException('Payment is not confirmed successful');
+    }
     const parsedAmount = this.extractWebhookAmount(body);
     const parsedCurrency = this.extractWebhookCurrency(body);
 
     if (
       parsedAmount === null ||
       Number(parsedAmount.toFixed(2)) !== Number(intent.amount.toString()) ||
-      (parsedCurrency && parsedCurrency.toUpperCase() !== intent.currency.toUpperCase())
+      !parsedCurrency || parsedCurrency.toUpperCase() !== intent.currency.toUpperCase()
     ) {
       await this.recordRejectedWebhook({
         webhookLogId: webhookLog.id,
@@ -1087,19 +1095,19 @@ export class WalletFundingService {
     const candidateIntentIds = Array.from(
       new Set(
         [
-          this.extractString(body, ['merchant_order_id', 'merchantOrderId', 'reference', 'merchant_reference']),
-          this.extractString(body, ['order_id', 'orderId']),
+          this.extractString(body, ['merchant_order_id', 'merchantOrderId', 'reference', 'merchant_reference', 'obj.merchant_order_id', 'obj.merchantOrderId']),
+          this.extractString(body, ['order_id', 'orderId', 'obj.order_id', 'obj.orderId']),
           this.extractString(body, ['order', 'obj.order', 'data.order']),
           this.extractString(body, ['payment_key', 'paymentKey', 'client_secret']),
           this.extractString(body, ['obj.order_id', 'data.order_id']),
-        ].filter((value): value is string => Boolean(value)),
+        ].filter((value): value is string => Boolean(value) && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value!)),
       ),
     );
 
     const candidateProviderOrderIds = Array.from(
       new Set(
         [
-          this.extractString(body, ['order_id', 'orderId']),
+          this.extractString(body, ['order_id', 'orderId', 'obj.order_id', 'obj.orderId']),
           this.extractString(body, ['order', 'obj.order', 'data.order']),
         ].filter((value): value is string => Boolean(value)),
       ),
@@ -1108,7 +1116,7 @@ export class WalletFundingService {
     const candidateReferences = Array.from(
       new Set(
         [
-          this.extractString(body, ['reference', 'merchant_order_id', 'merchantOrderId']),
+          this.extractString(body, ['reference', 'merchant_order_id', 'merchantOrderId', 'obj.reference', 'obj.merchant_order_id']),
           this.extractString(body, ['payment_token', 'client_secret']),
         ].filter((value): value is string => Boolean(value)),
       ),
@@ -1320,8 +1328,8 @@ export class WalletFundingService {
     );
   }
 
-  private buildConfirmationIdempotencyKey(intentId: string, sourceId?: string | null): string {
-    return `wallet-topup-confirmed:${intentId}:${sourceId ?? 'unknown'}`;
+  private buildConfirmationIdempotencyKey(intentId: string, _sourceId?: string | null): string {
+    return `wallet-topup-confirmed:${intentId}`;
   }
 
   private async recordRejectedWebhook(input: {

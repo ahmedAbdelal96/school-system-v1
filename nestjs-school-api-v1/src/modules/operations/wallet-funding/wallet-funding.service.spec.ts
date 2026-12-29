@@ -388,6 +388,8 @@ describe('WalletFundingService', () => {
       type: 'TRANSACTION',
       obj: {
         id: 'txn-1',
+        success: true,
+        pending: false,
         amount_cents: 15000,
         currency: 'EGP',
         order_id: 'order-1',
@@ -457,6 +459,8 @@ describe('WalletFundingService', () => {
       type: 'TRANSACTION',
       obj: {
         id: 'txn-1',
+        success: true,
+        pending: false,
         amount_cents: 15000,
         currency: 'EGP',
         order_id: 'order-1',
@@ -495,6 +499,8 @@ describe('WalletFundingService', () => {
       type: 'TRANSACTION',
       obj: {
         id: 'txn-1',
+        success: true,
+        pending: false,
         amount_cents: 9999,
         currency: 'EGP',
         order_id: 'order-1',

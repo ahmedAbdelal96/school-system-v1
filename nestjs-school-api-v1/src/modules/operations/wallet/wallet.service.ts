@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -59,6 +60,21 @@ export class WalletService {
     private readonly prisma: PrismaService,
     private readonly ledgerService: LedgerService,
   ) {}
+
+  async searchStudents(schoolId: string, input?: string) {
+    const query = input?.trim() ?? '';
+    if (query.length < 2 || query.length > 100) return [];
+    const students = await this.prisma.students.findMany({
+      where: { schoolId, isDeleted: false, OR: [
+        { studentCode: { contains: query, mode: 'insensitive' } },
+        { users: { fullName: { contains: query, mode: 'insensitive' } } },
+        { users: { nameAr: { contains: query, mode: 'insensitive' } } },
+      ] },
+      select: { id: true, studentCode: true, users: { select: { fullName: true, nameAr: true } } },
+      orderBy: [{ studentCode: 'asc' }, { id: 'asc' }], take: 20,
+    });
+    return students.map((student) => ({ id: student.id, code: student.studentCode, name: student.users?.nameAr || student.users?.fullName || '' }));
+  }
 
   async getWalletByStudent(schoolId: string, studentId: string): Promise<WalletEntity> {
     return this.ensureWalletForStudent(studentId, schoolId);
@@ -421,6 +437,9 @@ export class WalletService {
     dto: RefundWalletTransactionDto,
     createdBy?: string,
   ): Promise<WalletTransactionEntity> {
+    if (!dto.reason?.trim() || dto.reason.trim().length < 3) {
+      throw new BadRequestException('A refund reason is required');
+    }
     const original = await this.requireTransaction(schoolId, transactionId);
     if (original.transactionType === TransactionType.Refund) {
       throw new ConflictException('A refund cannot be refunded again');

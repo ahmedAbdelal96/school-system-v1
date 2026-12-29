@@ -80,6 +80,15 @@ describe('WalletService', () => {
     ...overrides,
   });
 
+  it('scopes student search to the current school and bounds results', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.students.findMany.mockResolvedValue([{ id: 'student-1', studentCode: 'ST-1', users: { fullName: 'Student', nameAr: 'طالب' } }]);
+    await expect(service.searchStudents('school-1', 'طالب')).resolves.toEqual([{ id: 'student-1', code: 'ST-1', name: 'طالب' }]);
+    expect(prismaMock.students.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: 'school-1', isDeleted: false }), take: 20 }));
+    await expect(service.searchStudents('school-1', 'a')).resolves.toEqual([]);
+    expect(prismaMock.students.findMany).toHaveBeenCalledTimes(1);
+  });
+
   it('creates a wallet for a student', async () => {
     const { service, prismaMock } = createService();
 
@@ -367,6 +376,12 @@ describe('WalletService', () => {
     const { service, prismaMock } = createService();
     prismaMock.walletTransactions.findFirst.mockResolvedValue(makeTransaction({ transactionType: TransactionType.Refund }));
     await expect(service.refundTransaction('school-1', 'tx-1', { reason: 'duplicate refund' }, 'user-1')).rejects.toBeInstanceOf(ConflictException);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('requires a meaningful refund reason', async () => {
+    const { service, prismaMock } = createService();
+    await expect(service.refundTransaction('school-1', 'tx-1', { reason: '   ' }, 'user-1')).rejects.toThrow('reason is required');
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 

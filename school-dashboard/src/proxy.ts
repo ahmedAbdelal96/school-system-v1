@@ -89,7 +89,7 @@ const ROLE_ROUTE_ACCESS: Record<string, string[]> = {
     "/parent",
   ],
   Librarian: ["/dashboard", "/library", "/notifications", "/profile"],
-  Accountant: ["/dashboard", "/fees", "/payments", "/reports", "/notifications", "/profile"],
+  Accountant: ["/dashboard", "/fees", "/payments", "/reports", "/notifications", "/profile", "/admin/fees-finance/wallet", "/admin/fees-finance/wallet-review"],
   Nurse: ["/dashboard", "/medical-records", "/students", "/notifications", "/profile"],
   BusDriver: ["/dashboard", "/transport", "/attendance", "/notifications", "/profile", "/driver"],
   CafeteriaStaff: ["/dashboard", "/cafeteria", "/notifications", "/profile"],
@@ -200,8 +200,9 @@ function getRedirectByRole(role: string, locale: string): string {
       return `/${locale}/parent`;
     case "BusDriver":
       return `/${locale}/driver`;
-    case "HR":
     case "Accountant":
+      return `/${locale}/admin/fees-finance/wallet`;
+    case "HR":
     case "Librarian":
     case "Nurse":
     case "CafeteriaStaff":
@@ -363,13 +364,15 @@ export default async function middleware(
     }
     const { roles, schoolId } = session.user;
     const platformUser = schoolId === null && roles.some((role) => role === 'Superadmin' || role === 'ITSupport');
-    const access = portalAccess(session.user, platformRoute ? 'platform' : 'school');
+    const accountantWallet = !platformRoute && schoolId !== null && roles.includes('Accountant') &&
+      ['/admin/fees-finance/wallet', '/admin/fees-finance/wallet-review'].includes(getPathWithoutLocale(pathname));
+    const access = accountantWallet ? 'allow' : portalAccess(session.user, platformRoute ? 'platform' : 'school');
     if (access === 'school') return NextResponse.redirect(new URL(`/${locale}/admin/dashboard`, request.url));
     if (access === 'platform') return NextResponse.redirect(new URL(`/${locale}/super-admin/dashboard`, request.url));
     if (access === 'forbidden') {
       return new NextResponse(locale === 'ar' ? 'ليس لديك صلاحية لدخول هذه الصفحة.' : 'You do not have permission to access this page.', { status: 403 });
     }
-    user = { role: platformUser ? roles.find((role) => role === 'Superadmin' || role === 'ITSupport')! : roles.find((role) => ['Admin', 'Manager', 'ITSchool', 'Developer'].includes(role))!, roles };
+    user = { role: platformUser ? roles.find((role) => role === 'Superadmin' || role === 'ITSupport')! : roles.find((role) => ['Admin', 'Manager', 'ITSchool', 'Developer'].includes(role)) || (accountantWallet ? 'Accountant' : ''), roles };
   }
   const isAuthenticated = !!user;
   const isPublic = isPublicRoute(pathname);

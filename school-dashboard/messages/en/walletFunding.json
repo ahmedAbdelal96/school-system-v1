@@ -89,6 +89,16 @@
     "checkoutSuccess": "Payment flow started successfully.",
     "retryPending": "A top-up request for {amount} is awaiting recovery. Resume it to check its result without creating another request."
   },
+  "operations": {
+    "title": "Student wallets", "description": "Find a student to manage their wallet balance and review movements.",
+    "selectStudent": "Select student", "search": "Search by student name or code", "noStudents": "No matching students. Enter at least two characters.",
+    "loading": "Loading...", "loadError": "Could not load the wallet.", "retry": "Try again",
+    "balance": "Balance", "amount": "Amount", "cashTopUp": "Cash top-up", "deduct": "Deduct from wallet",
+    "movements": "Wallet movements", "empty": "No wallet movements yet.", "credit": "Top-up", "debit": "Deduction", "refunded": "Refund",
+    "refund": "Refund movement", "reason": "Reason for refund", "confirmRefund": "Confirm refund",
+    "pending": "A previous operation has an unknown result. Resume it before starting another to avoid duplicates.", "resume": "Resume operation",
+    "storageError": "Could not save the operation in this browser. Check your browser settings and try again.", "actionError": "Could not complete the operation. Check the balance and account setup, then resume it."
+  },
   "review": {
     "title": "Wallet top-ups to review",
     "description": "Review wallet top-ups whose payment status needs checking.",

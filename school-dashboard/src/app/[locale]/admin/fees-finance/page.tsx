@@ -26,6 +26,9 @@ export default async function AdminFeesFinancePage({ params }: { params: Promise
       <Link href='/admin/fees-finance/wallet-review' className='inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-primary px-4 text-sm font-medium text-text-primary hover:bg-surface-tertiary'>
         {wallet('review.title')}
       </Link>
+      <Link href='/admin/fees-finance/wallet' className='ms-3 inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-primary px-4 text-sm font-medium text-text-primary hover:bg-surface-tertiary'>
+        {wallet('operations.title')}
+      </Link>
       <FeesFinancePage initialTab='overview' />
     </div>
   );

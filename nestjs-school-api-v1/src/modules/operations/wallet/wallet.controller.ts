@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators';
@@ -23,6 +24,11 @@ import { WalletService } from './wallet.service';
 })
 export class WalletController {
   constructor(private readonly walletService: WalletService) {}
+
+  @Get('students/search')
+  searchStudents(@Query('q') query: string, @CurrentSchool() schoolId?: string | null) {
+    return this.walletService.searchStudents(this.requireSchoolId(schoolId), query);
+  }
 
   @Get('students/:studentId')
   @ApiOperation({ summary: 'Get or create the wallet for a student' })

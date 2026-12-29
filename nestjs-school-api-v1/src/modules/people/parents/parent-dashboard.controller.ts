@@ -1,6 +1,6 @@
-import { Controller, Get, Param, Query, Request, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Param, Query, ParseUUIDPipe } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags, ApiQuery } from '@nestjs/swagger';
-import { Auth, CurrentSchool } from '../../platform/auth/decorators';
+import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators';
 import { FeesFinanceService } from '../../operations/fees-finance/fees-finance.service';
 import { ParentValidationService } from './services/parent-validation.service';
 import {
@@ -46,10 +46,10 @@ export class ParentDashboardController {
     description: 'Children overview retrieved successfully',
   })
   async getChildrenOverview(
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
   ): Promise<ChildrenOverviewResponse> {
-    return this.childrenOverviewService.getChildrenOverview(req.user.id, schoolId);
+    return this.childrenOverviewService.getChildrenOverview(userId, schoolId);
   }
 
   @Get('children/:studentId/overview')
@@ -62,10 +62,10 @@ export class ParentDashboardController {
   @ApiResponse({ status: 403, description: 'No access to this student' })
   async getChildOverview(
     @Param('studentId', ParseUUIDPipe) studentId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
   ): Promise<ChildOverview> {
-    return this.childrenOverviewService.getChildOverview(req.user.id, studentId, schoolId);
+    return this.childrenOverviewService.getChildOverview(userId, studentId, schoolId);
   }
 
   // ==================== GRADES ====================
@@ -85,7 +85,7 @@ export class ParentDashboardController {
   @ApiResponse({ status: 403, description: 'No access to this student' })
   async getChildGrades(
     @Param('studentId', ParseUUIDPipe) studentId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
     @Query('subjectId') subjectId?: string,
     @Query('examType') examType?: string,
@@ -94,7 +94,7 @@ export class ParentDashboardController {
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ): Promise<ChildGradesResponse> {
-    return this.childGradesService.getChildGrades(req.user.id, schoolId, studentId, {
+    return this.childGradesService.getChildGrades(userId, schoolId, studentId, {
       subjectId,
       examType,
       academicYearId,
@@ -115,13 +115,13 @@ export class ParentDashboardController {
   @ApiResponse({ status: 403, description: 'No access to this student' })
   async getChildGradesSummary(
     @Param('studentId', ParseUUIDPipe) studentId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
     @Query('academicYearId') academicYearId?: string,
     @Query('termId') termId?: string,
   ): Promise<ChildGradesSummary> {
     return this.childGradesService.getChildGradesSummary(
-      req.user.id,
+      userId,
       schoolId,
       studentId,
       academicYearId,
@@ -140,7 +140,7 @@ export class ParentDashboardController {
   @ApiResponse({ status: 403, description: 'No access to this student' })
   async getChildClassRanking(
     @Param('studentId', ParseUUIDPipe) studentId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
     @Query('academicYearId') academicYearId?: string,
     @Query('termId') termId?: string,
@@ -152,7 +152,7 @@ export class ParentDashboardController {
     classAverage: number;
   }> {
     return this.childGradesService.getChildClassRanking(
-      req.user.id,
+      userId,
       schoolId,
       studentId,
       academicYearId,
@@ -182,7 +182,7 @@ export class ParentDashboardController {
   @ApiResponse({ status: 403, description: 'No access to this student' })
   async getChildAttendance(
     @Param('studentId', ParseUUIDPipe) studentId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
@@ -191,7 +191,7 @@ export class ParentDashboardController {
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ): Promise<ChildAttendanceResponse> {
-    return this.childAttendanceService.getChildAttendance(req.user.id, schoolId, studentId, {
+    return this.childAttendanceService.getChildAttendance(userId, schoolId, studentId, {
       dateFrom,
       dateTo,
       status,
@@ -212,12 +212,12 @@ export class ParentDashboardController {
   @ApiResponse({ status: 403, description: 'No access to this student' })
   async getChildMonthlyAttendance(
     @Param('studentId', ParseUUIDPipe) studentId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
     @Query('year') year?: number,
   ): Promise<MonthlyAttendance[]> {
     return this.childAttendanceService.getChildMonthlyAttendance(
-      req.user.id,
+      userId,
       schoolId,
       studentId,
       year ? Number(year) : undefined,
@@ -236,12 +236,12 @@ export class ParentDashboardController {
   @ApiResponse({ status: 403, description: 'No access to this student' })
   async getChildBusAttendance(
     @Param('studentId', ParseUUIDPipe) studentId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
   ): Promise<any> {
-    return this.childAttendanceService.getChildBusAttendance(req.user.id, schoolId, studentId, {
+    return this.childAttendanceService.getChildBusAttendance(userId, schoolId, studentId, {
       dateFrom,
       dateTo,
     });
@@ -252,8 +252,8 @@ export class ParentDashboardController {
   @Get('children-overview/finance')
   @Auth({ roles: ['PARENT'] })
   @ApiOperation({ summary: 'Get finance overview for all linked children (read-only)' })
-  async getChildrenFinanceOverview(@Request() req: any, @CurrentSchool() schoolId: string) {
-    return this.feesFinanceService.getParentChildrenFinanceOverview(req.user.id, schoolId);
+  async getChildrenFinanceOverview(@CurrentUser('id') userId: string, @CurrentSchool() schoolId: string) {
+    return this.feesFinanceService.getParentChildrenFinanceOverview(userId, schoolId);
   }
 
   @Get('children/:studentId/finance/summary')
@@ -261,10 +261,10 @@ export class ParentDashboardController {
   @ApiOperation({ summary: 'Get finance summary for linked child (read-only)' })
   async getChildFinanceSummary(
     @Param('studentId', ParseUUIDPipe) studentId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
   ) {
-    await this.parentValidationService.validateParentHasChild(req.user.id, studentId, schoolId);
+    await this.parentValidationService.validateParentHasChild(userId, studentId, schoolId);
     return this.feesFinanceService.getAudienceFinanceSummary(studentId, schoolId);
   }
 
@@ -274,10 +274,10 @@ export class ParentDashboardController {
   async getChildFinanceInvoices(
     @Param('studentId', ParseUUIDPipe) studentId: string,
     @Query() query: QueryFinanceAudienceListDto,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
   ) {
-    await this.parentValidationService.validateParentHasChild(req.user.id, studentId, schoolId);
+    await this.parentValidationService.validateParentHasChild(userId, studentId, schoolId);
     return this.feesFinanceService.listAudienceInvoices(studentId, query, schoolId);
   }
 
@@ -287,10 +287,10 @@ export class ParentDashboardController {
   async getChildFinanceInvoiceDetails(
     @Param('studentId', ParseUUIDPipe) studentId: string,
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
   ) {
-    await this.parentValidationService.validateParentHasChild(req.user.id, studentId, schoolId);
+    await this.parentValidationService.validateParentHasChild(userId, studentId, schoolId);
     return this.feesFinanceService.getAudienceInvoiceDetails(studentId, invoiceId, schoolId);
   }
 
@@ -300,10 +300,10 @@ export class ParentDashboardController {
   async getChildFinanceInstallments(
     @Param('studentId', ParseUUIDPipe) studentId: string,
     @Query() query: QueryFinanceAudienceListDto,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
   ) {
-    await this.parentValidationService.validateParentHasChild(req.user.id, studentId, schoolId);
+    await this.parentValidationService.validateParentHasChild(userId, studentId, schoolId);
     return this.feesFinanceService.listAudienceInstallments(studentId, query, schoolId);
   }
 
@@ -313,10 +313,10 @@ export class ParentDashboardController {
   async getChildFinancePayments(
     @Param('studentId', ParseUUIDPipe) studentId: string,
     @Query() query: QueryFinanceAudienceListDto,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
   ) {
-    await this.parentValidationService.validateParentHasChild(req.user.id, studentId, schoolId);
+    await this.parentValidationService.validateParentHasChild(userId, studentId, schoolId);
     return this.feesFinanceService.listAudiencePayments(studentId, query, schoolId);
   }
 
@@ -326,10 +326,10 @@ export class ParentDashboardController {
   async getChildFinanceLedger(
     @Param('studentId', ParseUUIDPipe) studentId: string,
     @Query() query: QueryStudentLedgerDto,
-    @Request() req: any,
+    @CurrentUser('id') userId: string,
     @CurrentSchool() schoolId: string,
   ) {
-    await this.parentValidationService.validateParentHasChild(req.user.id, studentId, schoolId);
+    await this.parentValidationService.validateParentHasChild(userId, studentId, schoolId);
     return this.feesFinanceService.getAudienceLedger(studentId, query, schoolId);
   }
 }

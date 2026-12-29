@@ -16,6 +16,9 @@ export async function seedFinanceDomain(
   rng: Rng,
   school: SchoolRuntime,
 ): Promise<{ feeInvoices: number; feePayments: number }> {
+  const settings = await prisma.schoolSettings.findUniqueOrThrow({
+    where: { schoolId: school.schoolId }, select: { currency: true },
+  });
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const overdue = (due: Date) => {
@@ -43,7 +46,7 @@ export async function seedFinanceDomain(
       title: `Tuition ${grade.code}`,
       titleAr: `مصروفات ${grade.code}`,
       amount: baseAmount,
-      currency: 'EGP',
+      currency: settings.currency,
       installments: 3,
       isActive: true,
       createdBy: school.adminUsers[0],

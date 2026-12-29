@@ -15,6 +15,7 @@ describe('finance seed consistency', () => {
       'feeStructures', 'feeInvoices', 'feeInstallments', 'feePayments',
       'feePaymentAllocations', 'feeAdjustments', 'feePaymentReversals',
     ].map((name) => [name, model(name)]));
+    prisma.schoolSettings = { findUniqueOrThrow: jest.fn().mockResolvedValue({ currency: 'AED' }) } as any;
     const school = {
       plan: { key: 'test-school', isNursery: false }, schoolId: 'school',
       adminUsers: ['admin'], activeYearId: 'year',
@@ -24,6 +25,7 @@ describe('finance seed consistency', () => {
       })),
     } as unknown as SchoolRuntime;
     await seedFinanceDomain(prisma as any, makeRng(123), school);
+    expect(rows.feeStructures.every((item) => item.currency === 'AED')).toBe(true);
 
     expect(rows.feeAdjustments.length).toBeGreaterThan(0);
     expect(rows.feePaymentReversals.length).toBeGreaterThan(0);

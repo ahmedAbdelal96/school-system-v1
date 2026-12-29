@@ -1,6 +1,13 @@
 import { FinanceReportsService } from './finance-reports.service';
 
 describe('FinanceReportsService currency context', () => {
+  it('loads student codes and both names within the school scope', async () => {
+    const prisma: any = { students: { findMany: jest.fn().mockResolvedValue([{ id: 'student-1', studentCode: 'ST-000001', users: { fullName: 'Student', nameAr: 'الطالب' } }]) } };
+    const service = new FinanceReportsService(prisma, { setContext: jest.fn() } as any);
+    const result = await (service as any).getStudentNameMap(['student-1'], 'school-1');
+    expect(prisma.students.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ['student-1'] }, schoolId: 'school-1' } }));
+    expect(result.get('student-1')).toEqual({ name: 'Student', nameAr: 'الطالب', code: 'ST-000001' });
+  });
   it('returns the school currency in report metadata', async () => {
     const prisma: any = {
       schoolSettings: {

@@ -172,6 +172,7 @@ export class StudentBusEntity {
   @ApiPropertyOptional({ description: 'معلومات الطالب' })
   student?: {
     id: string;
+    studentCode?: string;
     fullName?: string;
     nameAr?: string;
     avatar?: string;

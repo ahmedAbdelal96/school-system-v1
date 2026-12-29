@@ -195,7 +195,9 @@ export class FinanceReportsService {
       invoiceId: row.id,
       invoiceNumber: row.invoiceNumber,
       studentId: row.studentId,
-      studentName: studentNameMap.get(row.studentId) || 'Unknown Student',
+      studentName: studentNameMap.get(row.studentId)?.name || 'Unknown Student',
+      studentNameAr: studentNameMap.get(row.studentId)?.nameAr || null,
+      studentCode: studentNameMap.get(row.studentId)?.code || null,
       issueDate: row.issueDate.toISOString().slice(0, 10),
       dueDate: row.dueDate.toISOString().slice(0, 10),
       status: row.status,
@@ -374,7 +376,9 @@ export class FinanceReportsService {
           invoiceId: row.id,
           invoiceNumber: row.invoiceNumber,
           studentId: row.studentId,
-          studentName: studentNameMap.get(row.studentId) || 'Unknown Student',
+          studentName: studentNameMap.get(row.studentId)?.name || 'Unknown Student',
+          studentNameAr: studentNameMap.get(row.studentId)?.nameAr || null,
+          studentCode: studentNameMap.get(row.studentId)?.code || null,
           dueDate: row.dueDate.toISOString().slice(0, 10),
           daysOverdue,
           ageBucket,
@@ -792,13 +796,13 @@ export class FinanceReportsService {
   }
 
   private async getStudentNameMap(studentIds: string[], schoolId: string) {
-    if (!studentIds.length) return new Map<string, string>();
+    if (!studentIds.length) return new Map<string, { name: string; nameAr: string | null; code: string }>();
     const rows = await this.prisma.students.findMany({
       where: { id: { in: studentIds }, schoolId },
-      include: { users: { select: { fullName: true, email: true } } },
+      include: { users: { select: { fullName: true, nameAr: true, email: true } } },
     });
     return new Map(
-      rows.map((row) => [row.id, row.users?.fullName || row.users?.email || 'Unknown Student']),
+      rows.map((row) => [row.id, { name: row.users?.fullName || row.users?.email || 'Unknown Student', nameAr: row.users?.nameAr || null, code: row.studentCode }]),
     );
   }
 

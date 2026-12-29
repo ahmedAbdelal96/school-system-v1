@@ -256,6 +256,8 @@ export type HomeworkStudentRiskLevel = 'high' | 'medium' | 'low';
 export interface HomeworkStudentSummaryRow {
   studentId: string;
   studentName: string;
+  studentCode: string;
+  studentNameAr?: string | null;
   className?: string | null;
   assignedCount: number;
   submittedCount: number;
@@ -296,6 +298,8 @@ export interface HomeworkStudentDetailResponse {
 export interface HomeworkRiskFollowUpRow {
   studentId: string;
   studentName: string;
+  studentCode: string;
+  studentNameAr?: string | null;
   className?: string | null;
   missingCount: number;
   lateSubmissions: number;

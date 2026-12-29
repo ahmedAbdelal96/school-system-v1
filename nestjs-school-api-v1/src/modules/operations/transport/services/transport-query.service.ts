@@ -324,6 +324,7 @@ export class TransportQueryService {
         student: sbr.students
           ? {
               id: sbr.students.id,
+              studentCode: sbr.students.studentCode,
               fullName: sbr.students.users?.fullName,
               nameAr: sbr.students.users?.nameAr,
               avatar: sbr.students.users?.avatar,

@@ -444,6 +444,12 @@ export class HomeworkStudentSummaryEntity {
   @ApiProperty()
   studentName: string;
 
+  @ApiProperty()
+  studentCode: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
   @ApiPropertyOptional({ nullable: true })
   className?: string | null;
 
@@ -504,6 +510,12 @@ export class HomeworkRiskFollowUpRowEntity {
 
   @ApiProperty()
   studentName: string;
+
+  @ApiProperty()
+  studentCode: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   className?: string | null;

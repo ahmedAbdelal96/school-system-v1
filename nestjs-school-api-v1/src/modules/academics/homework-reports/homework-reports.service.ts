@@ -346,6 +346,8 @@ export class HomeworkReportsService {
         return {
           studentId: student.studentId,
           studentName: student.studentName,
+          studentCode: student.studentCode,
+          studentNameAr: student.studentNameAr,
           className: student.className,
           missingCount: student.missingCount,
           lateSubmissions: student.lateSubmissions,
@@ -815,6 +817,7 @@ export class HomeworkReportsService {
         },
         select: {
           id: true,
+          studentCode: true,
           classId: true,
           users: {
             select: {
@@ -885,7 +888,9 @@ export class HomeworkReportsService {
 
       return {
         studentId: student.id,
+        studentCode: student.studentCode,
         studentName: student.users?.fullName || student.users?.nameAr || student.id,
+        studentNameAr: student.users?.nameAr || null,
         className: student.classes?.name || null,
         assignedCount,
         submittedCount,

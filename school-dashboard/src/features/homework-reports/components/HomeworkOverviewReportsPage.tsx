@@ -1,7 +1,8 @@
 ﻿'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
@@ -217,6 +218,7 @@ function AssignmentsTable({
 
 export default function HomeworkOverviewReportsPage() {
   const t = useTranslations('homeworkReports');
+  const isAr = useLocale() === 'ar';
   const [draftFilters, setDraftFilters] = useState<HomeworkOverviewQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<HomeworkOverviewQueryDto>(createInitialFilters);
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(undefined);
@@ -643,7 +645,7 @@ export default function HomeworkOverviewReportsPage() {
               {riskFollowUpQuery.data.rows.slice(0, 10).map((row) => (
                 <div key={row.studentId} className='rounded-lg border border-border-light bg-surface-elevated p-3 text-sm'>
                   <div className='flex items-center justify-between gap-3'>
-                    <p className='font-medium text-text-primary'>{row.studentName}</p>
+                    <p className='font-medium text-text-primary'><StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /></p>
                     <span className={`rounded-full px-2 py-0.5 text-xs ${getRiskTone(row.riskLevel)}`}>
                       {t(`phase2.risk.levels.${row.riskLevel}`)}
                     </span>
@@ -668,7 +670,7 @@ export default function HomeworkOverviewReportsPage() {
               <DataTable
                 data={studentSummaryQuery.data.rows.slice(0, 20)}
                 columns={[
-                  { id: 'studentName', header: t('phase2.students.student'), accessor: (row) => row.studentName },
+                  { id: 'studentName', header: t('phase2.students.student'), accessor: (row) => isAr ? row.studentNameAr || row.studentName : row.studentName, cell: (row) => <StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /> },
                   { id: 'className', header: t('phase2.students.class'), accessor: (row) => row.className || '-' },
                   { id: 'completionRate', header: t('phase2.students.completion'), accessor: (row) => formatPercent(row.completionRate) },
                   { id: 'missingCount', header: t('phase2.students.missing'), accessor: (row) => row.missingCount },
@@ -698,7 +700,8 @@ export default function HomeworkOverviewReportsPage() {
               ) : studentDetailQuery.data?.rows.length ? (
                 <div className='space-y-2'>
                   <p className='text-sm font-medium text-text-primary'>
-                    {studentDetailQuery.data.summary.studentName} · {t('phase2.students.missing')}: {studentDetailQuery.data.summary.missingCount}
+                    <StudentNameWithCode name={isAr ? studentDetailQuery.data.summary.studentNameAr || studentDetailQuery.data.summary.studentName : studentDetailQuery.data.summary.studentName} code={studentDetailQuery.data.summary.studentCode} />
+                    {t('phase2.students.missing')}: {studentDetailQuery.data.summary.missingCount}
                   </p>
                   {studentDetailQuery.data.rows.slice(0, 12).map((row) => (
                     <div key={row.homeworkId} className='rounded-lg border border-border-light bg-surface-primary p-2 text-xs'>

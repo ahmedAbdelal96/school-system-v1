@@ -70,6 +70,8 @@ export interface FinanceOverdueSnapshotRow {
   invoiceNumber: string;
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   issueDate: string;
   dueDate: string;
   status: string;
@@ -115,6 +117,8 @@ export interface FinanceOverdueFollowUpRow {
   invoiceNumber: string;
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   dueDate: string;
   daysOverdue: number;
   ageBucket: FinanceAgingBucket;

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class FinanceReportMetadataEntity {
   @ApiProperty()
@@ -99,6 +99,12 @@ export class FinanceOverdueSnapshotRowEntity {
   @ApiProperty()
   studentName!: string;
 
+  @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
+
   @ApiProperty()
   issueDate!: string;
 
@@ -190,6 +196,12 @@ export class FinanceOverdueFollowUpRowEntity {
 
   @ApiProperty()
   studentName!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
 
   @ApiProperty()
   dueDate!: string;

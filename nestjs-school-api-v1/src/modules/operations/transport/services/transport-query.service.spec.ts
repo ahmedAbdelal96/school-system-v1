@@ -77,6 +77,15 @@ describe('TransportQueryService pagination guards', () => {
     expect(result.limit).toBe(1);
   });
 
+  it('returns the student code and both names in route student details', () => {
+    const { service } = createService();
+    const result = (service as any).mapRouteToEntity({
+      id: 'route-1', schoolId: 'school-1',
+      studentBusRoutes: [{ id: 'assignment-1', studentId: 'student-1', students: { id: 'student-1', studentCode: 'ST-000001', users: { fullName: 'Student', nameAr: 'الطالب' } } }],
+    });
+    expect(result.students[0].student).toEqual(expect.objectContaining({ studentCode: 'ST-000001', fullName: 'Student', nameAr: 'الطالب' }));
+  });
+
   it('caps route limit to max 100', async () => {
     const { service, routeRepoMock } = createService();
 

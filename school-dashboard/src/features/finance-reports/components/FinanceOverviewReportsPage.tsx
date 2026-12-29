@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
@@ -124,6 +125,7 @@ function bucketLabelKey(bucket: FinanceAgingBucket): string {
 }
 
 export default function FinanceOverviewReportsPage() {
+  const isAr = useLocale() === 'ar';
   const t = useTranslations('financeReports');
   const [draftFilters, setDraftFilters] = useState<FinanceOverviewQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<FinanceOverviewQueryDto>(createInitialFilters);
@@ -528,7 +530,7 @@ export default function FinanceOverviewReportsPage() {
             data={followUpQuery.data.rows}
             columns={[
               { id: 'invoiceNumber', header: t('followUp.invoiceNumber'), accessor: (row) => row.invoiceNumber },
-              { id: 'studentName', header: t('followUp.student'), accessor: (row) => row.studentName },
+              { id: 'studentName', header: t('followUp.student'), accessor: (row) => isAr ? row.studentNameAr || row.studentName : row.studentName, cell: (row) => <StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /> },
               { id: 'ageBucket', header: t('followUp.ageBucket'), accessor: (row) => t(bucketLabelKey(row.ageBucket)) },
               { id: 'severity', header: t('followUp.severity'), accessor: (row) => t(`severity.${row.severity}`) },
               { id: 'daysOverdue', header: t('followUp.daysOverdue'), accessor: (row) => row.daysOverdue },
@@ -618,7 +620,7 @@ export default function FinanceOverviewReportsPage() {
               data={overdueQuery.data.rows}
               columns={[
                 { id: 'invoiceNumber', header: t('overdue.invoiceNumber'), accessor: (row) => row.invoiceNumber },
-                { id: 'studentName', header: t('overdue.student'), accessor: (row) => row.studentName },
+                { id: 'studentName', header: t('overdue.student'), accessor: (row) => isAr ? row.studentNameAr || row.studentName : row.studentName, cell: (row) => <StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /> },
                 { id: 'dueDate', header: t('overdue.dueDate'), accessor: (row) => row.dueDate },
                 { id: 'daysOverdue', header: t('overdue.daysOverdue'), accessor: (row) => row.daysOverdue },
                 { id: 'balanceAmount', header: t('overdue.balance'), accessor: (row) => formatCurrency(row.balanceAmount) },

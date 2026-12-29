@@ -66,11 +66,12 @@ export class NotificationQueryService {
     const skip = (safePage - 1) * safeLimit;
 
     // Build where clause
-    const where: Prisma.UserNotificationsWhereInput = { userId };
+    const where: Prisma.UserNotificationsWhereInput = { userId, isSent: true };
 
     if (type) where.type = type as any;
     if (isRead !== undefined) where.isRead = isRead;
-    if (isSent !== undefined) where.isSent = isSent;
+    // Unreleased scheduled notifications never appear in the recipient inbox.
+    if (isSent === false) where.AND = [{ isSent: false }];
     if (scheduledOnly) where.scheduledFor = { not: null };
 
     if (!includeExpired) {
@@ -85,7 +86,7 @@ export class NotificationQueryService {
       ];
 
       if (where.OR) {
-        where.AND = [{ OR: where.OR }, { OR: searchConditions }];
+        where.AND = [...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []), { OR: where.OR }, { OR: searchConditions }];
         delete where.OR;
       } else {
         where.OR = searchConditions;

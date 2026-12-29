@@ -41,7 +41,7 @@ export class MedicalRecordsController {
    */
   @Post('records')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'],
     //permissions: ['medical:records:create'],
     requireSchoolAccess: true,
   })
@@ -69,7 +69,7 @@ export class MedicalRecordsController {
    */
   @Get('records')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'],
     //permissions: ['medical:records:read'],
     requireSchoolAccess: true,
   })
@@ -101,7 +101,7 @@ export class MedicalRecordsController {
    */
   @Get('records/:id')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'],
     //permissions: ['medical:records:read'],
     requireSchoolAccess: true,
   })
@@ -130,7 +130,7 @@ export class MedicalRecordsController {
    */
   @Put('records/:id')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'],
     //  permissions: ['medical:records:update'],
     requireSchoolAccess: true,
   })
@@ -159,7 +159,7 @@ export class MedicalRecordsController {
    */
   @Delete('records/:id')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'],
     //permissions: ['medical:records:delete'],
     requireSchoolAccess: true,
   })
@@ -191,7 +191,7 @@ export class MedicalRecordsController {
    */
   @Get('students/:studentId/records')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'],
     //permissions: ['medical:records:read'],
     requireSchoolAccess: true,
   })
@@ -220,7 +220,7 @@ export class MedicalRecordsController {
    */
   @Get('students/:studentId/summary')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'],
     //permissions: ['medical:records:read'],
     requireSchoolAccess: true,
   })
@@ -326,7 +326,7 @@ export class MedicalRecordsController {
    */
   @Get('stats')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'],
     //permissions: ['medical:stats:read'],
     requireSchoolAccess: true,
   })

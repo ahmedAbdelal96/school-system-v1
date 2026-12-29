@@ -861,7 +861,7 @@ export class StudentSelfService {
 
   async markNotificationRead(userId: string, schoolId: string, notificationId: string) {
     const result = await this.prisma.userNotifications.updateMany({
-      where: { id: notificationId, userId, schoolId, isRead: false },
+      where: { id: notificationId, userId, schoolId, isRead: false, isSent: true },
       data: { isRead: true, readAt: new Date() },
     });
     if (!result.count) throw new NotFoundException('Notification not found');
@@ -871,7 +871,7 @@ export class StudentSelfService {
 
   async markAllNotificationsRead(userId: string, schoolId: string) {
     const result = await this.prisma.userNotifications.updateMany({
-      where: { userId, schoolId, isRead: false },
+      where: { userId, schoolId, isRead: false, isSent: true },
       data: { isRead: true, readAt: new Date() },
     });
     await this.notificationQuery.invalidateUnreadCountCache(userId);

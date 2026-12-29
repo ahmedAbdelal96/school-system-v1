@@ -411,6 +411,7 @@ export class DashboardService {
           schoolId,
           isDeleted: false,
           OR: [
+            { studentCode: { contains: query, mode: 'insensitive' } },
             { users: { fullName: { contains: query, mode: 'insensitive' } } },
             { users: { nameAr: { contains: query, mode: 'insensitive' } } },
             { nationalId: { contains: query, mode: 'insensitive' } },
@@ -503,7 +504,7 @@ export class DashboardService {
       students: studentsRaw.map((s) => ({
         id: s.id,
         title: s.users?.fullName || 'Unknown Student',
-        subtitle: `${s.gradeLevels?.name || ''} ${s.classes ? `• ${s.classes.name}` : ''}`.trim(),
+        subtitle: [s.studentCode, s.gradeLevels?.name, s.classes?.name].filter(Boolean).join(' • '),
         url: `/students/${s.id}?tab=overview`,
         category: 'students' as const,
       })),

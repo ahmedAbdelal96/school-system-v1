@@ -297,7 +297,7 @@ describe('DashboardService', () => {
 
     it('searches students, teachers, parents, classes, and invoices in parallel', async () => {
       prismaMock.students.findMany.mockResolvedValue([
-        { id: 's1', users: { fullName: 'Omar Khalid' }, gradeLevels: { name: 'Grade 1' }, classes: { name: '1-A' } },
+        { id: 's1', studentCode: 'ST-000123', users: { fullName: 'Omar Khalid' }, gradeLevels: { name: 'Grade 1' }, classes: { name: '1-A' } },
       ]);
       prismaMock.teachers.findMany.mockResolvedValue([]);
       prismaMock.parents.findMany.mockResolvedValue([]);
@@ -310,6 +310,11 @@ describe('DashboardService', () => {
       expect(res.students.length).toBe(1);
       expect(res.students[0].title).toBe('Omar Khalid');
       expect(res.students[0].category).toBe('students');
+      expect(res.students[0].subtitle).toContain('ST-000123');
+      const studentQuery = prismaMock.students.findMany.mock.calls[0][0];
+      expect(studentQuery.where.OR).toEqual(expect.arrayContaining([
+        { studentCode: { contains: 'Omar', mode: 'insensitive' } },
+      ]));
     });
 
     it('only queries categories permitted to the caller', async () => {

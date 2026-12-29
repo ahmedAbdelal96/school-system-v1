@@ -28,6 +28,28 @@ describe('MedicalRecordsService parent-child authorization', () => {
     },
   });
 
+  it('does not infer chronic conditions or current medication from historical notes', async () => {
+    const prismaMock = createPrismaMock();
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', users: { fullName: 'Student' } });
+    const date = new Date('2025-01-01T00:00:00Z');
+    prismaMock.medicalRecords.count.mockResolvedValue(3);
+    prismaMock.medicalRecords.findFirst.mockResolvedValue({ date });
+    const service = new MedicalRecordsService(prismaMock as any, loggerMock as any);
+    const summary = await service.getStudentMedicalSummary('student-1', 'school-1');
+    expect(summary).toMatchObject({ totalRecords: 3, lastVisitDate: date, chronicConditions: null, currentMedications: null, emergencyInfo: null });
+    expect(prismaMock.medicalRecords.count).toHaveBeenCalledWith({ where: { studentId: 'student-1', schoolId: 'school-1' } });
+    expect(prismaMock.medicalRecords.findMany).not.toHaveBeenCalled();
+  });
+
+  it('does not claim zero emergency cases when emergency data is unavailable', async () => {
+    const prismaMock = createPrismaMock();
+    prismaMock.medicalRecords.count.mockResolvedValue(0);
+    prismaMock.medicalRecords.findMany.mockResolvedValue([]);
+    prismaMock.medicalRecords.groupBy.mockResolvedValue([]);
+    const service = new MedicalRecordsService(prismaMock as any, loggerMock as any);
+    expect((await service.getMedicalStats('school-1')).emergencyCases).toBeNull();
+  });
+
   it('allows parent access when linked to child by Students.id', async () => {
     const prismaMock = createPrismaMock();
     prismaMock.students.findFirst.mockResolvedValue({

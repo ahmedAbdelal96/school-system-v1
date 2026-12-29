@@ -80,7 +80,8 @@
     "never": "لا توجد زيارات",
     "chronicConditions": "الأمراض المزمنة",
     "currentMedications": "الأدوية الحالية",
-    "none": "لا يوجد"
+    "none": "لا يوجد",
+    "unavailable": "البيانات غير متاحة حاليًا"
   },
   "actions": {
     "new": "إضافة سجل",

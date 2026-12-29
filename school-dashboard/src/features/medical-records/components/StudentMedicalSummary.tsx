@@ -43,7 +43,9 @@ export function StudentMedicalSummary({ summary }: StudentMedicalSummaryProps) {
             {t("summary.chronicConditions")}
           </span>
         </div>
-        {summary.chronicConditions.length > 0 ? (
+        {summary.chronicConditions === null ? (
+          <p className="text-sm text-text-muted">{t("summary.unavailable")}</p>
+        ) : summary.chronicConditions.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
             {summary.chronicConditions.map((cond) => (
               <span
@@ -67,7 +69,9 @@ export function StudentMedicalSummary({ summary }: StudentMedicalSummaryProps) {
             {t("summary.currentMedications")}
           </span>
         </div>
-        {summary.currentMedications.length > 0 ? (
+        {summary.currentMedications === null ? (
+          <p className="text-sm text-text-muted">{t("summary.unavailable")}</p>
+        ) : summary.currentMedications.length > 0 ? (
           <div className="flex flex-col gap-1">
             {summary.currentMedications.map((med) => (
               <span key={med} className="text-sm text-success-700">

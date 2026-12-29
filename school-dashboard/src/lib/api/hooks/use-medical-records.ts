@@ -16,9 +16,9 @@ export const medicalRecordsKeys = {
   list: (params?: QueryMedicalRecordsDto) => [...medicalRecordsKeys.lists(), params] as const,
   details: () => [...medicalRecordsKeys.all, 'detail'] as const,
   detail: (id: string) => [...medicalRecordsKeys.details(), id] as const,
-  studentRecords: (studentId: string) => [...medicalRecordsKeys.all, 'student', studentId] as const,
+  studentRecords: (studentId: string, params?: QueryMedicalRecordsDto) => [...medicalRecordsKeys.all, 'student', studentId, params] as const,
   studentSummary: (studentId: string) => [...medicalRecordsKeys.all, 'summary', studentId] as const,
-  childRecords: (childId: string) => [...medicalRecordsKeys.all, 'child', childId] as const,
+  childRecords: (childId: string, params?: QueryMedicalRecordsDto) => [...medicalRecordsKeys.all, 'child', childId, params] as const,
   childSummary: (childId: string) => [...medicalRecordsKeys.all, 'childSummary', childId] as const,
   stats: () => [...medicalRecordsKeys.all, 'stats'] as const,
 };
@@ -44,7 +44,7 @@ export function useMedicalRecord(id: string) {
 
 export function useStudentMedicalRecords(studentId: string, params?: QueryMedicalRecordsDto) {
   return useQuery({
-    queryKey: medicalRecordsKeys.studentRecords(studentId),
+    queryKey: medicalRecordsKeys.studentRecords(studentId, params),
     queryFn: () => medicalRecordsApi.getStudentRecords(studentId, params),
     enabled: !!studentId,
   });
@@ -72,7 +72,7 @@ export function useMedicalStats() {
 
 export function useChildMedicalRecords(childId: string, params?: QueryMedicalRecordsDto) {
   return useQuery({
-    queryKey: medicalRecordsKeys.childRecords(childId),
+    queryKey: medicalRecordsKeys.childRecords(childId, params),
     queryFn: () => medicalRecordsApi.getChildRecords(childId, params),
     enabled: !!childId,
   });

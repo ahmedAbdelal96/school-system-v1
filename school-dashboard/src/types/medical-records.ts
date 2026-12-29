@@ -40,7 +40,7 @@ export interface MedicalStatsEntity {
   studentsWithRecords: number;
   recordsThisMonth: number;
   commonDiagnoses: { diagnosis: string; count: number }[];
-  emergencyCases: number;
+  emergencyCases: number | null;
 }
 
 export interface StudentMedicalSummaryEntity {
@@ -48,8 +48,8 @@ export interface StudentMedicalSummaryEntity {
   studentName: string;
   totalRecords: number;
   lastVisitDate?: string;
-  chronicConditions: string[];
-  currentMedications: string[];
+  chronicConditions: string[] | null;
+  currentMedications: string[] | null;
   emergencyInfo: {
     bloodType?: string;
     allergies?: string[];
@@ -58,7 +58,7 @@ export interface StudentMedicalSummaryEntity {
       phone?: string;
       relation?: string;
     };
-  };
+  } | null;
 }
 
 // ─── DTOs ──────────────────────────────────────────────────────────────────

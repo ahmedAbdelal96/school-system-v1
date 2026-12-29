@@ -145,10 +145,10 @@ export class MedicalStatsEntity {
   }>;
 
   @ApiProperty({
-    description: 'عدد حالات الطوارئ',
-    example: 5,
+    description: 'عدد حالات الطوارئ؛ null يعني أن البيانات غير متاحة',
+    nullable: true,
   })
-  emergencyCases: number;
+  emergencyCases: number | null;
 }
 
 export class StudentMedicalSummaryEntity {
@@ -177,19 +177,22 @@ export class StudentMedicalSummaryEntity {
   lastVisitDate?: Date;
 
   @ApiProperty({
-    description: 'الأمراض المزمنة',
+    description: 'الأمراض المزمنة المؤكدة؛ null يعني أن البيانات غير متاحة',
+    nullable: true,
     example: ['Asthma', 'Allergies'],
   })
-  chronicConditions: string[];
+  chronicConditions: string[] | null;
 
   @ApiProperty({
-    description: 'الأدوية المستمرة',
+    description: 'الأدوية الحالية المؤكدة؛ null يعني أن البيانات غير متاحة',
+    nullable: true,
     example: ['Ventolin inhaler'],
   })
-  currentMedications: string[];
+  currentMedications: string[] | null;
 
   @ApiProperty({
-    description: 'معلومات الطوارئ',
+    description: 'معلومات الطوارئ؛ null يعني أن البيانات غير متاحة',
+    nullable: true,
   })
   emergencyInfo: {
     bloodType?: string;
@@ -199,5 +202,5 @@ export class StudentMedicalSummaryEntity {
       phone: string;
       relation: string;
     };
-  };
+  } | null;
 }

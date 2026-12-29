@@ -80,7 +80,8 @@
     "never": "Never",
     "chronicConditions": "Chronic Conditions",
     "currentMedications": "Current Medications",
-    "none": "None recorded"
+    "none": "None recorded",
+    "unavailable": "Information is not available yet"
   },
   "actions": {
     "new": "Add Record",

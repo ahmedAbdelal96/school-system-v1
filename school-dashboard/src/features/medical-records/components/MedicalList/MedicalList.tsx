@@ -96,7 +96,7 @@ export function MedicalList({ basePath, readOnly = false }: MedicalListProps) {
     {
       key: "emergency",
       label: t("kpi.emergency"),
-      value: statsPayload?.emergencyCases ?? 0,
+      value: statsPayload?.emergencyCases ?? "—",
       tone: "destructive" as const,
     },
   ];

@@ -202,13 +202,14 @@ export class MedicalRecordsController {
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Medical records retrieved successfully',
-    type: [MedicalRecordEntity],
+    type: PaginatedMedicalRecordsResponse,
   })
   async getStudentMedicalRecords(
     @Param('studentId') studentId: string,
     @CurrentUser('schoolId') schoolId: string,
-  ): Promise<MedicalRecordEntity[]> {
-    return this.medicalRecordsService.getStudentMedicalRecords(studentId, schoolId);
+    @Query() query: QueryMedicalRecordsDto,
+  ): Promise<PaginatedMedicalRecordsResponse> {
+    return this.medicalRecordsService.getStudentMedicalRecords(studentId, schoolId, query);
   }
 
   /**
@@ -263,19 +264,20 @@ export class MedicalRecordsController {
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Medical records retrieved successfully',
-    type: [MedicalRecordEntity],
+    type: PaginatedMedicalRecordsResponse,
   })
   async getMyChildMedicalRecords(
     @Param('childId', ParseUUIDPipe) childId: string,
     @CurrentUser('schoolId') schoolId: string,
     @CurrentUser('id') parentId: string,
-  ): Promise<MedicalRecordEntity[]> {
+    @Query() query: QueryMedicalRecordsDto,
+  ): Promise<PaginatedMedicalRecordsResponse> {
     const studentId = await this.medicalRecordsService.assertParentCanAccessChild(
       parentId,
       childId,
       schoolId,
     );
-    return this.medicalRecordsService.getStudentMedicalRecords(studentId, schoolId);
+    return this.medicalRecordsService.getStudentMedicalRecords(studentId, schoolId, query);
   }
 
   /**

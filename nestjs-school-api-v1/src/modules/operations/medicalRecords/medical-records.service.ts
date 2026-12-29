@@ -360,18 +360,17 @@ export class MedicalRecordsService {
   async getStudentMedicalRecords(
     studentId: string,
     schoolId: string,
-  ): Promise<MedicalRecordEntity[]> {
+    query: QueryMedicalRecordsDto = {},
+  ): Promise<PaginatedMedicalRecordsResponse> {
     const student = await this.resolveStudentInSchool(studentId, schoolId);
-
-    const records = await this.prisma.medicalRecords.findMany({
-      where: {
-        studentId: student.id,
-        schoolId,
-      },
-      orderBy: { date: 'desc' },
-    });
-
-    return records.map((record) => this.mapMedicalRecordToEntity(record));
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const where = { studentId: student.id, schoolId };
+    const [records, totalItems] = await Promise.all([
+      this.prisma.medicalRecords.findMany({ where, orderBy: [{ date: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit }),
+      this.prisma.medicalRecords.count({ where }),
+    ]);
+    return { data: records.map((record) => this.mapMedicalRecordToEntity(record)), page, limit, totalItems, totalPages: Math.ceil(totalItems / limit) };
   }
 
   /**
@@ -386,52 +385,21 @@ export class MedicalRecordsService {
   ): Promise<StudentMedicalSummaryEntity> {
     const student = await this.resolveStudentInSchool(studentId, schoolId, true);
 
-    // Get all medical records for the student
-    const records = await this.prisma.medicalRecords.findMany({
-      where: {
-        studentId: student.id,
-        schoolId,
-      },
-      orderBy: { date: 'desc' },
-    });
-
-    // Get chronic conditions (from repeated diagnoses)
-    const diagnosisCount = records.reduce(
-      (acc, record) => {
-        acc[record.diagnosis] = (acc[record.diagnosis] || 0) + 1;
-        return acc;
-      },
-      {} as Record<string, number>,
-    );
-
-    const chronicConditions = Object.entries(diagnosisCount)
-      .filter(([_, count]) => count >= 3) // Filter out diagnoses that appear less than 3 times
-      .map(([diagnosis]) => diagnosis); // Map the diagnoses to an array of diagnosis names
-
-    // Get continuous medications (from treatments)
-    const medications = records
-      .filter((record) => record.treatment)
-      .map((record) => record.treatment!)
-      .filter(
-        (treatment) =>
-          treatment.toLowerCase().includes('daily') ||
-          treatment.toLowerCase().includes('weekly') ||
-          treatment.toLowerCase().includes('monthly'),
-      )
-      .slice(0, 5); // Get the latest 5 medications
-
-    const lastVisitDate = records.length > 0 ? records[0].date : null;
+    const where = { studentId: student.id, schoolId };
+    const [totalRecords, lastVisit] = await Promise.all([
+      this.prisma.medicalRecords.count({ where }),
+      this.prisma.medicalRecords.findFirst({ where: { ...where, date: { not: null } }, orderBy: { date: 'desc' }, select: { date: true } }),
+    ]);
 
     return {
       studentId: student.id,
       studentName: student.users?.fullName || 'Unknown',
-      totalRecords: records.length,
-      lastVisitDate: lastVisitDate || undefined,
-      chronicConditions,
-      currentMedications: medications,
-      emergencyInfo: {
-        // Additional fields can be added for emergency information in the future
-      },
+      totalRecords,
+      lastVisitDate: lastVisit?.date ?? undefined,
+      // Historical free text does not establish a current diagnosis or medication.
+      chronicConditions: null,
+      currentMedications: null,
+      emergencyInfo: null,
     };
   }
 
@@ -485,7 +453,7 @@ export class MedicalRecordsService {
       studentsWithRecords,
       recordsThisMonth,
       commonDiagnoses,
-      emergencyCases: 0, // Additional logic can be added for emergency cases in the future
+      emergencyCases: null,
     };
   }
 

@@ -228,7 +228,7 @@ export function NfcTagDetailPanel({ tagId, tag, loading = false, onBack }: NfcTa
         isOpen={editOpen}
         onClose={() => setEditOpen(false)}
         title={t('form.editTitle')}
-        closeLabel={common('close')}
+        closeLabel={common('actions.close')}
         className="max-w-2xl p-6"
       >
         <NfcTagForm

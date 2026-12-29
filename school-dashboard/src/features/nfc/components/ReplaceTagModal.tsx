@@ -57,7 +57,7 @@ export function ReplaceTagModal({
       isOpen={isOpen}
       onClose={onClose}
       title={t('actions.replace')}
-      closeLabel={common('close')}
+      closeLabel={common('actions.close')}
       className="max-w-2xl p-6"
     >
       <form onSubmit={onSubmit} className="space-y-5">

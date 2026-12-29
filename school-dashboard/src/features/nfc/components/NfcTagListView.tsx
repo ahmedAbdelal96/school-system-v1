@@ -135,7 +135,7 @@ export function NfcTagListView({ initialCreateOpen = false }: NfcTagListViewProp
         isOpen={createOpen}
         onClose={closeCreateModal}
         title={t('form.createTitle')}
-        closeLabel={common('close')}
+        closeLabel={common('actions.close')}
         className="max-w-xl p-6 sm:p-7"
       >
         <NfcTagForm

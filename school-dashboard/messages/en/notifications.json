@@ -96,7 +96,21 @@
     "title": "Notifications",
     "dashboard": "Dashboard",
     "sendTab": "Send Notification",
-    "templatesTab": "Templates"
+    "templatesTab": "Templates",
+    "settingsTab": "Delivery channels"
+  },
+  "channelSettings": {
+    "title": "Notification delivery channels",
+    "description": "Choose the delivery channels available to your school. In-app notifications remain available.",
+    "providerNote": "A channel can send only when its delivery service is configured. Device notifications are not currently available.",
+    "selectSchool": "Select a school to view notification settings.",
+    "loadError": "Could not load notification settings.",
+    "retry": "Try again",
+    "saved": "Delivery settings saved.",
+    "saveError": "Could not save settings. Try again.",
+    "notificationEmailEnabled": { "title": "Email", "description": "Send notifications to the recipient's email address." },
+    "notificationSmsEnabled": { "title": "Text messages", "description": "Send notifications to the recipient's phone." },
+    "notificationPushEnabled": { "title": "Device notifications", "description": "Send an alert to the recipient's device when the service is available." }
   },
   "recipientWorkspace": {
     "title": "Recipient Targeting",

@@ -118,7 +118,7 @@ export const DEFAULT_JOB_OPTIONS = {
 export const SCHEDULED_JOB_OPTIONS = {
   ...DEFAULT_JOB_OPTIONS,
   repeat: {
-    cron: '* * * * *', // Every minute
+    every: 15000,
   },
 };
 

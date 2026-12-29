@@ -24,7 +24,16 @@ import type {
 
 const BASE_URL = '/notifications';
 
+export interface NotificationChannelSettings {
+  notificationPushEnabled: boolean;
+  notificationEmailEnabled: boolean;
+  notificationSmsEnabled: boolean;
+}
+
 export const notificationsApi = {
+  getChannelSettings: () => httpClient.get<NotificationChannelSettings>(`${BASE_URL}/channel-settings`),
+  updateChannelSettings: (data: Partial<NotificationChannelSettings>) =>
+    httpClient.patch<NotificationChannelSettings>(`${BASE_URL}/channel-settings`, data),
   // ─── User Notification APIs (all authenticated roles) ───────────────────────
 
   /** GET /notifications — current user's notifications (paginated) */

@@ -29,7 +29,7 @@ local('scheduled notification dispatch using local Redis and PostgreSQL', () => 
         await db.outboxEvents.deleteMany({
           where: {
             aggregateId: notificationId,
-            eventType: { startsWith: 'notification.scheduled.' },
+            eventType: { startsWith: 'notification.' },
           },
         });
       if (userId) await db.users.delete({ where: { id: userId } });
@@ -78,5 +78,23 @@ local('scheduled notification dispatch using local Redis and PostgreSQL', () => 
     expect(events).toHaveLength(2);
     for (const event of events) expect(await queue.getJob(`scheduled-${event.id}`)).not.toBeNull();
     expect(await queue.getWaitingCount()).toBe(2);
+  });
+  it('recovers a pending immediate delivery and does not enqueue it twice', async () => {
+    const notification = await db.userNotifications.findUniqueOrThrow({ where: { id: notificationId } });
+    const event = await db.outboxEvents.create({ data: {
+      aggregateType: 'UserNotification', aggregateId: notification.id,
+      eventType: 'notification.delivery.email', schoolId: notification.schoolId,
+      payload: { schoolId: notification.schoolId, notificationId, userId, title: 'Test', body: 'Test' },
+    } });
+    const processor = new NotificationProcessor(queue as never, db as never,
+      { findScheduledNotifications: async () => [] } as never,
+      {} as never, {} as never, {} as never, { setContext() {}, warn() {} } as never);
+    const before = await queue.getWaitingCount();
+    await processor.handleProcessScheduled({} as never);
+    expect(await queue.getJob(`delivery-${event.id}`)).not.toBeNull();
+    const after = await queue.getWaitingCount();
+    expect(after).toBeGreaterThan(before);
+    await processor.handleProcessScheduled({} as never);
+    expect(await queue.getWaitingCount()).toBe(after);
   });
 });

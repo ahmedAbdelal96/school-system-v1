@@ -1,11 +1,13 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { NotificationPolicyService } from './notification-policy.service';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { NotificationRepository } from '../repositories/notification.repository';
 import { NotificationValidationService } from './notification-validation.service';
 import { SendNotificationDto } from '../dto';
 import { NotificationEntity } from '../entities';
-import { NotificationPriority } from '@prisma/client';
+import { NotificationPriority, Prisma } from '@prisma/client';
+import { DELIVERY_JOB_OPTIONS } from '../jobs/notification.jobs';
 import { CountersService } from '../../../platform/counters/counters.service';
 
 @Injectable()
@@ -16,6 +18,7 @@ export class NotificationService {
     private readonly validationService: NotificationValidationService,
     private readonly logger: AppLoggerService,
     private readonly countersService: CountersService,
+    @Optional() private readonly policy?: NotificationPolicyService,
   ) {
     this.logger.setContext(NotificationService.name);
   }
@@ -40,6 +43,11 @@ export class NotificationService {
     if (dto.scheduledFor) {
       this.validationService.validateScheduledDate(new Date(dto.scheduledFor));
     }
+
+    const wantsExternalDelivery = dto.sendPushEnabled || dto.sendEmailEnabled || dto.sendSmsEnabled;
+    const channelPolicy = !dto.scheduledFor && wantsExternalDelivery && this.policy
+      ? await this.policy.get(user.schoolId || currentUser?.schoolId!)
+      : null;
 
     const notification = await this.prisma.$transaction(async (tx) => {
       const created = await this.repository.create(
@@ -80,6 +88,24 @@ export class NotificationService {
         'list',
         tx as any,
       );
+
+      if (!dto.scheduledFor) {
+        const channels = [
+          dto.sendPushEnabled && (!channelPolicy || channelPolicy.notificationPushEnabled) && 'push',
+          dto.sendEmailEnabled && (!channelPolicy || channelPolicy.notificationEmailEnabled) && 'email',
+          dto.sendSmsEnabled && (!channelPolicy || channelPolicy.notificationSmsEnabled) && 'sms',
+        ].filter((channel): channel is string => Boolean(channel));
+        for (const channel of channels) {
+          await tx.outboxEvents.create({ data: {
+            aggregateType: 'UserNotification', aggregateId: created.id,
+            eventType: `notification.delivery.${channel}`, schoolId: created.schoolId,
+            payload: { schoolId: created.schoolId, notificationId: created.id, userId: created.userId,
+              title: created.title, titleAr: created.titleAr, body: created.body,
+              actionUrl: created.actionUrl, imageUrl: created.imageUrl, data: created.data } as Prisma.InputJsonValue,
+            maxRetries: DELIVERY_JOB_OPTIONS.attempts,
+          } });
+        }
+      }
 
       return created;
     });

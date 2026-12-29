@@ -85,16 +85,14 @@ const services = [
 export class NotificationsModule implements OnModuleInit {
   constructor(private readonly senderService: NotificationSenderService) {}
 
-  async onModuleInit() {
+  onModuleInit() {
     // Start the scheduled notification processor when module initializes
     // Only start if Redis/Bull Queue is available
-    try {
-      await this.senderService.startScheduledProcessor();
-    } catch (error) {
+    void this.senderService.startScheduledProcessor().catch((error) => {
       console.warn(
         '⚠️ Failed to start scheduled notification processor. Redis may not be running.',
         error.message,
       );
-    }
+    });
   }
 }

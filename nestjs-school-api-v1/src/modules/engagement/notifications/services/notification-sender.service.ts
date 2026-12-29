@@ -60,14 +60,6 @@ export class NotificationSenderService {
         // For immediate response, create notification directly
         const notification = await this.notificationService.create(dto, currentUser);
 
-        // Queue delivery to external channels (non-blocking)
-        if (!dto.scheduledFor) {
-          await this.queueDelivery(notification, dto, {
-            schoolId: currentUser?.schoolId ?? null,
-            idempotencyKey: dto.idempotencyKey,
-          });
-        }
-
         // Invalidate cache
         await this.queryService.invalidateUnreadCountCache(dto.userId);
 
@@ -171,18 +163,6 @@ export class NotificationSenderService {
               'bulkSend',
             );
           }
-        }
-
-        // Queue delivery to external channels (non-blocking)
-        if (!dto.scheduledFor) {
-          await Promise.all(
-            createdNotifications.map((n) =>
-              this.queueDelivery(n, dto, {
-                schoolId: currentUser?.schoolId ?? null,
-                idempotencyKey: dto.idempotencyKey,
-              }),
-            ),
-          );
         }
 
         return createdNotifications;
@@ -344,13 +324,19 @@ export class NotificationSenderService {
   // =========================================================================
 
   async startScheduledProcessor(): Promise<void> {
-    // Add repeating job for processing scheduled notifications
+    // Remove the previous minute schedule so upgrades do not run two pollers.
+    const existing = await this.notificationQueue.getRepeatableJobs();
+    for (const job of existing) {
+      if (job.name === NotificationJobName.PROCESS_SCHEDULED && job.cron === '* * * * *') {
+        await this.notificationQueue.removeRepeatableByKey(job.key);
+      }
+    }
     await this.notificationQueue.add(
       NotificationJobName.PROCESS_SCHEDULED,
       {},
       {
         repeat: {
-          cron: '* * * * *', // Every minute
+          every: 15000,
         },
         removeOnComplete: true,
         removeOnFail: true,
@@ -557,7 +543,7 @@ export class NotificationSenderService {
         await this.notificationQueue.add(
           jobName,
           { ...jobPayload, outboxEventId: outbox.id },
-          DELIVERY_JOB_OPTIONS,
+          { ...DELIVERY_JOB_OPTIONS, jobId: `delivery-${outbox.id}` },
         );
       };
 

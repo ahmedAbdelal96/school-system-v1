@@ -249,6 +249,9 @@ export class NotificationProcessor {
             'notification.scheduled.push',
             'notification.scheduled.email',
             'notification.scheduled.sms',
+            'notification.delivery.push',
+            'notification.delivery.email',
+            'notification.delivery.sms',
           ],
         },
       },
@@ -268,7 +271,7 @@ export class NotificationProcessor {
         await this.notificationQueue.add(
           name,
           { ...(event.payload as object), outboxEventId: event.id },
-          { ...DELIVERY_JOB_OPTIONS, jobId: `scheduled-${event.id}` },
+          { ...DELIVERY_JOB_OPTIONS, jobId: `${event.eventType.startsWith('notification.scheduled.') ? 'scheduled' : 'delivery'}-${event.id}` },
         );
       } catch (error: any) {
         enqueueFailed++;

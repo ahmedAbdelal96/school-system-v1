@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Send, Layout } from "lucide-react";
+import { Send, Layout, Settings2 } from "lucide-react";
+import { NotificationChannelSettings } from "./NotificationChannelSettings";
 import { SendNotificationForm } from "./SendNotificationForm";
 import { TemplateList } from "./TemplateList/TemplateList";
 
-type Tab = "send" | "templates";
+type Tab = "send" | "templates" | "settings";
 
 interface AdminNotificationsPanelProps {
   locale: string;
@@ -27,6 +28,7 @@ export default function AdminNotificationsPanel({ locale }: AdminNotificationsPa
       label: t("adminPage.templatesTab"),
       icon: <Layout className="h-4 w-4" />,
     },
+    { id: "settings", label: t("adminPage.settingsTab"), icon: <Settings2 className="h-4 w-4" /> },
   ];
 
   return (
@@ -38,6 +40,7 @@ export default function AdminNotificationsPanel({ locale }: AdminNotificationsPa
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 rounded-t-xl px-4 py-3 text-sm font-medium transition-all duration-150 ${
                 activeTab === tab.id
@@ -55,6 +58,7 @@ export default function AdminNotificationsPanel({ locale }: AdminNotificationsPa
         <div className="p-6">
           {activeTab === "send" && <SendNotificationForm />}
           {activeTab === "templates" && <TemplateList locale={locale} />}
+          {activeTab === "settings" && <NotificationChannelSettings />}
         </div>
       </div>
     </div>

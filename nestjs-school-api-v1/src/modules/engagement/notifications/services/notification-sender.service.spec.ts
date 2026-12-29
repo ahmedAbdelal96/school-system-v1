@@ -73,17 +73,17 @@ describe('NotificationSenderService delivery edge cases', () => {
     };
   };
 
-  it('does not create external jobs or look up contacts when school channels are disabled', async () => {
-    const policy = { get: jest.fn().mockResolvedValue({ notificationPushEnabled: false, notificationEmailEnabled: false, notificationSmsEnabled: false }) };
-    const { service, queueMock, validationMock, outboxServiceMock } = createService(policy);
+  it('does not wait for Redis or look up external contacts while creating a notification', async () => {
+    const { service, queueMock, validationMock, outboxServiceMock, notificationServiceMock } = createService();
+    queueMock.add.mockRejectedValue(new Error('Redis unavailable'));
     await service.send({ userId: 'user-1', type: 'General' as any, title: 'Hello', body: 'Body', sendPushEnabled: true, sendEmailEnabled: true, sendSmsEnabled: true });
-    expect(policy.get).toHaveBeenCalledWith('school-1');
+    expect(notificationServiceMock.create).toHaveBeenCalled();
     expect(validationMock.validateUserExists).not.toHaveBeenCalled();
     expect(outboxServiceMock.createEvent).not.toHaveBeenCalled();
     expect(queueMock.add).not.toHaveBeenCalled();
   });
 
-  it('queues push only when email/sms contacts are missing', async () => {
+  it('does not access the external queue on the request path', async () => {
     const { service, queueMock, validationMock, outboxServiceMock } = createService();
     validationMock.validateUserExists.mockResolvedValue({
       id: 'user-1',
@@ -101,12 +101,11 @@ describe('NotificationSenderService delivery edge cases', () => {
       sendSmsEnabled: true,
     });
 
-    expect(outboxServiceMock.createEvent).toHaveBeenCalledTimes(1);
-    expect(queueMock.add).toHaveBeenCalledTimes(1);
-    expect(queueMock.add.mock.calls[0][0]).toBe('deliver-push');
+    expect(outboxServiceMock.createEvent).not.toHaveBeenCalled();
+    expect(queueMock.add).not.toHaveBeenCalled();
   });
 
-  it('still queues push when contact resolution fails', async () => {
+  it('does not resolve contacts on the request path', async () => {
     const { service, queueMock, validationMock, notificationServiceMock } = createService();
     validationMock.validateUserExists.mockRejectedValue(new Error('User lookup failed'));
 
@@ -122,7 +121,6 @@ describe('NotificationSenderService delivery edge cases', () => {
 
     expect(result.id).toBe('notification-1');
     expect(notificationServiceMock.create).toHaveBeenCalled();
-    expect(queueMock.add).toHaveBeenCalledTimes(1);
-    expect(queueMock.add.mock.calls[0][0]).toBe('deliver-push');
+    expect(queueMock.add).not.toHaveBeenCalled();
   });
 });

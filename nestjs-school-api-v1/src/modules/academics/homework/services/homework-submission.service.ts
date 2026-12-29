@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import {
@@ -32,6 +33,10 @@ export class HomeworkSubmissionService {
   ): Promise<HomeworkSubmissionEntity> {
     this.logger.log(`Student ${currentUserId} submitting homework ${homeworkId}`, 'submit');
 
+    if (!submitDto.submittedText?.trim() && !submitDto.submissionUrl?.trim()) {
+      throw new BadRequestException('An answer or submission URL is required');
+    }
+
     // Validate student
     const student = await this.validationService.validateStudent(
       currentUserId,
@@ -54,6 +59,11 @@ export class HomeworkSubmissionService {
         },
         tx,
       );
+    }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('You have already submitted this homework');
+      }
+      throw error;
     });
 
     this.logger.log(

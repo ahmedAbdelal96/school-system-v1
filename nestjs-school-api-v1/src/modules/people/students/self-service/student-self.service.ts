@@ -627,6 +627,34 @@ export class StudentSelfService {
     );
   }
 
+  async getHomeworkDetailsForUser(userId: string, schoolId: string, homeworkId: string) {
+    const student = await this.resolveStudent(userId, schoolId);
+    const context = await this.getEnrollmentContext(student.id, schoolId);
+    if (!context.classIds.length) throw new NotFoundException('Homework not found');
+    const row = await this.prisma.homework.findFirst({
+      where: { id: homeworkId, schoolId, classId: { in: context.classIds } },
+      include: {
+        subject: { select: { id: true, name: true, nameAr: true } },
+        class: { select: { id: true, name: true, nameAr: true } },
+        submissions: { where: { studentId: student.id, schoolId }, take: 1 },
+      },
+    });
+    if (!row) throw new NotFoundException('Homework not found');
+    const submission = row.submissions[0];
+    return {
+      id: row.id, title: row.title, titleAr: row.titleAr, description: row.description,
+      attachmentUrl: row.attachmentUrl, dueDate: row.dueDate,
+      totalMarks: row.totalMarks === null ? null : Number(row.totalMarks),
+      subject: row.subject, class: row.class,
+      submission: submission ? {
+        id: submission.id, submittedAt: submission.submittedAt,
+        submittedText: submission.submittedText, submissionUrl: submission.submissionUrl,
+        marksObtained: submission.marksObtained === null ? null : Number(submission.marksObtained),
+        feedback: submission.feedback, gradedAt: submission.gradedAt, isLate: submission.isLate,
+      } : null,
+    };
+  }
+
   async getMaterials(studentId: string, schoolId: string, query: StudentSelfQueryDto) {
     const context = await this.getEnrollmentContext(studentId, schoolId, query.academicYearId);
     if (!context.classIds.length) return this.listResponse([], query, 0);

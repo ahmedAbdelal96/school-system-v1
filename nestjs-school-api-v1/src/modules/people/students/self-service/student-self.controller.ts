@@ -87,12 +87,13 @@ export class StudentSelfController {
   }
 
   @Post('homework/:homeworkId/submit')
-  submitHomework(
+  async submitHomework(
     @Param('homeworkId') homeworkId: string,
     @Body() dto: SubmitHomeworkDto,
     @CurrentUser('sub') userId: string,
     @CurrentSchool() schoolId: string,
   ) {
+    await this.service.getHomeworkDetailsForUser(userId, schoolId, homeworkId);
     return this.single(this.homeworkSubmissionService.submit(homeworkId, dto, userId, schoolId));
   }
 
@@ -105,6 +106,15 @@ export class StudentSelfController {
     return this.single(
       this.homeworkSubmissionService.findOneForStudent(submissionId, userId, schoolId),
     );
+  }
+
+  @Get('homework/:homeworkId')
+  homeworkDetails(
+    @Param('homeworkId') homeworkId: string,
+    @CurrentUser('sub') userId: string,
+    @CurrentSchool() schoolId: string,
+  ) {
+    return this.single(this.service.getHomeworkDetailsForUser(userId, schoolId, homeworkId));
   }
 
   @Get('materials')

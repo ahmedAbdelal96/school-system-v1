@@ -16,6 +16,13 @@ export async function seedFinanceDomain(
   rng: Rng,
   school: SchoolRuntime,
 ): Promise<{ feeInvoices: number; feePayments: number }> {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const overdue = (due: Date) => {
+    const day = new Date(due);
+    day.setHours(0, 0, 0, 0);
+    return day < today;
+  };
   const feeStructures: Array<Prisma.FeeStructuresCreateManyInput> = [];
   const gradeFeeMap = new Map<string, number>();
   for (const grade of school.gradeLevels) {
@@ -74,7 +81,7 @@ export async function seedFinanceDomain(
       if (invoiceStatus === FeeInvoiceStatus.Overdue) paidAmount = Number((inv.amount * rng.int(0, 25)) / 100);
       const balance = Number((inv.amount - paidAmount).toFixed(2));
 
-      invoiceRows.push({
+      const invoiceRow: Prisma.FeeInvoicesCreateManyInput = {
         id: invoiceId,
         schoolId: school.schoolId,
         studentId: student.studentId,
@@ -92,17 +99,16 @@ export async function seedFinanceDomain(
         isLocked: rng.chance(0.08),
         isVoided: false,
         createdBy: school.adminUsers[0],
-      });
+      };
+      invoiceRows.push(invoiceRow);
 
       const installmentAmount = Number((inv.amount / 3).toFixed(2));
-      let remainingPaid = paidAmount;
-      const installmentIds: string[] = [];
+      const invoiceInstallments: Prisma.FeeInstallmentsCreateManyInput[] = [];
+      let netPaid = new Prisma.Decimal(0);
       for (let seq = 1; seq <= 3; seq++) {
         const installmentId = randomUUID();
-        installmentIds.push(installmentId);
         const amount = seq === 3 ? Number((inv.amount - installmentAmount * 2).toFixed(2)) : installmentAmount;
-        const paidForInstallment = Number(Math.min(amount, remainingPaid).toFixed(2));
-        remainingPaid = Number((remainingPaid - paidForInstallment).toFixed(2));
+        const paidForInstallment = 0;
         const status =
           paidForInstallment >= amount
             ? FeeInstallmentStatus.Paid
@@ -111,7 +117,7 @@ export async function seedFinanceDomain(
               : dueDate < new Date() && invoiceStatus !== FeeInvoiceStatus.Open
                 ? FeeInstallmentStatus.Overdue
                 : FeeInstallmentStatus.Open;
-        installmentRows.push({
+        const installment: Prisma.FeeInstallmentsCreateManyInput = {
           id: installmentId,
           schoolId: school.schoolId,
           invoiceId,
@@ -121,7 +127,9 @@ export async function seedFinanceDomain(
           balance: Number((amount - paidForInstallment).toFixed(2)),
           dueDate: dateOnly(addDays(dueDate, (seq - 1) * 30)),
           status,
-        });
+        };
+        installmentRows.push(installment);
+        invoiceInstallments.push(installment);
       }
 
       if (paidAmount > 0) {
@@ -129,9 +137,9 @@ export async function seedFinanceDomain(
         const paymentCount = paidAmount > inv.amount * 0.65 ? 2 : 1;
         for (let p = 0; p < paymentCount; p++) {
           const paymentId = randomUUID();
-          const paymentAmount = p === paymentCount - 1 ? remainingToAllocate : Number((remainingToAllocate * rng.int(35, 70)) / 100);
+          const paymentAmount = p === paymentCount - 1 ? remainingToAllocate : Number(((remainingToAllocate * rng.int(35, 70)) / 100).toFixed(2));
           remainingToAllocate = Number((remainingToAllocate - paymentAmount).toFixed(2));
-          const reversalAmount = rng.chance(0.03) ? Number((paymentAmount * rng.int(10, 40)) / 100) : 0;
+          const reversalAmount = rng.chance(0.03) ? Number(((paymentAmount * rng.int(10, 40)) / 100).toFixed(2)) : 0;
           paymentRows.push({
             id: paymentId,
             schoolId: school.schoolId,
@@ -149,13 +157,19 @@ export async function seedFinanceDomain(
             reversedAt: reversalAmount > 0 ? addDays(new Date(), -rng.int(0, 20)) : null,
             auditMeta: { source: 'seed' },
           });
-          let remainingPayment = paymentAmount;
-          for (const installmentId of installmentIds) {
-            if (remainingPayment <= 0) break;
-            const alloc = Number(Math.min(remainingPayment, installmentAmount).toFixed(2));
-            if (alloc <= 0) continue;
-            allocationRows.push({ id: randomUUID(), schoolId: school.schoolId, paymentId, installmentId, amount: alloc });
-            remainingPayment = Number((remainingPayment - alloc).toFixed(2));
+          // Allocations reflect net payments and fill each installment only once.
+          let remainingPayment = new Prisma.Decimal(paymentAmount).minus(reversalAmount);
+          netPaid = netPaid.plus(remainingPayment);
+          for (const installment of invoiceInstallments) {
+            if (remainingPayment.lte(0)) break;
+            const available = new Prisma.Decimal(installment.amount as number).minus(installment.paidAmount as number);
+            const alloc = Prisma.Decimal.min(remainingPayment, available);
+            if (alloc.lte(0)) continue;
+            allocationRows.push({ id: randomUUID(), schoolId: school.schoolId, paymentId, installmentId: installment.id!, amount: alloc });
+            const paid = new Prisma.Decimal(installment.paidAmount as number).plus(alloc);
+            installment.paidAmount = paid;
+            installment.balance = new Prisma.Decimal(installment.amount as number).minus(paid);
+            remainingPayment = remainingPayment.minus(alloc);
           }
           if (reversalAmount > 0) {
             reversalRows.push({
@@ -174,14 +188,18 @@ export async function seedFinanceDomain(
         }
       }
 
+      let adjustment = new Prisma.Decimal(0);
       if (rng.chance(0.09)) {
+        const adjustmentType = rng.chance(0.7) ? FeeAdjustmentType.Credit : FeeAdjustmentType.Debit;
+        const adjustmentAmount = rng.int(100, 650);
+        adjustment = new Prisma.Decimal(adjustmentType === FeeAdjustmentType.Credit ? -adjustmentAmount : adjustmentAmount);
         adjustmentRows.push({
           id: randomUUID(),
           schoolId: school.schoolId,
           invoiceId,
           studentId: student.studentId,
-          type: rng.chance(0.7) ? FeeAdjustmentType.Credit : FeeAdjustmentType.Debit,
-          amount: rng.int(100, 650),
+          type: adjustmentType,
+          amount: adjustmentAmount,
           reason: rng.pick(['Sibling discount adjustment', 'Late registration fee correction', 'Transport route change', 'Administrative adjustment']),
           effectiveDate: dateOnly(addDays(issuedAt, rng.int(0, 40))),
           createdBy: school.adminUsers[2] ?? school.adminUsers[0],
@@ -189,6 +207,22 @@ export async function seedFinanceDomain(
         });
       }
 
+      const total = new Prisma.Decimal(inv.amount).plus(adjustment);
+      const invoiceBalance = total.minus(netPaid);
+      invoiceRow.totalAmount = total;
+      invoiceRow.paidAmount = netPaid;
+      invoiceRow.balanceAmount = invoiceBalance;
+      invoiceRow.status = invoiceBalance.lte(0) ? FeeInvoiceStatus.Paid
+        : netPaid.gt(0) ? FeeInvoiceStatus.Partial
+          : overdue(dueDate) ? FeeInvoiceStatus.Overdue : FeeInvoiceStatus.Open;
+      invoiceRow.isClosed = invoiceRow.status === FeeInvoiceStatus.Paid;
+      for (const installment of invoiceInstallments) {
+        const remaining = new Prisma.Decimal(installment.balance as Prisma.Decimal);
+        const paid = new Prisma.Decimal(installment.paidAmount as Prisma.Decimal);
+        installment.status = remaining.lte(0) ? FeeInstallmentStatus.Paid
+          : paid.gt(0) ? FeeInstallmentStatus.Partial
+            : overdue(new Date(installment.dueDate as Date)) ? FeeInstallmentStatus.Overdue : FeeInstallmentStatus.Open;
+      }
       invoiceSerial++;
     }
   }

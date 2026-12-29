@@ -95,7 +95,7 @@ export function AssignTagModal({ isOpen, tagId, tagUid, onClose, onSuccess }: As
       onClose={handleClose}
       title={t('actions.assign')}
       description={<>{t('tags.uid')}: <bdi dir="ltr" className="font-mono">{tagUid}</bdi></>}
-      closeLabel={common('close')}
+      closeLabel={common('actions.close')}
       overflowVisible
       className="max-w-2xl p-6"
     >

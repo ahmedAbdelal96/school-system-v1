@@ -1,13 +1,12 @@
 import httpClient from './http-client';
 import type {
   CreateWalletTopUpIntentDto,
-  StudentWalletStatsResponse,
+  StudentWalletStatsEntity,
   WalletTopUpIntentEntity,
   WalletTopUpPaymentEntity,
 } from '@/types/wallet-funding';
 
 const BASE_URL = '/wallet';
-const STUDENTS_BASE_URL = '/students';
 
 export const walletFundingApi = {
   createTopUpIntent: (payload: CreateWalletTopUpIntentDto) =>
@@ -23,6 +22,6 @@ export const walletFundingApi = {
     httpClient.post<WalletTopUpPaymentEntity>(`${BASE_URL}/top-up-intents/${intentId}/create-payment`),
 
   getStudentWalletStats: (studentId: string) =>
-    httpClient.get<StudentWalletStatsResponse>(`${STUDENTS_BASE_URL}/${studentId}/stats`),
+    httpClient.get<StudentWalletStatsEntity>(`${BASE_URL}/students/${studentId}/summary`),
 };
 

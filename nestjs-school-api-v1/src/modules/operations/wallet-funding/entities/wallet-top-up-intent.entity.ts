@@ -10,6 +10,9 @@ export class WalletTopUpIntentEntity {
   @ApiProperty()
   studentId!: string;
 
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
+
   @ApiProperty()
   parentUserId!: string;
 

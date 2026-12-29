@@ -84,7 +84,7 @@ export function useStudentWalletStats(studentId: string) {
   return useQuery({
     queryKey: walletFundingKeys.studentWalletStats(studentId),
     queryFn: () =>
-      walletFundingApi.getStudentWalletStats(studentId).then((response) => response.data.data as StudentWalletStatsEntity),
+      walletFundingApi.getStudentWalletStats(studentId).then((response) => response.data),
     enabled: Boolean(studentId),
   });
 }

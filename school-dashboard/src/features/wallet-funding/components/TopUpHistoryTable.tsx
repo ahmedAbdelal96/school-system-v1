@@ -7,6 +7,7 @@ import { DataTable, DataTableActionButton, type ColumnDef, type EmptyState, type
 import { FileText } from 'lucide-react';
 import type { WalletTopUpIntentEntity } from '@/types/wallet-funding';
 import { TopUpStatusBadge } from './TopUpStatusBadge';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 type Props = {
   intents: WalletTopUpIntentEntity[];
@@ -39,6 +40,7 @@ export function TopUpHistoryTable({
         id: 'child',
         header: t('history.child'),
         accessor: (row) => studentNamesById[row.studentId] || row.studentId,
+        cell: (row) => <StudentNameWithCode name={studentNamesById[row.studentId] || row.studentId} code={row.studentCode} />,
       },
       {
         id: 'amount',

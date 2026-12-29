@@ -79,12 +79,14 @@
     "createIntent": "Create Request",
     "continuePayment": "Continue to Payment",
     "viewStatus": "View Status",
-    "retryPayment": "Retry Payment"
+    "retryPayment": "Retry Payment",
+    "resumeRequest": "Resume top-up request"
   },
   "messages": {
     "intentCreated": "Top-up request created successfully.",
     "paymentCreated": "Checkout link created successfully.",
-    "checkoutSuccess": "Payment flow started successfully."
+    "checkoutSuccess": "Payment flow started successfully.",
+    "retryPending": "A top-up request for {amount} is awaiting recovery. Resume it to check its result without creating another request."
   },
   "validation": {
     "amountRequired": "Top-up amount is required.",
@@ -101,6 +103,7 @@
     "paymentCreateFailed": "Could not create a payment checkout.",
     "pendingPaymentExists": "A payment checkout already exists for this request.",
     "intentNotFound": "Top-up request not found.",
-    "forbidden": "You are not allowed to access this request."
+    "forbidden": "You are not allowed to access this request.",
+    "retryStorage": "Could not save the request in this browser. Check your browser settings and try again."
   }
 }

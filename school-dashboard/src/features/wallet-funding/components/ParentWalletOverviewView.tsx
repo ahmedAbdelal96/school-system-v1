@@ -66,6 +66,7 @@ export function ParentWalletOverviewView({ studentId }: Props) {
 
       <WalletBalanceCard
         studentId={studentId}
+        studentCode={childQuery.data?.studentCode}
         studentName={childName}
         stats={statsQuery.data ?? null}
         loading={childQuery.isLoading || statsQuery.isLoading}

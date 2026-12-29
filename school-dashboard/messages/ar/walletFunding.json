@@ -79,12 +79,14 @@
     "createIntent": "إنشاء الطلب",
     "continuePayment": "المتابعة إلى الدفع",
     "viewStatus": "عرض الحالة",
-    "retryPayment": "إعادة المحاولة"
+    "retryPayment": "إعادة المحاولة",
+    "resumeRequest": "متابعة طلب الشحن"
   },
   "messages": {
     "intentCreated": "تم إنشاء طلب الشحن بنجاح.",
     "paymentCreated": "تم إنشاء رابط الدفع بنجاح.",
-    "checkoutSuccess": "تم بدء عملية الدفع بنجاح."
+    "checkoutSuccess": "تم بدء عملية الدفع بنجاح.",
+    "retryPending": "طلب شحن بقيمة {amount} قيد المتابعة. أكمله للتحقق من نتيجته دون تكراره."
   },
   "validation": {
     "amountRequired": "مبلغ الشحن مطلوب.",
@@ -101,6 +103,7 @@
     "paymentCreateFailed": "تعذر إنشاء رابط الدفع.",
     "pendingPaymentExists": "يوجد بالفعل رابط دفع لهذا الطلب.",
     "intentNotFound": "لم يتم العثور على طلب الشحن.",
-    "forbidden": "غير مسموح لك بالوصول إلى هذا الطلب."
+    "forbidden": "غير مسموح لك بالوصول إلى هذا الطلب.",
+    "retryStorage": "تعذر حفظ طلب الشحن في المتصفح. تحقق من إعدادات المتصفح ثم حاول مرة أخرى."
   }
 }

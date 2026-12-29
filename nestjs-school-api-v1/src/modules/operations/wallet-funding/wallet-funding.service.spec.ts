@@ -8,6 +8,7 @@ describe('WalletFundingService', () => {
     const prismaMock: any = {
       students: {
         findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([{ id: 'student-1', studentCode: 'ST-000001' }, { id: 'student-2', studentCode: 'ST-000002' }]),
       },
       parentStudents: {
         findFirst: jest.fn(),
@@ -38,6 +39,7 @@ describe('WalletFundingService', () => {
       walletTransactions: {
         findFirst: jest.fn(),
         findMany: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
         update: jest.fn(),
       },
       studentWallets: {
@@ -177,6 +179,30 @@ describe('WalletFundingService', () => {
     ...overrides,
   });
 
+  it('returns the linked child wallet balance with the configured school currency', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1' });
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+    prismaMock.studentWallets.findFirst.mockResolvedValue({ id: 'wallet-1', balance: { toFixed: () => '45.50' } });
+    prismaMock.walletTransactions.count.mockResolvedValue(3);
+
+    await expect(service.getParentWalletSummary('school-1', 'parent-1', 'student-1')).resolves.toEqual({
+      studentId: 'student-1',
+      currency: 'EGP',
+      balance: '45.50',
+      totalTransactions: 3,
+    });
+  });
+
+  it('denies a parent wallet summary for a child with no parent link', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-2' });
+    prismaMock.parentStudents.findFirst.mockResolvedValue(null);
+
+    await expect(service.getParentWalletSummary('school-1', 'parent-1', 'student-2')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prismaMock.studentWallets.findFirst).not.toHaveBeenCalled();
+  });
+
   it('creates a wallet top-up intent for a linked child', async () => {
     const { service, prismaMock } = createService();
 
@@ -262,6 +288,7 @@ describe('WalletFundingService', () => {
     const intents = await service.listTopUpIntents('school-1', 'parent-user-1');
 
     expect(intents).toHaveLength(1);
+    expect(intents[0].studentCode).toBe('ST-000001');
     expect(prismaMock.walletTopUpIntents.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({

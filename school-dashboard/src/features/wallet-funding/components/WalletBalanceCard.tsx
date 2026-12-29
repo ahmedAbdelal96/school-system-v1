@@ -5,28 +5,30 @@ import { Link } from '@/i18n/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { StudentWalletStatsEntity } from '@/types/wallet-funding';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 type Props = {
   studentId: string;
+  studentCode?: string | null;
   studentName?: string;
   stats?: StudentWalletStatsEntity | null;
   loading?: boolean;
   error?: string | null;
 };
 
-export function WalletBalanceCard({ studentId, studentName, stats, loading = false, error = null }: Props) {
+export function WalletBalanceCard({ studentId, studentCode, studentName, stats, loading = false, error = null }: Props) {
   const t = useTranslations('walletFunding');
   const locale = useLocale();
-  const currency = stats?.financial.currency ?? '';
-  const balance = stats?.financial.walletBalance ?? 0;
-  const totalTransactions = stats?.financial.totalTransactions ?? 0;
+  const currency = stats?.currency ?? '';
+  const balance = stats?.balance ?? '0.00';
+  const totalTransactions = stats?.totalTransactions ?? 0;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className='text-lg'>{t('balance.title')}</CardTitle>
         <CardDescription>
-          {studentName || t('balance.childFallback')}
+          <StudentNameWithCode name={studentName || t('balance.childFallback')} code={studentCode || stats?.studentCode} />
         </CardDescription>
       </CardHeader>
       <CardContent className='space-y-4'>
@@ -46,7 +48,7 @@ export function WalletBalanceCard({ studentId, studentName, stats, loading = fal
               <div>
                 <p className='text-sm text-text-secondary'>{t('balance.current')}</p>
                 <p className='mt-1 text-3xl font-bold text-text-primary'>
-                  {currency ? `${currency} ` : ''}{Number(balance || 0).toFixed(2)}
+                  {currency ? `${currency} ` : ''}{balance}
                 </p>
               </div>
               <div className='text-end text-xs text-text-secondary'>

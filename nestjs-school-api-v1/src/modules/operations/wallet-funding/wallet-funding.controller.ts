@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { ForbiddenException } from '@nestjs/common';
 import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators';
 import { CreateWalletTopUpIntentDto } from './dto';
-import { WalletTopUpIntentEntity, WalletTopUpPaymentEntity } from './entities';
+import { ParentWalletSummaryEntity, WalletTopUpIntentEntity, WalletTopUpPaymentEntity } from './entities';
 import { WalletFundingService } from './wallet-funding.service';
 
 @ApiTags('Wallet Funding')
@@ -12,6 +12,21 @@ import { WalletFundingService } from './wallet-funding.service';
 @Auth({ roles: ['PARENT'], requireSchoolAccess: true })
 export class WalletFundingController {
   constructor(private readonly walletFundingService: WalletFundingService) {}
+
+  @Get('students/:studentId/summary')
+  @ApiOperation({ summary: 'Get the linked child wallet balance and school currency' })
+  @ApiResponse({ status: 200, type: ParentWalletSummaryEntity })
+  getParentWalletSummary(
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @CurrentSchool() schoolId?: string | null,
+    @CurrentUser('id') userId?: string,
+  ): Promise<ParentWalletSummaryEntity> {
+    return this.walletFundingService.getParentWalletSummary(
+      this.requireSchoolId(schoolId),
+      this.requireUserId(userId),
+      studentId,
+    );
+  }
 
   @Post('top-up-intents')
   @ApiOperation({ summary: 'Create a wallet top-up intent for a linked child' })

@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
@@ -27,6 +28,7 @@ import { WalletService } from '../wallet/wallet.service';
 import { CreateWalletTopUpIntentDto } from './dto';
 import {
   WalletTopUpIntentEntity,
+  ParentWalletSummaryEntity,
   WalletTopUpPaymentEntity,
   WalletTopUpWebhookResponseEntity,
   WalletFundingGatewayTransactionPageEntity,
@@ -54,6 +56,43 @@ export class WalletFundingService {
     private readonly configService: ConfigService,
   ) {}
 
+  async getParentWalletSummary(
+    schoolId: string,
+    parentUserId: string,
+    studentId: string,
+  ): Promise<ParentWalletSummaryEntity> {
+    const student = await this.prisma.students.findFirst({
+      where: { id: studentId, schoolId, isDeleted: false },
+      select: { id: true, studentCode: true },
+    });
+    if (!student) throw new NotFoundException('Student not found in current school');
+
+    const parentLink = await this.prisma.parentStudents.findFirst({
+      where: { parentId: parentUserId, studentId, schoolId },
+      select: { id: true },
+    });
+    if (!parentLink) throw new ForbiddenException('Parent is not linked to this student');
+
+    const [wallet, currency] = await Promise.all([
+      this.prisma.studentWallets.findFirst({
+        where: { schoolId, studentId },
+        select: { id: true, balance: true },
+      }),
+      resolveSchoolCurrency(this.prisma, schoolId),
+    ]);
+    const totalTransactions = wallet
+      ? await this.prisma.walletTransactions.count({ where: { schoolId, walletId: wallet.id } })
+      : 0;
+
+    return {
+      studentId,
+      studentCode: student.studentCode,
+      currency,
+      balance: wallet?.balance?.toFixed(2) ?? '0.00',
+      totalTransactions,
+    };
+  }
+
   async createTopUpIntent(
     schoolId: string,
     parentUserId: string,
@@ -68,6 +107,7 @@ export class WalletFundingService {
       select: {
         id: true,
         schoolId: true,
+        studentCode: true,
       },
     });
 
@@ -110,7 +150,11 @@ export class WalletFundingService {
       });
 
       if (existing) {
-        return this.toEntity(existing);
+        if (existing.parentUserId !== parentUserId || existing.studentId !== dto.studentId ||
+          !new Prisma.Decimal(existing.amount).eq(dto.amount) || existing.currency !== normalizedCurrency) {
+          throw new ConflictException('Top-up key was reused with different details');
+        }
+        return this.toEntity(existing, student.studentCode);
       }
 
       try {
@@ -125,7 +169,7 @@ export class WalletFundingService {
             idempotencyKey: effectiveIdempotencyKey,
           },
         });
-        return this.toEntity(created);
+        return this.toEntity(created, student.studentCode);
       } catch (error: any) {
         if (this.isUniqueConstraintError(error)) {
           const retry = await tx.walletTopUpIntents.findFirst({
@@ -136,7 +180,11 @@ export class WalletFundingService {
           });
 
           if (retry) {
-            return this.toEntity(retry);
+            if (retry.parentUserId !== parentUserId || retry.studentId !== dto.studentId ||
+              !new Prisma.Decimal(retry.amount).eq(dto.amount) || retry.currency !== normalizedCurrency) {
+              throw new ConflictException('Top-up key was reused with different details');
+            }
+            return this.toEntity(retry, student.studentCode);
           }
         }
 
@@ -160,7 +208,12 @@ export class WalletFundingService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
-    return intents.map((intent) => this.toEntity(intent));
+    const students = await this.prisma.students.findMany({
+      where: { id: { in: studentIds }, schoolId, isDeleted: false },
+      select: { id: true, studentCode: true },
+    });
+    const studentCodes = new Map(students.map((student) => [student.id, student.studentCode]));
+    return intents.map((intent) => this.toEntity(intent, studentCodes.get(intent.studentId)));
   }
 
   async getTopUpIntent(
@@ -181,7 +234,11 @@ export class WalletFundingService {
 
     await this.assertParentHasAccess(parentUserId, schoolId, intent.studentId);
 
-    return this.toEntity(intent);
+    const student = await this.prisma.students.findFirst({
+      where: { id: intent.studentId, schoolId, isDeleted: false },
+      select: { studentCode: true },
+    });
+    return this.toEntity(intent, student?.studentCode);
   }
 
   async adminListTopUpIntents(
@@ -1048,11 +1105,12 @@ export class WalletFundingService {
     return total.toFixed(2);
   }
 
-  private toEntity(intent: WalletTopUpIntentRecord): WalletTopUpIntentEntity {
+  private toEntity(intent: WalletTopUpIntentRecord, studentCode?: string | null): WalletTopUpIntentEntity {
     return {
       id: intent.id,
       schoolId: intent.schoolId,
       studentId: intent.studentId,
+      studentCode: studentCode ?? null,
       parentUserId: intent.parentUserId,
       amount: intent.amount.toString(),
       currency: intent.currency,

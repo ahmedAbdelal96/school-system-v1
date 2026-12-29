@@ -1,4 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { UploadsService } from '../../../operations/uploads/uploads.service';
+import { FileAccessLevel, FileCategory } from '../../../operations/uploads/dto/upload-file.dto';
+import { AuthUserContext } from '../../../platform/auth/interface/auth-user-context.interface';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { HomeworkRepository, HomeworkWithRelations } from '../repositories/homework.repository';
@@ -18,6 +21,7 @@ export class HomeworkService {
     private readonly validationService: HomeworkValidationService,
     private readonly notificationEvents: NotificationEventsService,
     private readonly countersService: CountersService,
+    private readonly uploadsService: UploadsService,
   ) {
     this.logger.setContext(HomeworkService.name);
   }
@@ -133,6 +137,20 @@ export class HomeworkService {
       dueDate: homework.dueDate,
       teacherName: teacher?.users?.fullName || 'Teacher',
     });
+  }
+
+  async attachTeacherFile(id: string, file: Express.Multer.File, user: AuthUserContext, schoolId: string) {
+    const { homework } = await this.validationService.validateHomeworkOwner(id, user.sub, schoolId);
+    if (!file) throw new BadRequestException('No file provided');
+    const upload = await this.uploadsService.uploadFile(file, { category: FileCategory.Document, accessLevel: FileAccessLevel.Authorized, relatedEntity: 'homeworkAttachment', relatedEntityId: id, generateThumbnail: false, compress: false }, user.sub, schoolId);
+    try {
+      const result = await this.prisma.homework.updateMany({ where: { id, schoolId, teacherId: homework.teacherId }, data: { attachmentUrl: `upload:${upload.id}` } });
+      if (result.count !== 1) throw new NotFoundException('Homework no longer available');
+      return { data: { id: upload.id, name: upload.originalName } };
+    } catch (error) {
+      await this.uploadsService.remove(upload.id, user, schoolId).catch(() => undefined);
+      throw error;
+    }
   }
 
   /**

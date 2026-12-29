@@ -254,7 +254,6 @@ export function useCreateTeacherHomework() {
   return useMutation({
     mutationFn: (data: CreateHomeworkDto) => homeworkApi.createTeacherHomework(data),
     onSuccess: () => {
-      toast.success(t('success.created'));
       queryClient.invalidateQueries({ queryKey: homeworkKeys.all });
     },
     onError: (error: any) => {

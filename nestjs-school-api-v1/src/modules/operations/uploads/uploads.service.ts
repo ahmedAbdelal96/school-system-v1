@@ -553,7 +553,8 @@ export class UploadsService {
     if (!uploadDto.relatedEntity || !uploadDto.relatedEntityId) {
       throw new BadRequestException('Both related entity and related entity id are required');
     }
-    const model = (this.prisma as any)[uploadDto.relatedEntity];
+    const modelName = uploadDto.relatedEntity === 'homeworkAttachment' ? 'homework' : uploadDto.relatedEntity;
+    const model = (this.prisma as any)[modelName];
     if (!model?.findFirst) throw new BadRequestException('Related entity is not supported');
     const related = await model.findFirst({
       where:

@@ -107,6 +107,11 @@ export function ChildHomework({ studentId }: { studentId: string }) {
                       {ar ? "فتح مرفق الواجب" : "Open attachment"}
                     </a>
                   )}
+                {item.attachmentUrl?.startsWith('upload:') && (
+                  <Button variant="outline" onClick={() => openAuthenticatedUpload(item.attachmentUrl!.slice(7), 'homework-attachment')}>
+                    {ar ? 'فتح مرفق الواجب' : 'Open homework attachment'}
+                  </Button>
+                )}
                 <p className="font-medium">
                   {item.submission
                     ? ar

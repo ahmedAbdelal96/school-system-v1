@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useTeacherClasses } from '@/lib/api/hooks/use-classes';
 import { useMyTeacherSubjects } from '@/lib/api/hooks/use-teacher-subjects';
 import { useTeacherHomework, useUpdateTeacherHomework } from '@/lib/api/hooks/use-homework';
+import { homeworkApi } from '@/lib/api/homework';
 import { HomeworkForm } from '@/features/homework/components/HomeworkForm';
 import type { HomeworkFormData } from '@/features/homework/utils/validation';
 import { Card, CardContent } from '@/components/ui/card';
@@ -29,7 +30,9 @@ export default function EditHomeworkPage() {
     isLoading: subjectsLoading,
     isError: subjectsError,
   } = useMyTeacherSubjects();
-  const { mutate: updateHomework, isPending } = useUpdateTeacherHomework();
+  const { mutateAsync: updateHomework, isPending } = useUpdateTeacherHomework();
+  const [attachmentError, setAttachmentError] = React.useState(false);
+  const [savingFile, setSavingFile] = React.useState(false);
 
   const homework = homeworkResponse?.data;
 
@@ -60,20 +63,15 @@ export default function EditHomeworkPage() {
     return Array.from(uniqueSubjects.values());
   }, [teacherSubjects]);
 
-  const handleSubmit = (data: HomeworkFormData) => {
-    const payload = {
-      ...data,
-      totalMarks: data.totalMarks ?? undefined,
-    };
-
-    updateHomework(
-      { id: homeworkId, data: payload },
-      {
-        onSuccess: () => {
-          router.push(`/${locale}/teacher/homework`);
-        },
-      },
-    );
+  const handleSubmit = async (data: HomeworkFormData, file?: File) => {
+    setAttachmentError(false);
+    try {
+      setSavingFile(true);
+      const { classId, subjectId, ...changes } = data; void classId; void subjectId;
+      await updateHomework({ id: homeworkId, data: { ...changes, attachmentUrl: file ? undefined : data.attachmentUrl || undefined, totalMarks: data.totalMarks ?? undefined } });
+      if (file) await homeworkApi.uploadTeacherAttachment(homeworkId, file);
+      router.push(`/${locale}/teacher/homework`);
+    } catch { setAttachmentError(true); } finally { setSavingFile(false); }
   };
 
   if (homeworkLoading || classesLoading || subjectsLoading) {
@@ -126,11 +124,12 @@ export default function EditHomeworkPage() {
         </p>
       </div>
 
+      {attachmentError && <p role="alert" className="mb-4 text-error-600">{locale === 'ar' ? 'تعذر حفظ التعديلات أو المرفق. حاول مرة أخرى.' : 'Could not save changes or the attachment. Try again.'}</p>}
       <HomeworkForm
         title={t('titles.edit')}
         initialData={homework}
         onSubmit={handleSubmit}
-        isLoading={isPending}
+        isLoading={isPending || savingFile}
         classes={classOptions}
         subjects={subjectOptions}
         locale={locale}

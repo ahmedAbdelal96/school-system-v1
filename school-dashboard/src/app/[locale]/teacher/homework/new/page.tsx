@@ -4,6 +4,7 @@ import React, { useMemo } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCreateTeacherHomework } from '@/lib/api/hooks/use-homework';
+import { homeworkApi } from '@/lib/api/homework';
 import { useTeacherClasses } from '@/lib/api/hooks/use-classes';
 import { useMyTeacherSubjects } from '@/lib/api/hooks/use-teacher-subjects';
 import { HomeworkForm } from '@/features/homework/components/HomeworkForm';
@@ -22,7 +23,10 @@ export default function CreateHomeworkPage() {
     isLoading: subjectsLoading,
     isError: subjectsError,
   } = useMyTeacherSubjects();
-  const { mutate: createHomework, isPending } = useCreateTeacherHomework();
+  const { mutateAsync: createHomework, isPending } = useCreateTeacherHomework();
+  const [createdId, setCreatedId] = React.useState<string | null>(null);
+  const [attachmentError, setAttachmentError] = React.useState(false);
+  const [savingFile, setSavingFile] = React.useState(false);
 
   const classOptions = useMemo(
     () =>
@@ -51,17 +55,19 @@ export default function CreateHomeworkPage() {
     return Array.from(uniqueSubjects.values());
   }, [teacherSubjects]);
 
-  const handleSubmit = (data: HomeworkFormData) => {
-    const payload = {
-      ...data,
-      totalMarks: data.totalMarks ?? undefined,
-    };
-
-    createHomework(payload, {
-      onSuccess: () => {
-        router.push(`/${locale}/teacher/homework`);
-      },
-    });
+  const handleSubmit = async (data: HomeworkFormData, file?: File) => {
+    setAttachmentError(false);
+    try {
+      setSavingFile(true);
+      const payload = { ...data, attachmentUrl: file ? undefined : data.attachmentUrl, totalMarks: data.totalMarks ?? undefined };
+      const id = createdId ?? (await createHomework(payload)).data.id;
+      setCreatedId(id);
+      if (createdId) { const { classId, subjectId, ...changes } = payload; void classId; void subjectId; await homeworkApi.updateTeacherHomework(id, changes); }
+      if (file) await homeworkApi.uploadTeacherAttachment(id, file);
+      router.push(`/${locale}/teacher/homework`);
+    } catch {
+      setAttachmentError(true);
+    } finally { setSavingFile(false); }
   };
 
   if (classesLoading || subjectsLoading) {
@@ -119,10 +125,11 @@ export default function CreateHomeworkPage() {
         </p>
       </div>
 
+      {attachmentError && <p role="alert" className="mb-4 text-error-600">{locale === 'ar' ? 'تعذر حفظ الواجب أو المرفق. إذا حُفظ الواجب، حاول رفع الملف مرة أخرى من هنا.' : 'Could not save the homework or attachment. If the homework was saved, retry the file here.'}</p>}
       <HomeworkForm
         title={t('titles.create')}
         onSubmit={handleSubmit}
-        isLoading={isPending}
+        isLoading={isPending || savingFile}
         classes={classOptions}
         subjects={subjectOptions}
         locale={locale}

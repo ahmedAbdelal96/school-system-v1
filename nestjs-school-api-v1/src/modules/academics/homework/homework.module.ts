@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { UploadsModule } from '../../operations/uploads/uploads.module';
 import { HomeworkController } from './homework.controller';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { LoggerModule } from '../../../logger/logger.module';
@@ -18,7 +19,7 @@ import { HomeworkSubmissionService } from './services/homework-submission.servic
 import { HomeworkGradingService } from './services/homework-grading.service';
 
 @Module({
-  imports: [PrismaModule, LoggerModule, NotificationsModule, CountersModule, StudentsModule],
+  imports: [PrismaModule, LoggerModule, NotificationsModule, CountersModule, StudentsModule, UploadsModule],
   controllers: [HomeworkController],
   providers: [
     // Repositories

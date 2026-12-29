@@ -1,5 +1,6 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { AcademicContextService } from '../../academics/academic-years/services/academic-context.service';
 import { AuthUserContext } from '../../platform/auth/interface/auth-user-context.interface';
 
 export const UPLOAD_PERMISSIONS = {
@@ -36,7 +37,7 @@ export type UploadMutation = 'upload' | 'soft-delete' | 'restore' | 'hard-delete
 
 @Injectable()
 export class UploadsAccessPolicyService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Optional() private readonly academicContext?: AcademicContextService) {}
 
   async assertCanRead(
     upload: UploadPolicyRecord,
@@ -58,6 +59,22 @@ export class UploadsAccessPolicyService {
     }
 
     if (upload.uploadedBy === actor.sub) return;
+
+    if (upload.relatedEntity === 'homeworkAttachment') {
+      const homework = await this.prisma.homework.findFirst({
+        where: { id: upload.relatedEntityId ?? '', schoolId, attachmentUrl: `upload:${upload.id}` },
+        select: { classId: true },
+      });
+      const year = homework && this.academicContext ? await this.academicContext.getCurrentYear(schoolId) : null;
+      if (homework && year) {
+        const enrollment = await this.prisma.studentAcademicYears.findFirst({
+          where: { schoolId, academicYearId: year.id, classId: homework.classId, placementStatus: 'assigned', students: { schoolId, isDeleted: false, status: 'Active', OR: [{ userId: actor.sub }, { parentStudents: { some: { parentId: actor.sub, schoolId } } }] } },
+          select: { id: true },
+        });
+        if (enrollment) return;
+      }
+      throw new ForbiddenException('You are not authorized to access this homework attachment');
+    }
 
     // Answer files are private to their student, assigned teacher and linked guardians.
     if (upload.relatedEntity === 'homework') {

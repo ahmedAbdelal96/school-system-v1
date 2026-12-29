@@ -228,6 +228,11 @@ export function StudentHomeworkDetails({ id }: { id: string }) {
                   {ar ? "فتح مرفق الواجب" : "Open attachment"}
                 </a>
               )}
+              {hw.attachmentUrl?.startsWith('upload:') && (
+                <Button variant="outline" onClick={() => openAuthenticatedUpload(hw.attachmentUrl!.slice(7), 'homework-attachment')}>
+                  {ar ? 'فتح مرفق الواجب' : 'Open homework attachment'}
+                </Button>
+              )}
             </CardContent>
           </Card>
           {hw.submission ? (

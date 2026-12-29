@@ -8,8 +8,11 @@ import {
   Delete,
   Query,
   ParseUUIDPipe,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
+import { UploadFileInterceptor } from '../../operations/uploads/upload-file.interceptor';
 import { HomeworkService } from './services/homework.service';
 import { HomeworkQueryService } from './services/homework-query.service';
 import { HomeworkSubmissionService } from './services/homework-submission.service';
@@ -178,6 +181,18 @@ export class HomeworkController {
     @CurrentSchool() schoolId?: string,
   ): Promise<HomeworkEntity> {
     return this.homeworkService.create(createHomeworkDto, userId, schoolId);
+  }
+
+  @Post('teacher/me/:id/attachment')
+  @Auth({ roles: ['Teacher'], requireSchoolAccess: true })
+  @UseInterceptors(UploadFileInterceptor('file'))
+  uploadTeacherAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthUserContext,
+    @CurrentSchool() schoolId: string,
+  ) {
+    return this.homeworkService.attachTeacherFile(id, file, user, schoolId);
   }
 
   @Get('teacher/me/:id')

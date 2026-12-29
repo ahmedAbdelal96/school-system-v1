@@ -24,7 +24,7 @@ import { Loader2 } from 'lucide-react';
 
 interface HomeworkFormProps {
   initialData?: HomeworkEntity;
-  onSubmit: (data: HomeworkFormData) => void | Promise<void>;
+  onSubmit: (data: HomeworkFormData, file?: File) => void | Promise<void>;
   isLoading?: boolean;
   classes?: Array<{ id: string; name: string; nameAr?: string }>;
   subjects?: Array<{ id: string; name: string; nameAr?: string }>;
@@ -43,6 +43,7 @@ export function HomeworkForm({
 }: HomeworkFormProps) {
   const t = useTranslations('homework');
   const tValidation = useTranslations('homework.validation');
+  const [attachmentFile, setAttachmentFile] = React.useState<File | undefined>();
 
   const {
     register,
@@ -61,7 +62,7 @@ export function HomeworkForm({
           classId: initialData.classId,
           dueDate: initialData.dueDate.split('T')[0], // Format for input[type="date"]
           totalMarks: initialData.totalMarks || undefined,
-          attachmentUrl: initialData.attachmentUrl || '',
+          attachmentUrl: initialData.attachmentUrl?.startsWith('upload:') ? '' : (initialData.attachmentUrl || ''),
         }
       : {
           title: '',
@@ -79,7 +80,7 @@ export function HomeworkForm({
   const selectedSubjectId = watch('subjectId');
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit((data) => onSubmit(data, attachmentFile))} className="space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>{title || t('titles.create')}</CardTitle>
@@ -193,17 +194,23 @@ export function HomeworkForm({
 
           {/* Attachment URL */}
           <div>
+            <label htmlFor="homework-attachment" className="block text-sm font-medium text-text-primary mb-2">
+              {locale === 'ar' ? 'إرفاق ملف للواجب' : 'Attach a homework file'}
+            </label>
+            <input id="homework-attachment" type="file" accept=".pdf,.doc,.docx" disabled={isLoading} onChange={(event) => setAttachmentFile(event.target.files?.[0])} className="block min-h-11 w-full text-sm" />
+            {attachmentFile && <p className="mb-3 text-sm text-text-muted">{attachmentFile.name}</p>}
             <label className="block text-sm font-medium text-text-primary mb-2">
               {t('fields.attachmentUrl')}
             </label>
             <Input
               type="url"
+              disabled={!!attachmentFile}
               {...register('attachmentUrl')}
               placeholder={t('placeholders.attachmentUrl')}
               error={errors.attachmentUrl?.message}
             />
             <p className="text-xs text-text-muted mt-1">
-              Optional: Link to a PDF, document, or any reference material
+              {locale === 'ar' ? 'يمكنك إرفاق ملف أو إضافة رابط اختياري.' : 'Attach a file or add an optional link.'}
             </p>
           </div>
         </CardContent>

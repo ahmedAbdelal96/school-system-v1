@@ -9,6 +9,8 @@ describe('UploadsAccessPolicyService', () => {
     parentStudents: { findFirst: jest.fn() },
     uploads: { findFirst: jest.fn() },
     homeworkSubmissions: { findFirst: jest.fn() },
+    homework: { findFirst: jest.fn() },
+    studentAcademicYears: { findFirst: jest.fn() },
     complaintAttachments: { findFirst: jest.fn() },
     absenceRequestAttachments: { findFirst: jest.fn() },
     staffRequestAttachments: { findFirst: jest.fn() },
@@ -41,6 +43,18 @@ describe('UploadsAccessPolicyService', () => {
     prisma.homeworkSubmissions.findFirst.mockResolvedValue({ student: { userId: 'owner-a', parentStudents: [{ parentId: 'parent-a' }] }, homework: { teacher: { userId: 'teacher-a', schoolId: 'school-a', isDeleted: false } } });
     await expect(policy.assertCanRead(answer, { sub: 'parent-a', schoolId: 'school-a', roles: ['Parent'], permissions: [] })).resolves.toBeUndefined();
     await expect(policy.assertCanRead(answer, { sub: 'parent-a', schoolId: 'school-b', roles: ['Parent'], permissions: [] })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('restricts teacher attachments to enrolled students and their linked parents', async () => {
+    const policyWithYear = new UploadsAccessPolicyService(prisma as never, { getCurrentYear: jest.fn().mockResolvedValue({ id: 'year' }) } as never);
+    const attachment = { ...upload, uploadedBy: 'teacher', accessLevel: FileAccessLevel.Authorized, relatedEntity: 'homeworkAttachment', relatedEntityId: 'hw' };
+    prisma.homework.findFirst.mockResolvedValue({ classId: 'class' });
+    prisma.studentAcademicYears.findFirst.mockResolvedValue({ id: 'enrollment' });
+    await expect(policyWithYear.assertCanRead(attachment, { sub: 'parent', schoolId: 'school-a', roles: ['Parent'], permissions: [] })).resolves.toBeUndefined();
+    expect(prisma.studentAcademicYears.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: 'school-a', academicYearId: 'year', classId: 'class', placementStatus: 'assigned' }) }));
+    prisma.studentAcademicYears.findFirst.mockResolvedValue(null);
+    await expect(policyWithYear.assertCanRead(attachment, { sub: 'other', schoolId: 'school-a', roles: ['Student'], permissions: ['uploads:read'] })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(policyWithYear.assertCanRead(attachment, { sub: 'parent', schoolId: 'school-b', roles: ['Parent'], permissions: [] })).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('rejects a private file when the requester only knows its id', async () => {

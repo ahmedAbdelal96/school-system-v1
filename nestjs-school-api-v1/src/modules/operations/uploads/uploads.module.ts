@@ -6,6 +6,7 @@
  */
 
 import { Module } from '@nestjs/common';
+import { AcademicYearsModule } from '../../academics/academic-years/academic-years.module';
 import { UploadsController } from './uploads.controller';
 import { UploadsService } from './uploads.service';
 import { StorageModule } from '../storage/storage.module';
@@ -15,6 +16,7 @@ import { UploadsAccessPolicyService } from './uploads-access-policy.service';
 
 @Module({
   imports: [
+    AcademicYearsModule,
     StorageModule, // For file storage operations
     PrismaModule, // For Prisma database access
     CountersModule,

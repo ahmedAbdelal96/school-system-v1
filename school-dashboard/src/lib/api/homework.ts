@@ -40,6 +40,12 @@ const TEACHER_BASE_URL = '/homework/teacher/me';
 export const homeworkApi = {
   // ==================== CRUD Operations ====================
 
+  uploadTeacherAttachment: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return httpClient.post(`${TEACHER_BASE_URL}/${id}/attachment`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+
   /**
    * Get paginated list of homework assignments
    * @param params - Query parameters for filtering and pagination

@@ -215,11 +215,14 @@ export function NfcTagDetailPanel({ tagId, tag, loading = false, onBack }: NfcTa
         onClose={() => setReplaceOpen(false)}
       />
 
-      <AssignTagModal
-        isOpen={assignOpen}
-        tagId={tagId}
-        onClose={() => setAssignOpen(false)}
-      />
+      {assignOpen && tag ? (
+        <AssignTagModal
+          isOpen
+          tagId={tagId}
+          tagUid={tag.tagUid}
+          onClose={() => setAssignOpen(false)}
+        />
+      ) : null}
 
       <Modal
         isOpen={editOpen}

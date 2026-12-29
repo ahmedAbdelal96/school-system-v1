@@ -95,6 +95,13 @@
     "backToList": "Back to NFC Tags",
     "search": "Search"
   },
+  "assign": {
+    "searchStudent": "Search by student name or code",
+    "noStudents": "No students are available to assign in this school.",
+    "noSearchResults": "No student matches this search. Try another name or code.",
+    "studentsLoadError": "Students could not be loaded. Please try again.",
+    "studentsForbidden": "You do not have permission to view students. Contact your school administrator."
+  },
   "messages": {
     "createSuccess": "NFC tag registered successfully",
     "createError": "Failed to register NFC tag",

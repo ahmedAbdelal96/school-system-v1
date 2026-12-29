@@ -10,6 +10,7 @@ interface ModalProps {
   title?: React.ReactNode;
   description?: React.ReactNode;
   closeLabel?: string;
+  overflowVisible?: boolean;
   showCloseButton?: boolean; // New prop to control close button visibility
   isFullscreen?: boolean; // Default to false for backwards compatibility
 }
@@ -21,6 +22,7 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   description,
   closeLabel = 'Close dialog',
+  overflowVisible = false,
   className,
   showCloseButton = true, // Default to true for backwards compatibility
   isFullscreen = false,
@@ -61,7 +63,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   const contentClasses = isFullscreen
     ? "w-full h-full"
-    : "relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-3xl bg-surface-elevated text-text-primary shadow-theme-lg";
+    : `relative max-h-[calc(100dvh-2rem)] w-full rounded-3xl bg-surface-elevated text-text-primary shadow-theme-lg ${overflowVisible ? 'overflow-visible' : 'overflow-y-auto'}`;
 
   return (
     <div className={`fixed inset-0 z-99999 flex items-center justify-center overflow-y-auto modal ${isFullscreen ? '' : 'p-4 sm:p-6'}`}>

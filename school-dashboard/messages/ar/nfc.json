@@ -95,6 +95,13 @@
     "backToList": "العودة إلى بطاقات NFC",
     "search": "بحث"
   },
+  "assign": {
+    "searchStudent": "ابحث باسم الطالب أو كوده",
+    "noStudents": "لا يوجد طلاب متاحون للتخصيص في هذه المدرسة.",
+    "noSearchResults": "لا يوجد طالب يطابق البحث. جرّب اسمًا أو كودًا آخر.",
+    "studentsLoadError": "تعذّر تحميل الطلاب الآن. أعد المحاولة.",
+    "studentsForbidden": "لا تملك صلاحية عرض الطلاب. تواصل مع مسؤول المدرسة."
+  },
   "messages": {
     "createSuccess": "تم تسجيل بطاقة NFC بنجاح",
     "createError": "فشل تسجيل بطاقة NFC",

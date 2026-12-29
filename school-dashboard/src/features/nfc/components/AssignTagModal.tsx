@@ -15,37 +15,54 @@ import { assignNfcTagSchema, type AssignNfcTagFormValues } from '../utils/valida
 interface AssignTagModalProps {
   isOpen: boolean;
   tagId: string;
+  tagUid: string;
   onClose: () => void;
   onSuccess?: () => void;
 }
 
-export function AssignTagModal({ isOpen, tagId, onClose, onSuccess }: AssignTagModalProps) {
+export function AssignTagModal({ isOpen, tagId, tagUid, onClose, onSuccess }: AssignTagModalProps) {
   const t = useTranslations('nfc');
   const common = useTranslations('common');
   const locale = useLocale();
   const assignMutation = useAssignNfcTag();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [selectedStudentLabel, setSelectedStudentLabel] = useState('');
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const { data: studentsData, isLoading } = useStudentList({
+  const {
+    data: studentsData,
+    isLoading,
+    isFetching,
+    error: studentsError,
+    refetch,
+  } = useStudentList({
     page: 1,
     limit: 20,
     search: debouncedSearch || undefined,
-  });
+  }, { enabled: isOpen });
+  const studentsErrorStatus = (studentsError as { response?: { status?: number } } | null)?.response?.status;
 
   const options: ComboboxOption[] = useMemo(
     () =>
       (studentsData?.data || []).map((student) => ({
         value: student.id,
-        label: student.user?.fullName || student.id,
-        description: [student.gradeLevel?.name, student.class?.name].filter(Boolean).join(' • '),
+        label: [
+          locale === 'ar'
+            ? student.user?.nameAr || student.user?.fullName
+            : student.user?.fullName || student.user?.nameAr,
+          student.studentCode,
+        ].filter(Boolean).join(' · '),
+        description: [
+          student.gradeLevel?.nameAr || student.gradeLevel?.name,
+          student.class?.nameAr || student.class?.name,
+        ].filter(Boolean).join(' • '),
       })),
-    [studentsData?.data],
+    [locale, studentsData?.data],
   );
 
   const {
@@ -62,6 +79,7 @@ export function AssignTagModal({ isOpen, tagId, onClose, onSuccess }: AssignTagM
     reset({ studentId: '' });
     setSearch('');
     setDebouncedSearch('');
+    setSelectedStudentLabel('');
     onClose();
   };
 
@@ -76,14 +94,12 @@ export function AssignTagModal({ isOpen, tagId, onClose, onSuccess }: AssignTagM
       isOpen={isOpen}
       onClose={handleClose}
       title={t('actions.assign')}
+      description={<>{t('tags.uid')}: <bdi dir="ltr" className="font-mono">{tagUid}</bdi></>}
       closeLabel={common('close')}
+      overflowVisible
       className="max-w-2xl p-6"
     >
       <form onSubmit={onSubmit} className="space-y-5">
-        <div className="space-y-1">
-          <p className="text-sm text-text-secondary">{t('tags.uid')}: <span className="font-mono">{tagId}</span></p>
-        </div>
-
         <div className="space-y-2">
           <label className="form-label">{t('tags.student')}</label>
           <Controller
@@ -92,21 +108,36 @@ export function AssignTagModal({ isOpen, tagId, onClose, onSuccess }: AssignTagM
             render={({ field }) => (
               <SearchableCombobox
                 value={field.value}
-                valueLabel={options.find((option) => option.value === field.value)?.label}
+                valueLabel={options.find((option) => option.value === field.value)?.label || selectedStudentLabel}
                 options={options}
                 placeholder={t('common.select')}
-                searchPlaceholder={t('actions.search')}
-                emptyText={common('messages.noData')}
+                searchPlaceholder={t('assign.searchStudent')}
+                emptyText={studentsError
+                  ? studentsErrorStatus === 403 ? t('assign.studentsForbidden') : t('assign.studentsLoadError')
+                  : debouncedSearch ? t('assign.noSearchResults') : t('assign.noStudents')}
                 loadingText={common('messages.loading')}
-                loading={isLoading}
+                loading={isLoading || isFetching}
                 searchValue={search}
                 onSearchChange={setSearch}
-                onChange={(value) => field.onChange(value)}
+                onChange={(value, option) => {
+                  field.onChange(value);
+                  setSelectedStudentLabel(option?.label || '');
+                }}
                 allowClear
               />
             )}
           />
           {errors.studentId ? <p className="form-error">{errors.studentId.message}</p> : null}
+          {studentsError ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error-500/30 bg-error-500/5 px-3 py-2">
+              <p className="text-sm text-error-600">
+                {studentsErrorStatus === 403 ? t('assign.studentsForbidden') : t('assign.studentsLoadError')}
+              </p>
+              <Button type="button" size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}>
+                {common('retry')}
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         <FormActions>

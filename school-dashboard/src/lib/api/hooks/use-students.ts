@@ -37,10 +37,11 @@ export const studentsKeys = {
 /**
  * Fetch paginated list with filters
  */
-export function useStudentList(params?: StudentQueryDto) {
+export function useStudentList(params?: StudentQueryDto, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: studentsKeys.list(params || {}),
     queryFn: () => studentsApi.getAll(params).then((res) => res.data),
+    enabled: options?.enabled ?? true,
   });
 }
 

@@ -9,8 +9,10 @@ import {
   Param,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { DriverRoutesService } from './services/driver-routes.service';
 
 import {
   BusService,
@@ -53,6 +55,7 @@ export class TransportController {
     private readonly queryService: TransportQueryService,
     private readonly busAttendanceService: BusAttendanceService,
     private readonly tripService: TripService,
+    private readonly driverRoutesService: DriverRoutesService,
   ) {}
 
   // ===============================
@@ -445,6 +448,18 @@ export class TransportController {
   // ===============================
   // TRIP MANAGEMENT APIs (New)
   // ===============================
+
+  @Get('driver/routes')
+  @Auth({ roles: ['BusDriver'], requireSchoolAccess: true })
+  async driverRoutes(@CurrentUser('schoolId') schoolId: string, @CurrentUser('id') userId: string) {
+    return this.driverRoutesService.list(schoolId, userId);
+  }
+
+  @Get('driver/routes/:id')
+  @Auth({ roles: ['BusDriver'], requireSchoolAccess: true })
+  async driverRoute(@Param('id', ParseUUIDPipe) routeId: string, @CurrentUser('schoolId') schoolId: string, @CurrentUser('id') userId: string) {
+    return this.driverRoutesService.roster(schoolId, userId, routeId);
+  }
 
   @Get('trips/active')
   @Auth({ permissions: ['transport:trips:view'], requireSchoolAccess: true })

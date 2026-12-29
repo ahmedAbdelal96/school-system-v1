@@ -91,7 +91,7 @@ const ROLE_ROUTE_ACCESS: Record<string, string[]> = {
   Librarian: ["/dashboard", "/library", "/notifications", "/profile"],
   Accountant: ["/dashboard", "/fees", "/payments", "/reports", "/notifications", "/profile"],
   Nurse: ["/dashboard", "/medical-records", "/students", "/notifications", "/profile"],
-  BusDriver: ["/dashboard", "/transport", "/attendance", "/notifications", "/profile"],
+  BusDriver: ["/dashboard", "/transport", "/attendance", "/notifications", "/profile", "/driver"],
   CafeteriaStaff: ["/dashboard", "/cafeteria", "/notifications", "/profile"],
   Counselor: ["/dashboard", "/students", "/counseling", "/notifications", "/profile"],
   Receptionist: ["/dashboard", "/visitors", "/announcements", "/notifications", "/profile"],
@@ -198,11 +198,12 @@ function getRedirectByRole(role: string, locale: string): string {
       return `/${locale}/student/homework`;
     case "Parent":
       return `/${locale}/parent`;
+    case "BusDriver":
+      return `/${locale}/driver`;
     case "HR":
     case "Accountant":
     case "Librarian":
     case "Nurse":
-    case "BusDriver":
     case "CafeteriaStaff":
     case "Counselor":
     case "Receptionist":

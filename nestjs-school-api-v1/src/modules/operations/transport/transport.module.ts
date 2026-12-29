@@ -16,6 +16,7 @@ import {
 } from './repositories';
 
 import { TripService } from './services/trip.service';
+import { DriverRoutesService } from './services/driver-routes.service';
 import { TransportGateway } from './transport.gateway';
 import { AuthModule } from '../../platform/auth/auth.module';
 import { UsersModule } from '../../platform/users/users.module';
@@ -39,6 +40,7 @@ const services = [
   TransportQueryService,
   BusAttendanceService,
   TripService, // Added
+  DriverRoutesService,
 ];
 
 @Module({

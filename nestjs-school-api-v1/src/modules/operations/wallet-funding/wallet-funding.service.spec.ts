@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { createHmac } from 'crypto';
 import { WalletFundingService } from './wallet-funding.service';
 import { PaymobService } from './providers';
@@ -6,6 +6,7 @@ import { PaymobService } from './providers';
 describe('WalletFundingService', () => {
   const makePrismaMock = () => {
     const prismaMock: any = {
+      users: { findFirst: jest.fn().mockResolvedValue({ fullName: 'Parent User', email: 'parent@example.invalid', phone: '+201000000000' }) },
       students: {
         findFirst: jest.fn(),
         findMany: jest.fn().mockResolvedValue([{ id: 'student-1', studentCode: 'ST-000001' }, { id: 'student-2', studentCode: 'ST-000002' }]),
@@ -101,6 +102,10 @@ describe('WalletFundingService', () => {
 
   const createService = () => {
     const prismaMock = makePrismaMock();
+    prismaMock.walletTopUpIntents.findMany.mockImplementation(async () => {
+      const match = await prismaMock.walletTopUpIntents.findFirst();
+      return match ? [match] : [];
+    });
     const paymobMock: any = {
       createCheckoutIntent: jest.fn(),
     };
@@ -121,6 +126,21 @@ describe('WalletFundingService', () => {
   };
 
   const signWebhook = (body: Record<string, any>, secret = 'test-secret') => {
+    const obj = body.obj;
+    Object.assign(obj, {
+      created_at: '2026-01-01T00:00:00Z', error_occured: false, has_parent_transaction: false,
+      integration_id: 123, is_3d_secure: true, is_auth: false, is_capture: false,
+      is_refunded: false, is_standalone_payment: true, is_voided: false,
+      order: { id: obj.order_id }, owner: 42, pending: obj.pending ?? false, success: obj.success ?? true,
+      source_data: { pan: '1234', sub_type: 'card', type: 'card' },
+    });
+    const fields = [obj.amount_cents, obj.created_at, obj.currency, obj.error_occured,
+      obj.has_parent_transaction, obj.id, obj.integration_id, obj.is_3d_secure, obj.is_auth,
+      obj.is_capture, obj.is_refunded, obj.is_standalone_payment, obj.is_voided, obj.order.id,
+      obj.owner, obj.pending, obj.source_data.pan, obj.source_data.sub_type, obj.source_data.type, obj.success];
+    return createHmac('sha512', secret).update(fields.map(String).join('')).digest('hex');
+
+    /*
     const flatten = (value: any, prefix = ''): Record<string, string> => {
       const result: Record<string, string> = {};
       const visit = (node: any, currentPath: string) => {
@@ -153,7 +173,7 @@ describe('WalletFundingService', () => {
       .map((key) => flatten(source)[key])
       .join('');
 
-    return createHmac('sha512', secret).update(canonical).digest('hex');
+    return createHmac('sha512', secret).update(canonical).digest('hex'); */
   };
 
   const makeIntent = (overrides: Record<string, unknown> = {}) => ({
@@ -501,6 +521,16 @@ describe('WalletFundingService', () => {
 
     expect(walletMock.topUp).not.toHaveBeenCalled();
     expect(prismaMock.gatewayWebhookLogs.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a signed transaction when a signed field is changed', async () => {
+    const { service, prismaMock, walletMock } = createService();
+    prismaMock.gatewayWebhookLogs.create.mockResolvedValue({ id: 'wh-1' });
+    const body = { type: 'TRANSACTION', obj: { id: 'txn-1', success: true, pending: false, amount_cents: 500, currency: 'EGP', order_id: 'order-1' } };
+    const signature = signWebhook(body);
+    body.obj.amount_cents = 600;
+    await expect(service.handlePaymobWalletTopUpWebhook({ body, headers: {}, query: { hmac: signature } })).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(walletMock.topUp).not.toHaveBeenCalled();
   });
 
   it('does not double fund on duplicate confirmed webhook delivery', async () => {

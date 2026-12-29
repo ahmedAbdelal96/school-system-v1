@@ -531,6 +531,14 @@ export class WalletFundingService {
       );
     }
 
+    const payer = await this.prisma.users.findFirst({
+      where: { id: parentUserId, schoolId, isDeleted: false },
+      select: { fullName: true, email: true, phone: true },
+    });
+    if (!payer?.email || !payer.phone || !payer.fullName.trim()) {
+      throw new BadRequestException('Parent name, email and phone are required for payment');
+    }
+
     // Persist the claim before making the external request. A timed-out request
     // may have reached the provider, so it must not be sent again automatically.
     const claim = await this.prisma.walletTopUpIntents.updateMany({
@@ -549,6 +557,7 @@ export class WalletFundingService {
         currency: intent.currency,
         parentUserId,
         studentId: intent.studentId,
+        billing: { fullName: payer.fullName, email: payer.email, phone: payer.phone },
       });
 
       const updatedIntent = await this.prisma.$transaction(async (tx) => {
@@ -700,13 +709,14 @@ export class WalletFundingService {
     const event = body.obj && typeof body.obj === 'object' ? body.obj : body;
     const successful = event.success === true || event.success === 'true';
     const pending = event.pending === true || event.pending === 'true';
-    if (!successful || pending) {
+    const isTrue = (value: unknown) => value === true || value === 'true';
+    if (!successful || pending || isTrue(event.is_auth) || isTrue(event.is_refunded) || isTrue(event.is_voided)) {
       await this.recordRejectedWebhook({ webhookLogId: webhookLog.id, schoolId, intentId: intent.id,
         providerTransactionId, providerOrderId, providerReference, reason: 'Payment is not confirmed successful', body });
       throw new BadRequestException('Payment is not confirmed successful');
     }
-    const parsedAmount = this.extractWebhookAmount(body);
-    const parsedCurrency = this.extractWebhookCurrency(body);
+    const parsedAmount = this.extractWebhookAmount({ obj: { amount_cents: event.amount_cents } });
+    const parsedCurrency = this.extractString(body, ['obj.currency']);
 
     if (
       parsedAmount === null ||
@@ -1168,60 +1178,15 @@ export class WalletFundingService {
     providerOrderId: string | null;
     providerReference: string | null;
   } | null> {
-    const candidateIntentIds = Array.from(
-      new Set(
-        [
-          this.extractString(body, ['merchant_order_id', 'merchantOrderId', 'reference', 'merchant_reference', 'obj.merchant_order_id', 'obj.merchantOrderId']),
-          this.extractString(body, ['order_id', 'orderId', 'obj.order_id', 'obj.orderId']),
-          this.extractString(body, ['order', 'obj.order', 'data.order']),
-          this.extractString(body, ['payment_key', 'paymentKey', 'client_secret']),
-          this.extractString(body, ['obj.order_id', 'data.order_id']),
-        ].filter((value): value is string => Boolean(value) && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value!)),
-      ),
-    );
-
-    const candidateProviderOrderIds = Array.from(
-      new Set(
-        [
-          this.extractString(body, ['order_id', 'orderId', 'obj.order_id', 'obj.orderId']),
-          this.extractString(body, ['order', 'obj.order', 'data.order']),
-        ].filter((value): value is string => Boolean(value)),
-      ),
-    );
-
-    const candidateReferences = Array.from(
-      new Set(
-        [
-          this.extractString(body, ['reference', 'merchant_order_id', 'merchantOrderId', 'obj.reference', 'obj.merchant_order_id']),
-          this.extractString(body, ['payment_token', 'client_secret']),
-        ].filter((value): value is string => Boolean(value)),
-      ),
-    );
-
-    const candidateProviderTransactionId =
-      this.extractString(body, ['id', 'transaction_id', 'transactionId', 'obj.id', 'data.id']) ?? null;
-
-    const intent = await this.prisma.walletTopUpIntents.findFirst({
-      where: {
-        OR: [
-          candidateIntentIds.length > 0
-            ? {
-                id: { in: candidateIntentIds },
-              }
-            : undefined,
-          candidateProviderOrderIds.length > 0
-            ? {
-                providerOrderId: { in: candidateProviderOrderIds },
-              }
-            : undefined,
-          candidateReferences.length > 0
-            ? {
-                providerReference: { in: candidateReferences },
-              }
-            : undefined,
-        ].filter(Boolean) as any,
-      },
+    // Only order.id and obj.id are covered by Paymob's transaction HMAC.
+    const providerOrderId = this.extractString(body, ['obj.order.id']);
+    const providerTransactionId = this.extractString(body, ['obj.id']);
+    if (!providerOrderId || !providerTransactionId) return null;
+    const matches = await this.prisma.walletTopUpIntents.findMany({
+      where: { provider: GatewayProvider.Paymob, providerOrderId },
+      take: 2,
     });
+    const intent = matches.length === 1 ? matches[0] : null;
 
     if (!intent) {
       return null;
@@ -1230,9 +1195,9 @@ export class WalletFundingService {
     return {
       intent: intent as WalletTopUpIntentRecord,
       schoolId: intent.schoolId,
-      providerTransactionId: candidateProviderTransactionId,
-      providerOrderId: candidateProviderOrderIds[0] ?? intent.providerOrderId ?? null,
-      providerReference: candidateReferences[0] ?? intent.providerReference ?? null,
+      providerTransactionId,
+      providerOrderId,
+      providerReference: intent.providerReference ?? null,
     };
   }
 
@@ -1257,6 +1222,7 @@ export class WalletFundingService {
 
   private verifyPaymobSignature(body: Record<string, any>, signature: string, secret: string): boolean {
     const canonical = this.buildPaymobSignatureString(body);
+    if (canonical === null || !/^[a-f0-9]{128}$/i.test(signature)) return false;
     const expected = createHmac('sha512', secret).update(canonical).digest('hex');
 
     try {
@@ -1271,51 +1237,17 @@ export class WalletFundingService {
     }
   }
 
-  private buildPaymobSignatureString(body: Record<string, any>): string {
-    const source = body?.obj && typeof body.obj === 'object' ? body.obj : body;
-    const flattened = this.flattenScalars(source);
-    return Object.keys(flattened)
-      .sort((a, b) => a.localeCompare(b))
-      .map((key) => flattened[key])
-      .join('');
-  }
-
-  private flattenScalars(value: any, prefix = ''): Record<string, string> {
-    const result: Record<string, string> = {};
-
-    const visit = (node: any, currentPath: string) => {
-      if (node === null || node === undefined) {
-        return;
-      }
-
-      if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') {
-        result[currentPath] = String(node);
-        return;
-      }
-
-      if (node instanceof Date) {
-        result[currentPath] = node.toISOString();
-        return;
-      }
-
-      if (Array.isArray(node)) {
-        node.forEach((item, index) => visit(item, `${currentPath}.${index}`));
-        return;
-      }
-
-      if (typeof node === 'object') {
-        for (const [key, child] of Object.entries(node)) {
-          if (key === 'hmac' || key === 'signature') {
-            continue;
-          }
-          const nextPath = currentPath ? `${currentPath}.${key}` : key;
-          visit(child, nextPath);
-        }
-      }
-    };
-
-    visit(value, prefix);
-    return result;
+  private buildPaymobSignatureString(body: Record<string, any>): string | null {
+    if (body?.type !== 'TRANSACTION' || !body.obj || typeof body.obj !== 'object') return null;
+    const paths = [
+      'amount_cents', 'created_at', 'currency', 'error_occured', 'has_parent_transaction',
+      'id', 'integration_id', 'is_3d_secure', 'is_auth', 'is_capture', 'is_refunded',
+      'is_standalone_payment', 'is_voided', 'order.id', 'owner', 'pending',
+      'source_data.pan', 'source_data.sub_type', 'source_data.type', 'success',
+    ];
+    const values = paths.map((path) => this.getByPath(body.obj, path));
+    if (values.some((value) => value === null || value === undefined || typeof value === 'object')) return null;
+    return values.map(String).join('');
   }
 
   private extractWebhookEventType(body: Record<string, any>): string {

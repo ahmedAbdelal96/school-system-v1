@@ -9,6 +9,7 @@ export interface PaymobCreateCheckoutInput {
   currency: string;
   parentUserId: string;
   studentId: string;
+  billing: { fullName: string; email: string; phone: string };
 }
 
 export interface PaymobCreateCheckoutResult {
@@ -24,6 +25,7 @@ export interface PaymobCreateCheckoutResult {
 
 type PaymobIntentResponse = {
   id?: string | number;
+  intention_order_id?: string | number;
   order_id?: string | number;
   client_secret?: string;
   payment_token?: string;
@@ -59,13 +61,18 @@ export class PaymobService {
     const amountInMinorUnits = Math.round(Number(input.amount) * 100);
 
     const payload = {
-      api_key: config.apiKey,
       amount: amountInMinorUnits,
       currency: input.currency,
-      integration_id: config.integrationId,
-      merchant_order_id: input.intentId,
-      reference: input.intentId,
-      metadata: {
+      payment_methods: [config.integrationId],
+      special_reference: input.intentId,
+      items: [{ name: 'Student wallet top-up', amount: amountInMinorUnits, description: 'Student wallet top-up', quantity: 1 }],
+      billing_data: {
+        first_name: input.billing.fullName.split(' ')[0], last_name: input.billing.fullName.split(' ').slice(1).join(' ') || input.billing.fullName,
+        email: input.billing.email, phone_number: input.billing.phone,
+        apartment: 'NA', floor: 'NA', street: 'NA', building: 'NA', shipping_method: 'NA',
+        postal_code: 'NA', city: 'NA', country: 'NA', state: 'NA',
+      },
+      extras: {
         schoolId: input.schoolId,
         parentUserId: input.parentUserId,
         studentId: input.studentId,
@@ -82,6 +89,7 @@ export class PaymobService {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
+          Authorization: `Token ${config.secretKey}`,
         },
         body: JSON.stringify(payload),
       });
@@ -112,13 +120,15 @@ export class PaymobService {
       );
     }
 
-    const providerOrderId =
-      flattened.id || flattened.order_id || input.intentId;
+    const providerOrderId = flattened.intention_order_id || flattened.order_id;
+    if (!providerOrderId) {
+      throw new InternalServerErrorException('Paymob checkout response did not include an order ID.');
+    }
     const checkoutUrl =
       flattened.checkout_url ||
       flattened.checkoutUrl ||
       flattened.url ||
-      this.buildCheckoutUrl(config.baseUrl, config.iframeId, providerPaymentKey);
+      this.buildCheckoutUrl(config.baseUrl, config.publicKey, providerPaymentKey);
 
     return {
       provider: GatewayProvider.Paymob,
@@ -127,19 +137,20 @@ export class PaymobService {
       providerReference: flattened.reference ? String(flattened.reference) : null,
       checkoutUrl,
       expiresAt: this.parseDate(flattened.expires_at || flattened.expiresAt),
-      rawRequest: { ...payload, api_key: '[REDACTED]' },
+      rawRequest: { ...payload, billing_data: '[REDACTED]' },
       rawResponse: json,
     };
   }
 
   private resolveConfig() {
-    const apiKey = this.configService.get<string>('PAYMOB_API_KEY')?.trim();
+    const secretKey = this.configService.get<string>('PAYMOB_SECRET_KEY')?.trim();
+    const publicKey = this.configService.get<string>('PAYMOB_PUBLIC_KEY')?.trim();
     const integrationId = this.configService.get<string>('PAYMOB_INTEGRATION_ID')?.trim();
     const baseUrl = this.configService.get<string>('PAYMOB_BASE_URL')?.trim();
-    const iframeId = this.configService.get<string>('PAYMOB_IFRAME_ID')?.trim();
 
     const missing: string[] = [];
-    if (!apiKey) missing.push('PAYMOB_API_KEY');
+    if (!secretKey) missing.push('PAYMOB_SECRET_KEY');
+    if (!publicKey) missing.push('PAYMOB_PUBLIC_KEY');
     if (!integrationId) missing.push('PAYMOB_INTEGRATION_ID');
     if (!baseUrl) missing.push('PAYMOB_BASE_URL');
 
@@ -150,27 +161,21 @@ export class PaymobService {
     }
 
     return {
-      apiKey,
+      secretKey: secretKey!,
+      publicKey: publicKey!,
       integrationId: Number(integrationId),
       baseUrl: this.normalizeBaseUrl(baseUrl!),
-      iframeId: iframeId ? Number(iframeId) : null,
     };
   }
 
   private buildIntentionEndpoint(baseUrl: string): string {
     const trimmed = baseUrl.replace(/\/+$/, '');
-    return `${trimmed}/intention/`;
+    return `${trimmed}/v1/intention/`;
   }
 
-  private buildCheckoutUrl(baseUrl: string, iframeId: number | null, paymentToken: string): string {
+  private buildCheckoutUrl(baseUrl: string, publicKey: string, paymentToken: string): string {
     const trimmed = baseUrl.replace(/\/+$/, '');
-    if (iframeId) {
-      return `${trimmed}/api/acceptance/iframes/${iframeId}?payment_token=${encodeURIComponent(
-        paymentToken,
-      )}`;
-    }
-
-    return `${trimmed}/checkout?payment_token=${encodeURIComponent(paymentToken)}`;
+    return `${trimmed}/unifiedcheckout/?publicKey=${encodeURIComponent(publicKey)}&clientSecret=${encodeURIComponent(paymentToken)}`;
   }
 
   private normalizeBaseUrl(url: string): string {

@@ -78,8 +78,8 @@ try {
     const unauthorized = await fetch(`${apiBase}/api/v1/wallet/top-up-intents`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ studentId: unrelatedLink.studentId, amount: 50, idempotencyKey: randomUUID() }) });
     if (unauthorized.status !== 403) throw Error(`Unlinked student top-up should be forbidden (${unauthorized.status})`);
   }
-  const obj = { id: marker, amount_cents: 5000, currency: intent.currency, order_id: intent.id, merchant_order_id: intent.id, reference: intent.id, success: true, pending: false };
-  const canonical = Object.keys(obj).sort((a,b) => a.localeCompare(b)).map((key) => String(obj[key])).join('');
+  const obj = { id: marker, amount_cents: 5000, created_at: '2026-01-01T00:00:00Z', currency: intent.currency, error_occured: false, has_parent_transaction: false, integration_id: 123, is_3d_secure: true, is_auth: false, is_capture: false, is_refunded: false, is_standalone_payment: true, is_voided: false, order: { id: intent.id }, owner: 42, pending: false, source_data: { pan: '1234', sub_type: 'card', type: 'card' }, success: true };
+  const canonical = [obj.amount_cents, obj.created_at, obj.currency, obj.error_occured, obj.has_parent_transaction, obj.id, obj.integration_id, obj.is_3d_secure, obj.is_auth, obj.is_capture, obj.is_refunded, obj.is_standalone_payment, obj.is_voided, obj.order.id, obj.owner, obj.pending, obj.source_data.pan, obj.source_data.sub_type, obj.source_data.type, obj.success].map(String).join('');
   const hmac = createHmac('sha512', 'wallet-ui-local-only').update(canonical).digest('hex');
   const payload = JSON.stringify({ type: 'TRANSACTION', obj, hmac });
   for (let i = 0; i < 2; i++) {

@@ -2,22 +2,30 @@
 
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Link } from '@/i18n/navigation';
+import { useRouter } from '@/i18n/navigation';
 import Button from '@/components/ui/button/Button';
 import InputField from '@/components/form/input/InputField';
 import Select from '@/components/form/Select';
 import { PageBreadCrumb } from '@/components/common/PageBreadCrumb';
+import { Modal } from '@/components/ui/modal';
 import { useNfcTags } from '@/lib/api/hooks/use-nfc';
 import { NfcTagTable } from './NfcTagTable';
+import { NfcTagForm } from './NfcTagForm';
 import { NFC_TAG_STATUSES, type NfcTagStatus } from '@/types/nfc';
 
-export function NfcTagListView() {
+interface NfcTagListViewProps {
+  initialCreateOpen?: boolean;
+}
+
+export function NfcTagListView({ initialCreateOpen = false }: NfcTagListViewProps) {
   const t = useTranslations('nfc');
   const common = useTranslations('common');
+  const router = useRouter();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<NfcTagStatus | ''>('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
+  const [createOpen, setCreateOpen] = useState(initialCreateOpen);
 
   const query = useMemo(
     () => ({
@@ -51,6 +59,13 @@ export function NfcTagListView() {
     setPage(1);
   };
 
+  const closeCreateModal = () => {
+    setCreateOpen(false);
+    if (initialCreateOpen) {
+      router.replace('/admin/nfc/tags');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageBreadCrumb
@@ -66,9 +81,9 @@ export function NfcTagListView() {
           <h1 className="text-2xl font-bold text-text-primary">{t('tags.listTitle')}</h1>
           <p className="mt-1 text-sm text-text-secondary">{t('page.description')}</p>
         </div>
-        <Link href="/admin/nfc/tags/new">
-          <Button>{t('actions.addNew')}</Button>
-        </Link>
+        <Button type="button" onClick={() => setCreateOpen(true)}>
+          {t('actions.addNew')}
+        </Button>
       </div>
 
       <section className="rounded-2xl border border-border-light bg-surface-primary p-5">
@@ -115,6 +130,14 @@ export function NfcTagListView() {
           setPage(1);
         }}
       />
+
+      <Modal isOpen={createOpen} onClose={closeCreateModal} className="max-w-xl p-6 sm:p-7">
+        <NfcTagForm
+          mode="create"
+          onCancel={closeCreateModal}
+          onSuccess={closeCreateModal}
+        />
+      </Modal>
     </div>
   );
 }

@@ -78,6 +78,7 @@ export function NfcTagForm({ mode, initialValues, tagId, onSuccess, onCancel }: 
           <InputField
             label={t('form.tagUid')}
             placeholder={t('form.tagUidPlaceholder')}
+            autoFocus={mode === 'create'}
             {...register('tagUid')}
             error={Boolean(errors.tagUid)}
             hint={errors.tagUid?.message}
@@ -90,7 +91,7 @@ export function NfcTagForm({ mode, initialValues, tagId, onSuccess, onCancel }: 
           {common('cancel')}
         </Button>
         <Button type="submit" disabled={submitting}>
-          {submitting ? common('saving') : common('save')}
+          {submitting ? common('saving') : mode === 'create' ? t('actions.addNew') : common('save')}
         </Button>
       </FormActions>
     </form>

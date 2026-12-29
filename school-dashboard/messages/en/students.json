@@ -10,6 +10,7 @@
   },
   "table": {
     "name": "Student Name",
+    "studentCode": "Student code",
     "grade": "Grade / Class",
     "status": "Status",
     "parent": "Guardian",

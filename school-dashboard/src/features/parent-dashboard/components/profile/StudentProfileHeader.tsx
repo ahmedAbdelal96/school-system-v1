@@ -49,7 +49,7 @@ export function StudentProfileHeader({ student }: StudentProfileHeaderProps) {
                     <span>{student.gradeLevelName} - {student.className}</span>
                   </div>
                   <span className="w-1 h-1 rounded-full bg-text-disabled" />
-                  <span className="text-text-muted">{student.studentId}</span>
+                  <span className="text-text-muted"><bdi>{student.studentCode}</bdi></span>
                   {student.studentEmail && (
                     <>
                       <span className="w-1 h-1 rounded-full bg-text-disabled" />

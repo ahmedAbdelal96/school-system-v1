@@ -11,6 +11,7 @@ export interface PendingPlacementStudent {
   createdAt: string;
   students: {
     id: string;
+    studentCode: string;
     admissionNumber?: string;
     gender?: string;
     users?: {

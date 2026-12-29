@@ -58,6 +58,18 @@ describe('StudentQueryService pagination guards', () => {
     expect(repositoryMock.search).toHaveBeenCalledWith('school-1', 'ahmed', 100);
   });
 
+  it('searches student codes within the selected school', async () => {
+    const { service, repositoryMock } = createService();
+    await service.findAll({ schoolId: 'school-1', search: 'ST-000123' } as any);
+    expect(repositoryMock.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        schoolId: 'school-1',
+        OR: expect.arrayContaining([{ studentCode: { contains: 'ST-000123', mode: 'insensitive' } }]),
+      }),
+      expect.any(Number), expect.any(Number), expect.any(Object),
+    );
+  });
+
   it('applies status filter and includes phone search variants in findAll', async () => {
     const { service, repositoryMock } = createService();
 

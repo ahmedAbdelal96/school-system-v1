@@ -508,6 +508,7 @@ export class StudentRepository {
       {
         schoolId,
         OR: [
+            { studentCode: { contains: normalizedSearch, mode: 'insensitive' } },
           {
             users: {
               fullName: { contains: normalizedSearch, mode: 'insensitive' },

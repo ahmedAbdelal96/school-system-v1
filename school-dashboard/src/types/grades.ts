@@ -51,6 +51,7 @@ export interface GradeEntity {
   };
   studentName?: string;
   studentNameAr?: string;
+  studentCode?: string | null;
   subjectName?: string;
   subjectNameAr?: string;
   className?: string;

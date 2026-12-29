@@ -53,6 +53,7 @@ export interface StudentEntity {
   userId: string;
   schoolId: string;
   gradeLevelId: string | null;
+  studentCode: string;
   classId: string | null;
   currentPlacementStatus?: 'assigned' | 'pending' | 'unassigned';
   status: StudentStatus;

@@ -59,12 +59,12 @@ export class StudentQueryService {
 
   // Cache key prefixes for organization
   private readonly CACHE_PREFIX = {
-    FIND_BY_ID: 'student:id',
-    FIND_BY_SCHOOL: 'student:school',
-    FIND_BY_CLASS: 'student:class',
-    FIND_BY_GRADE: 'student:grade',
-    SEARCH: 'student:search',
-    LIST: 'student:list',
+    FIND_BY_ID: 'student:v2:id',
+    FIND_BY_SCHOOL: 'student:v2:school',
+    FIND_BY_CLASS: 'student:v2:class',
+    FIND_BY_GRADE: 'student:v2:grade',
+    SEARCH: 'student:v2:search',
+    LIST: 'student:v2:list',
   };
 
   // Cache TTL (Time To Live) in seconds
@@ -264,6 +264,7 @@ export class StudentQueryService {
       const phoneTokens = this.buildPhoneSearchTokens(normalizedSearch);
 
       where.OR = [
+        { studentCode: { contains: normalizedSearch, mode: 'insensitive' } },
         {
           users: {
             fullName: { contains: normalizedSearch, mode: 'insensitive' },

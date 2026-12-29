@@ -46,7 +46,7 @@ export class AttendanceQueryService {
           where: { schoolId, id: { in: ids } },
           select: {
             id: true,
-            admissionNumber: true,
+            studentCode: true,
             users: { select: { schoolId: true, fullName: true, nameAr: true } },
           },
         })
@@ -59,7 +59,7 @@ export class AttendanceQueryService {
         ...record,
         studentName: user?.fullName?.trim() || null,
         studentNameAr: user?.nameAr?.trim() || null,
-        studentCode: student?.admissionNumber?.trim() || null,
+        studentCode: student?.studentCode?.trim() || null,
       };
     });
   }
@@ -206,7 +206,7 @@ export class AttendanceQueryService {
       user,
     );
 
-    const cacheKey = this.getCacheKey('list-student-identity-v2', {
+    const cacheKey = this.getCacheKey('list-student-identity-v3', {
       ...filters,
       ...this.serializeStudentFilter(accessibleStudentFilter),
       page,
@@ -288,7 +288,7 @@ export class AttendanceQueryService {
     schoolId?: string,
     user?: { sub?: string; roles?: string[] },
   ): Promise<AttendanceDisplayRecord | null> {
-    const cacheKey = this.getCacheKey('one-student-identity-v2', {
+    const cacheKey = this.getCacheKey('one-student-identity-v3', {
       id,
       includeDeleted,
       schoolId: schoolId || 'all',

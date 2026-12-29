@@ -243,6 +243,7 @@ export interface ClassBreakdown {
 export interface ClassAttendanceStudentRow {
   studentId: string;
   studentName: string;
+  studentCode?: string | null;
   totalRecords: number;
   attendanceRate: number;
   presentCount: number;
@@ -256,6 +257,7 @@ export interface ClassAttendanceStudentRow {
 export interface StudentAttendanceSummary {
   studentId: string;
   studentName: string;
+  studentCode?: string | null;
   classId?: string | null;
   className?: string | null;
   gradeLevelId?: string | null;
@@ -303,6 +305,7 @@ export interface AttendanceRiskListSummary {
 export interface AttendanceRiskRow {
   studentId: string;
   studentName: string;
+  studentCode?: string | null;
   classId?: string | null;
   className?: string | null;
   gradeLevelId?: string | null;
@@ -334,6 +337,7 @@ export interface DailyMovementLateArrivalRow {
   sessionId: string;
   studentId: string;
   studentName: string;
+  studentCode?: string | null;
   className?: string | null;
   gradeLevelName?: string | null;
   checkInTime: string;
@@ -347,6 +351,7 @@ export interface DailyMovementMissingCheckoutRow {
   sessionId: string;
   studentId: string;
   studentName: string;
+  studentCode?: string | null;
   className?: string | null;
   gradeLevelName?: string | null;
   checkInTime: string;
@@ -359,6 +364,7 @@ export interface DailyMovementExceptionRow {
   sessionId: string;
   studentId: string;
   studentName: string;
+  studentCode?: string | null;
   classId?: string | null;
   className?: string | null;
   gradeLevelId?: string | null;
@@ -562,6 +568,7 @@ export interface ClassSessionStudentsSummary {
 export interface ClassSessionStudentRow {
   studentId: string;
   studentName: string;
+  studentCode?: string | null;
   status?: AttendanceStatusFilter | null;
   isMarked: boolean;
   attendanceId?: string | null;

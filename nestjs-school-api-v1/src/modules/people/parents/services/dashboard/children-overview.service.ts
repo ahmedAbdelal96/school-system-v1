@@ -17,6 +17,7 @@ function toNumber(value: Decimal | number | null | undefined): number {
 
 export interface ChildOverview {
   studentId: string;
+  studentCode: string;
   studentName: string;
   studentNameAr: string | null;
   avatar: string | null;
@@ -55,7 +56,7 @@ export interface ChildrenOverviewResponse {
 
 @Injectable()
 export class ChildrenOverviewService {
-  private readonly CACHE_PREFIX = 'parent_dashboard';
+  private readonly CACHE_PREFIX = 'parent_dashboard_student_code_v2';
   private readonly CACHE_TTL = 60000; // 1 minute (real-time data)
 
   constructor(
@@ -123,6 +124,7 @@ export class ChildrenOverviewService {
 
       children.push({
         studentId,
+        studentCode: student.studentCode,
         studentName: student.users?.fullName || '',
         studentNameAr: student.users?.nameAr || null,
         avatar: student.users?.avatar || null,
@@ -206,6 +208,7 @@ export class ChildrenOverviewService {
 
     return {
       studentId,
+      studentCode: student.studentCode,
       studentName: student.users?.fullName || '',
       studentNameAr: student.users?.nameAr || null,
       avatar: student.users?.avatar || null,

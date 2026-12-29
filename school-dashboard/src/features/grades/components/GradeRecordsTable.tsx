@@ -58,6 +58,12 @@ export default function GradeRecordsTable({
       id: 'student',
       header: t('fields.student'),
       accessor: (row) => resolveStudentName(row, locale),
+      cell: (row) => (
+        <div>
+          <span>{resolveStudentName(row, locale)}</span>
+          {row.studentCode && <div className="text-xs text-text-muted"><bdi>{row.studentCode}</bdi></div>}
+        </div>
+      ),
       sortable: true,
     },
     {

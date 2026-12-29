@@ -1,5 +1,7 @@
 'use client';
 
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
+
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
@@ -135,7 +137,7 @@ function StudentsTable({
   t: ReturnType<typeof useTranslations>;
 }) {
   const columns: ColumnDef<ClassAttendanceStudentRow>[] = [
-    { id: 'studentName', header: t('class.table.student'), accessor: (row) => row.studentName, className: 'font-medium' },
+    { id: 'studentName', header: t('class.table.student'), accessor: (row) => row.studentName, cell: (row) => <StudentNameWithCode name={row.studentName} code={row.studentCode} />, className: 'font-medium' },
     { id: 'attendanceRate', header: t('class.table.rate'), accessor: (row) => formatPercent(row.attendanceRate) },
     { id: 'totalRecords', header: t('class.table.records'), accessor: (row) => row.totalRecords },
     { id: 'absentCount', header: t('class.table.absent'), accessor: (row) => row.absentCount },

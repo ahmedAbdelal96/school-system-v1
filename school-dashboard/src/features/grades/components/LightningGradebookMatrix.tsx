@@ -37,7 +37,7 @@ export const DEFAULT_ASSESSMENT_COLUMNS: AssessmentColumn[] = [
 
 interface StudentItem {
   id: string;
-  studentNumber?: string | null;
+  studentCode?: string | null;
   userId?: string;
   user?: { fullName: string; nameAr?: string | null; email?: string | null };
   users?: { fullName?: string | null; nameAr?: string | null; email?: string | null };
@@ -130,7 +130,7 @@ export function LightningGradebookMatrix({
     return students.filter((student) => {
       const nameEn = (student.user?.fullName || student.users?.fullName || '').toLowerCase();
       const nameAr = (student.user?.nameAr || student.users?.nameAr || '').toLowerCase();
-      const num = (student.studentNumber || '').toLowerCase();
+      const num = (student.studentCode || '').toLowerCase();
       return nameEn.includes(q) || nameAr.includes(q) || num.includes(q);
     });
   }, [students, search]);
@@ -509,9 +509,9 @@ export function LightningGradebookMatrix({
                       <div className="font-medium text-text-primary truncate max-w-[190px]">
                         {studentName || '-'}
                       </div>
-                      {student.studentNumber && (
+                      {student.studentCode && (
                         <div className="text-[11px] text-text-muted font-mono mt-0.5">
-                          #{student.studentNumber}
+                          <bdi>{student.studentCode}</bdi>
                         </div>
                       )}
                     </td>

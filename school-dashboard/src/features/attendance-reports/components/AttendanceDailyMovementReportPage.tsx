@@ -1,5 +1,8 @@
 'use client';
 
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
+
+
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import Alert from '@/components/ui/alert/Alert';
@@ -133,7 +136,7 @@ function ExceptionTable({
   t: ReturnType<typeof useTranslations>;
 }) {
   const columns: ColumnDef<DailyMovementExceptionRow>[] = [
-    { id: 'studentName', header: t('dailyMovement.table.student'), accessor: (row) => row.studentName, className: 'font-medium' },
+    { id: 'studentName', header: t('dailyMovement.table.student'), accessor: (row) => row.studentName, cell: (row) => <StudentNameWithCode name={row.studentName} code={row.studentCode} />, className: 'font-medium' },
     {
       id: 'className',
       header: t('dailyMovement.table.class'),

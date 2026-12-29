@@ -11,6 +11,7 @@ import { AttendanceStatus, AttendanceLocationType } from './school';
 
 export interface ChildOverview {
   studentId: string;
+  studentCode: string;
   studentName: string;
   studentNameAr: string | null;
   avatar: string | null;

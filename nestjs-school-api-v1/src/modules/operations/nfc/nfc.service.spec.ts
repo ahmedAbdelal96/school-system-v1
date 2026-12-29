@@ -322,7 +322,7 @@ describe('NfcService', () => {
     );
   });
 
-  it('replaces an old tag with a new active tag', async () => {
+  it.each(['ACTIVE', 'BROKEN', 'LOST', 'STOLEN'])('replaces a %s tag with a new active tag', async (oldStatus) => {
     const { service, prismaMock } = createService();
 
     prismaMock.nfcTags.findFirst.mockImplementation(async ({ where }: any) => {
@@ -333,7 +333,7 @@ describe('NfcService', () => {
           studentId: 'student-1',
           previousStudentId: null,
           tagUid: 'CARD-2026-0001',
-          status: 'ACTIVE',
+          status: oldStatus,
           issuedAt: new Date(),
           assignedAt: new Date(),
           activatedAt: new Date(),
@@ -397,6 +397,16 @@ describe('NfcService', () => {
     expect(result.newTag.status).toBe('ACTIVE');
     expect(result.newTag.tagUid).toBe('CARD-2026-0002');
     expect(prismaMock.studentCardLifecycleEvents.create).toHaveBeenCalledTimes(4);
+  });
+
+  it('rejects replacing a tag that was replaced while waiting for its student lock', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.nfcTags.findFirst
+      .mockResolvedValueOnce({ id: 'tag-old', schoolId: 'school-1', studentId: 'student-1', status: 'ACTIVE' })
+      .mockResolvedValueOnce({ id: 'tag-old', schoolId: 'school-1', studentId: 'student-1', status: 'REPLACED', replacedByTagId: 'other-tag' });
+    await expect(service.replaceTag('school-1', 'tag-old', { newTagUid: 'CARD-NEW' } as any))
+      .rejects.toThrow('already replaced');
+    expect(prismaMock.nfcTags.create).not.toHaveBeenCalled();
   });
 
   it('returns the current active card for a student', async () => {

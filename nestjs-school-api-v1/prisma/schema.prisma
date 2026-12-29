@@ -1168,6 +1168,13 @@ model Staff {
   @@map("staff")
 }
 
+model StudentCodeCounters {
+  schoolId  String @id @db.Uuid
+  lastValue BigInt
+
+  @@map("student_code_counters")
+}
+
 model Students {
   id                      String                    @id @default(uuid()) @map("_id") @db.Uuid
   schoolId                String                    @db.Uuid
@@ -1183,6 +1190,7 @@ model Students {
   address                 String?
   nationalId              String?                   @db.VarChar(80)
   admissionNumber         String?                   @db.VarChar(80)
+  studentCode             String                    @default(dbgenerated()) @db.VarChar(80)
   isDeleted               Boolean                   @default(false)
   deletedAt               DateTime?                 @db.Timestamp(6)
   deletedBy               String?                   @db.Uuid
@@ -1221,6 +1229,7 @@ model Students {
   @@index([status], map: "idx_students_status")
   @@index([schoolId, nationalId], map: "idx_students_school_national_id")
   @@index([schoolId, admissionNumber], map: "idx_students_school_admission_number")
+  @@unique([schoolId, studentCode], map: "uq_students_school_student_code")
   @@index([userId], map: "idx_students_user")
   @@map("students")
 }

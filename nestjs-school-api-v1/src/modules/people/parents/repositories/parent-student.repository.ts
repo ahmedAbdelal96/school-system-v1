@@ -7,6 +7,7 @@ export interface ParentStudentWithDetails extends ParentStudents {
   students?: {
     id: string;
     userId: string;
+    studentCode: string;
     classId: string | null;
     gradeLevelId: string | null;
     status: string;
@@ -44,6 +45,7 @@ export class ParentStudentRepository {
       select: {
         id: true,
         userId: true,
+        studentCode: true,
         classId: true,
         gradeLevelId: true,
         status: true,

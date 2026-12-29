@@ -511,29 +511,27 @@ export class NfcService {
     userId?: string,
   ): Promise<NfcTagReplacementResponseEntity> {
     return this.prisma.$transaction(async (tx) => {
-      const oldTag = await this.ensureSchoolTag(id, schoolId, tx);
-      const oldStatus = this.normalizeStoredStatus(oldTag.status);
+      const initialTag = await this.ensureSchoolTag(id, schoolId, tx);
 
-      if (!oldTag.studentId) {
+      if (!initialTag.studentId) {
         throw new BadRequestException('Only assigned tags can be replaced');
       }
 
-      if (['LOST', 'STOLEN', 'REPLACED', 'BROKEN'].includes(oldStatus)) {
-        throw new ConflictException(
-          'Lost, stolen, broken, or already replaced tags cannot be replaced again',
-        );
+      await this.acquireStudentTagLock(tx, schoolId, initialTag.studentId);
+      const oldTag = await this.ensureSchoolTag(id, schoolId, tx);
+      if (oldTag.studentId !== initialTag.studentId || this.normalizeStoredStatus(oldTag.status) === 'REPLACED' || oldTag.replacedByTagId) {
+        throw new ConflictException('The tag assignment has changed or the tag was already replaced');
       }
 
-      await this.acquireStudentTagLock(tx, schoolId, oldTag.studentId);
       await this.ensureTagUidAvailable(dto.newTagUid.trim(), undefined, tx);
-      await this.ensureNoOtherActiveTag(schoolId, oldTag.studentId, tx, oldTag.id);
+      await this.ensureNoOtherActiveTag(schoolId, initialTag.studentId, tx, oldTag.id);
 
       const now = new Date();
       const newTag = await tx.nfcTags.create({
         data: {
           schoolId,
-          studentId: oldTag.studentId,
-          previousStudentId: oldTag.studentId,
+          studentId: initialTag.studentId,
+          previousStudentId: initialTag.studentId,
           tagUid: dto.newTagUid.trim(),
           status: 'ACTIVE',
           issuedAt: now,

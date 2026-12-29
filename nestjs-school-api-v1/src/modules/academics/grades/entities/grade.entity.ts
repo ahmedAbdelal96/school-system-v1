@@ -189,6 +189,9 @@ export class GradeEntity {
   })
   studentNameAr?: string | null;
 
+  @ApiPropertyOptional({ description: 'Student code within the school' })
+  studentCode?: string | null;
+
   @ApiPropertyOptional({
     description: 'Subject name',
     example: 'Mathematics',

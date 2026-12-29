@@ -81,7 +81,8 @@ export function PendingStudentMultiSelect({
       const name = st.students?.users?.fullName?.toLowerCase() || '';
       const nameAr = st.students?.users?.nameAr?.toLowerCase() || '';
       const adm = st.students?.admissionNumber?.toLowerCase() || '';
-      return name.includes(q) || nameAr.includes(q) || adm.includes(q);
+      const code = st.students?.studentCode?.toLowerCase() || '';
+      return name.includes(q) || nameAr.includes(q) || adm.includes(q) || code.includes(q);
     });
   }, [students, search]);
 
@@ -270,9 +271,9 @@ export function PendingStudentMultiSelect({
                             ? st.students.users.nameAr
                             : st.students?.users?.fullName}
                         </span>
-                        {st.students?.admissionNumber && (
+                        {st.students?.studentCode && (
                           <span className="text-text-secondary text-[11px]">
-                            #{st.students.admissionNumber}
+                            <bdi>{st.students.studentCode}</bdi>
                           </span>
                         )}
                       </div>

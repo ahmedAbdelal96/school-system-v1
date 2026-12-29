@@ -48,7 +48,7 @@ export function RedemptionModal({ isOpen, onClose, offer }: RedemptionModalProps
   });
   const subjectsList = (subjectsQuery.data ?? []).map((student) => ({
     id: student.id,
-    name: `${student.user?.fullName || 'Student'} (${student.admissionNumber || student.id.slice(0, 6)})`,
+    name: `${student.user?.fullName || 'Student'} (${student.studentCode})`,
   }));
   const isSubjectsLoading = subjectsQuery.isLoading;
   const selectedSubjectId = subjectId || subjectsList[0]?.id || '';

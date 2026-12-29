@@ -156,9 +156,9 @@ export function BulkPlacementReviewModal({
                   <span className="font-semibold text-text-primary">
                     {st.students?.users?.fullName}
                   </span>
-                  {st.students?.admissionNumber && (
+                  {st.students?.studentCode && (
                     <span className="text-text-secondary text-[11px]">
-                      #{st.students.admissionNumber}
+                      <bdi>{st.students.studentCode}</bdi>
                     </span>
                   )}
                 </div>

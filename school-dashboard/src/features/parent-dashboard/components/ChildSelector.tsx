@@ -47,7 +47,7 @@ export function ChildSelector() {
                 </Avatar>
                 <div className="flex flex-col text-left">
                     <span className="font-medium text-text-primary">{child.studentName}</span>
-                    <span className="text-xs text-text-secondary">{child.className}</span>
+                    <span className="text-xs text-text-secondary"><bdi>{child.studentCode}</bdi>{child.className ? ` · ${child.className}` : ''}</span>
                 </div>
               </div>
             </SelectItem>

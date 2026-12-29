@@ -36,7 +36,6 @@ export function Student360Header({
 
   const user = student.users;
   const fullName = isAr && user?.nameAr ? user.nameAr : user?.fullName || 'Student';
-  const admissionNo = student.admissionNumber || student.id.slice(0, 8);
 
   // Derive academic context from selected-year enrollment
   const hasEnrollment = Boolean(enrollment);
@@ -79,7 +78,7 @@ export function Student360Header({
               </h1>
 
               <span className="rounded-full bg-surface-tertiary px-3 py-1 text-xs font-semibold text-text-secondary border border-border-light">
-                #{admissionNo}
+                {isAr ? 'كود الطالب' : 'Student code'}: <bdi>{student.studentCode}</bdi>
               </span>
 
               <span

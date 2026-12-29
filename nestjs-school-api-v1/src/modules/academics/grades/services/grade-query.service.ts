@@ -67,11 +67,11 @@ export class GradeQueryService {
    * - Supports pattern-based invalidation
    */
   private readonly CACHE_PREFIX = {
-    FIND_BY_ID: 'grade:id',
-    FIND_BY_STUDENT: 'grade:student',
-    FIND_BY_CLASS: 'grade:class',
-    FIND_BY_SUBJECT: 'grade:subject',
-    LIST: 'grade:list',
+    FIND_BY_ID: 'grade:v2:id',
+    FIND_BY_STUDENT: 'grade:v2:student',
+    FIND_BY_CLASS: 'grade:v2:class',
+    FIND_BY_SUBJECT: 'grade:v2:subject',
+    LIST: 'grade:v2:list',
     STATISTICS: 'grade:statistics',
   };
 
@@ -769,6 +769,7 @@ export class GradeQueryService {
       isLocked: grade.isLocked,
       studentName: grade.students?.users?.fullName || null,
       studentNameAr: grade.students?.users?.nameAr || null,
+      studentCode: grade.students?.studentCode || null,
       subjectName: grade.subjects?.name || null,
       subjectNameAr: grade.subjects?.nameAr || null,
       className: grade.classes?.name || null,

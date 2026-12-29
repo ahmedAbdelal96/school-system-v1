@@ -63,7 +63,7 @@ export default function StudentTable({
               {student.user?.fullName}
             </span>
             <span className="block text-theme-xs text-text-secondary">
-              {student.user?.email || '-'}
+              {t('table.studentCode')}: <bdi>{student.studentCode}</bdi>
             </span>
           </div>
         </div>

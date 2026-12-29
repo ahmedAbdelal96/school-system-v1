@@ -12,6 +12,9 @@ export class StudentEntity {
   @ApiProperty({ description: 'School ID' })
   schoolId: string;
 
+  @ApiProperty({ description: 'Stable student code unique within the school' })
+  studentCode: string;
+
   @ApiPropertyOptional({ description: 'Grade Level ID' })
   gradeLevelId: string | null;
 

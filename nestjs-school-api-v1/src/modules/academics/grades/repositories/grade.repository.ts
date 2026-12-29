@@ -174,6 +174,7 @@ export class GradeRepository {
           select: {
             id: true,
             schoolId: true,
+            studentCode: true,
             users: {
               select: {
                 fullName: true,
@@ -265,6 +266,7 @@ export class GradeRepository {
           select: {
             id: true,
             schoolId: true,
+            studentCode: true,
             users: {
               select: {
                 fullName: true,

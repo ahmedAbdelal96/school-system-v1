@@ -1,5 +1,7 @@
 'use client';
 
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
+
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
@@ -106,7 +108,7 @@ function RiskTable({
   t: ReturnType<typeof useTranslations>;
 }) {
   const columns: ColumnDef<AttendanceRiskRow>[] = [
-    { id: 'studentName', header: t('risks.table.student'), accessor: (row) => row.studentName, className: 'font-medium' },
+    { id: 'studentName', header: t('risks.table.student'), accessor: (row) => row.studentName, cell: (row) => <StudentNameWithCode name={row.studentName} code={row.studentCode} />, className: 'font-medium' },
     { id: 'className', header: t('risks.table.class'), accessor: (row) => row.className || t('risks.table.notAvailable') },
     { id: 'attendanceRate', header: t('risks.table.rate'), accessor: (row) => formatPercent(row.attendanceRate) },
     { id: 'absentCount', header: t('risks.table.absent'), accessor: (row) => row.absentCount },

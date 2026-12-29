@@ -27,6 +27,7 @@ type SelfIdentity = {
   id: string;
   userId: string;
   schoolId: string;
+  studentCode: string;
   admissionNumber: string | null;
   status: StudentStatus;
   admissionStatus: string;
@@ -253,6 +254,7 @@ export class StudentSelfService {
         id: true,
         userId: true,
         schoolId: true,
+        studentCode: true,
         admissionNumber: true,
         status: true,
         admissionStatus: true,
@@ -280,6 +282,7 @@ export class StudentSelfService {
       id: student.id,
       userId: student.userId,
       schoolId: student.schoolId,
+      studentCode: student.studentCode,
       admissionNumber: student.admissionNumber,
       status: student.status,
       admissionStatus: student.admissionStatus,
@@ -303,6 +306,7 @@ export class StudentSelfService {
 
     return {
       id: identity.id,
+      studentCode: identity.studentCode,
       admissionNumber: identity.admissionNumber,
       status: identity.status,
       admissionStatus: identity.admissionStatus,

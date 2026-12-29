@@ -1,6 +1,13 @@
 import { AttendanceReportsService } from './attendance-reports.service';
 
 describe('AttendanceReportsService placement context', () => {
+  it('includes the stable student code in class session rows', () => {
+    const service = new AttendanceReportsService({} as any, { setContext: jest.fn() } as any);
+    const rows = (service as any).buildClassSessionStudentRows(
+      [{ id: 'student-1', studentCode: 'ST-000001', users: { fullName: 'Student' } }], [],
+    );
+    expect(rows[0]).toEqual(expect.objectContaining({ studentId: 'student-1', studentCode: 'ST-000001', studentName: 'Student' }));
+  });
   it('uses timetable class context for historical class-session filters', () => {
     const service = new AttendanceReportsService({} as any, { setContext: jest.fn() } as any);
 

@@ -51,6 +51,7 @@ export class StudentPlacementService {
         ...(search
           ? {
               OR: [
+                { studentCode: { contains: search, mode: 'insensitive' } },
                 { admissionNumber: { contains: search, mode: 'insensitive' } },
                 {
                   users: {

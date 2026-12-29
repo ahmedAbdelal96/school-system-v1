@@ -785,6 +785,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       },
       select: {
         id: true,
+        studentCode: true,
         users: {
           select: {
             fullName: true,
@@ -808,6 +809,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       },
       select: {
         id: true,
+        studentCode: true,
         userId: true,
         classId: true,
         gradeLevelId: true,
@@ -852,6 +854,7 @@ let AttendanceReportsService = class AttendanceReportsService {
     const placement = student.studentAcademicYears?.[0];
     return {
       id: student.id,
+      studentCode: student.studentCode,
       userId: student.userId,
       classId: placement?.classes?.id ?? placement?.classId ?? student.classes?.id ?? student.classId ?? null,
       className: placement?.classes?.name ?? student.classes?.name ?? null,
@@ -877,6 +880,7 @@ let AttendanceReportsService = class AttendanceReportsService {
         students: {
           select: {
             id: true,
+            studentCode: true,
             users: {
               select: {
                 fullName: true,
@@ -976,6 +980,7 @@ let AttendanceReportsService = class AttendanceReportsService {
         students: {
           select: {
             id: true,
+            studentCode: true,
             users: {
               select: {
                 fullName: true,
@@ -1169,6 +1174,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       .sort((left, right) => right.getTime() - left.getTime());
     return {
       studentId: studentScope.id,
+      studentCode: studentScope.studentCode,
       studentName: studentScope.studentName,
       classId: studentScope.classId,
       className: studentScope.className,
@@ -1328,6 +1334,7 @@ let AttendanceReportsService = class AttendanceReportsService {
         student.users?.fullName?.trim() || student.users?.nameAr?.trim() || student.id;
       return {
         studentId: student.id,
+        studentCode: student.studentCode,
         studentName,
         totalRecords: metrics.totalRecords,
         attendanceRate,
@@ -1733,6 +1740,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       .sort((left, right) => right.getTime() - left.getTime());
     return {
       studentId,
+      studentCode: student.studentCode,
       studentName: student.users?.fullName?.trim() || student.users?.nameAr?.trim() || studentId,
       classId: student.classes?.id ?? student.classId ?? null,
       className: student.classes?.name ?? null,
@@ -1937,6 +1945,7 @@ let AttendanceReportsService = class AttendanceReportsService {
         sessions.set(key, {
           sessionId: record.sessionId,
           studentId: record.studentId,
+          studentCode: record.students.studentCode,
           studentName: this.getStudentName(record.students),
           classId: record.students.classId,
           className: record.students.classes?.name || null,
@@ -2005,6 +2014,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       rows.push({
         sessionId: session.sessionId,
         studentId: session.studentId,
+        studentCode: session.studentCode,
         studentName: session.studentName,
         classId: session.classId,
         className: session.className,
@@ -2032,6 +2042,7 @@ let AttendanceReportsService = class AttendanceReportsService {
         attendanceId: session.checkInRecords[0]?.id || `${session.sessionId}-check-in`,
         sessionId: session.sessionId,
         studentId: session.studentId,
+        studentCode: session.studentCode,
         studentName: session.studentName,
         className: session.className || null,
         gradeLevelName: session.gradeLevelName || null,
@@ -2060,6 +2071,7 @@ let AttendanceReportsService = class AttendanceReportsService {
         attendanceId: session.checkInRecords[0]?.id || `${session.sessionId}-check-in`,
         sessionId: session.sessionId,
         studentId: session.studentId,
+        studentCode: session.studentCode,
         studentName: session.studentName,
         className: session.className || null,
         gradeLevelName: session.gradeLevelName || null,
@@ -2758,6 +2770,7 @@ let AttendanceReportsService = class AttendanceReportsService {
       const record = recordByStudentId.get(student.id);
       return {
         studentId: student.id,
+        studentCode: student.studentCode,
         studentName: student.users?.fullName?.trim() || student.users?.nameAr?.trim() || student.id,
         status: record?.status || null,
         isMarked: Boolean(record),

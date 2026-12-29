@@ -11,8 +11,8 @@
   },
   "fields": {
     "student": "الطالب",
-    "studentCode": "رقم القيد",
-    "studentCodeUnavailable": "رقم القيد غير مسجّل",
+    "studentCode": "كود الطالب",
+    "studentCodeUnavailable": "كود الطالب غير متاح",
     "studentUnavailable": "اسم الطالب غير متاح",
     "status": "الحالة",
     "eventType": "نوع الحدث",

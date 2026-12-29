@@ -1,5 +1,7 @@
 ﻿'use client';
 
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
+
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import Alert from '@/components/ui/alert/Alert';
@@ -170,7 +172,7 @@ function StudentTable({
   t: ReturnType<typeof useTranslations>;
 }) {
   const columns: ColumnDef<ClassSessionStudentRow>[] = [
-    { id: 'studentName', header: t('classSession.studentsTable.student'), accessor: (row) => row.studentName, className: 'font-medium' },
+    { id: 'studentName', header: t('classSession.studentsTable.student'), accessor: (row) => row.studentName, cell: (row) => <StudentNameWithCode name={row.studentName} code={row.studentCode} />, className: 'font-medium' },
     {
       id: 'status',
       header: t('classSession.studentsTable.status'),

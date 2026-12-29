@@ -294,6 +294,33 @@ export class WalletFundingService {
     });
   }
 
+  async settleFromVerifiedWebhook(schoolId: string, userId: string, intentId: string): Promise<WalletTopUpWebhookResponseEntity> {
+    const intent = await this.prisma.walletTopUpIntents.findFirst({ where: { id: intentId, schoolId } });
+    if (!intent) throw new NotFoundException('Wallet top-up intent not found');
+    if (intent.status !== WalletTopUpIntentStatus.PaymentPending && intent.status !== WalletTopUpIntentStatus.Confirmed) {
+      throw new ConflictException('Request is not eligible for settlement');
+    }
+    const gateway = await this.prisma.walletGatewayTransactions.findFirst({
+      where: { schoolId, walletTopUpIntentId: intentId, provider: GatewayProvider.Paymob, signatureValid: true, providerTransactionId: { not: null }, rawWebhookPayload: { not: Prisma.DbNull } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!gateway?.providerTransactionId || !gateway.rawWebhookPayload) throw new ConflictException('No verified payment evidence available');
+    const log = await this.prisma.gatewayWebhookLogs.findFirst({
+      where: { provider: GatewayProvider.Paymob, externalEventId: gateway.providerTransactionId, signatureValid: true },
+      orderBy: { receivedAt: 'desc' },
+    });
+    const headers = (log?.headers && typeof log.headers === 'object' && !Array.isArray(log.headers) ? log.headers : {}) as Record<string, any>;
+    const payload = gateway.rawWebhookPayload as Record<string, any>;
+    const signature = this.extractWebhookSignature(headers, {}, payload);
+    const secret = this.configService.get<string>('PAYMOB_HMAC_SECRET')?.trim();
+    if (!signature || !secret || !this.verifyPaymobSignature(payload, signature, secret) || String(payload.obj?.order?.id) !== intent.providerOrderId || String(payload.obj?.id) !== gateway.providerTransactionId) {
+      throw new ConflictException('Verified payment evidence cannot be revalidated');
+    }
+    const result = await this.handlePaymobWalletTopUpWebhook({ body: payload, headers: { 'x-paymob-hmac': signature }, query: {} });
+    await this.prisma.auditLogs.create({ data: { userId, action: 'WALLET_TOPUP_SETTLEMENT_RETRIED', category: 'FINANCE', resourceType: 'WalletTopUpIntent', resourceId: intentId, details: { schoolId, walletTransactionId: result.walletTransactionId }, severity: 'info' } });
+    return result;
+  }
+
   async adminGetTopUpIntent(schoolId: string, intentId: string): Promise<WalletTopUpIntentEntity> {
     const intent = await this.prisma.walletTopUpIntents.findFirst({
       where: {
@@ -700,7 +727,7 @@ export class WalletFundingService {
         provider,
         eventType: String(this.extractWebhookEventType(body)),
         externalEventId: this.extractWebhookExternalEventId(body),
-        headers: headers as Prisma.InputJsonValue,
+        headers: { 'x-paymob-hmac': signature ?? null } as Prisma.InputJsonValue,
         payload: body as Prisma.InputJsonValue,
         signatureValid,
         status: signatureValid ? GatewayWebhookStatus.Received : GatewayWebhookStatus.Failed,
@@ -733,6 +760,7 @@ export class WalletFundingService {
     }
 
     const { intent, schoolId, providerTransactionId, providerOrderId, providerReference } = intentMatch;
+    await this.prisma.gatewayWebhookLogs.update({ where: { id: webhookLog.id }, data: { schoolId, walletTopUpIntentId: intent.id } });
     const event = body.obj && typeof body.obj === 'object' ? body.obj : body;
     const successful = event.success === true || event.success === 'true';
     const pending = event.pending === true || event.pending === 'true';
@@ -876,6 +904,7 @@ export class WalletFundingService {
           idempotencyKey: confirmIdempotencyKey,
         },
         undefined,
+        true,
       );
 
       await this.prisma.$transaction(async (tx) => {

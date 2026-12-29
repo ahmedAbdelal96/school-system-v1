@@ -35,6 +35,7 @@ describe('WalletFundingService', () => {
       },
       gatewayWebhookLogs: {
         create: jest.fn(),
+        findFirst: jest.fn(),
         findMany: jest.fn(),
         count: jest.fn(),
         update: jest.fn(),
@@ -416,6 +417,34 @@ describe('WalletFundingService', () => {
     prismaMock.walletTopUpIntents.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.recordPendingReview('school-1', 'staff-1', 'intent-1', 'Review in progress')).rejects.toThrow('changed during review');
     expect(prismaMock.auditLogs.create).not.toHaveBeenCalled();
+  });
+
+  it('does not settle without verified provider evidence', async () => {
+    const { service, prismaMock, walletMock } = createService();
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent({ status: 'PaymentPending' }));
+    prismaMock.walletGatewayTransactions.findFirst.mockResolvedValue(null);
+    await expect(service.settleFromVerifiedWebhook('school-1', 'staff-1', 'intent-1')).rejects.toThrow('No verified payment evidence');
+    expect(walletMock.topUp).not.toHaveBeenCalled();
+  });
+
+  it('revalidates stored payment evidence before reprocessing settlement', async () => {
+    const { service, prismaMock } = createService();
+    const body = { type: 'TRANSACTION', obj: { id: 'txn-1', success: true, pending: false, amount_cents: 15000, currency: 'EGP', order_id: 'order-1' } };
+    const signature = signWebhook(body);
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent({ status: 'PaymentPending', providerOrderId: 'order-1' }));
+    prismaMock.walletGatewayTransactions.findFirst.mockResolvedValue({ providerTransactionId: 'txn-1', rawWebhookPayload: body });
+    prismaMock.gatewayWebhookLogs.findFirst.mockResolvedValue({ headers: { 'x-paymob-hmac': signature } });
+    const handler = jest.spyOn(service, 'handlePaymobWalletTopUpWebhook').mockResolvedValue({ intentId: 'intent-1', status: 'Confirmed', provider: 'Paymob', webhookLogId: 'wh-1', walletTransactionId: 'wallet-txn-1' } as any);
+    await expect(service.settleFromVerifiedWebhook('school-1', 'staff-1', 'intent-1')).resolves.toMatchObject({ status: 'Confirmed' });
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(prismaMock.auditLogs.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not settle a request outside the current school', async () => {
+    const { service, prismaMock, walletMock } = createService();
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(null);
+    await expect(service.settleFromVerifiedWebhook('other-school', 'staff-1', 'intent-1')).rejects.toBeInstanceOf(NotFoundException);
+    expect(walletMock.topUp).not.toHaveBeenCalled();
   });
 
   it('returns existing checkout data on repeated create-payment requests', async () => {

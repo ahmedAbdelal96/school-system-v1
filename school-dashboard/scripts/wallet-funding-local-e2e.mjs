@@ -166,7 +166,15 @@ try {
   const secondTransactions = await prisma.walletTransactions.findMany({ where: { schoolId, walletId: secondWallet.id }, select: { id: true, currency: true } });
   if (secondTransactions.length !== 1 || secondTransactions[0].currency !== schoolCurrency || await prisma.ledgerJournal.count({ where: { schoolId, sourceType: 'WalletTransaction', sourceId: secondTransactions[0].id } }) !== 1) throw Error('Second child has duplicate or incorrect wallet/ledger entries');
   if (fixtureSchoolId) {
-    const pendingIntent = await prisma.walletTopUpIntents.create({ data: { schoolId, studentId, parentUserId: link.parentId, amount: 17, currency: schoolCurrency, status: 'PaymentPending', idempotencyKey: randomUUID() } });
+    const pendingIntent = await prisma.walletTopUpIntents.create({ data: { schoolId, studentId, parentUserId: link.parentId, amount: 17, currency: schoolCurrency, status: 'PaymentPending', provider: 'Paymob', providerOrderId: randomUUID(), idempotencyKey: randomUUID() } });
+    const pendingObj = { ...obj, id: `${marker}-review`, amount_cents: 1700, order: { id: pendingIntent.providerOrderId } };
+    const pendingFields = [pendingObj.amount_cents, pendingObj.created_at, pendingObj.currency, pendingObj.error_occured, pendingObj.has_parent_transaction, pendingObj.id, pendingObj.integration_id, pendingObj.is_3d_secure, pendingObj.is_auth, pendingObj.is_capture, pendingObj.is_refunded, pendingObj.is_standalone_payment, pendingObj.is_voided, pendingObj.order.id, pendingObj.owner, pendingObj.pending, pendingObj.source_data.pan, pendingObj.source_data.sub_type, pendingObj.source_data.type, pendingObj.success].map(String).join('');
+    const pendingHmac = createHmac('sha512', 'wallet-ui-local-only').update(pendingFields).digest('hex');
+    await prisma.ledgerAccount.updateMany({ where: { schoolId, code: '1300' }, data: { isActive: false } });
+    const failedPosting = await fetch(`${apiBase}/api/v1/webhooks/paymob/wallet-topups?hmac=${pendingHmac}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'TRANSACTION', obj: pendingObj }) });
+    if (failedPosting.ok) throw Error('Missing accounting account did not stop settlement');
+    if (Number((await prisma.studentWallets.findUniqueOrThrow({ where: { id: wallet.id } })).balance) !== 50) throw Error('Failed ledger posting changed balance');
+    await prisma.ledgerAccount.updateMany({ where: { schoolId, code: '1300' }, data: { isActive: true } });
     await page.goto(`http://localhost:3000/ar/parent/wallet/top-up/${pendingIntent.id}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.getByText('طلب الشحن قيد المراجعة.', { exact: false }).first().waitFor({ timeout: 45000 });
     if (await page.getByRole('button', { name: 'إعادة المحاولة' }).count()) throw Error('Parent can retry an ambiguous payment');
@@ -199,6 +207,19 @@ try {
     const reviewed = await prisma.walletTopUpIntents.findUniqueOrThrow({ where: { id: pendingIntent.id } });
     if (reviewed.status !== 'PaymentPending' || reviewed.metadata?.schoolReview?.note !== 'في انتظار تأكيد البوابة') throw Error('Review incorrectly changed payment or did not save note');
     if (await prisma.auditLogs.count({ where: { userId: admin.id, action: 'WALLET_TOPUP_REVIEW_RECORDED', resourceId: pendingIntent.id } }) !== 1) throw Error('Review audit record missing');
+    const forbiddenSettle = await fetch(`${apiBase}/api/v1/wallet-funding/admin/top-up-intents/${pendingIntent.id}/settle`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}` } });
+    if (forbiddenSettle.status !== 403) throw Error(`Parent settlement should be denied (${forbiddenSettle.status})`);
+    const crossSettle = await fetch(`${apiBase}/api/v1/wallet-funding/admin/top-up-intents/${pendingIntent.id}/settle`, { method: 'POST', headers: { authorization: `Bearer ${otherAdmin.accessToken}` } });
+    if (crossSettle.status !== 404 && crossSettle.status !== 403) throw Error(`Cross-school settlement should be denied (${crossSettle.status})`);
+    await page.getByRole('button', { name: 'إعادة معالجة الدفع المؤكد' }).click();
+    await page.getByText('لا توجد طلبات شحن تحتاج مراجعة حاليًا.').waitFor({ timeout: 45000 });
+    const repeat = await Promise.all([1,2].map(() => fetch(`${apiBase}/api/v1/wallet-funding/admin/top-up-intents/${pendingIntent.id}/settle`, { method: 'POST', headers: { authorization: `Bearer ${adminLogin.accessToken}` } })));
+    if (repeat.some((response) => !response.ok)) throw Error(`Repeated settlements returned ${repeat.map((x) => x.status)}`);
+    const settlementTransactions = await prisma.walletTransactions.findMany({ where: { schoolId, walletId: wallet.id, referenceId: pendingIntent.id } });
+    if (settlementTransactions.length !== 1 || !settlementTransactions[0].ledgerJournalId || Number((await prisma.studentWallets.findUniqueOrThrow({ where: { id: wallet.id } })).balance) !== 67) throw Error('Settlement duplicated or missed wallet/ledger');
+    const postings = await prisma.ledgerPosting.findMany({ where: { journalId: settlementTransactions[0].ledgerJournalId } });
+    if (postings.length !== 2 || postings.some((posting) => Number(posting.amount) !== 17) || new Set(postings.map((posting) => posting.direction)).size !== 2) throw Error('Ledger postings do not balance');
+    await prisma.auditLogs.deleteMany({ where: { userId: admin.id, action: 'WALLET_TOPUP_SETTLEMENT_RETRIED', resourceId: pendingIntent.id } });
     await prisma.auditLogs.deleteMany({ where: { userId: admin.id, action: 'WALLET_TOPUP_REVIEW_RECORDED', resourceId: pendingIntent.id } });
   }
   console.log(`PASS: switched between two children and credited each once in ${schoolCurrency}; cross-school access and duplicate requests denied`);

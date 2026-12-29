@@ -24,6 +24,17 @@ import { WalletFundingService } from './wallet-funding.service';
 export class WalletFundingAdminController {
   constructor(private readonly walletFundingService: WalletFundingService) {}
 
+  @Post('top-up-intents/:id/settle')
+  @Auth({ roles: ['Admin', 'Accountant'], requireSchoolAccess: true })
+  settleTopUpIntent(
+    @Param('id', ParseUUIDPipe) intentId: string,
+    @CurrentSchool() schoolId?: string | null,
+    @CurrentUser('id') userId?: string,
+  ) {
+    if (!userId) throw new ForbiddenException('Authenticated user is required');
+    return this.walletFundingService.settleFromVerifiedWebhook(this.requireSchoolId(schoolId), userId, intentId);
+  }
+
   @Post('top-up-intents/:id/review')
   @ApiOperation({ summary: 'Record a review note without confirming payment' })
   reviewTopUpIntent(

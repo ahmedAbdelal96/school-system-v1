@@ -202,6 +202,7 @@ export class WalletService {
     walletId: string,
     dto: TopUpWalletDto,
     createdBy?: string,
+    requireLedger = false,
   ): Promise<WalletTransactionEntity> {
     const amount = this.normalizeAmount(dto.amount);
     const wallet = await this.requireWallet(schoolId, walletId);
@@ -231,6 +232,7 @@ export class WalletService {
               existingRecord.ledgerJournalId = journalId;
             }
           }
+          if (requireLedger && !existingRecord.ledgerJournalId) throw new ConflictException('Wallet top-up requires a posted accounting journal');
           return existing as WalletTransactionRecord;
         }
       }
@@ -276,6 +278,7 @@ export class WalletService {
         await this.safeAttachLedgerJournal(created.id, journalId, tx);
         (created as WalletTransactionRecord).ledgerJournalId = journalId;
       }
+      if (requireLedger && !journalId) throw new ConflictException('Wallet top-up requires a posted accounting journal');
 
       return created as WalletTransactionRecord;
     });

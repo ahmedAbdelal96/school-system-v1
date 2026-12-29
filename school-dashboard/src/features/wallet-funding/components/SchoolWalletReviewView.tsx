@@ -40,6 +40,10 @@ function ReviewItem({ item }: { item: WalletTopUpIntentEntity }) {
     mutationFn: () => httpClient.post(`/wallet-funding/admin/top-up-intents/${item.id}/review`, { note: note.trim() }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['wallet-funding', 'school-review'] }),
   });
+  const settle = useMutation({
+    mutationFn: () => httpClient.post(`/wallet-funding/admin/top-up-intents/${item.id}/settle`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['wallet-funding'] }),
+  });
   return <div className='space-y-3 rounded-xl border border-border-light p-4'>
     <div className='flex flex-wrap items-center justify-between gap-3'><StudentNameWithCode name={item.studentName || t('balance.childFallback')} code={item.studentCode} /><TopUpStatusBadge status={item.status} /></div>
     <p className='text-sm font-semibold text-text-primary'><bdi>{item.amount} {item.currency}</bdi></p>
@@ -49,5 +53,7 @@ function ReviewItem({ item }: { item: WalletTopUpIntentEntity }) {
     {save.isError && <p role='alert' className='text-sm text-text-secondary'>{t('review.saveError')}</p>}
     {save.isSuccess && <p role='status' className='text-sm text-text-secondary'>{t('review.saved')}</p>}
     <Button type='button' isLoading={save.isPending} disabled={note.trim().length < 3 || note.trim() === (item.reviewNote || '')} onClick={() => save.mutate()}>{t('review.save')}</Button>
+    <Button type='button' variant='outline' isLoading={settle.isPending} onClick={() => settle.mutate()}>{t('review.settle')}</Button>
+    {settle.isError && <p role='alert' className='text-sm text-text-secondary'>{t('review.settleError')}</p>}
   </div>;
 }

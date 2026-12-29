@@ -97,6 +97,8 @@
     "nextStep": "Check the transaction with the payment provider before taking action. The wallet is credited only after payment is confirmed.",
     "note": "Review notes",
     "save": "Save note",
+    "settle": "Reprocess verified payment",
+    "settleError": "Settlement could not be completed. Check for a valid payment notification and contact support if the problem continues.",
     "saved": "Note saved. The payment status has not changed.",
     "saveError": "Could not save the note. Refresh the list, check the request status and try again.",
     "retry": "Try again",

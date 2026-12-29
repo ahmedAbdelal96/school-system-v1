@@ -1315,21 +1315,19 @@ export class WalletFundingService {
   }
 
   private extractWebhookAmount(body: Record<string, any>): number | null {
-    const raw = this.extractNumber(body, [
+    const minorUnits = this.extractNumber(body, [
       'amount_cents',
       'amountCents',
-      'amount',
       'obj.amount_cents',
-      'obj.amount',
       'data.amount_cents',
+    ]);
+    if (minorUnits !== null) return minorUnits / 100;
+
+    return this.extractNumber(body, [
+      'amount',
+      'obj.amount',
       'data.amount',
     ]);
-
-    if (raw === null) {
-      return null;
-    }
-
-    return raw > 1000 ? raw / 100 : raw;
   }
 
   private extractWebhookCurrency(body: Record<string, any>): string | null {

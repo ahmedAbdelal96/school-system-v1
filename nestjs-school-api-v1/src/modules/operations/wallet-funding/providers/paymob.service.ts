@@ -127,7 +127,7 @@ export class PaymobService {
       providerReference: flattened.reference ? String(flattened.reference) : null,
       checkoutUrl,
       expiresAt: this.parseDate(flattened.expires_at || flattened.expiresAt),
-      rawRequest: payload,
+      rawRequest: { ...payload, api_key: '[REDACTED]' },
       rawResponse: json,
     };
   }

@@ -462,6 +462,13 @@ describe('WalletFundingService', () => {
     expect(prismaMock.walletGatewayTransactions.create).toHaveBeenCalledTimes(1);
   });
 
+  it('interprets webhook amount_cents as minor units even for small payments', () => {
+    const { service } = createService();
+    expect((service as any).extractWebhookAmount({ obj: { amount_cents: 500 } })).toBe(5);
+    expect((service as any).extractWebhookAmount({ obj: { amount_cents: 1000 } })).toBe(10);
+    expect((service as any).extractWebhookAmount({ obj: { amount: 150 } })).toBe(150);
+  });
+
   it('rejects an invalid Paymob HMAC without funding the wallet', async () => {
     const { service, prismaMock, walletMock } = createService();
 

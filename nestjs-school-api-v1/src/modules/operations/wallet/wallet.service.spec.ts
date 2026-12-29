@@ -259,6 +259,22 @@ describe('WalletService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('rejects using a credit idempotency key for a deduction', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.studentWallets.findFirst.mockResolvedValue(makeWallet({ balance: 100 }));
+    prismaMock.walletTransactions.findFirst.mockResolvedValue(makeTransaction({ transactionType: TransactionType.Credit }));
+    await expect(service.deduct('school-1', 'wallet-1', { amount: 100, idempotencyKey: 'idem-1' })).rejects.toBeInstanceOf(ConflictException);
+    expect(prismaMock.studentWallets.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects reusing a credit key with a different amount', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.studentWallets.findFirst.mockResolvedValue(makeWallet({ balance: 100 }));
+    prismaMock.walletTransactions.findFirst.mockResolvedValue(makeTransaction({ amount: 100, transactionType: TransactionType.Credit }));
+    await expect(service.topUp('school-1', 'wallet-1', { amount: 50, paymentMethod: PaymentMethod.Cash, idempotencyKey: 'idem-1' })).rejects.toBeInstanceOf(ConflictException);
+    expect(prismaMock.studentWallets.update).not.toHaveBeenCalled();
+  });
+
   it('blocks concurrent deductions from overspending the same wallet', async () => {
     const { service, prismaMock, ledgerMock } = createService();
 

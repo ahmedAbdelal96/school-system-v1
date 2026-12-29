@@ -218,6 +218,9 @@ export class WalletService {
         });
         if (existing) {
           const existingRecord = existing as WalletTransactionRecord;
+          if (existingRecord.transactionType !== TransactionType.Credit || !new Prisma.Decimal(existingRecord.amount).eq(amount) || existingRecord.paymentMethod !== paymentMethod) {
+            throw new ConflictException('Wallet idempotency key was reused with different operation details');
+          }
           if (!existingRecord.ledgerJournalId) {
             const journalId = await this.tryCreateTopUpLedgerJournal(
               schoolId,
@@ -307,6 +310,9 @@ export class WalletService {
         });
         if (existing) {
           const existingRecord = existing as WalletTransactionRecord;
+          if (existingRecord.transactionType !== TransactionType.Debit || !new Prisma.Decimal(existingRecord.amount).eq(amount)) {
+            throw new ConflictException('Wallet idempotency key was reused with different operation details');
+          }
           if (!existingRecord.ledgerJournalId) {
             const journalId = await this.tryCreateDeductLedgerJournal(
               schoolId,
@@ -446,6 +452,9 @@ export class WalletService {
           where: { schoolId, walletId: wallet.id, idempotencyKey },
         });
         if (existing) {
+          if (existing.transactionType !== TransactionType.Refund || existing.reversalOfTransactionId !== original.id) {
+            throw new ConflictException('Wallet idempotency key was reused with different operation details');
+          }
           return existing as WalletTransactionRecord;
         }
       }

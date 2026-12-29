@@ -30,7 +30,7 @@ export function DigitalCheckoutModal({
   onClose,
   studentId,
   invoices,
-  currency = 'EGP',
+  currency = '',
   onSuccess,
 }: DigitalCheckoutModalProps) {
   const t = useTranslations('financeSurfaces');

@@ -173,6 +173,7 @@ export function CafeteriaPosView() {
           <NfcCheckoutPanel
             cartCount={cartCount}
             cartSubtotal={subtotal}
+            currency={cart[0]?.item.currency}
             isSubmitting={createCheckout.isPending}
             errorMessage={checkoutError}
             resetKey={resetKey}

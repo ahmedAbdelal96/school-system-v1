@@ -56,7 +56,7 @@ export function CafeteriaCart({ items, onIncrease, onDecrease, onRemove, onClear
                       {locale.startsWith('ar') && entry.item.nameAr?.trim() ? entry.item.nameAr.trim() : entry.item.name}
                     </h4>
                     <p className="mt-1 text-xs text-text-secondary">
-                      {formatMoney(entry.item.price, entry.item.currency || 'EGP', locale)}
+                      {formatMoney(entry.item.price, entry.item.currency || '', locale)}
                     </p>
                   </div>
 
@@ -94,7 +94,7 @@ export function CafeteriaCart({ items, onIncrease, onDecrease, onRemove, onClear
                   </div>
 
                   <p className="text-sm font-semibold text-text-primary">
-                    {formatMoney(entry.item.price * entry.quantity, entry.item.currency || 'EGP', locale)}
+                    {formatMoney(entry.item.price * entry.quantity, entry.item.currency || '', locale)}
                   </p>
                 </div>
               </div>
@@ -106,7 +106,7 @@ export function CafeteriaCart({ items, onIncrease, onDecrease, onRemove, onClear
           <div className="flex items-center justify-between gap-3">
             <span className="text-sm text-text-secondary">{t('cart.subtotal')}</span>
             <span className="text-lg font-semibold text-text-primary">
-              {formatMoney(subtotal, items[0]?.item.currency || 'EGP', locale)}
+              {formatMoney(subtotal, items[0]?.item.currency || '', locale)}
             </span>
           </div>
           <p className="mt-2 text-xs text-text-secondary">{t('cart.backendNote')}</p>

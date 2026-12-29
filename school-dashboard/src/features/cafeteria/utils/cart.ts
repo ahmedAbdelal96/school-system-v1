@@ -83,7 +83,8 @@ export function toCafeteriaCheckoutItems(cart: CafeteriaCartItem[]): CafeteriaNf
   }));
 }
 
-export function formatMoney(amount: number, currency = 'EGP', locale = 'en'): string {
+export function formatMoney(amount: number, currency = '', locale = 'en'): string {
+  if (!currency) return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(amount);
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,

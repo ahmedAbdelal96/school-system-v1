@@ -10,6 +10,7 @@ import { CafeteriaService } from './cafeteria.service';
 describe('CafeteriaService', () => {
   const makePrismaMock = () => {
     const prismaMock: any = {
+      schoolSettings: { findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
       students: {
         findFirst: jest.fn(),
       },
@@ -172,6 +173,15 @@ describe('CafeteriaService', () => {
     expect(item.name).toBe('Juice');
     expect(item.price).toBe(12);
     expect(item.status).toBe(CafeteriaStatus.Available);
+  });
+
+  it('uses the school currency and rejects another currency', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.schoolSettings.findUnique.mockResolvedValue({ currency: 'AED' });
+    prismaMock.cafeteriaItems.create.mockResolvedValue(makeItem({ currency: 'AED' }));
+    await service.createItem('school-1', { name: 'Juice', price: 12 } as any);
+    expect(prismaMock.cafeteriaItems.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ currency: 'AED' }) }));
+    await expect(service.createItem('school-1', { name: 'Juice', price: 12, currency: 'SAR' } as any)).rejects.toThrow("Currency must match the school's currency");
   });
 
   it('blocks purchase of inactive items', async () => {

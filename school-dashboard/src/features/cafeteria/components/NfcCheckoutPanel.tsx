@@ -16,6 +16,7 @@ import { createCheckoutAttemptIdempotencyKey } from '../utils/cart';
 interface NfcCheckoutPanelProps {
   cartCount: number;
   cartSubtotal: number;
+  currency?: string;
   isSubmitting?: boolean;
   errorMessage?: string | null;
   resetKey?: number;
@@ -25,6 +26,7 @@ interface NfcCheckoutPanelProps {
 export function NfcCheckoutPanel({
   cartCount,
   cartSubtotal,
+  currency,
   isSubmitting = false,
   errorMessage,
   resetKey = 0,
@@ -92,8 +94,7 @@ export function NfcCheckoutPanel({
             <span className="text-sm text-text-secondary">{t('checkout.estimatedSubtotal')}</span>
             <span className="text-sm font-semibold text-text-primary">
               {new Intl.NumberFormat(locale, {
-                style: 'currency',
-                currency: 'EGP',
+                ...(currency ? { style: 'currency', currency } : {}),
                 maximumFractionDigits: 2,
               }).format(cartSubtotal)}
             </span>

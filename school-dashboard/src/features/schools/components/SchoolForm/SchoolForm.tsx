@@ -49,7 +49,7 @@ export function SchoolForm({ initialData, locale }: SchoolFormProps) {
       countryCode: initialData?.countryCode || '',
       email: initialData?.email || '',
       website: initialData?.website || '',
-      currency: initialData?.currency || 'SAR',
+      currency: initialData?.currency || '',
       status: (initialData?.status as 'Active' | 'Inactive') || 'Active',
     },
   });
@@ -65,7 +65,7 @@ export function SchoolForm({ initialData, locale }: SchoolFormProps) {
       countryCode: data.countryCode?.trim() || undefined,
       email: data.email?.trim() || undefined,
       website: data.website?.trim() || undefined,
-      currency: data.currency?.trim() || 'SAR',
+      currency: data.currency.trim(),
       status: data.status,
     };
 
@@ -189,7 +189,6 @@ export function SchoolForm({ initialData, locale }: SchoolFormProps) {
                   label={t('fields.currency')}
                   {...field}
                   maxLength={3}
-                  placeholder="SAR"
                   disabled={Boolean(initialData?.currencyLocked)}
                   error={!!errors.currency}
                   hint={

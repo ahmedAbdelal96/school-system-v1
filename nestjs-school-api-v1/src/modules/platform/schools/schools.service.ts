@@ -40,7 +40,7 @@ export class SchoolsService {
    */
   async create(createSchoolDto: CreateSchoolDto): Promise<SchoolEntity> {
     this.logger.log(`Creating new school: ${createSchoolDto.name}`);
-    const schoolCurrency = assertSupportedCurrencyCode(createSchoolDto.currency ?? 'SAR');
+    const schoolCurrency = assertSupportedCurrencyCode(createSchoolDto.currency);
 
     try {
       // Check if the school name already exists

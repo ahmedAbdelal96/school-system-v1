@@ -13,6 +13,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { assertCurrencyMatches, resolveSchoolCurrency } from '../../../common/finance/school-currency';
 import { DevicesService } from '../devices/devices.service';
 import { NfcService } from '../nfc/nfc.service';
 import { WalletService } from '../wallet/wallet.service';
@@ -127,6 +128,8 @@ export class CafeteriaService {
   ): Promise<CafeteriaItemEntity> {
     this.ensureNonNegativePrice(dto.price);
     this.ensureNonNegativeStock(dto.stock);
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
+    assertCurrencyMatches(currency, dto.currency);
 
     const row = await this.prisma.cafeteriaItems.create({
       data: {
@@ -134,7 +137,7 @@ export class CafeteriaService {
         name: dto.name,
         nameAr: dto.nameAr ?? null,
         price: new Prisma.Decimal(dto.price),
-        currency: dto.currency?.toUpperCase() ?? 'EGP',
+        currency,
         category: dto.category ?? null,
         stock: dto.stock ?? 0,
         status: dto.status ?? CafeteriaStatus.Available,
@@ -151,6 +154,8 @@ export class CafeteriaService {
     dto: UpdateCafeteriaItemDto,
   ): Promise<CafeteriaItemEntity> {
     await this.requireItem(schoolId, itemId);
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
+    assertCurrencyMatches(currency, dto.currency);
 
     if (dto.price !== undefined) {
       this.ensureNonNegativePrice(dto.price);
@@ -165,7 +170,7 @@ export class CafeteriaService {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
         ...(dto.nameAr !== undefined ? { nameAr: dto.nameAr } : {}),
         ...(dto.price !== undefined ? { price: new Prisma.Decimal(dto.price) } : {}),
-        ...(dto.currency !== undefined ? { currency: dto.currency.toUpperCase() } : {}),
+        ...(dto.currency !== undefined ? { currency } : {}),
         ...(dto.category !== undefined ? { category: dto.category } : {}),
         ...(dto.stock !== undefined ? { stock: dto.stock } : {}),
         ...(dto.imageUrl !== undefined ? { imageUrl: dto.imageUrl } : {}),

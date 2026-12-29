@@ -10,7 +10,7 @@ export const schoolSchema = (t: (key: string) => string) => {
     countryCode: z.string().trim().max(5).optional().or(z.literal('')),
     email: z.string().email(t('validation.invalidEmail')).optional().or(z.literal('')),
     website: z.string().trim().max(255).optional().or(z.literal('')),
-    currency: z.string().length(3, t('validation.currencyLength')).optional().or(z.literal('')),
+    currency: z.string().trim().length(3, t('validation.currencyLength')),
     status: z.enum(['Active', 'Inactive']).optional().default('Active'),
   });
 };

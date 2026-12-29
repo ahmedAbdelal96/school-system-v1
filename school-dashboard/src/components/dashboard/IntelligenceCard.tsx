@@ -301,7 +301,7 @@ export function AgingBuckets({
               b.colorClass || 'text-text-primary'
             }`}
           >
-            {b.amount.toLocaleString()} {b.currency || 'SAR'}
+            {b.amount.toLocaleString()} {b.currency || ''}
           </p>
         </div>
       ))}

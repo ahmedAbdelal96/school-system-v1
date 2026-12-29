@@ -32,7 +32,7 @@ export function SiblingDiscountPreviewModal({
   open,
   onClose,
   structureOptions = [],
-  currency = 'SAR',
+  currency = '',
 }: SiblingDiscountPreviewModalProps) {
   const t = useTranslations('feesFinance');
   const previewMutation = usePreviewSiblingDiscounts();

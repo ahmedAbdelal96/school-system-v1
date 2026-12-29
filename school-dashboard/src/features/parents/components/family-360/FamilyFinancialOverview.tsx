@@ -35,7 +35,7 @@ export function FamilyFinancialOverview({
     'invoices',
   );
 
-  const currency = financial.currency || 'EGP';
+  const currency = financial.currency || '';
   const isMasked = financial.isMasked;
 
   const totalAgingSum =

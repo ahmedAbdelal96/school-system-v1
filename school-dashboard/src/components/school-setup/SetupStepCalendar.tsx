@@ -96,10 +96,11 @@ export default function SetupStepCalendar({
               {t('fields.currency')}
             </label>
             <NativeSelect
-              value={values.currency || 'EGP'}
+              value={values.currency || ''}
               onChange={(e) => onChange('currency', e.target.value)}
               disabled={currencyLocked}
             >
+              <option value="" disabled>{t('fields.currency')}</option>
               {CURRENCY_OPTIONS.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}

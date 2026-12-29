@@ -70,7 +70,7 @@ export default function SchoolSetupPage() {
   const defaultCalendarValues = useMemo(() => {
     return {
       timezone: settings?.timezone || 'Africa/Cairo',
-        currency: settings?.currency || 'SAR',
+      currency: settings?.currency || '',
       weekStartDay: settings?.weekStartDay || 'Sunday',
       schoolDayStartTime: settings?.schoolDayStartTime || '08:00',
       schoolDayEndTime: settings?.schoolDayEndTime || '14:00',

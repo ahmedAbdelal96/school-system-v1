@@ -19,7 +19,7 @@ export class CreateCafeteriaItemDto {
   @Min(0)
   price!: number;
 
-  @ApiPropertyOptional({ default: 'EGP' })
+  @ApiPropertyOptional({ description: 'Must match the school currency' })
   @IsOptional()
   @IsString()
   @MaxLength(3)

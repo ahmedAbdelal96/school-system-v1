@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../../database/prisma/prisma.service';
+import { resolveSchoolCurrency } from '../../../../../common/finance/school-currency';
 import { AppLoggerService } from '../../../../../logger/logger.service';
 import { NotificationSenderService } from '../../services/notification-sender.service';
 import { BaseNotificationHandler } from './base-notification.handler';
@@ -44,7 +45,7 @@ export class PaymentNotificationHandler extends BaseNotificationHandler {
       }
 
       const formattedDate = this.formatDate(dueDate, false);
-      const formattedAmount = this.formatCurrency(amount);
+      const formattedAmount = await this.formatCurrency(amount, studentId);
 
       const title = 'Payment Due Reminder';
       const titleAr = 'تذكير بموعد الدفع';
@@ -77,7 +78,7 @@ export class PaymentNotificationHandler extends BaseNotificationHandler {
       }
 
       const formattedDate = this.formatDate(paymentDate, false);
-      const formattedAmount = this.formatCurrency(amount);
+      const formattedAmount = await this.formatCurrency(amount, studentId);
 
       const title = 'Payment Received';
       const titleAr = 'تم استلام الدفعة';
@@ -101,10 +102,12 @@ export class PaymentNotificationHandler extends BaseNotificationHandler {
   /**
    * Format currency amount
    */
-  private formatCurrency(amount: number): string {
-    return new Intl.NumberFormat('en-SA', {
+  private async formatCurrency(amount: number, studentId: string): Promise<string> {
+    const student = await this.prisma.students.findFirstOrThrow({ where: { id: studentId }, select: { schoolId: true } });
+    const currency = await resolveSchoolCurrency(this.prisma, student.schoolId);
+    return new Intl.NumberFormat('en', {
       style: 'currency',
-      currency: 'SAR',
+      currency,
     }).format(amount);
   }
 }

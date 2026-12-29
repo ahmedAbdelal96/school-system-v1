@@ -24,7 +24,7 @@ interface FamilyChildrenNetworkProps {
 
 export function FamilyChildrenNetwork({
   children = [],
-  currency = 'EGP',
+  currency = '',
   isMasked,
 }: FamilyChildrenNetworkProps) {
   const t = useTranslations('parents');

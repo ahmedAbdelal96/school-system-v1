@@ -65,7 +65,7 @@ export function CafeteriaCheckoutResult({ order, onStartNewOrder }: CafeteriaChe
           <div>
             <p className="text-text-muted">{t('result.total')}</p>
             <p className="font-semibold text-text-primary">
-              {formatMoney(order.totalPrice || 0, order.items?.[0]?.item?.currency || 'EGP', locale)}
+              {formatMoney(order.totalPrice || 0, order.items?.[0]?.item?.currency || '', locale)}
             </p>
           </div>
           <div>
@@ -114,10 +114,10 @@ export function CafeteriaCheckoutResult({ order, onStartNewOrder }: CafeteriaChe
                   </div>
                   <div className="text-right">
                     <p className="font-medium text-text-primary">
-                      {formatMoney((line.price || 0) * (line.quantity || 0), line.item?.currency || 'EGP', locale)}
+                      {formatMoney((line.price || 0) * (line.quantity || 0), line.item?.currency || '', locale)}
                     </p>
                     <p className="text-xs text-text-secondary">
-                      {formatMoney(line.price || 0, line.item?.currency || 'EGP', locale)} / {t('result.unit')}
+                      {formatMoney(line.price || 0, line.item?.currency || '', locale)} / {t('result.unit')}
                     </p>
                   </div>
                 </div>

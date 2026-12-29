@@ -129,7 +129,7 @@ export function CafeteriaItemGrid({
                   <div>
                     <p className="text-xs text-text-muted">{t('items.price')}</p>
                     <p className="text-lg font-semibold text-text-primary">
-                      {formatMoney(item.price, item.currency || 'EGP', locale)}
+                      {formatMoney(item.price, item.currency || '', locale)}
                     </p>
                   </div>
                   <div className="text-right">

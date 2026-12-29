@@ -318,12 +318,7 @@ export class StudentIntelligenceService {
   }
 
   private async computeFinancialHealth(studentId: string, schoolId: string) {
-    let currency = 'SAR';
-    try {
-      currency = await resolveSchoolCurrency(this.prisma, schoolId);
-    } catch {
-      currency = 'SAR';
-    }
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
 
     // Pull from active fee invoices if available, otherwise student fees
     const [invoices, studentFees, wallet] = await Promise.all([
@@ -731,6 +726,7 @@ export class StudentIntelligenceService {
     const invoices = await this.prisma.feeInvoices.findMany({
       where: {
         studentId,
+        schoolId,
         isVoided: false,
       },
       orderBy: { createdAt: 'desc' },
@@ -744,8 +740,8 @@ export class StudentIntelligenceService {
       eventType: 'FEE_INVOICE_ISSUED',
       title: `Fee Invoice Issued: ${inv.title} (#${inv.invoiceNumber})`,
       titleAr: `إصدار فاتورة رسوم: ${inv.title} (#${inv.invoiceNumber})`,
-      description: `Amount: ${inv.totalAmount} ${inv.currency || 'SAR'} - Status: ${inv.status}`,
-      descriptionAr: `المبلغ: ${inv.totalAmount} ${inv.currency || 'SAR'} - الحالة: ${inv.status}`,
+      description: `Amount: ${inv.totalAmount}${inv.currency ? ` ${inv.currency}` : ''} - Status: ${inv.status}`,
+      descriptionAr: `المبلغ: ${inv.totalAmount}${inv.currency ? ` ${inv.currency}` : ''} - الحالة: ${inv.status}`,
       metadata: { invoiceNumber: inv.invoiceNumber, amount: inv.totalAmount, status: inv.status },
       icon: 'Receipt',
       severity: inv.status === 'Paid' ? 'success' : 'warning',

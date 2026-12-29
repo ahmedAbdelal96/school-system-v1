@@ -666,8 +666,8 @@ describe('LedgerService journal writer', () => {
 
     prismaMock.feeInvoices = {
       findMany: jest.fn().mockResolvedValue([
-        { id: 'invoice-1', amount: '100.00', issueDate: new Date('2026-04-28T00:00:00.000Z') },
-        { id: 'invoice-2', amount: '200.00', issueDate: new Date('2026-04-28T00:00:00.000Z') },
+        { id: 'invoice-1', totalAmount: '100.00', issueDate: new Date('2026-04-28T00:00:00.000Z') },
+        { id: 'invoice-2', totalAmount: '200.00', issueDate: new Date('2026-04-28T00:00:00.000Z') },
       ]),
     };
     prismaMock.feePayments = {
@@ -743,7 +743,9 @@ describe('LedgerService journal writer', () => {
     prismaMock.feeInvoices.findMany.mockResolvedValue([
       {
         id: 'invoice-1',
-        totalAmount: '100.00',
+        totalAmount: '90.00',
+        financialIdentitySnapshot: { grossAmount: '100.00' },
+        adjustments: [{ type: 'Credit', amount: '10.00' }],
         issueDate: new Date('2026-04-28T00:00:00.000Z'),
         studentId: 'student-1',
         termId: 'term-1',
@@ -769,6 +771,7 @@ describe('LedgerService journal writer', () => {
     expect(dryRun.invoices.wouldCreateCount).toBe(1);
     expect(dryRun.invoices.alreadyJournaledCount).toBe(0);
     expect(dryRun.invoices.missingAccountCount).toBe(0);
+    expect(dryRun.invoices.estimatedDebitTotal).toBe(100);
     expect(dryRun.invoices.details?.[0]).toEqual(
       expect.objectContaining({
         sourceType: 'FeeInvoice',
@@ -777,6 +780,19 @@ describe('LedgerService journal writer', () => {
         status: 'WOULD_CREATE',
       }),
     );
+  });
+
+  it('backfills the original invoice charge before separate adjustments', async () => {
+    const { service } = createService();
+    const journal = jest.spyOn(service, 'createJournal').mockResolvedValue({ id: 'journal' } as any);
+    const tx = { ledgerAccount: { findMany: jest.fn().mockResolvedValue([{ code: '1400' }, { code: '3100' }]) } };
+    await (service as any).createBackfillInvoiceJournal(tx, {
+      schoolId: 'school-1', invoice: {
+        id: 'invoice-1', invoiceNumber: 'INV-1', studentId: 'student-1', issueDate: new Date('2026-01-01'),
+        totalAmount: '90', financialIdentitySnapshot: { grossAmount: '100' }, adjustments: [{ type: 'Credit', amount: '10' }],
+      },
+    });
+    expect(journal.mock.calls[0][0].lines.map((line) => line.amount)).toEqual([100, 100]);
   });
 
   it('marks already journaled records in the dry-run', async () => {

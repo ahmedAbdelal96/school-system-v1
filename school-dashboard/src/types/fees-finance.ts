@@ -325,7 +325,7 @@ export interface InvoiceTimelineResponse {
 export interface StudentLedgerEntry {
   id: string;
   date: string;
-  entryType: 'INVOICE' | 'INSTALLMENT' | 'PAYMENT' | 'ADJUSTMENT';
+  entryType: 'INVOICE' | 'INSTALLMENT' | 'PAYMENT' | 'ADJUSTMENT' | 'REVERSAL';
   direction: 'DEBIT' | 'CREDIT';
   amount: number;
   balanceAfter: number;
@@ -343,6 +343,8 @@ export interface PaginatedData<T> {
 
 export interface StudentLedgerResponse extends PaginatedData<StudentLedgerEntry> {
   balance: number;
+  totalInvoiced: number;
+  totalPaid: number;
   currency?: string;
 }
 

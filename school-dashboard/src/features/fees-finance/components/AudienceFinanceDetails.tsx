@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Alert from '@/components/ui/alert/Alert';
 import Input from '@/components/ui/input';
 import DatePicker from '@/components/ui/date-picker';
@@ -54,6 +54,7 @@ export function AudienceFinanceDetails({
   paymentActions,
 }: Props) {
   const t = useTranslations('financeSurfaces');
+  const locale = useLocale();
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('');
   const [selectedInvoiceIds, setSelectedInvoiceIds] = useState<string[]>([]);
   const [filters, setFilters] = useState<FinanceListQuery>({ page: 1, limit: 20 });
@@ -429,9 +430,16 @@ export function AudienceFinanceDetails({
         <div className='rounded-2xl border border-border-light bg-surface-primary p-5'>
           <h2 className='mb-3 text-lg font-semibold text-text-primary'>{t('ledger.title')}</h2>
           {(ledger.data?.data || []).map((row: any) => (
-            <p key={row.id} className='mb-2 text-xs text-text-secondary'>
-              {row.date} / {row.entryType} / {row.amount} / {row.balanceAfter}
-            </p>
+            <div key={row.id} className='border-b border-border-light py-3 text-sm last:border-0'>
+              <div className='flex flex-wrap justify-between gap-2 font-medium text-text-primary'>
+                <span>{row.entryType === 'INVOICE' ? t('ledger.invoice') : row.entryType === 'PAYMENT' ? t('ledger.payment') : row.entryType === 'REVERSAL' ? t('ledger.reversal') : t('ledger.adjustment')}</span>
+                <span>{new Date(row.date).toLocaleDateString(locale)}</span>
+              </div>
+              <div className='mt-1 flex flex-wrap justify-between gap-2 text-text-secondary'>
+                <span>{t('ledger.amount')}: {new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(row.amount)}</span>
+                <span>{t('ledger.balance')}: {new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(row.balanceAfter)}</span>
+              </div>
+            </div>
           ))}
           {!ledger.data?.data?.length ? <p className='text-sm text-text-secondary'>{t('states.empty')}</p> : null}
         </div>

@@ -120,15 +120,26 @@ export function FeesAccountTab({
   const ledgerData = ledgerQuery.data;
   const ledgerEntries = ledgerData?.data || [];
   const summary = {
-    outstandingBalance: ledgerData?.balance ?? 0,
-    totalInvoiced: invoices.reduce((total, invoice) => total + invoice.totalAmount, 0),
-    totalPaid: invoices.reduce((total, invoice) => total + invoice.paidAmount, 0),
+    outstandingBalance: ledgerData?.balance,
+    totalInvoiced: ledgerData?.totalInvoiced,
+    totalPaid: ledgerData?.totalPaid,
   };
   const structures = structuresQuery.data?.data || [];
   const currency = ledgerData?.currency || invoices.find((invoice) => invoice.currency)?.currency || '—';
 
   const formatAmount = (value: number | string | null | undefined) => {
+    if (value === null || value === undefined) return '—';
     return formatCurrencyAmount(value, currency, locale);
+  };
+  const movementLabel = (type: StudentLedgerEntry['entryType']) => {
+    const labels = {
+      INVOICE: isAr ? 'فاتورة' : 'Invoice',
+      INSTALLMENT: isAr ? 'قسط' : 'Installment',
+      PAYMENT: isAr ? 'دفعة' : 'Payment',
+      ADJUSTMENT: isAr ? 'تعديل' : 'Adjustment',
+      REVERSAL: isAr ? 'استرداد دفعة' : 'Payment refund',
+    };
+    return labels[type];
   };
 
   const formatInvoiceStatus = (status: string | undefined) => {
@@ -525,6 +536,11 @@ export function FeesAccountTab({
           <div className="p-8 text-center text-xs text-text-secondary">
             {isAr ? 'جاري تحميل كشف الحساب…' : 'Loading financial ledger…'}
           </div>
+        ) : ledgerQuery.isError ? (
+          <div className="p-8 text-center text-sm text-text-secondary" role="alert">
+            <p>{isAr ? 'تعذر تحميل كشف الحساب. حاول مرة تانية.' : 'Could not load the statement. Please try again.'}</p>
+            <Button onClick={() => ledgerQuery.refetch()}>{isAr ? 'إعادة المحاولة' : 'Try again'}</Button>
+          </div>
         ) : ledgerEntries.length === 0 ? (
           <div className="p-8 text-center text-xs text-text-secondary border border-dashed border-border-strong rounded-xl">
             {isAr ? 'لا توجد حركات مالية مسجلة لهذا الطالب' : 'No financial ledger movements recorded for this student'}
@@ -536,8 +552,8 @@ export function FeesAccountTab({
                 <tr>
                   <th className="px-4 py-2.5 text-start">{isAr ? 'التاريخ' : 'Date'}</th>
                   <th className="px-4 py-2.5 text-start">{isAr ? 'الوصف' : 'Description'}</th>
-                  <th className="px-4 py-2.5 text-start">{isAr ? 'مدين (فاتورة)' : 'Debit (Invoiced)'}</th>
-                  <th className="px-4 py-2.5 text-start">{isAr ? 'دائن (دفعة)' : 'Credit (Paid)'}</th>
+                  <th className="px-4 py-2.5 text-start">{isAr ? 'مدين' : 'Debit'}</th>
+                  <th className="px-4 py-2.5 text-start">{isAr ? 'دائن' : 'Credit'}</th>
                   <th className="px-4 py-2.5 text-start">{isAr ? 'الرصيد التراكمي' : 'Running Balance'}</th>
                 </tr>
               </thead>
@@ -545,17 +561,20 @@ export function FeesAccountTab({
                 {ledgerEntries.map((row: StudentLedgerEntry) => (
                   <tr key={row.id} className="hover:bg-surface-tertiary/40">
                     <td className="px-4 py-2.5 font-semibold">
-                      {row.date ? new Date(row.date).toLocaleDateString() : '—'}
+                      {row.date ? new Date(row.date).toLocaleDateString(locale) : '—'}
                     </td>
-                    <td className="px-4 py-2.5 font-medium">{row.note || row.reference || row.entryType}</td>
+                    <td className="px-4 py-2.5 font-medium">
+                      <span className="block">{movementLabel(row.entryType)}</span>
+                      {(row.note || row.reference) && <span className="text-text-secondary">{row.note || row.reference}</span>}
+                    </td>
                     <td className="px-4 py-2.5 font-bold text-amber-600">
-                      {row.direction === 'DEBIT' ? `${row.amount} ${currency}` : '—'}
+                      {row.direction === 'DEBIT' ? formatAmount(row.amount) : '—'}
                     </td>
                     <td className="px-4 py-2.5 font-bold text-emerald-600">
-                      {row.direction === 'CREDIT' ? `${row.amount} ${currency}` : '—'}
+                      {row.direction === 'CREDIT' ? formatAmount(row.amount) : '—'}
                     </td>
                     <td className="px-4 py-2.5 font-bold text-text-primary">
-                  {row.balanceAfter !== undefined ? `${row.balanceAfter} ${currency}` : '—'}
+                      {formatAmount(row.balanceAfter)}
                     </td>
                   </tr>
                 ))}

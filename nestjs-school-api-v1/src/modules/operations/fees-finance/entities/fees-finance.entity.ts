@@ -171,7 +171,7 @@ export class StudentLedgerEntryEntity {
   date!: string;
 
   @ApiProperty()
-  entryType!: 'INVOICE' | 'INSTALLMENT' | 'PAYMENT' | 'ADJUSTMENT';
+  entryType!: 'INVOICE' | 'INSTALLMENT' | 'PAYMENT' | 'ADJUSTMENT' | 'REVERSAL';
 
   @ApiProperty()
   direction!: 'DEBIT' | 'CREDIT';

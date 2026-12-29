@@ -22,6 +22,7 @@ import {
 } from '../../../common/finance/school-currency';
 import { AppLoggerService } from '../../../logger/logger.service';
 import { LedgerService } from '../ledger/ledger.service';
+import { originalInvoiceAmount } from './finance-invoice-amount';
 import { FeeStructureScopeDto } from './dto';
 import type {
   CloseDayDto,
@@ -639,6 +640,12 @@ export class FeesFinanceService {
                   invoice,
                   user,
                   schoolId: scopedSchoolId,
+                });
+                // The original gross is snapshotted and journaled above; the
+                // invoice projection must reflect the separate discount event.
+                await tx.feeInvoices.update({
+                  where: { id: invoice.id },
+                  data: { totalAmount: this.toDecimal(netBalance) },
                 });
               }
 
@@ -2585,77 +2592,96 @@ export class FeesFinanceService {
       where: {
         schoolId: scopedSchoolId,
         studentId,
+        isVoided: false,
         ...(query.academicYearId ? { academicYearId: query.academicYearId } : {}),
       },
       include: {
-        payments: true,
-        adjustments: true,
+        payments: { where: { schoolId: scopedSchoolId }, include: { reversals: { where: { schoolId: scopedSchoolId } } } },
+        adjustments: { where: { schoolId: scopedSchoolId } },
       },
       orderBy: { issueDate: 'asc' },
     });
-    let runningBalance = 0;
+    let runningBalance = new Prisma.Decimal(0);
+    let invoicedTotal = new Prisma.Decimal(0);
+    let paidTotal = new Prisma.Decimal(0);
     const entries: Array<{
       id: string;
       date: Date;
-      entryType: 'INVOICE' | 'PAYMENT' | 'ADJUSTMENT';
+      entryType: 'INVOICE' | 'PAYMENT' | 'ADJUSTMENT' | 'REVERSAL';
       direction: 'DEBIT' | 'CREDIT';
-      amount: number;
+      amount: Prisma.Decimal;
       balanceAfter: number;
       reference: string;
       note: string;
     }> = [];
     for (const invoice of invoices) {
-      const invoiceAmount = this.decimalToNumber(invoice.totalAmount);
-      runningBalance += invoiceAmount;
+      const invoiceAmount = originalInvoiceAmount(invoice);
+      invoicedTotal = invoicedTotal.plus(invoiceAmount);
       entries.push({
         id: `inv-${invoice.id}`,
         date: invoice.issueDate,
         entryType: 'INVOICE',
         direction: 'DEBIT',
         amount: invoiceAmount,
-        balanceAfter: runningBalance,
+        balanceAfter: 0,
         reference: invoice.invoiceNumber,
         note: invoice.title,
       });
       for (const p of invoice.payments) {
-        const amount = this.decimalToNumber(p.amount);
-        runningBalance -= amount;
+        const amount = new Prisma.Decimal(p.amount);
+        paidTotal = paidTotal.plus(amount);
         entries.push({
           id: `pay-${p.id}`,
           date: p.paymentDate,
           entryType: 'PAYMENT',
           direction: 'CREDIT',
           amount,
-          balanceAfter: runningBalance,
+          balanceAfter: 0,
           reference: p.receiptNumber || p.referenceNo || p.idempotencyKey,
           note: p.note || `Payment via ${p.method}`,
         });
+        for (const reversal of p.reversals) {
+          paidTotal = paidTotal.minus(reversal.amount);
+          entries.push({
+            id: `rev-${reversal.id}`,
+            date: reversal.createdAt,
+            entryType: 'REVERSAL',
+            direction: 'DEBIT',
+            amount: new Prisma.Decimal(reversal.amount),
+            balanceAfter: 0,
+            reference: p.receiptNumber || p.referenceNo || p.idempotencyKey,
+            note: reversal.reason,
+          });
+        }
       }
       for (const a of invoice.adjustments) {
-        const amount = this.decimalToNumber(a.amount);
-        if (a.type === 'Credit') {
-          runningBalance -= amount;
-        } else {
-          runningBalance += amount;
-        }
+        const amount = new Prisma.Decimal(a.amount);
+        invoicedTotal = a.type === 'Credit' ? invoicedTotal.minus(amount) : invoicedTotal.plus(amount);
         entries.push({
           id: `adj-${a.id}`,
           date: a.effectiveDate,
           entryType: 'ADJUSTMENT',
           direction: a.type === 'Credit' ? 'CREDIT' : 'DEBIT',
           amount,
-          balanceAfter: runningBalance,
+          balanceAfter: 0,
           reference: a.type,
           note: a.reason,
         });
       }
     }
+    const order = { INVOICE: 0, ADJUSTMENT: 1, PAYMENT: 2, REVERSAL: 3 };
+    entries.sort((a, b) => a.date.getTime() - b.date.getTime() || order[a.entryType] - order[b.entryType] || a.id.localeCompare(b.id));
+    for (const entry of entries) {
+      runningBalance = entry.direction === 'DEBIT' ? runningBalance.plus(entry.amount) : runningBalance.minus(entry.amount);
+      entry.balanceAfter = runningBalance.toNumber();
+    }
     const filtered = entries
       .filter((entry) => (!from || entry.date >= from) && (!to || entry.date <= to))
-      .sort((a, b) => b.date.getTime() - a.date.getTime());
+      .reverse();
     const total = filtered.length;
     const data = filtered.slice((page - 1) * limit, (page - 1) * limit + limit).map((entry) => ({
       ...entry,
+      amount: entry.amount.toNumber(),
       date: entry.date.toISOString(),
     }));
     return {
@@ -2663,7 +2689,9 @@ export class FeesFinanceService {
       limit,
       total,
       totalPages: total === 0 ? 0 : Math.ceil(total / limit),
-      balance: this.toMoney(runningBalance),
+      balance: runningBalance.toNumber(),
+      totalInvoiced: invoicedTotal.toNumber(),
+      totalPaid: paidTotal.toNumber(),
       data,
     };
   }

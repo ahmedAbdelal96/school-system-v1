@@ -14,6 +14,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { originalInvoiceAmount } from '../fees-finance/finance-invoice-amount';
 import {
   assertCurrencyMatches,
   resolveSchoolCurrency,
@@ -296,6 +297,8 @@ export class LedgerService {
         studentId: string;
         termId?: string | null;
         totalAmount: any;
+        financialIdentitySnapshot?: Prisma.JsonValue | null;
+        adjustments?: Array<{ type: string; amount: Prisma.Decimal }>;
         issueDate: Date;
         structureId?: string | null;
       };
@@ -345,7 +348,7 @@ export class LedgerService {
           {
             accountCode: '1400',
             direction: 'DEBIT',
-            amount: this.toNumber(context.invoice.totalAmount),
+            amount: originalInvoiceAmount(context.invoice).toNumber(),
             studentId: context.invoice.studentId,
             invoiceId: context.invoice.id,
             termId: context.invoice.termId ?? null,
@@ -355,7 +358,7 @@ export class LedgerService {
           {
             accountCode: '3100',
             direction: 'CREDIT',
-            amount: this.toNumber(context.invoice.totalAmount),
+            amount: originalInvoiceAmount(context.invoice).toNumber(),
             studentId: context.invoice.studentId,
             invoiceId: context.invoice.id,
             termId: context.invoice.termId ?? null,
@@ -1613,7 +1616,7 @@ export class LedgerService {
     const [invoices, payments, adjustments, reversals, journals] = await Promise.all([
       this.prisma.feeInvoices.findMany({
         where: { schoolId, ...buildDateWhere('issueDate') },
-        select: { id: true, totalAmount: true, issueDate: true },
+        select: { id: true, totalAmount: true, issueDate: true, financialIdentitySnapshot: true, adjustments: { where: { schoolId }, select: { type: true, amount: true } } },
       }),
       this.prisma.feePayments.findMany({
         where: { schoolId, ...buildDateWhere('paymentDate') },
@@ -1704,7 +1707,7 @@ export class LedgerService {
     };
 
     const invoiceSourceRows: Array<{ id: string; amount: PrismaDecimalLike }> = invoices.map(
-      (invoice) => ({ id: invoice.id, amount: invoice.totalAmount }),
+      (invoice) => ({ id: invoice.id, amount: originalInvoiceAmount(invoice) }),
     );
     const invoiceBucket = bucket(invoiceSourceRows, 'FeeInvoice', ['CREATED']);
     const paymentBucket = bucket(payments, 'FeePayment', ['RECEIVED', 'CONFIRMED']);
@@ -1890,6 +1893,8 @@ export class LedgerService {
         select: {
           id: true,
           totalAmount: true,
+          financialIdentitySnapshot: true,
+          adjustments: { where: { schoolId }, select: { type: true, amount: true } },
           issueDate: true,
           studentId: true,
           termId: true,
@@ -2239,6 +2244,16 @@ export class LedgerService {
         };
       }
 
+      const originalPayment = payments.find((payment) => payment.id === row.paymentId);
+      if (!originalPayment) {
+        return {
+          eventType,
+          status: 'SKIPPED_INVALID_STATE' as const,
+          reason: 'The original payment journal is required before backfilling its reversal',
+          debitTotal: 0,
+          creditTotal: 0,
+        };
+      }
       const method = row.payment?.method ?? '';
       const debitAccountCode = this.resolveBackfillPaymentDebitAccountCode(method);
       if (!debitAccountCode) {
@@ -2266,7 +2281,7 @@ export class LedgerService {
       return {
         eventType,
         status: 'WOULD_CREATE' as const,
-        reason: 'Fallback reversal journal would be created',
+        reason: 'The payment journal and its reversal would be created in order',
         debitTotal: amount,
         creditTotal: amount,
       };
@@ -2274,7 +2289,7 @@ export class LedgerService {
 
     const invoicesBucket = buildBucket(
       'FeeInvoice',
-      invoices.map((invoice) => ({ id: invoice.id, amount: invoice.totalAmount })),
+      invoices.map((invoice) => ({ id: invoice.id, amount: originalInvoiceAmount(invoice) })),
       invoiceEvaluator,
     );
     const paymentsBucket = buildBucket('FeePayment', payments, paymentEvaluator);
@@ -2338,6 +2353,8 @@ export class LedgerService {
         select: {
           id: true,
           totalAmount: true,
+          financialIdentitySnapshot: true,
+          adjustments: { where: { schoolId }, select: { type: true, amount: true } },
           issueDate: true,
           studentId: true,
           termId: true,
@@ -2410,6 +2427,10 @@ export class LedgerService {
           paymentId: true,
           payment: {
             select: {
+              id: true,
+              invoiceId: true,
+              studentId: true,
+              amount: true,
               method: true,
               receiptNumber: true,
               invoice: {
@@ -2461,7 +2482,7 @@ export class LedgerService {
     };
 
     for (const invoice of invoices) {
-      const amount = this.toNumber(invoice.totalAmount);
+      const amount = originalInvoiceAmount(invoice).toNumber();
       const key = this.reconciliationKey('FeeInvoice', invoice.id, 'CREATED');
       if ((journalGroups.get(key) ?? 0) > 0) {
         pushCandidate({
@@ -2621,15 +2642,16 @@ export class LedgerService {
         journalsByKey.get(this.reconciliationKey('FeePayment', reversal.paymentId, 'RECEIVED'))?.[0] ??
         journalsByKey.get(this.reconciliationKey('FeePayment', reversal.paymentId, 'CONFIRMED'))?.[0] ??
         null;
-      if (!originalJournal && !this.resolveBackfillPaymentDebitAccountCode(reversal.payment?.method ?? '')) {
+      const paymentWillBeProcessed = selectedSourceTypes.has('FeePayment') && payments.some((payment) => payment.id === reversal.paymentId);
+      if (!originalJournal && !paymentWillBeProcessed) {
         pushCandidate({
           sourceType: 'FeePaymentReversal',
           sourceId: reversal.id,
           sourceEventType: 'CREATED',
           date: reversal.createdAt,
           row: reversal,
-          status: 'SKIPPED_UNSUPPORTED_METHOD',
-          reason: `Unsupported payment method for fallback reversal: ${reversal.payment?.method ?? 'unknown'}`,
+          status: 'SKIPPED_INVALID_STATE',
+          reason: 'The original payment journal is required before backfilling its reversal',
         });
         continue;
       }
@@ -2640,9 +2662,7 @@ export class LedgerService {
         date: reversal.createdAt,
         row: reversal,
         status: 'CREATED',
-        reason: originalJournal
-          ? 'Payment reversal would reverse the original payment journal'
-          : 'Payment reversal fallback journal would be created',
+        reason: 'Payment reversal would reverse the original payment journal',
       });
     }
 
@@ -2708,6 +2728,10 @@ export class LedgerService {
             journalsByKey.get(this.reconciliationKey('FeePayment', candidate.row.paymentId, 'CONFIRMED'))?.[0] ??
             null;
 
+          if (!originalJournal) {
+            throw new ConflictException('The original payment journal is required before backfilling its reversal');
+          }
+
           return this.createBackfillPaymentReversalJournal(tx, {
             reversal: candidate.row,
             payment: candidate.row.payment,
@@ -2731,6 +2755,8 @@ export class LedgerService {
         }
 
         createdCount += 1;
+        const createdKey = this.reconciliationKey(candidate.sourceType, candidate.sourceId, candidate.sourceEventType);
+        journalsByKey.set(createdKey, [...(journalsByKey.get(createdKey) ?? []), journal]);
         results.push({
           sourceType: candidate.sourceType,
           sourceId: candidate.sourceId,

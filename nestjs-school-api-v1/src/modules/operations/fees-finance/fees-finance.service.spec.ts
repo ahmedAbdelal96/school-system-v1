@@ -297,9 +297,32 @@ describe('FeesFinanceService invoice ledger write-through', () => {
         where: {
           schoolId: 'school-1',
           studentId: 'student-1',
+          isVoided: false,
           academicYearId: 'year-1',
         },
       }),
     );
+  });
+
+  it('orders cross-invoice events before calculating balances and includes refunds exactly once', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.feeInvoices = { findMany: jest.fn().mockResolvedValue([
+      { id: 'a', invoiceNumber: 'A', title: 'A', issueDate: new Date('2026-01-01'), totalAmount: '90.10',
+        financialIdentitySnapshot: { grossAmount: '100.10' },
+        adjustments: [{ id: 'discount', type: 'Credit', amount: '10', effectiveDate: new Date('2026-01-02'), reason: 'discount' }],
+        payments: [{ id: 'payment', amount: '20.10', paymentDate: new Date('2026-01-05'), receiptNumber: 'receipt',
+          reversals: [{ id: 'refund', amount: '5', createdAt: new Date('2026-01-08'), reason: 'refund' }] }] },
+      { id: 'b', invoiceNumber: 'B', title: 'B', issueDate: new Date('2026-01-03'), totalAmount: '50',
+        adjustments: [], payments: [] },
+    ]) };
+    const user = { roles: ['Admin'], schoolId: 'school-1' };
+    const result = await service.getStudentLedger('student-1', { page: 1, limit: 20 }, user, 'school-1');
+    expect(result).toMatchObject({ balance: 125, totalInvoiced: 140.1, totalPaid: 15.1, total: 5 });
+    expect(result.data.map((entry) => [entry.id, entry.balanceAfter])).toEqual([
+      ['rev-refund', 125], ['pay-payment', 120], ['inv-b', 140.1], ['adj-discount', 90.1], ['inv-a', 100.1],
+    ]);
+    const period = await service.getStudentLedger('student-1', { dateFrom: '2026-01-04', page: 2, limit: 1 }, user, 'school-1');
+    expect(period.balance).toBe(125);
+    expect(period.data.map((entry) => [entry.id, entry.balanceAfter])).toEqual([['pay-payment', 120]]);
   });
 });

@@ -114,7 +114,7 @@ export interface StudentSelfListResponse<T> {
 export interface LedgerEntry {
   id: string;
   date: string;
-  entryType: 'INVOICE' | 'PAYMENT' | 'ADJUSTMENT';
+  entryType: 'INVOICE' | 'PAYMENT' | 'ADJUSTMENT' | 'REVERSAL';
   direction: 'DEBIT' | 'CREDIT';
   amount: number;
   balanceAfter: number;

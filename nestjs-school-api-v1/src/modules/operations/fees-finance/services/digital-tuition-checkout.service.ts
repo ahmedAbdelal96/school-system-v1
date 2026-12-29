@@ -10,6 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { createHmac } from 'crypto';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
+import { assertCurrencyMatches, resolveSchoolCurrency } from '../../../../common/finance/school-currency';
 import { FeesFinanceService } from '../fees-finance.service';
 import {
   CreateDigitalCheckoutSessionDto,
@@ -90,6 +91,8 @@ export class DigitalTuitionCheckoutService {
       );
     }
 
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
+    assertCurrencyMatches(currency, dto.currency);
     // 3. Create or resolve payment intent via FeesFinanceService
     const idempotencyKey =
       dto.idempotencyKey?.trim() ||
@@ -108,7 +111,6 @@ export class DigitalTuitionCheckoutService {
     );
 
     // 4. Generate checkout URL
-    const currency = dto.currency?.trim().toUpperCase() || 'EGP';
     const checkoutUrl = await this.buildCheckoutUrl({
       schoolId,
       parentUserId,
@@ -155,7 +157,7 @@ export class DigitalTuitionCheckoutService {
         receiptNumber: intent.confirmedPayment.receiptNumber,
         paymentDate: intent.confirmedPayment.paymentDate,
         amount: Number(intent.confirmedPayment.amount),
-        currency: intent.confirmedPayment.currency || 'EGP',
+        currency: intent.confirmedPayment.currency || await resolveSchoolCurrency(this.prisma, schoolId),
         method: intent.confirmedPayment.method,
       };
     }

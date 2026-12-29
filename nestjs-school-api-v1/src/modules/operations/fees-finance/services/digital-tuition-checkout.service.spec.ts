@@ -19,6 +19,7 @@ describe('DigitalTuitionCheckoutService', () => {
 
   beforeEach(async () => {
     prisma = {
+      schoolSettings: { findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
       feeInvoices: {
         findMany: jest.fn(),
       },
@@ -138,6 +139,15 @@ describe('DigitalTuitionCheckoutService', () => {
       expect(result.currency).toBe('EGP');
       expect(result.status).toBe(FeePaymentIntentStatus.PENDING);
       expect(result.checkoutUrl).toContain('intentId=intent-123');
+    });
+
+    it('rejects a different currency before creating an intent', async () => {
+      prisma.schoolSettings.findUnique.mockResolvedValue({ currency: 'AED' });
+      prisma.feeInvoices.findMany.mockResolvedValue([{ id: mockInvoiceId, invoiceNumber: 'INV-1', balanceAmount: '1000', status: 'Open', isLocked: false }]);
+      await expect(service.createCheckoutSession(mockParentUserId, mockSchoolId, {
+        studentId: mockStudentId, invoiceIds: [mockInvoiceId], amount: 100, currency: 'EGP',
+      })).rejects.toThrow("Currency must match the school's currency");
+      expect(feesFinanceService.createAudiencePaymentIntent).not.toHaveBeenCalled();
     });
   });
 

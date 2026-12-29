@@ -894,7 +894,6 @@ export class WalletFundingService {
           idempotencyKey: confirmIdempotencyKey,
         },
         undefined,
-        true,
       );
 
       await this.prisma.$transaction(async (tx) => {

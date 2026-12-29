@@ -25,7 +25,7 @@ describe('WalletService', () => {
       schoolSettings: {
         findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }),
       },
-      $queryRaw: jest.fn(),
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'wallet-1', schoolId: 'school-1', balance: 100 }]),
       ledgerAccount: {
         findMany: jest.fn(),
       },
@@ -347,7 +347,14 @@ describe('WalletService', () => {
     expect(ledgerMock.reverseJournal).toHaveBeenCalledTimes(1);
   });
 
-  it('skips ledger writes when accounts are missing', async () => {
+  it('rejects refunding an existing refund', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.walletTransactions.findFirst.mockResolvedValue(makeTransaction({ transactionType: TransactionType.Refund }));
+    await expect(service.refundTransaction('school-1', 'tx-1', { reason: 'duplicate refund' }, 'user-1')).rejects.toBeInstanceOf(ConflictException);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects wallet top-up when ledger accounts are missing', async () => {
     const { service, prismaMock, ledgerMock } = createService();
 
     prismaMock.studentWallets.findFirst.mockResolvedValue(makeWallet({ balance: 50 }));
@@ -358,14 +365,12 @@ describe('WalletService', () => {
     prismaMock.walletTransactions.create.mockResolvedValue(makeTransaction({ amount: 50, balanceBefore: 50, balanceAfter: 100 }));
     prismaMock.ledgerAccount.findMany.mockResolvedValue([]);
 
-    const tx = await service.topUp(
+    await expect(service.topUp(
       'school-1',
       'wallet-1',
       { amount: 50, paymentMethod: PaymentMethod.Cash, idempotencyKey: 'idem-missing-ledger' },
       'user-1',
-    );
-
-    expect(tx.amount).toBe(50);
+    )).rejects.toBeInstanceOf(ConflictException);
     expect(ledgerMock.createJournal).not.toHaveBeenCalled();
   });
 

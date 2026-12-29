@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { FinanceOperatingMode, PaymentMethod, Prisma, TransactionType } from '@prisma/client';
+import { PaymentMethod, Prisma, TransactionType } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { resolveSchoolCurrency } from '../../../common/finance/school-currency';
 import { LedgerService } from '../ledger/ledger.service';
@@ -202,7 +202,6 @@ export class WalletService {
     walletId: string,
     dto: TopUpWalletDto,
     createdBy?: string,
-    requireLedger = false,
   ): Promise<WalletTransactionEntity> {
     const amount = this.normalizeAmount(dto.amount);
     const wallet = await this.requireWallet(schoolId, walletId);
@@ -232,7 +231,7 @@ export class WalletService {
               existingRecord.ledgerJournalId = journalId;
             }
           }
-          if (requireLedger && !existingRecord.ledgerJournalId) throw new ConflictException('Wallet top-up requires a posted accounting journal');
+          if (!existingRecord.ledgerJournalId) throw new ConflictException('Wallet top-up requires a posted accounting journal');
           return existing as WalletTransactionRecord;
         }
       }
@@ -278,7 +277,7 @@ export class WalletService {
         await this.safeAttachLedgerJournal(created.id, journalId, tx);
         (created as WalletTransactionRecord).ledgerJournalId = journalId;
       }
-      if (requireLedger && !journalId) throw new ConflictException('Wallet top-up requires a posted accounting journal');
+      if (!journalId) throw new ConflictException('Wallet top-up requires a posted accounting journal');
 
       return created as WalletTransactionRecord;
     });
@@ -301,6 +300,7 @@ export class WalletService {
 
     const transaction = await this.prisma.$transaction(async (tx) => {
       const schoolCurrency = await resolveSchoolCurrency(tx, schoolId);
+      await this.lockWallet(tx, schoolId, wallet.id);
       if (idempotencyKey) {
         const existing = await tx.walletTransactions.findFirst({
           where: { schoolId, walletId, idempotencyKey },
@@ -416,6 +416,9 @@ export class WalletService {
     createdBy?: string,
   ): Promise<WalletTransactionEntity> {
     const original = await this.requireTransaction(schoolId, transactionId);
+    if (original.transactionType === TransactionType.Refund) {
+      throw new ConflictException('A refund cannot be refunded again');
+    }
     const wallet = await this.requireWallet(schoolId, original.walletId);
 
     const idempotencyKey = this.normalizeIdempotencyKey(
@@ -426,6 +429,7 @@ export class WalletService {
 
     const createdRefund = await this.prisma.$transaction(async (tx) => {
       const schoolCurrency = await resolveSchoolCurrency(tx, schoolId);
+      await this.lockWallet(tx, schoolId, wallet.id);
       const existingRefund = await tx.walletTransactions.findFirst({
         where: {
           schoolId,
@@ -1022,30 +1026,15 @@ export class WalletService {
     return codes.filter((code) => !found.has(code));
   }
 
-  private async isFullAccounting(
-    db: PrismaService | Prisma.TransactionClient,
-    schoolId: string,
-  ): Promise<boolean> {
-    const delegate = (db as any).schoolSettings;
-    if (!delegate?.findUnique) return false;
-    const settings = await delegate.findUnique({
-      where: { schoolId },
-      select: { financeMode: true },
-    });
-    return settings?.financeMode === FinanceOperatingMode.FullAccounting;
-  }
-
   private async handleLedgerUnavailable(
     schoolId: string,
     reason: string,
-    db: PrismaService | Prisma.TransactionClient,
+    _db: PrismaService | Prisma.TransactionClient,
   ): Promise<void> {
-    if (await this.isFullAccounting(db, schoolId)) {
-      throw new ConflictException(
-        `Wallet operation blocked: ${reason}. Configure the school's ledger before continuing.`,
-      );
-    }
-    this.logger.warn(`Wallet ledger posting skipped for school ${schoolId}: ${reason}`);
+    this.logger.warn(`Wallet ledger posting blocked for school ${schoolId}: ${reason}`);
+    throw new ConflictException(
+      `Wallet operation blocked: ${reason}. Configure the school's ledger before continuing.`,
+    );
   }
 
   private handleLedgerFailure(schoolId: string, reason: string, error: unknown): void {

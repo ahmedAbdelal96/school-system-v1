@@ -11,15 +11,36 @@ const password = process.env.SEED_PASSWORD || 'School@2026';
 const prisma = new PrismaClient();
 const apiBase = process.env.WALLET_TEST_API || 'http://localhost:8000';
 const marker = `wallet-ui-${randomUUID()}`;
-let browser, page, userId, studentId, schoolId, intentId;
+let browser, page, userId, studentId, schoolId, intentId, secondStudentId, secondUserId, unlinkedStudentId, unlinkedUserId, fixtureSchoolId, fixtureParentId;
 try {
-  const link = await prisma.parentStudents.findFirstOrThrow({ where: { parentId: { not: null }, users: { email: { not: null }, phone: { not: null }, isDeleted: false }, schoolId: { not: null } }, include: { users: true } });
+  let link = await prisma.parentStudents.findFirstOrThrow({ where: { parentId: { not: null }, users: { email: { not: null }, phone: { not: null }, isDeleted: false }, schoolId: { not: null } }, include: { users: true } });
+  if (process.env.WALLET_TEST_CURRENCY) {
+    const currency = process.env.WALLET_TEST_CURRENCY;
+    const school = await prisma.schools.create({ data: { name: marker, currency } });
+    fixtureSchoolId = school.id;
+    await prisma.schoolSettings.create({ data: { schoolId: school.id, currency } });
+    await prisma.ledgerAccount.createMany({ data: [
+      { schoolId: school.id, code: '1300', name: 'Payment clearing', type: 'ASSET', normalBalance: 'DEBIT' },
+      { schoolId: school.id, code: '2100', name: 'Student wallet', type: 'LIABILITY', normalBalance: 'CREDIT' },
+    ] });
+    const parent = await prisma.users.create({ data: { schoolId: school.id, fullName: marker, email: `${marker}@example.invalid`, phone: link.users.phone, passwordHash: link.users.passwordHash, roleId: link.users.roleId } });
+    fixtureParentId = parent.id;
+    link = { ...link, schoolId: school.id, parentId: parent.id, users: parent };
+  }
   schoolId = link.schoolId;
   const user = await prisma.users.create({ data: { schoolId, fullName: marker, passwordHash: marker } });
   userId = user.id;
   const student = await prisma.students.create({ data: { schoolId, userId } });
   studentId = student.id;
   await prisma.parentStudents.create({ data: { parentId: link.parentId, studentId, schoolId } });
+  const secondUser = await prisma.users.create({ data: { schoolId, fullName: `${marker}-second`, passwordHash: marker } });
+  secondUserId = secondUser.id;
+  const secondStudent = await prisma.students.create({ data: { schoolId, userId: secondUserId } });
+  secondStudentId = secondStudent.id;
+  await prisma.parentStudents.create({ data: { parentId: link.parentId, studentId: secondStudentId, schoolId } });
+  const unlinkedUser = await prisma.users.create({ data: { schoolId, fullName: `${marker}-unlinked`, passwordHash: marker } });
+  unlinkedUserId = unlinkedUser.id;
+  unlinkedStudentId = (await prisma.students.create({ data: { schoolId, userId: unlinkedUserId } })).id;
   browser = await chromium.launch({ headless: true, channel: 'chrome' });
   page = await browser.newPage({ viewport: process.env.WALLET_TEST_MOBILE ? { width: 390, height: 844 } : { width: 1280, height: 900 } });
   page.on('pageerror', (error) => console.error('Page error:', error.message));
@@ -36,7 +57,8 @@ try {
       await route.fulfill({ response: responses.find((item) => item.status() === 201) });
       return;
     }
-    const response = await route.fetch({ url: url.toString() });
+    const response = await route.fetch({ url: url.toString() }).catch(() => null);
+    if (!response) { await route.abort().catch(() => {}); return; }
     if (url.pathname.endsWith('/wallet/top-up-intents') && route.request().method() === 'POST') {
       attempts++;
       console.log('Top-up API response:', response.status());
@@ -53,7 +75,7 @@ try {
     { name: 'school_tenant_id', value: schoolId, domain: 'localhost', path: '/', httpOnly: false, sameSite: 'Lax' },
     { name: 'school_user_role', value: 'Parent', domain: 'localhost', path: '/', httpOnly: false, sameSite: 'Lax' },
   ]);
-  await page.addInitScript((id) => localStorage.setItem('parent-dashboard:selected-child-id', id), studentId);
+  await page.addInitScript((id) => { if (!sessionStorage.getItem('wallet-test-initialized')) { localStorage.setItem('parent-dashboard:selected-child-id', id); sessionStorage.setItem('wallet-test-initialized', '1'); } }, studentId);
   await page.goto('http://localhost:3000/ar/parent/dashboard', { waitUntil: 'domcontentloaded', timeout: 90000 });
   const topUpLink = page.getByRole('link', { name: 'شحن المحفظة' });
   await topUpLink.waitFor({ timeout: 60000 });
@@ -63,6 +85,9 @@ try {
   await page.waitForFunction(() => { const form = document.querySelector('input[type=number]')?.closest('form'); return form && Object.keys(form).some((key) => key.startsWith('__reactProps$')); }, { timeout: 60000 });
   await page.getByText(marker, { exact: true }).first().waitFor({ timeout: 45000 });
   await page.getByText('العملة', { exact: true }).waitFor({ timeout: 45000 });
+  const schoolCurrency = (await prisma.schoolSettings.findUniqueOrThrow({ where: { schoolId }, select: { currency: true } })).currency;
+  if (process.env.WALLET_TEST_CURRENCY && schoolCurrency !== process.env.WALLET_TEST_CURRENCY) throw Error('Wrong fixture school currency');
+  await page.getByText(schoolCurrency, { exact: true }).first().waitFor({ timeout: 45000 });
   await page.locator('input[type=number]').fill('50');
   await page.waitForFunction(() => document.querySelector('input[type=number]')?.value === '50', { timeout: 5000 });
   await page.waitForTimeout(500);
@@ -77,6 +102,15 @@ try {
   const intent = intents[0]; intentId = intent.id;
   const conflictingRetry = await fetch(`${apiBase}/api/v1/wallet/top-up-intents`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json', 'idempotency-key': intent.idempotencyKey }, body: JSON.stringify({ studentId, amount: 51, idempotencyKey: intent.idempotencyKey }) });
   if (conflictingRetry.status !== 409) throw Error(`Changed idempotency payload was not rejected (${conflictingRetry.status})`);
+  const wrongCurrency = schoolCurrency === 'EGP' ? 'SAR' : 'EGP';
+  const currencyMismatch = await fetch(`${apiBase}/api/v1/wallet/top-up-intents`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ studentId, amount: 50, currency: wrongCurrency, idempotencyKey: randomUUID() }) });
+  if (currencyMismatch.status !== 400) throw Error(`Different currency should be rejected (${currencyMismatch.status})`);
+  const otherSchoolStudent = await prisma.students.findFirstOrThrow({ where: { schoolId: { not: schoolId }, isDeleted: false }, select: { id: true } });
+  const crossSchool = await fetch(`${apiBase}/api/v1/wallet/top-up-intents`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ studentId: otherSchoolStudent.id, amount: 50, idempotencyKey: randomUUID() }) });
+  if (crossSchool.status !== 404 && crossSchool.status !== 403) throw Error(`Cross-school top-up should be denied (${crossSchool.status})`);
+  const unlinkedSummary = await fetch(`${apiBase}/api/v1/wallet/students/${unlinkedStudentId}/summary`, { headers: { authorization: `Bearer ${login.accessToken}` } });
+  const unlinkedTopUp = await fetch(`${apiBase}/api/v1/wallet/top-up-intents`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ studentId: unlinkedStudentId, amount: 50, idempotencyKey: randomUUID() }) });
+  if (unlinkedSummary.status !== 403 || unlinkedTopUp.status !== 403) throw Error(`Unlinked child access was not denied (${unlinkedSummary.status}, ${unlinkedTopUp.status})`);
   const unrelatedLink = await prisma.parentStudents.findFirst({ where: { schoolId, parentId: { not: link.parentId }, studentId: { not: null }, students: { isDeleted: false, parentStudents: { none: { parentId: link.parentId } } } }, select: { studentId: true } });
   if (unrelatedLink) {
     const unrelatedSummary = await fetch(`${apiBase}/api/v1/wallet/students/${unrelatedLink.studentId}/summary`, { headers: { authorization: `Bearer ${login.accessToken}` } });
@@ -105,13 +139,53 @@ try {
   if (!summaryResponse.ok || summary.currency !== intent.currency || summary.balance !== '50.00' || summary.totalTransactions !== 1) throw Error(`Parent wallet summary mismatch (${summaryResponse.status}): ${JSON.stringify(summary)}`);
   await page.goto(`http://localhost:3000/ar/parent/children/${studentId}/wallet`, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.getByText(/50\.00/).first().waitFor({ timeout: 45000 });
-  console.log('PASS: browser retry after lost response/reload, school currency summary, one ledgered credit after duplicate webhook, mismatched idempotency rejected, unrelated child denied');
+  await page.goto('http://localhost:3000/ar/parent/dashboard', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.getByRole('combobox').first().click({ timeout: 45000 });
+  if (await page.getByRole('option').filter({ hasText: `${marker}-unlinked` }).count()) throw Error('Unlinked child appeared in parent selector');
+  await page.getByRole('option').filter({ hasText: marker }).first().waitFor({ timeout: 45000 });
+  await page.getByRole('option').filter({ hasText: `${marker}-second` }).click({ timeout: 45000 });
+  const secondLink = page.getByRole('link', { name: 'شحن المحفظة' });
+  await page.waitForFunction((id) => [...document.querySelectorAll('a')].some((a) => a.textContent?.includes('شحن المحفظة') && a.getAttribute('href')?.includes(id)), secondStudentId, { timeout: 45000 });
+  await secondLink.click();
+  await page.waitForURL((url) => url.pathname.includes(`/children/${secondStudentId}/wallet/top-up`), { timeout: 60000 });
+  await page.getByText(`${marker}-second`, { exact: true }).first().waitFor({ timeout: 45000 });
+  await page.locator('input[type=number]').fill('50');
+  await page.getByRole('button', { name: 'إنشاء الطلب' }).click();
+  await page.getByText('رابط الدفع جاهز').waitFor({ timeout: 45000 });
+  const secondIntents = await prisma.walletTopUpIntents.findMany({ where: { schoolId, studentId: secondStudentId } });
+  if (secondIntents.length !== 1 || secondIntents[0].currency !== intent.currency) throw Error('Second child request or school currency mismatch');
+  const secondObj = { ...obj, id: `${marker}-second`, order: { id: secondIntents[0].id } };
+  const secondCanonical = [secondObj.amount_cents, secondObj.created_at, secondObj.currency, secondObj.error_occured, secondObj.has_parent_transaction, secondObj.id, secondObj.integration_id, secondObj.is_3d_secure, secondObj.is_auth, secondObj.is_capture, secondObj.is_refunded, secondObj.is_standalone_payment, secondObj.is_voided, secondObj.order.id, secondObj.owner, secondObj.pending, secondObj.source_data.pan, secondObj.source_data.sub_type, secondObj.source_data.type, secondObj.success].map(String).join('');
+  const secondHmac = createHmac('sha512', 'wallet-ui-local-only').update(secondCanonical).digest('hex');
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const secondResponse = await fetch(`${apiBase}/api/v1/webhooks/paymob/wallet-topups`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-paymob-hmac': secondHmac }, body: JSON.stringify({ type: 'TRANSACTION', obj: secondObj }) });
+    if (!secondResponse.ok) throw Error(`Second child confirmation failed (${secondResponse.status})`);
+  }
+  const secondWallet = await prisma.studentWallets.findFirstOrThrow({ where: { schoolId, studentId: secondStudentId } });
+  if (Number(secondWallet.balance) !== 50 || Number((await prisma.studentWallets.findUniqueOrThrow({ where: { id: wallet.id } })).balance) !== 50) throw Error('Child wallet balances are not isolated');
+  const secondTransactions = await prisma.walletTransactions.findMany({ where: { schoolId, walletId: secondWallet.id }, select: { id: true, currency: true } });
+  if (secondTransactions.length !== 1 || secondTransactions[0].currency !== schoolCurrency || await prisma.ledgerJournal.count({ where: { schoolId, sourceType: 'WalletTransaction', sourceId: secondTransactions[0].id } }) !== 1) throw Error('Second child has duplicate or incorrect wallet/ledger entries');
+  console.log(`PASS: switched between two children and credited each once in ${schoolCurrency}; cross-school access and duplicate requests denied`);
 } catch (error) {
   if (page) console.error('Page:', page.url(), 'headings:', await page.locator('h1,h2').allTextContents().catch(() => []), 'alerts:', await page.locator('[role=alert]').allTextContents().catch(() => []), 'body:', (await page.locator('body').innerText().catch(() => '')).slice(-1500));
   throw error;
 } finally {
   if (page) await page.unrouteAll({ behavior: 'ignoreErrors' });
   if (browser) await browser.close();
+  if (unlinkedStudentId) await prisma.students.deleteMany({ where: { id: unlinkedStudentId, userId: unlinkedUserId } });
+  if (unlinkedUserId) await prisma.users.deleteMany({ where: { id: unlinkedUserId, fullName: `${marker}-unlinked` } });
+  if (secondStudentId) {
+    const intents = await prisma.walletTopUpIntents.findMany({ where: { schoolId, studentId: secondStudentId }, select: { id: true } });
+    const ids = intents.map((item) => item.id);
+    await prisma.gatewayWebhookLogs.deleteMany({ where: { walletTopUpIntentId: { in: ids } } });
+    await prisma.walletGatewayTransactions.deleteMany({ where: { walletTopUpIntentId: { in: ids } } });
+    await prisma.walletTopUpIntents.deleteMany({ where: { id: { in: ids } } });
+    const wallets = await prisma.studentWallets.findMany({ where: { schoolId, studentId: secondStudentId }, select: { id: true } });
+    const transactions = await prisma.walletTransactions.findMany({ where: { schoolId, walletId: { in: wallets.map((item) => item.id) } }, select: { id: true } });
+    await prisma.ledgerJournal.deleteMany({ where: { schoolId, sourceType: 'WalletTransaction', sourceId: { in: transactions.map((item) => item.id) } } });
+    await prisma.students.deleteMany({ where: { id: secondStudentId, userId: secondUserId } });
+    await prisma.users.deleteMany({ where: { id: secondUserId, fullName: `${marker}-second` } });
+  }
   if (studentId) {
     const intents = await prisma.walletTopUpIntents.findMany({ where: { schoolId, studentId }, select: { id: true } });
     const ids = intents.map((item) => item.id);
@@ -124,5 +198,10 @@ try {
     await prisma.students.deleteMany({ where: { id: studentId, userId } });
   }
   if (userId) await prisma.users.deleteMany({ where: { id: userId, fullName: marker } });
+  if (fixtureSchoolId) {
+    await prisma.ledgerAccount.deleteMany({ where: { schoolId: fixtureSchoolId } });
+    if (fixtureParentId) await prisma.users.deleteMany({ where: { id: fixtureParentId, schoolId: fixtureSchoolId } });
+    await prisma.schools.deleteMany({ where: { id: fixtureSchoolId, name: marker } });
+  }
   await prisma.$disconnect();
 }

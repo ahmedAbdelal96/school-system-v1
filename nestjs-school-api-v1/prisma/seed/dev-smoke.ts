@@ -301,6 +301,18 @@ async function ensureStudent(schoolId: string, studentRoleId: string) {
         data: studentData,
       });
 
+  const now = new Date();
+  const currentYears = await prisma.academicYears.findMany({
+    where: { schoolId, status: 'active', deletedAt: null, startDate: { lte: now }, endDate: { gte: now } },
+    select: { id: true },
+  });
+  if (currentYears.length !== 1) throw new Error('Expected exactly one current academic year for the smoke school.');
+  await prisma.studentAcademicYears.upsert({
+    where: { studentId_academicYearId: { studentId: student.id, academicYearId: currentYears[0].id } },
+    create: { studentId: student.id, schoolId, academicYearId: currentYears[0].id, gradeLevelId: classRow.gradeLevelId, classId: classRow.id, status: StudentStatus.Active, placementStatus: 'assigned' },
+    update: { schoolId, gradeLevelId: classRow.gradeLevelId, classId: classRow.id, status: StudentStatus.Active, placementStatus: 'assigned' },
+  });
+
   return {
     id: student.id,
     userId: user.id,

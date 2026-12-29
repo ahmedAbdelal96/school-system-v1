@@ -901,6 +901,7 @@ export async function seedStudentsAndParents(
 ): Promise<void> {
   const studentUserRows: Array<Prisma.UsersCreateManyInput> = [];
   const studentRows: Array<Prisma.StudentsCreateManyInput> = [];
+  const enrollmentRows: Array<Prisma.StudentAcademicYearsCreateManyInput> = [];
   const classStudents = new Map<string, StudentRecord[]>();
   let serial = 1;
 
@@ -940,7 +941,18 @@ export async function seedStudentsAndParents(
         classId: classRec.id,
         gradeLevelId: classRec.gradeLevelId,
         status,
+        admissionStatus: 'enrolled',
         isDeleted: false,
+      });
+      enrollmentRows.push({
+        id: randomUUID(),
+        schoolId: school.schoolId,
+        studentId,
+        academicYearId: school.activeYearId,
+        gradeLevelId: classRec.gradeLevelId,
+        classId: classRec.id,
+        status,
+        placementStatus: 'assigned',
       });
       const rec: StudentRecord = {
         userId,
@@ -958,6 +970,7 @@ export async function seedStudentsAndParents(
   school.classStudents = classStudents;
   await createManyChunked((data) => prisma.users.createMany({ data }), studentUserRows, 800);
   await createManyChunked((data) => prisma.students.createMany({ data }), studentRows, 800);
+  await createManyChunked((data) => prisma.studentAcademicYears.createMany({ data }), enrollmentRows, 800);
 
   const parentUserRows: Array<Prisma.UsersCreateManyInput> = [];
   const parentRows: Array<Prisma.ParentsCreateManyInput> = [];

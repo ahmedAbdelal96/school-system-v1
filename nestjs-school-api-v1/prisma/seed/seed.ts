@@ -648,7 +648,7 @@ async function seedTeachers(schools: any[], roles: any, subjects: any) {
 // 12. SEED STUDENTS & PARENTS
 // ===============================================
 
-async function seedStudentsAndParents(schools: any[], classes: any, roles: any) {
+async function seedStudentsAndParents(schools: any[], classes: any, roles: any, academicYears: any[]) {
   log('👨‍🎓 Creating Students & Parents...');
 
   const studentPasswordHash = await hashPassword('student123');
@@ -679,6 +679,8 @@ async function seedStudentsAndParents(schools: any[], classes: any, roles: any) 
   for (const school of schools) {
     allStudents[school.id] = [];
     const schoolClasses = classes[school.id];
+    const academicYear = academicYears.find((year) => year.schoolId === school.id);
+    if (!academicYear) throw new Error(`Missing academic year for school ${school.id}`);
 
     // Create 15 students per class
     for (const classObj of schoolClasses) {
@@ -710,7 +712,11 @@ async function seedStudentsAndParents(schools: any[], classes: any, roles: any) 
             schoolId: school.id,
             classId: classObj.id,
             gradeLevelId: classObj.gradeLevelId,
+            admissionStatus: 'enrolled',
           },
+        });
+        await prisma.studentAcademicYears.create({
+          data: { studentId: student.id, schoolId: school.id, academicYearId: academicYear.id, gradeLevelId: classObj.gradeLevelId, classId: classObj.id, status: 'Active', placementStatus: 'assigned' },
         });
 
         // Create Parent User
@@ -825,7 +831,7 @@ async function main() {
     await seedTeachers(schools, roles, subjects);
 
     // 10. Students & Parents
-    await seedStudentsAndParents(schools, classes, roles);
+    await seedStudentsAndParents(schools, classes, roles, academicYears);
 
     console.log('\n\n✅ ✅ ✅ Database Seeding Completed Successfully! ✅ ✅ ✅\n');
     console.log('📊 Summary:');

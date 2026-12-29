@@ -141,7 +141,8 @@ export class WalletFundingService {
       idempotencyKey: dto.idempotencyKey,
     });
 
-    return this.prisma.$transaction(async (tx) => {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
       const existing = await tx.walletTopUpIntents.findFirst({
         where: {
           schoolId,
@@ -157,7 +158,6 @@ export class WalletFundingService {
         return this.toEntity(existing, student.studentCode);
       }
 
-      try {
         const created = await tx.walletTopUpIntents.create({
           data: {
             schoolId,
@@ -170,27 +170,17 @@ export class WalletFundingService {
           },
         });
         return this.toEntity(created, student.studentCode);
-      } catch (error: any) {
-        if (this.isUniqueConstraintError(error)) {
-          const retry = await tx.walletTopUpIntents.findFirst({
-            where: {
-              schoolId,
-              idempotencyKey: effectiveIdempotencyKey,
-            },
-          });
-
-          if (retry) {
-            if (retry.parentUserId !== parentUserId || retry.studentId !== dto.studentId ||
-              !new Prisma.Decimal(retry.amount).eq(dto.amount) || retry.currency !== normalizedCurrency) {
-              throw new ConflictException('Top-up key was reused with different details');
-            }
-            return this.toEntity(retry, student.studentCode);
-          }
-        }
-
-        throw error;
+      });
+    } catch (error: any) {
+      if (!this.isUniqueConstraintError(error)) throw error;
+      const retry = await this.prisma.walletTopUpIntents.findFirst({ where: { schoolId, idempotencyKey: effectiveIdempotencyKey } });
+      if (!retry) throw error;
+      if (retry.parentUserId !== parentUserId || retry.studentId !== dto.studentId ||
+        !new Prisma.Decimal(retry.amount).eq(dto.amount) || retry.currency !== normalizedCurrency) {
+        throw new ConflictException('Top-up key was reused with different details');
       }
-    });
+      return this.toEntity(retry, student.studentCode);
+    }
   }
 
   async listTopUpIntents(schoolId: string, parentUserId: string): Promise<WalletTopUpIntentEntity[]> {

@@ -287,6 +287,17 @@ describe('WalletFundingService', () => {
     expect(prismaMock.walletTopUpIntents.create).toHaveBeenCalledTimes(1);
   });
 
+  it('recovers a unique-key race outside the aborted transaction', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+    prismaMock.$transaction.mockRejectedValue({ code: 'P2002' });
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent());
+    const result = await service.createTopUpIntent('school-1', 'parent-user-1', { studentId: 'student-1', amount: 150, idempotencyKey: 'idem-1' });
+    expect(result.id).toBe('intent-1');
+    expect(prismaMock.walletTopUpIntents.findFirst).toHaveBeenCalledWith({ where: { schoolId: 'school-1', idempotencyKey: 'idem-1' } });
+  });
+
   it('blocks cross-school wallet top-up requests', async () => {
     const { service, prismaMock } = createService();
 

@@ -5,8 +5,51 @@ export type VerifiedPortalSession =
   | { status: 'unavailable' }
   | { status: 'forbidden' };
 
+// The proxy runs for each App Router request, including RSC navigations. Keep
+// an authenticated snapshot briefly so one page load does not fan out into
+// dozens of identical auth/me calls. API requests still verify the JWT and
+// current authorization independently in NestJS.
+const VERIFIED_SESSION_TTL_MS = 30_000;
+const MAX_VERIFIED_SESSIONS = 500;
+const verifiedSessions = new Map<string, { expiresAt: number; user: VerifiedUser }>();
+const pendingVerifications = new Map<string, Promise<VerifiedPortalSession>>();
+
+function rememberVerifiedSession(token: string, user: VerifiedUser): void {
+  const now = Date.now();
+  for (const [key, value] of verifiedSessions) {
+    if (value.expiresAt <= now) verifiedSessions.delete(key);
+  }
+  while (verifiedSessions.size >= MAX_VERIFIED_SESSIONS) {
+    const oldest = verifiedSessions.keys().next().value;
+    if (oldest === undefined) break;
+    verifiedSessions.delete(oldest);
+  }
+  verifiedSessions.set(token, { expiresAt: now + VERIFIED_SESSION_TTL_MS, user });
+}
+
 /** Backend validates the token, account state, token version and current roles. */
 export async function verifyPortalSession(token: string, request: typeof fetch = fetch): Promise<VerifiedPortalSession> {
+  const cached = verifiedSessions.get(token);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { status: 'authenticated', user: cached.user };
+  }
+  if (cached) verifiedSessions.delete(token);
+
+  const pending = pendingVerifications.get(token);
+  if (pending) return pending;
+
+  const verification = fetchVerifiedPortalSession(token, request);
+  pendingVerifications.set(token, verification);
+  try {
+    const result = await verification;
+    if (result.status === 'authenticated') rememberVerifiedSession(token, result.user);
+    return result;
+  } finally {
+    pendingVerifications.delete(token);
+  }
+}
+
+async function fetchVerifiedPortalSession(token: string, request: typeof fetch): Promise<VerifiedPortalSession> {
   const base = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1').replace(/\/+$/, '');
   try {
     const response = await request(`${base}/auth/me`, {

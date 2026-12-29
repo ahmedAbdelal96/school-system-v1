@@ -72,10 +72,15 @@ export function AssignTagModal({ isOpen, tagId, onClose, onSuccess }: AssignTagM
   });
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} className="max-w-2xl p-6">
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={t('actions.assign')}
+      closeLabel={common('close')}
+      className="max-w-2xl p-6"
+    >
       <form onSubmit={onSubmit} className="space-y-5">
         <div className="space-y-1">
-          <h3 className="text-xl font-bold text-text-primary">{t('actions.assign')}</h3>
           <p className="text-sm text-text-secondary">{t('tags.uid')}: <span className="font-mono">{tagId}</span></p>
         </div>
 

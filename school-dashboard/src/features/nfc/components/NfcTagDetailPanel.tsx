@@ -221,7 +221,13 @@ export function NfcTagDetailPanel({ tagId, tag, loading = false, onBack }: NfcTa
         onClose={() => setAssignOpen(false)}
       />
 
-      <Modal isOpen={editOpen} onClose={() => setEditOpen(false)} className="max-w-2xl p-6">
+      <Modal
+        isOpen={editOpen}
+        onClose={() => setEditOpen(false)}
+        title={t('form.editTitle')}
+        closeLabel={common('close')}
+        className="max-w-2xl p-6"
+      >
         <NfcTagForm
           mode="edit"
           tagId={tagId}

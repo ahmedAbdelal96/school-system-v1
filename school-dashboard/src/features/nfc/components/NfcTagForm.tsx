@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import Button from '@/components/ui/button/Button';
 import InputField from '@/components/form/input/InputField';
-import { FormActions, FormSection, FormSectionContent, FormSectionHeader, FormSectionTitle } from '@/components/ui/form';
+import { FormActions } from '@/components/ui/form';
 import { createNfcTagSchema, updateNfcTagSchema, type CreateNfcTagFormValues, type UpdateNfcTagFormValues } from '../utils/validation';
 import { useCreateNfcTag, useUpdateNfcTag } from '@/lib/api/hooks/use-nfc';
 import type { NfcTagEntity } from '@/types/nfc';
@@ -67,24 +67,15 @@ export function NfcTagForm({ mode, initialValues, tagId, onSuccess, onCancel }: 
   const submitting = isSubmitting || createMutation.isPending || updateMutation.isPending;
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
-      <FormSection>
-        <FormSectionHeader>
-          <FormSectionTitle>
-            {mode === 'create' ? t('form.createTitle') : t('form.editTitle')}
-          </FormSectionTitle>
-        </FormSectionHeader>
-        <FormSectionContent>
-          <InputField
-            label={t('form.tagUid')}
-            placeholder={t('form.tagUidPlaceholder')}
-            autoFocus={mode === 'create'}
-            {...register('tagUid')}
-            error={Boolean(errors.tagUid)}
-            hint={errors.tagUid?.message}
-          />
-        </FormSectionContent>
-      </FormSection>
+    <form onSubmit={onSubmit} className="space-y-5">
+      <InputField
+        label={t('form.tagUid')}
+        placeholder={t('form.tagUidPlaceholder')}
+        autoFocus={mode === 'create'}
+        {...register('tagUid')}
+        error={Boolean(errors.tagUid)}
+        hint={errors.tagUid?.message}
+      />
 
       <FormActions>
         <Button type="button" variant="outline" onClick={onCancel || (() => router.back())} disabled={submitting}>

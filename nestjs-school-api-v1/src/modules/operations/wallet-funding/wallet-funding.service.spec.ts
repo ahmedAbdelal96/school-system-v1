@@ -16,11 +16,12 @@ describe('WalletFundingService', () => {
       },
       walletTopUpIntents: {
         findFirst: jest.fn(),
+        findFirstOrThrow: jest.fn(),
         findMany: jest.fn(),
         count: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
-        updateMany: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       walletGatewayTransactions: {
         findFirst: jest.fn(),
@@ -336,6 +337,7 @@ describe('WalletFundingService', () => {
         expiresAt: new Date('2026-04-29T00:00:00.000Z'),
       }),
     );
+    prismaMock.walletTopUpIntents.findFirstOrThrow.mockResolvedValue(makeIntent({ status: 'AwaitingPayment', provider: 'Paymob', providerOrderId: 'order-1', providerPaymentKey: 'token-1', checkoutUrl: 'https://paymob.example/checkout' }));
     prismaMock.walletGatewayTransactions.create.mockResolvedValue({ id: 'gw-1' });
 
     const result = await service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1');
@@ -354,6 +356,21 @@ describe('WalletFundingService', () => {
     prismaMock.parentStudents.findFirst.mockResolvedValue(null);
 
     await expect(service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('allows only one concurrent caller to contact the payment provider', async () => {
+    const { service, prismaMock, paymobMock } = createService();
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent());
+    prismaMock.parentStudents.findFirst.mockResolvedValue({ id: 'link-1' });
+    prismaMock.walletTopUpIntents.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    paymobMock.createCheckoutIntent.mockRejectedValue(new Error('network timeout'));
+    const results = await Promise.allSettled([
+      service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1'),
+      service.createTopUpPayment('school-1', 'parent-user-1', 'intent-1'),
+    ]);
+    expect(results.every((result) => result.status === 'rejected')).toBe(true);
+    expect(paymobMock.createCheckoutIntent).toHaveBeenCalledTimes(1);
+    expect(prismaMock.walletTopUpIntents.updateMany).toHaveBeenCalledTimes(2);
   });
 
   it('returns existing checkout data on repeated create-payment requests', async () => {

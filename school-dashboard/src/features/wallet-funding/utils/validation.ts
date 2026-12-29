@@ -56,6 +56,10 @@ export function mapWalletFundingError(
     return t('errors.paymobMissing');
   }
 
+  if (raw.includes('payment creation is already in progress or requires reconciliation')) {
+    return t('errors.paymentReview');
+  }
+
   if (raw.includes('cannot create a payment in status')) {
     return t('errors.pendingPaymentExists');
   }

@@ -518,6 +518,10 @@ export class WalletFundingService {
       return this.toPaymentEntity(intent);
     }
 
+    if (intent.status === WalletTopUpIntentStatus.PaymentPending) {
+      throw new ConflictException('Payment creation is already in progress or requires reconciliation');
+    }
+
     if (
       intent.status !== WalletTopUpIntentStatus.Pending &&
       intent.status !== WalletTopUpIntentStatus.Failed
@@ -525,6 +529,16 @@ export class WalletFundingService {
       throw new BadRequestException(
         `Wallet top-up intent cannot create a payment in status ${intent.status}`,
       );
+    }
+
+    // Persist the claim before making the external request. A timed-out request
+    // may have reached the provider, so it must not be sent again automatically.
+    const claim = await this.prisma.walletTopUpIntents.updateMany({
+      where: { id: intent.id, schoolId, status: { in: [WalletTopUpIntentStatus.Pending, WalletTopUpIntentStatus.Failed] } },
+      data: { status: WalletTopUpIntentStatus.PaymentPending },
+    });
+    if (claim.count !== 1) {
+      throw new ConflictException('Payment creation is already in progress or requires reconciliation');
     }
 
     try {
@@ -553,8 +567,8 @@ export class WalletFundingService {
           return current;
         }
 
-        const nextIntent = await tx.walletTopUpIntents.update({
-          where: { id: intent.id },
+        const updated = await tx.walletTopUpIntents.updateMany({
+          where: { id: intent.id, schoolId, status: WalletTopUpIntentStatus.PaymentPending },
           data: {
             status: WalletTopUpIntentStatus.AwaitingPayment,
             provider: gatewayResult.provider,
@@ -565,6 +579,10 @@ export class WalletFundingService {
             expiresAt: gatewayResult.expiresAt ?? intent.expiresAt,
           },
         });
+        if (updated.count !== 1) {
+          throw new ConflictException('Payment status changed during checkout creation');
+        }
+        const nextIntent = await tx.walletTopUpIntents.findFirstOrThrow({ where: { id: intent.id, schoolId } });
 
         await tx.walletGatewayTransactions.create({
           data: {
@@ -609,9 +627,9 @@ export class WalletFundingService {
         },
       });
 
-      if (intent.status === WalletTopUpIntentStatus.Pending) {
-        await this.prisma.walletTopUpIntents.update({
-          where: { id: intent.id },
+      if (error instanceof BadRequestException && String(error.message).startsWith('Missing Paymob configuration:')) {
+        await this.prisma.walletTopUpIntents.updateMany({
+          where: { id: intent.id, schoolId, status: WalletTopUpIntentStatus.PaymentPending },
           data: {
             status: WalletTopUpIntentStatus.Failed,
             failedAt: new Date(),

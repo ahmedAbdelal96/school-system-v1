@@ -9,6 +9,7 @@ const db = new URL(process.env.DATABASE_URL || '');
 if (db.hostname !== 'localhost' || db.pathname !== '/smart_school_system') throw Error('Expected local development database');
 const password = process.env.SEED_PASSWORD || 'School@2026';
 const prisma = new PrismaClient();
+const apiBase = process.env.WALLET_TEST_API || 'http://localhost:8000';
 const marker = `wallet-ui-${randomUUID()}`;
 let browser, page, userId, studentId, schoolId, intentId;
 try {
@@ -23,10 +24,19 @@ try {
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on('pageerror', (error) => console.error('Page error:', error.message));
   page.on('requestfailed', (request) => console.error('Request failed:', request.method(), request.url(), request.failure()?.errorText));
-  let lost = false, attempts = 0;
-  await page.route('**/api/v1/wallet/top-up-intents', async (route) => {
+  let lost = false, attempts = 0, concurrentPaymentTested = false;
+  await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
-    const response = await route.fetch();
+    const target = new URL(apiBase); url.host = target.host; url.protocol = target.protocol;
+    if (!concurrentPaymentTested && url.pathname.endsWith('/create-payment') && route.request().method() === 'POST') {
+      concurrentPaymentTested = true;
+      const responses = await Promise.all([route.fetch({ url: url.toString() }), route.fetch({ url: url.toString() })]);
+      const statuses = responses.map((item) => item.status()).sort();
+      if (statuses.join(',') !== '201,409') throw Error(`Concurrent payment responses: ${statuses}`);
+      await route.fulfill({ response: responses.find((item) => item.status() === 201) });
+      return;
+    }
+    const response = await route.fetch({ url: url.toString() });
     if (url.pathname.endsWith('/wallet/top-up-intents') && route.request().method() === 'POST') {
       attempts++;
       console.log('Top-up API response:', response.status());
@@ -34,7 +44,7 @@ try {
     }
     await route.fulfill({ response });
   });
-  const loginResponse = await fetch('http://localhost:8000/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: link.users.email, password }) });
+  const loginResponse = await fetch(`${apiBase}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: link.users.email, password }) });
   const login = await loginResponse.json();
   if (!loginResponse.ok || !login.accessToken) throw Error(`Seed parent authentication failed (${loginResponse.status})`);
   await page.context().addCookies([
@@ -57,15 +67,15 @@ try {
   await page.getByRole('button', { name: 'متابعة طلب الشحن' }).click({ timeout: 45000 });
   await page.getByText('رابط الدفع جاهز').waitFor({ timeout: 45000 });
   const intents = await prisma.walletTopUpIntents.findMany({ where: { schoolId, studentId } });
-  if (intents.length !== 1 || attempts !== 2) throw Error('Lost-response retry did not recover exactly one request');
+  if (intents.length !== 1 || attempts !== 2 || !concurrentPaymentTested) throw Error('Lost-response retry or concurrent payment check failed');
   const intent = intents[0]; intentId = intent.id;
-  const conflictingRetry = await fetch('http://localhost:8000/api/v1/wallet/top-up-intents', { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json', 'idempotency-key': intent.idempotencyKey }, body: JSON.stringify({ studentId, amount: 51, idempotencyKey: intent.idempotencyKey }) });
+  const conflictingRetry = await fetch(`${apiBase}/api/v1/wallet/top-up-intents`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json', 'idempotency-key': intent.idempotencyKey }, body: JSON.stringify({ studentId, amount: 51, idempotencyKey: intent.idempotencyKey }) });
   if (conflictingRetry.status !== 409) throw Error(`Changed idempotency payload was not rejected (${conflictingRetry.status})`);
   const unrelatedLink = await prisma.parentStudents.findFirst({ where: { schoolId, parentId: { not: link.parentId }, studentId: { not: null }, students: { isDeleted: false, parentStudents: { none: { parentId: link.parentId } } } }, select: { studentId: true } });
   if (unrelatedLink) {
-    const unrelatedSummary = await fetch(`http://localhost:8000/api/v1/wallet/students/${unrelatedLink.studentId}/summary`, { headers: { authorization: `Bearer ${login.accessToken}` } });
+    const unrelatedSummary = await fetch(`${apiBase}/api/v1/wallet/students/${unrelatedLink.studentId}/summary`, { headers: { authorization: `Bearer ${login.accessToken}` } });
     if (unrelatedSummary.status !== 403) throw Error(`Unlinked wallet summary should be forbidden (${unrelatedSummary.status})`);
-    const unauthorized = await fetch('http://localhost:8000/api/v1/wallet/top-up-intents', { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ studentId: unrelatedLink.studentId, amount: 50, idempotencyKey: randomUUID() }) });
+    const unauthorized = await fetch(`${apiBase}/api/v1/wallet/top-up-intents`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ studentId: unrelatedLink.studentId, amount: 50, idempotencyKey: randomUUID() }) });
     if (unauthorized.status !== 403) throw Error(`Unlinked student top-up should be forbidden (${unauthorized.status})`);
   }
   const obj = { id: marker, amount_cents: 5000, currency: intent.currency, order_id: intent.id, merchant_order_id: intent.id, reference: intent.id, success: true, pending: false };
@@ -73,7 +83,7 @@ try {
   const hmac = createHmac('sha512', 'wallet-ui-local-only').update(canonical).digest('hex');
   const payload = JSON.stringify({ type: 'TRANSACTION', obj, hmac });
   for (let i = 0; i < 2; i++) {
-    const response = await fetch('http://localhost:8000/api/v1/webhooks/paymob/wallet-topups', { method: 'POST', headers: { 'content-type': 'application/json', 'x-paymob-hmac': hmac }, body: payload });
+    const response = await fetch(`${apiBase}/api/v1/webhooks/paymob/wallet-topups`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-paymob-hmac': hmac }, body: payload });
     if (!response.ok) throw Error(`Webhook returned ${response.status}`);
   }
   const wallet = await prisma.studentWallets.findFirstOrThrow({ where: { schoolId, studentId } });
@@ -84,7 +94,7 @@ try {
     prisma.walletGatewayTransactions.count({ where: { schoolId, walletTopUpIntentId: intentId } }),
   ]);
   if (ledgerEntries !== 1 || gatewayTransactions !== 2) throw Error(`Duplicate or missing wallet ledger/gateway records (ledger ${ledgerEntries}, gateway ${gatewayTransactions})`);
-  const summaryResponse = await fetch(`http://localhost:8000/api/v1/wallet/students/${studentId}/summary`, { headers: { authorization: `Bearer ${login.accessToken}` } });
+  const summaryResponse = await fetch(`${apiBase}/api/v1/wallet/students/${studentId}/summary`, { headers: { authorization: `Bearer ${login.accessToken}` } });
   const summary = await summaryResponse.json();
   if (!summaryResponse.ok || summary.currency !== intent.currency || summary.balance !== '50.00' || summary.totalTransactions !== 1) throw Error(`Parent wallet summary mismatch (${summaryResponse.status}): ${JSON.stringify(summary)}`);
   await page.goto(`http://localhost:3000/ar/parent/children/${studentId}/wallet`, { waitUntil: 'domcontentloaded', timeout: 90000 });
@@ -94,6 +104,7 @@ try {
   if (page) console.error('Page:', page.url(), 'headings:', await page.locator('h1,h2').allTextContents().catch(() => []), 'alerts:', await page.locator('[role=alert]').allTextContents().catch(() => []), 'body:', (await page.locator('body').innerText().catch(() => '')).slice(-1500));
   throw error;
 } finally {
+  if (page) await page.unrouteAll({ behavior: 'ignoreErrors' });
   if (browser) await browser.close();
   if (studentId) {
     const intents = await prisma.walletTopUpIntents.findMany({ where: { schoolId, studentId }, select: { id: true } });

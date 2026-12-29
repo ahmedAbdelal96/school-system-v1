@@ -101,6 +101,7 @@
     "invalidAmount": "The entered amount is not valid.",
     "paymobMissing": "Paymob configuration is missing.",
     "paymentCreateFailed": "Could not create a payment checkout.",
+    "paymentReview": "The top-up request is being reviewed. Contact the school to check its status before creating another request.",
     "pendingPaymentExists": "A payment checkout already exists for this request.",
     "intentNotFound": "Top-up request not found.",
     "forbidden": "You are not allowed to access this request.",

@@ -33,7 +33,7 @@ import {
   NotificationTemplateEntity,
   PaginatedNotificationTemplatesResponse,
 } from './entities';
-import { Auth, CurrentUser } from '../../platform/auth/decorators';
+import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators';
 
 @ApiTags('Notifications')
 @Controller('notifications')
@@ -261,7 +261,7 @@ export class NotificationsController {
   })
   async sendNotification(
     @Body() sendDto: SendNotificationDto,
-    @CurrentUser() currentUser: { schoolId?: string },
+    @CurrentSchool() schoolId: string,
     @Headers('x-idempotency-key') idempotencyKey?: string,
   ): Promise<NotificationEntity> {
     return this.senderService.send(
@@ -269,7 +269,7 @@ export class NotificationsController {
         ...sendDto,
         idempotencyKey: sendDto.idempotencyKey ?? idempotencyKey,
       },
-      currentUser,
+      { schoolId },
     );
   }
 
@@ -295,7 +295,7 @@ export class NotificationsController {
   })
   async bulkSendNotifications(
     @Body() bulkDto: BulkSendNotificationDto,
-    @CurrentUser() currentUser: { schoolId?: string },
+    @CurrentSchool() schoolId: string,
     @Headers('x-idempotency-key') idempotencyKey?: string,
   ): Promise<{ message: string; count: number }> {
     const notifications = await this.senderService.bulkSend(
@@ -303,7 +303,7 @@ export class NotificationsController {
         ...bulkDto,
         idempotencyKey: bulkDto.idempotencyKey ?? idempotencyKey,
       },
-      currentUser,
+      { schoolId },
     );
     return {
       message: 'Notifications sent successfully',
@@ -327,7 +327,7 @@ export class NotificationsController {
   })
   async scheduleNotification(
     @Body() body: SendNotificationDto & { scheduledFor: string },
-    @CurrentUser() currentUser: { schoolId?: string },
+    @CurrentSchool() schoolId: string,
     @Headers('x-idempotency-key') idempotencyKey?: string,
   ): Promise<NotificationEntity> {
     return this.senderService.schedule(
@@ -336,7 +336,7 @@ export class NotificationsController {
         idempotencyKey: body.idempotencyKey ?? idempotencyKey,
       },
       new Date(body.scheduledFor),
-      currentUser,
+      { schoolId },
     );
   }
 

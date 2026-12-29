@@ -149,11 +149,11 @@ export class NotificationRepository {
     return this.prisma.userNotifications.findMany({
       where: {
         isSent: false,
-        scheduledFor: {
-          not: null,
-          lte: new Date(),
-        },
+        scheduledFor: { not: null, lte: new Date() },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
       },
+      orderBy: [{ scheduledFor: 'asc' }, { id: 'asc' }],
+      take: 100,
       include: this.defaultInclude(),
     });
   }

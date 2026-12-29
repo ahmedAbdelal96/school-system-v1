@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { NotificationRepository } from '../repositories/notification.repository';
@@ -32,6 +32,9 @@ export class NotificationService {
 
     // Validate user exists
     const user = await this.validationService.validateUserExists(dto.userId);
+    if (currentUser?.schoolId && user.schoolId !== currentUser.schoolId) {
+      throw new ForbiddenException('Recipient does not belong to the active school');
+    }
 
     // Validate scheduled date if provided
     if (dto.scheduledFor) {

@@ -1,6 +1,8 @@
 import { Processor, Process, OnQueueFailed, OnQueueCompleted, InjectQueue } from '@nestjs/bull';
 import { Job } from 'bull';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { NotificationQueryService } from '../services/notification-query.service';
 import { Queue } from 'bull';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -17,6 +19,7 @@ import {
   DeliverEmailJob,
   DeliverSmsJob,
   DeadLetterJob,
+  DELIVERY_JOB_OPTIONS,
 } from './notification.jobs';
 
 @Injectable()
@@ -30,6 +33,7 @@ export class NotificationProcessor {
     private readonly outboxService: OutboxService,
     private readonly messageSender: MessageSenderService,
     private readonly logger: AppLoggerService,
+    @Optional() private readonly queryService?: NotificationQueryService,
   ) {
     this.logger.setContext(NotificationProcessor.name);
   }
@@ -173,47 +177,105 @@ export class NotificationProcessor {
   // =========================================================================
 
   @Process(NotificationJobName.PROCESS_SCHEDULED)
-  async handleProcessScheduled(job: Job) {
-    this.logger.debug('Processing scheduled notifications', 'handleProcessScheduled');
-
-    try {
-      const scheduledNotifications = await this.repository.findScheduledNotifications();
-
-      if (scheduledNotifications.length === 0) {
-        return { processed: 0 };
-      }
-
-      let processed = 0;
-
-      for (const notification of scheduledNotifications) {
-        try {
-          await this.repository.markAsSent(notification.id);
+  async handleProcessScheduled(_job: Job) {
+    const due = await this.repository.findScheduledNotifications();
+    let processed = 0;
+    let releaseFailed = 0;
+    for (const notification of due) {
+      try {
+        const released = await this.prisma.$transaction(async (tx) => {
+          const updated = await tx.userNotifications.updateMany({
+            where: {
+              id: notification.id,
+              isSent: false,
+              scheduledFor: { lte: new Date() },
+              OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+            },
+            data: { isSent: true, sentAt: new Date() },
+          });
+          if (!updated.count) return false;
+          const channels = [
+            notification.sendPushEnabled && 'push',
+            notification.sendEmailEnabled && 'email',
+            notification.sendSmsEnabled && 'sms',
+          ].filter((value): value is string => Boolean(value));
+          for (const channel of channels) {
+            const payload = {
+              schoolId: notification.schoolId,
+              notificationId: notification.id,
+              userId: notification.userId,
+              title: notification.title,
+              titleAr: notification.titleAr,
+              body: notification.body,
+              actionUrl: notification.actionUrl,
+              imageUrl: notification.imageUrl,
+              data: notification.data,
+            };
+            await tx.outboxEvents.create({
+              data: {
+                aggregateType: 'UserNotification',
+                aggregateId: notification.id,
+                eventType: `notification.scheduled.${channel}`,
+                schoolId: notification.schoolId,
+                payload: payload as Prisma.InputJsonValue,
+                maxRetries: DELIVERY_JOB_OPTIONS.attempts,
+              },
+            });
+          }
+          return true;
+        });
+        if (released) {
           processed++;
-
-          this.logger.debug(
-            `Marked scheduled notification ${notification.id} as sent`,
-            'handleProcessScheduled',
-          );
-        } catch (error: any) {
-          this.logger.error(
-            `Failed to process scheduled notification ${notification.id}: ${error.message}`,
-            error.stack,
-            'handleProcessScheduled',
-          );
+          await this.queryService?.invalidateUnreadCountCache(notification.userId);
         }
+      } catch (error: any) {
+        releaseFailed++;
+        this.logger.warn(
+          `Scheduled notification release failed: ${error.message}`,
+          'handleProcessScheduled',
+        );
       }
-
-      this.logger.log(`Processed ${processed} scheduled notifications`, 'handleProcessScheduled');
-
-      return { processed };
-    } catch (error: any) {
-      this.logger.error(
-        `Failed to process scheduled notifications: ${error.message}`,
-        error.stack,
-        'handleProcessScheduled',
-      );
-      throw error;
     }
+    // Pending events remain recoverable if Redis is unavailable; stable job IDs
+    // prevent simultaneous pollers from adding the same delivery twice.
+    const pending = await this.prisma.outboxEvents.findMany({
+      where: {
+        status: 'Pending',
+        eventType: {
+          in: [
+            'notification.scheduled.push',
+            'notification.scheduled.email',
+            'notification.scheduled.sms',
+          ],
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 300,
+    });
+    let enqueueFailed = 0;
+    for (const event of pending) {
+      const channel = event.eventType.split('.').pop();
+      const name =
+        channel === 'push'
+          ? NotificationJobName.DELIVER_PUSH
+          : channel === 'email'
+            ? NotificationJobName.DELIVER_EMAIL
+            : NotificationJobName.DELIVER_SMS;
+      try {
+        await this.notificationQueue.add(
+          name,
+          { ...(event.payload as object), outboxEventId: event.id },
+          { ...DELIVERY_JOB_OPTIONS, jobId: `scheduled-${event.id}` },
+        );
+      } catch (error: any) {
+        enqueueFailed++;
+        this.logger.warn(
+          `Scheduled notification enqueue failed: ${error.message}`,
+          'handleProcessScheduled',
+        );
+      }
+    }
+    return { processed, releaseFailed, enqueueFailed };
   }
 
   // =========================================================================
@@ -252,7 +314,8 @@ export class NotificationProcessor {
     }
 
     const recipient =
-      job.data.userEmail ?? (await this.resolveRecipient(job.data.userId, 'email', job.data.schoolId));
+      job.data.userEmail ??
+      (await this.resolveRecipient(job.data.userId, 'email', job.data.schoolId));
     if (!recipient) {
       throw new Error(`No email found for user ${job.data.userId}`);
     }
@@ -286,7 +349,8 @@ export class NotificationProcessor {
     }
 
     const recipient =
-      job.data.userPhone ?? (await this.resolveRecipient(job.data.userId, 'phone', job.data.schoolId));
+      job.data.userPhone ??
+      (await this.resolveRecipient(job.data.userId, 'phone', job.data.schoolId));
     if (!recipient) {
       throw new Error(`No phone number found for user ${job.data.userId}`);
     }

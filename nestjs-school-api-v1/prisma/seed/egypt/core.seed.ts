@@ -513,12 +513,14 @@ export async function seedSchoolCore(
   await prisma.schoolSettings.upsert({
     where: { schoolId: school.id },
     update: {
+      currency: 'EGP',
       emailDomainPolicy: EmailDomainPolicy.STRICT_ALLOWED,
       enforceForSchoolUsers: true,
       timezone: 'Africa/Cairo',
     },
     create: {
       schoolId: school.id,
+      currency: 'EGP',
       emailDomainPolicy: EmailDomainPolicy.STRICT_ALLOWED,
       enforceForSchoolUsers: true,
     },

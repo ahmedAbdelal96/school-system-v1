@@ -61,6 +61,13 @@ export class OutboxService {
     );
   }
 
+  async markSuppressed(id: string): Promise<void> {
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE outbox_events SET status = 'Suppressed'::"OutboxStatus", last_error = 'Channel disabled by school', updated_at = NOW() WHERE _id = $1::uuid`,
+      id,
+    );
+  }
+
   async markFailedAttempt(
     id: string,
     params: {

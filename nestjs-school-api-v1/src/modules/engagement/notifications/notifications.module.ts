@@ -20,6 +20,7 @@ import { NotificationValidationService } from './services/notification-validatio
 import { NotificationEventsService } from './services/notification-events.service';
 import { IdempotencyService } from './services/idempotency.service';
 import { OutboxService } from './services/outbox.service';
+import { NotificationPolicyService } from './services/notification-policy.service';
 
 // Event Handlers
 import { NotificationHandlers } from './events/handlers';
@@ -40,6 +41,7 @@ const services = [
   NotificationEventsService,
   IdempotencyService,
   OutboxService,
+  NotificationPolicyService,
 ];
 
 @Module({

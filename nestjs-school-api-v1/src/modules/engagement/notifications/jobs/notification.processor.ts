@@ -3,6 +3,7 @@ import { Job } from 'bull';
 import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { NotificationQueryService } from '../services/notification-query.service';
+import { NotificationPolicyService } from '../services/notification-policy.service';
 import { Queue } from 'bull';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -34,6 +35,7 @@ export class NotificationProcessor {
     private readonly messageSender: MessageSenderService,
     private readonly logger: AppLoggerService,
     @Optional() private readonly queryService?: NotificationQueryService,
+    @Optional() private readonly policy?: NotificationPolicyService,
   ) {
     this.logger.setContext(NotificationProcessor.name);
   }
@@ -183,6 +185,7 @@ export class NotificationProcessor {
     let releaseFailed = 0;
     for (const notification of due) {
       try {
+        const policy = this.policy ? await this.policy.get(notification.schoolId) : null;
         const released = await this.prisma.$transaction(async (tx) => {
           const updated = await tx.userNotifications.updateMany({
             where: {
@@ -195,9 +198,9 @@ export class NotificationProcessor {
           });
           if (!updated.count) return false;
           const channels = [
-            notification.sendPushEnabled && 'push',
-            notification.sendEmailEnabled && 'email',
-            notification.sendSmsEnabled && 'sms',
+            notification.sendPushEnabled && (!policy || policy.notificationPushEnabled) && 'push',
+            notification.sendEmailEnabled && (!policy || policy.notificationEmailEnabled) && 'email',
+            notification.sendSmsEnabled && (!policy || policy.notificationSmsEnabled) && 'sms',
           ].filter((value): value is string => Boolean(value));
           for (const channel of channels) {
             const payload = {
@@ -284,6 +287,7 @@ export class NotificationProcessor {
 
   @Process(NotificationJobName.DELIVER_PUSH)
   async handleDeliverPush(job: Job<DeliverPushJob>) {
+    if (await this.suppressDisabledChannel(job.data, 'push')) return { delivered: false, suppressed: true };
     this.logger.debug(
       `Delivering push notification ${job.data.notificationId}`,
       'handleDeliverPush',
@@ -304,6 +308,7 @@ export class NotificationProcessor {
 
   @Process(NotificationJobName.DELIVER_EMAIL)
   async handleDeliverEmail(job: Job<DeliverEmailJob>) {
+    if (await this.suppressDisabledChannel(job.data, 'email')) return { delivered: false, suppressed: true };
     this.logger.debug(
       `Delivering email notification ${job.data.notificationId}`,
       'handleDeliverEmail',
@@ -342,6 +347,7 @@ export class NotificationProcessor {
 
   @Process(NotificationJobName.DELIVER_SMS)
   async handleDeliverSms(job: Job<DeliverSmsJob>) {
+    if (await this.suppressDisabledChannel(job.data, 'sms')) return { delivered: false, suppressed: true };
     this.logger.debug(`Delivering SMS notification ${job.data.notificationId}`, 'handleDeliverSms');
 
     if (job.data.outboxEventId) {
@@ -419,6 +425,23 @@ export class NotificationProcessor {
         errorMessage: error.message,
       } satisfies DeadLetterJob);
     }
+  }
+
+  private async suppressDisabledChannel(
+    data: { schoolId?: string | null; notificationId: string; outboxEventId?: string },
+    channel: 'push' | 'email' | 'sms',
+  ): Promise<boolean> {
+    if (!this.policy) return false;
+    const schoolId = data.schoolId ?? (await this.prisma.userNotifications.findUnique({
+      where: { id: data.notificationId }, select: { schoolId: true },
+    }))?.schoolId;
+    if (!schoolId) throw new Error('Notification school is unavailable');
+    const policy = await this.policy.get(schoolId);
+    const enabled = channel === 'push' ? policy.notificationPushEnabled :
+      channel === 'email' ? policy.notificationEmailEnabled : policy.notificationSmsEnabled;
+    if (enabled) return false;
+    if (data.outboxEventId) await this.outboxService.markSuppressed(data.outboxEventId);
+    return true;
   }
 
   private async resolveRecipient(

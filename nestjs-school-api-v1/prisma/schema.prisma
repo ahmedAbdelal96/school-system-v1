@@ -608,6 +608,7 @@ enum OutboxStatus {
   Completed
   Failed
   DeadLetter
+  Suppressed
 }
 
 // Announcements & Events Enums
@@ -4258,6 +4259,10 @@ model SchoolSettings {
   enableChat       Boolean @default(true)
   enableHomework   Boolean @default(true)
   enableExams      Boolean @default(true)
+  notificationInAppEnabled Boolean @default(true)
+  notificationPushEnabled  Boolean @default(false)
+  notificationEmailEnabled Boolean @default(false)
+  notificationSmsEnabled   Boolean @default(false)
 
   emailDomainPolicy     EmailDomainPolicy @default(STRICT_ALLOWED)
   enforceForSchoolUsers Boolean           @default(true)

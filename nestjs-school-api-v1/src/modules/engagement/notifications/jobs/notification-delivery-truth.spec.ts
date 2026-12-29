@@ -51,4 +51,13 @@ describe('notification delivery result truth', () => {
     ).rejects.toThrow('provider unavailable');
     expect(outbox.markCompleted).not.toHaveBeenCalled();
   });
+  it('suppresses a queued email when the school has disabled the channel', async () => {
+    const disabledOutbox = { markSuppressed: jest.fn() };
+    const policy = { get: jest.fn().mockResolvedValue({ notificationEmailEnabled: false }) };
+    const worker = new NotificationProcessor({} as never, {} as never, {} as never, {} as never, disabledOutbox as never, sender as never, logger as never, undefined, policy as never);
+    const result = await worker.handleDeliverEmail({ data: { schoolId: 'school', outboxEventId: 'event', notificationId: 'notice', userId: 'user', title: 'Title', body: 'Body' } } as never);
+    expect(result).toEqual({ delivered: false, suppressed: true });
+    expect(disabledOutbox.markSuppressed).toHaveBeenCalledWith('event');
+    expect(sender.sendEmail).not.toHaveBeenCalled();
+  });
 });

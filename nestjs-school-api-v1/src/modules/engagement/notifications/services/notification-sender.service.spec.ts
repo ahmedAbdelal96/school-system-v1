@@ -9,7 +9,7 @@ describe('NotificationSenderService delivery edge cases', () => {
     debug: jest.fn(),
   };
 
-  const createService = () => {
+  const createService = (policy?: any) => {
     const queueMock = {
       add: jest.fn().mockResolvedValue({ id: 'job-1' }),
     };
@@ -27,6 +27,7 @@ describe('NotificationSenderService delivery edge cases', () => {
     const notificationServiceMock = {
       create: jest.fn().mockResolvedValue({
         id: 'notification-1',
+        schoolId: 'school-1',
         userId: 'user-1',
         title: 'Title',
         titleAr: '',
@@ -60,6 +61,7 @@ describe('NotificationSenderService delivery edge cases', () => {
       idempotencyServiceMock as any,
       outboxServiceMock as any,
       loggerMock as any,
+      policy,
     );
 
     return {
@@ -70,6 +72,16 @@ describe('NotificationSenderService delivery edge cases', () => {
       notificationServiceMock,
     };
   };
+
+  it('does not create external jobs or look up contacts when school channels are disabled', async () => {
+    const policy = { get: jest.fn().mockResolvedValue({ notificationPushEnabled: false, notificationEmailEnabled: false, notificationSmsEnabled: false }) };
+    const { service, queueMock, validationMock, outboxServiceMock } = createService(policy);
+    await service.send({ userId: 'user-1', type: 'General' as any, title: 'Hello', body: 'Body', sendPushEnabled: true, sendEmailEnabled: true, sendSmsEnabled: true });
+    expect(policy.get).toHaveBeenCalledWith('school-1');
+    expect(validationMock.validateUserExists).not.toHaveBeenCalled();
+    expect(outboxServiceMock.createEvent).not.toHaveBeenCalled();
+    expect(queueMock.add).not.toHaveBeenCalled();
+  });
 
   it('queues push only when email/sms contacts are missing', async () => {
     const { service, queueMock, validationMock, outboxServiceMock } = createService();

@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Patch,
   Delete,
   Body,
   Query,
@@ -17,6 +18,8 @@ import { NotificationService } from './services/notification.service';
 import { NotificationQueryService } from './services/notification-query.service';
 import { NotificationSenderService } from './services/notification-sender.service';
 import { NotificationTemplateService } from './services/notification-template.service';
+import { NotificationPolicyService } from './services/notification-policy.service';
+import { NotificationPolicyDto } from './dto/notification-policy.dto';
 import {
   SendNotificationDto,
   BulkSendNotificationDto,
@@ -44,7 +47,26 @@ export class NotificationsController {
     private readonly queryService: NotificationQueryService,
     private readonly senderService: NotificationSenderService,
     private readonly templateService: NotificationTemplateService,
+    private readonly policyService: NotificationPolicyService,
   ) {}
+
+  @Get('channel-settings')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  async getChannelSettings(@CurrentSchool() schoolId: string) {
+    const { notificationInAppEnabled: _inApp, ...channels } = await this.policyService.get(schoolId);
+    return channels;
+  }
+
+  @Patch('channel-settings')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  async updateChannelSettings(@CurrentSchool() schoolId: string, @Body() dto: NotificationPolicyDto) {
+    const { notificationInAppEnabled: _inApp, ...channels } = await this.policyService.update(schoolId, {
+      notificationPushEnabled: dto.notificationPushEnabled,
+      notificationEmailEnabled: dto.notificationEmailEnabled,
+      notificationSmsEnabled: dto.notificationSmsEnabled,
+    });
+    return channels;
+  }
 
   // =========================================================================
   // USER NOTIFICATIONS APIs (All authenticated users)

@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { NotificationPolicyService } from './notification-policy.service';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -36,6 +37,7 @@ export class NotificationSenderService {
     private readonly idempotencyService: IdempotencyService,
     private readonly outboxService: OutboxService,
     private readonly logger: AppLoggerService,
+    @Optional() private readonly policy?: NotificationPolicyService,
   ) {
     this.logger.setContext(NotificationSenderService.name);
   }
@@ -487,8 +489,17 @@ export class NotificationSenderService {
     },
   ): Promise<void> {
     try {
+      if (this.policy) {
+        const policy = await this.policy.get(notification.schoolId);
+        options = {
+          sendPushEnabled: Boolean(options.sendPushEnabled && policy.notificationPushEnabled),
+          sendEmailEnabled: Boolean(options.sendEmailEnabled && policy.notificationEmailEnabled),
+          sendSmsEnabled: Boolean(options.sendSmsEnabled && policy.notificationSmsEnabled),
+        };
+      }
+      if (!options.sendPushEnabled && !options.sendEmailEnabled && !options.sendSmsEnabled) return;
       const baseData = {
-        schoolId: context?.schoolId,
+        schoolId: notification.schoolId,
         notificationId: notification.id,
         userId: notification.userId,
         title: notification.title,
@@ -535,7 +546,7 @@ export class NotificationSenderService {
           aggregateId: notification.id,
           eventType: `notification.delivery.${channel}`,
           payload: jobPayload,
-          schoolId: context?.schoolId,
+          schoolId: notification.schoolId,
           idempotencyScope: context?.idempotencyKey
             ? this.buildIdempotencyScope('delivery', context?.schoolId, notification.userId)
             : undefined,

@@ -44,8 +44,7 @@ export class NotificationService {
       this.validationService.validateScheduledDate(new Date(dto.scheduledFor));
     }
 
-    const wantsExternalDelivery = dto.sendPushEnabled || dto.sendEmailEnabled || dto.sendSmsEnabled;
-    const channelPolicy = !dto.scheduledFor && wantsExternalDelivery && this.policy
+    const channelPolicy = this.policy
       ? await this.policy.get(user.schoolId || currentUser?.schoolId!)
       : null;
 
@@ -67,9 +66,10 @@ export class NotificationService {
           scheduledFor: dto.scheduledFor ? new Date(dto.scheduledFor) : null,
           expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : null,
           sendPushEnabled: dto.sendPushEnabled ?? true,
-          sendEmailEnabled: dto.sendEmailEnabled ?? false,
-          sendSmsEnabled: dto.sendSmsEnabled ?? false,
+          sendEmailEnabled: dto.sendEmailEnabled ?? true,
+          sendSmsEnabled: dto.sendSmsEnabled ?? true,
           isSent: !dto.scheduledFor,
+          inAppVisible: channelPolicy?.notificationInAppEnabled ?? true,
           sentAt: !dto.scheduledFor ? new Date() : null,
         },
         tx,
@@ -91,9 +91,9 @@ export class NotificationService {
 
       if (!dto.scheduledFor) {
         const channels = [
-          dto.sendPushEnabled && (!channelPolicy || channelPolicy.notificationPushEnabled) && 'push',
-          dto.sendEmailEnabled && (!channelPolicy || channelPolicy.notificationEmailEnabled) && 'email',
-          dto.sendSmsEnabled && (!channelPolicy || channelPolicy.notificationSmsEnabled) && 'sms',
+          created.sendPushEnabled && channelPolicy?.notificationPushEnabled && 'push',
+          created.sendEmailEnabled && channelPolicy?.notificationEmailEnabled && 'email',
+          created.sendSmsEnabled && channelPolicy?.notificationSmsEnabled && 'sms',
         ].filter((channel): channel is string => Boolean(channel));
         for (const channel of channels) {
           await tx.outboxEvents.create({ data: {

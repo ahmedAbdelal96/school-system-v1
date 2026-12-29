@@ -66,7 +66,7 @@ export class NotificationQueryService {
     const skip = (safePage - 1) * safeLimit;
 
     // Build where clause
-    const where: Prisma.UserNotificationsWhereInput = { userId, isSent: true };
+    const where: Prisma.UserNotificationsWhereInput = { userId, isSent: true, inAppVisible: true };
 
     if (type) where.type = type as any;
     if (isRead !== undefined) where.isRead = isRead;

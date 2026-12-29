@@ -197,6 +197,7 @@ export class EngagementReportsService {
       ? this.prisma.userNotifications.findMany({
           where: {
             schoolId,
+            inAppVisible: true,
             createdAt: {
               gte: dateFrom,
               lte: dateTo,

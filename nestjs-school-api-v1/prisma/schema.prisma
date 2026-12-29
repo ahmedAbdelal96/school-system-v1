@@ -2186,6 +2186,7 @@ model UserNotifications {
   body             String               @db.Text
   data             Json? // Extra metadata (e.g., link, action, entityId)
   isRead           Boolean              @default(false)
+  inAppVisible     Boolean              @default(true)
   readAt           DateTime?            @db.Timestamp(6)
   isSent           Boolean              @default(false)
   sentAt           DateTime?            @db.Timestamp(6)

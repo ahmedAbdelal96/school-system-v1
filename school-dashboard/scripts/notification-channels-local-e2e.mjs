@@ -50,11 +50,20 @@ try {
   if (!savedResponse.ok()) throw Error(`Settings save failed: ${savedResponse.status()} ${await savedResponse.text()}`);
   const saved = await db.schoolSettings.findUniqueOrThrow({ where: { schoolId } });
   if (saved.notificationEmailEnabled === oldValue) throw Error('Settings did not persist');
-  console.log('PASS: mobile school channel settings persist; parent is denied settings access');
+  const inApp = settings.getByRole('checkbox', { name: /داخل المنصة/ });
+  const previousInApp = await inApp.isChecked();
+  const [inAppResponse] = await Promise.all([
+    page.waitForResponse((response) => response.url().includes('/notifications/channel-settings') && response.request().method() === 'PATCH', { timeout: 30000 }),
+    inApp.click({ timeout: 30000 }),
+  ]);
+  if (!inAppResponse.ok()) throw Error(`In-app settings save failed: ${inAppResponse.status()}`);
+  const after = await db.schoolSettings.findUniqueOrThrow({ where: { schoolId } });
+  if (after.notificationInAppEnabled === previousInApp) throw Error('In-app setting did not persist');
+  console.log('PASS: mobile school in-app and email settings persist; parent is denied settings access');
 } finally {
   if (browser) await browser.close();
   if (schoolId && original && adminToken) {
-    await fetch(`${api}/notifications/channel-settings`, { method: 'PATCH', headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ notificationEmailEnabled: original.notificationEmailEnabled }) });
+    await fetch(`${api}/notifications/channel-settings`, { method: 'PATCH', headers: { authorization: `Bearer ${adminToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ notificationEmailEnabled: original.notificationEmailEnabled, notificationInAppEnabled: original.notificationInAppEnabled }) });
   }
   await db.$disconnect();
 }

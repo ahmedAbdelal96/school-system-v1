@@ -4,6 +4,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { NotificationQueryService } from '../services/notification-query.service';
 import { NotificationPolicyService } from '../services/notification-policy.service';
+import { NotificationService } from '../services/notification.service';
 import { Queue } from 'bull';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -36,6 +37,7 @@ export class NotificationProcessor {
     private readonly logger: AppLoggerService,
     @Optional() private readonly queryService?: NotificationQueryService,
     @Optional() private readonly policy?: NotificationPolicyService,
+    @Optional() private readonly notificationService?: NotificationService,
   ) {
     this.logger.setContext(NotificationProcessor.name);
   }
@@ -57,6 +59,12 @@ export class NotificationProcessor {
       // Resolve the recipient inside the job's declared tenant. Never fall back from
       // a conflicting job school to the user's school silently.
       const user = await this.resolveJobUser(data.userId, data.schoolId);
+      if (this.notificationService) {
+        const notification = await this.notificationService.create(data as any, { schoolId: user.schoolId! });
+        await this.queryService?.invalidateUnreadCountCache(data.userId);
+        return { notificationId: notification.id, success: true };
+      }
+      const policy = this.policy ? await this.policy.get(user.schoolId!) : null;
 
       // Create notification in database
       const notification = await this.prisma.$transaction(async (tx) => {
@@ -78,6 +86,7 @@ export class NotificationProcessor {
             sendEmailEnabled: data.sendEmailEnabled ?? false,
             sendSmsEnabled: data.sendSmsEnabled ?? false,
             isSent: !data.scheduledFor,
+            inAppVisible: policy?.notificationInAppEnabled ?? true,
             sentAt: !data.scheduledFor ? new Date() : null,
           },
           tx,
@@ -121,6 +130,13 @@ export class NotificationProcessor {
       for (const userId of existingUserIds) {
         try {
           const user = await this.resolveJobUser(userId, data.schoolId);
+          if (this.notificationService) {
+            const notification = await this.notificationService.create({ ...data, userId } as any, { schoolId: user.schoolId! });
+            await this.queryService?.invalidateUnreadCountCache(userId);
+            results.push({ userId, notificationId: notification.id });
+            continue;
+          }
+          const policy = this.policy ? await this.policy.get(user.schoolId!) : null;
 
           const notification = await this.prisma.$transaction(async (tx) => {
             return this.repository.create(
@@ -141,6 +157,7 @@ export class NotificationProcessor {
                 sendEmailEnabled: data.sendEmailEnabled ?? false,
                 sendSmsEnabled: data.sendSmsEnabled ?? false,
                 isSent: !data.scheduledFor,
+                inAppVisible: policy?.notificationInAppEnabled ?? true,
                 sentAt: !data.scheduledFor ? new Date() : null,
               },
               tx,
@@ -194,7 +211,7 @@ export class NotificationProcessor {
               scheduledFor: { lte: new Date() },
               OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
             },
-            data: { isSent: true, sentAt: new Date() },
+            data: { isSent: true, sentAt: new Date(), inAppVisible: policy?.notificationInAppEnabled ?? true },
           });
           if (!updated.count) return false;
           const channels = [

@@ -25,6 +25,7 @@ import type {
 const BASE_URL = '/notifications';
 
 export interface NotificationChannelSettings {
+  notificationInAppEnabled: boolean;
   notificationPushEnabled: boolean;
   notificationEmailEnabled: boolean;
   notificationSmsEnabled: boolean;

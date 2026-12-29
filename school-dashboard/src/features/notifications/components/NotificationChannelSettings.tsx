@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth/context";
 import Cookies from "js-cookie";
 import { TOKEN_CONFIG } from "@/lib/api/config";
 
-const channels = ["notificationEmailEnabled", "notificationSmsEnabled", "notificationPushEnabled"] as const;
+const channels = ["notificationInAppEnabled", "notificationEmailEnabled", "notificationSmsEnabled", "notificationPushEnabled"] as const;
 
 export function NotificationChannelSettings() {
   const t = useTranslations("notifications.channelSettings");

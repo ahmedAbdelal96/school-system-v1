@@ -61,6 +61,8 @@ export class ParentEngagementService {
         where: {
           schoolId,
           userId: parentUserId,
+          inAppVisible: true,
+          isSent: true,
         },
         select: {
           id: true,

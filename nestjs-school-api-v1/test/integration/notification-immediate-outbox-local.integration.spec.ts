@@ -43,4 +43,24 @@ local('immediate notification outbox transaction', () => {
     await expect(service.create({ userId, type: 'System' as never, title: 'Must roll back', body: 'Test', sendEmailEnabled: true }, { schoolId })).rejects.toThrow('counter failure');
     expect(await db.userNotifications.count({ where: { userId, title: 'Must roll back' } })).toBe(0);
   });
+  it('hides newly created in-app notifications when disabled while retaining enabled external delivery', async () => {
+    const repository = new NotificationRepository(db as never, logger as never);
+    const service = new NotificationService(db as never, repository,
+      { validateUserExists: async () => ({ schoolId }) } as never, logger as never,
+      { incrementCounters: async () => {} } as never,
+      { get: async () => ({ notificationInAppEnabled: false, notificationEmailEnabled: true }) } as never);
+    const result = await service.create({ userId, type: 'System' as never, title: 'Hidden notice', body: 'Test', sendEmailEnabled: true }, { schoolId });
+    expect(await repository.findByIdAndUser(result.id, userId)).toBeNull();
+    expect((await db.userNotifications.findUniqueOrThrow({ where: { id: result.id } })).inAppVisible).toBe(false);
+    expect(await db.outboxEvents.count({ where: { aggregateId: result.id, eventType: 'notification.delivery.email' } })).toBe(1);
+  });
+  it('uses the school channels when a domain event does not specify channels', async () => {
+    const service = new NotificationService(db as never, new NotificationRepository(db as never, logger as never),
+      { validateUserExists: async () => ({ schoolId }) } as never, logger as never,
+      { incrementCounters: async () => {} } as never,
+      { get: async () => ({ notificationInAppEnabled: true, notificationEmailEnabled: true, notificationSmsEnabled: false, notificationPushEnabled: false }) } as never);
+    const result = await service.create({ userId, type: 'System' as never, title: 'Default channels', body: 'Test' }, { schoolId });
+    const events = await db.outboxEvents.findMany({ where: { aggregateId: result.id } });
+    expect(events.map((event) => event.eventType)).toEqual(['notification.delivery.email']);
+  });
 });

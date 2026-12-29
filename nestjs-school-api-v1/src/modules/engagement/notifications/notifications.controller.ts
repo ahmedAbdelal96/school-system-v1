@@ -53,19 +53,18 @@ export class NotificationsController {
   @Get('channel-settings')
   @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
   async getChannelSettings(@CurrentSchool() schoolId: string) {
-    const { notificationInAppEnabled: _inApp, ...channels } = await this.policyService.get(schoolId);
-    return channels;
+    return this.policyService.get(schoolId);
   }
 
   @Patch('channel-settings')
   @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
   async updateChannelSettings(@CurrentSchool() schoolId: string, @Body() dto: NotificationPolicyDto) {
-    const { notificationInAppEnabled: _inApp, ...channels } = await this.policyService.update(schoolId, {
+    return this.policyService.update(schoolId, {
+      notificationInAppEnabled: dto.notificationInAppEnabled,
       notificationPushEnabled: dto.notificationPushEnabled,
       notificationEmailEnabled: dto.notificationEmailEnabled,
       notificationSmsEnabled: dto.notificationSmsEnabled,
     });
-    return channels;
   }
 
   // =========================================================================

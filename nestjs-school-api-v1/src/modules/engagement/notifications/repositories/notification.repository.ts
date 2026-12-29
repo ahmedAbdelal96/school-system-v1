@@ -79,7 +79,7 @@ export class NotificationRepository {
 
   async findByIdAndUser(id: string, userId: string): Promise<UserNotifications | null> {
     return this.prisma.userNotifications.findFirst({
-      where: { id, userId, isSent: true },
+      where: { id, userId, isSent: true, inAppVisible: true },
       include: this.defaultInclude(),
     });
   }
@@ -115,7 +115,7 @@ export class NotificationRepository {
       includeExpired?: boolean;
     },
   ): Promise<UserNotifications[]> {
-    const where: Prisma.UserNotificationsWhereInput = { userId, isSent: true };
+    const where: Prisma.UserNotificationsWhereInput = { userId, isSent: true, inAppVisible: true };
 
     if (options?.isRead !== undefined) {
       where.isRead = options.isRead;
@@ -141,6 +141,7 @@ export class NotificationRepository {
       userId,
       isRead: false,
       isSent: true,
+      inAppVisible: true,
       OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
     });
   }
@@ -189,7 +190,7 @@ export class NotificationRepository {
   async markAllAsRead(userId: string, tx?: PrismaTransaction): Promise<{ count: number }> {
     const client = tx || this.prisma;
     return client.userNotifications.updateMany({
-      where: { userId, isRead: false, isSent: true },
+      where: { userId, isRead: false, isSent: true, inAppVisible: true },
       data: {
         isRead: true,
         readAt: new Date(),

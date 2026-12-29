@@ -1858,6 +1858,9 @@ export class FeesFinanceService {
   async reversePayment(paymentId, dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
+    if (typeof dto.idempotencyKey !== 'string' || !dto.idempotencyKey.trim() || dto.idempotencyKey.length > 120) {
+      throw new BadRequestException('A stable reversal idempotency key is required');
+    }
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
     return this.prisma.$transaction(async (tx) => {
       // Serialize reversals of the same payment before reading its available balance.
@@ -1873,6 +1876,22 @@ export class FeesFinanceService {
         },
       });
       if (!payment) throw new NotFoundException('Payment not found');
+      const prior = await tx.feePaymentReversals.findFirst({
+        where: { schoolId: scopedSchoolId, paymentId: payment.id, auditMeta: { path: ['idempotencyKey'], equals: dto.idempotencyKey } },
+      });
+      if (prior) {
+        if (!new Prisma.Decimal(prior.amount).eq(dto.amount) || prior.reason !== dto.reason) {
+          throw new ConflictException('Reversal key was reused with different details');
+        }
+        const metadata = prior.auditMeta && typeof prior.auditMeta === 'object' && !Array.isArray(prior.auditMeta)
+          ? prior.auditMeta as Record<string, unknown> : {};
+        return {
+          paymentId: payment.id, reversalId: prior.id, currency: prior.currency ?? currency,
+          reversedAmount: this.decimalToNumber(prior.amount),
+          totalReversedAmount: Number(metadata.totalReversedAmount),
+          remainingPaymentAmount: Number(metadata.remainingPaymentAmount),
+        };
+      }
       await this.assertDateNotClosed(this.startOfDay(payment.paymentDate), scopedSchoolId, tx);
       if (payment.invoice.isVoided) {
         throw new BadRequestException('Voided invoice payment cannot be reversed');
@@ -1920,6 +1939,9 @@ export class FeesFinanceService {
               roles: this.toRoleList(user),
               amount: reverseAmount,
               reason: dto.reason,
+              idempotencyKey: dto.idempotencyKey,
+              totalReversedAmount: nextReversedAmount,
+              remainingPaymentAmount: this.toMoney(this.decimalToNumber(payment.amount) - nextReversedAmount),
               paymentDate: payment.paymentDate.toISOString(),
               createdAt: now.toISOString(),
             },
@@ -2015,6 +2037,9 @@ export class FeesFinanceService {
             roles: this.toRoleList(user),
             amount: reverseAmount,
             reason: dto.reason,
+            idempotencyKey: dto.idempotencyKey,
+            totalReversedAmount: nextReversedAmount,
+            remainingPaymentAmount: this.toMoney(this.decimalToNumber(payment.amount) - nextReversedAmount),
             paymentDate: payment.paymentDate.toISOString(),
             createdAt: now.toISOString(),
           },

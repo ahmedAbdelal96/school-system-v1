@@ -191,6 +191,7 @@ export interface QueryDayCloseDto {
 export interface ReversePaymentDto {
   amount: number;
   reason: string;
+  idempotencyKey: string;
 }
 
 export interface ReallocatePaymentDto {

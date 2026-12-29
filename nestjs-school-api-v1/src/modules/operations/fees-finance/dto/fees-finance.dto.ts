@@ -664,7 +664,14 @@ export class ReversePaymentDto {
 
   @ApiProperty()
   @IsString()
+  @IsNotEmpty()
   reason!: string;
+
+  @ApiProperty({ description: 'Stable key for safely retrying this reversal of the payment' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  idempotencyKey!: string;
 }
 
 export class ReallocatePaymentDto {

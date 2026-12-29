@@ -38,8 +38,9 @@ import {
   useWaiveInvoiceBalance,
 } from '@/lib/api/hooks/use-fees-finance';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
+import { useMe } from '@/lib/api/hooks/use-auth';
 import { feesFinanceApi } from '@/lib/api/fees-finance';
-import type { FeeInvoiceStatus } from '@/types/fees-finance';
+import type { FeeInvoiceStatus, ReversePaymentDto } from '@/types/fees-finance';
 import { SiblingPolicyCard } from './SiblingPolicyCard';
 import { SiblingDiscountPreviewModal } from './SiblingDiscountPreviewModal';
 
@@ -121,8 +122,33 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   const [receiptPaymentId, setReceiptPaymentId] = useState('');
   const [closeDayCashierUserId, setCloseDayCashierUserId] = useState('');
   const [reverseForm, setReverseForm] = useState({ paymentId: '', amount: '', reason: '' });
+  const [pendingReversal, setPendingReversal] = useState<{ id: string; payload: ReversePaymentDto } | null>(null);
+  const [reversalStorageError, setReversalStorageError] = useState(false);
+  const user = useMe().data?.user;
+  const reversalStorageKey = user?.id && user.schoolId ? `school:reversal:${user.schoolId}:${user.id}` : null;
   const [reallocateForm, setReallocateForm] = useState({ paymentId: '', allocationsCsv: '', reason: '' });
   const [exceptionFilters, setExceptionFilters] = useState({ page: 1, limit: 20 });
+
+  useEffect(() => {
+    setPendingReversal(null);
+    setReversalStorageError(false);
+    setReverseForm({ paymentId: '', amount: '', reason: '' });
+    if (!reversalStorageKey) return;
+    try {
+      const raw = sessionStorage.getItem(reversalStorageKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { id?: unknown; payload?: Partial<ReversePaymentDto> };
+      if (typeof saved.id !== 'string' || typeof saved.payload?.amount !== 'number' || !Number.isFinite(saved.payload.amount) || saved.payload.amount <= 0 || typeof saved.payload.reason !== 'string' || typeof saved.payload.idempotencyKey !== 'string' || !saved.payload.idempotencyKey) {
+        setReversalStorageError(true);
+        return;
+      }
+      const pending = { id: saved.id, payload: saved.payload as ReversePaymentDto };
+      setPendingReversal(pending);
+      setReverseForm({ paymentId: pending.id, amount: String(pending.payload.amount), reason: pending.payload.reason });
+    } catch {
+      setReversalStorageError(true);
+    }
+  }, [reversalStorageKey]);
 
   const structuresQuery = useFeeStructures({ page: 1, limit: 100 });
   const invoicesQuery = useFeeInvoices({
@@ -796,23 +822,45 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
         <div className='grid gap-4 lg:grid-cols-2'>
           <div className='space-y-2'>
             <h3 className='text-sm font-semibold'>{t('slice3.reverseTitle')}</h3>
-            <Select label={t('slice3.paymentId')} value={reverseForm.paymentId} onChange={(value) => setReverseForm((p) => ({ ...p, paymentId: value }))} options={[{ value: '', label: t('common.select') }, ...paymentOptions]} />
-            <Input type='number' placeholder={t('slice3.reverseAmount')} value={reverseForm.amount} onChange={(e) => setReverseForm((p) => ({ ...p, amount: e.target.value }))} />
-            <Input placeholder={t('slice3.reason')} value={reverseForm.reason} onChange={(e) => setReverseForm((p) => ({ ...p, reason: e.target.value }))} />
+            <Select disabled={Boolean(pendingReversal) || reversePaymentMutation.isPending} label={t('slice3.paymentId')} value={reverseForm.paymentId} onChange={(value) => setReverseForm((p) => ({ ...p, paymentId: value }))} options={[{ value: '', label: t('common.select') }, ...(pendingReversal && !paymentOptions.some((option) => option.value === pendingReversal.id) ? [{ value: pendingReversal.id, label: t('slice3.savedPayment') }] : []), ...paymentOptions]} />
+            <Input disabled={Boolean(pendingReversal) || reversePaymentMutation.isPending} type='number' placeholder={t('slice3.reverseAmount')} value={reverseForm.amount} onChange={(e) => setReverseForm((p) => ({ ...p, amount: e.target.value }))} />
+            <Input disabled={Boolean(pendingReversal) || reversePaymentMutation.isPending} placeholder={t('slice3.reason')} value={reverseForm.reason} onChange={(e) => setReverseForm((p) => ({ ...p, reason: e.target.value }))} />
+            {pendingReversal && !reversePaymentMutation.isPending && <p role='status' className='text-sm text-text-secondary'>{t('slice3.reverseUncertain')}</p>}
+            {reversalStorageError && <p role='alert' className='text-sm text-error-600'>{t('slice3.reverseStorageError')}</p>}
             <Button
-              disabled={!isReverseValid || reversePaymentMutation.isPending}
-              onClick={() =>
-                confirmAction(t('slice3.confirm.reverse')) &&
-                reversePaymentMutation.mutate({
+              disabled={reversalStorageError || !reversalStorageKey || (!pendingReversal && !isReverseValid) || reversePaymentMutation.isPending}
+              onClick={() => {
+                if (!reversalStorageKey || (!pendingReversal && !confirmAction(t('slice3.confirm.reverse')))) return;
+                const request = pendingReversal ?? {
                   id: reverseForm.paymentId,
-                  payload: {
-                    amount: Number(reverseForm.amount),
-                    reason: reverseForm.reason || t('success.correctionDefaultReason'),
+                  payload: { amount: Number(reverseForm.amount), reason: reverseForm.reason, idempotencyKey: crypto.randomUUID() },
+                };
+                try {
+                  sessionStorage.setItem(reversalStorageKey, JSON.stringify(request));
+                } catch {
+                  setReversalStorageError(true);
+                  return;
+                }
+                setPendingReversal(request);
+                reversePaymentMutation.mutate(request, {
+                  onSuccess: () => {
+                    try {
+                      sessionStorage.removeItem(reversalStorageKey);
+                      setPendingReversal(null);
+                      setReverseForm({ paymentId: '', amount: '', reason: '' });
+                    } catch { setReversalStorageError(true); }
                   },
-                })
-              }
+                  onError: (error) => {
+                    const status = (error as { response?: { status?: number } })?.response?.status;
+                    if (status === 400 || status === 404 || status === 422) {
+                      try { sessionStorage.removeItem(reversalStorageKey); setPendingReversal(null); }
+                      catch { setReversalStorageError(true); }
+                    }
+                  },
+                });
+              }}
             >
-              {t('slice3.actions.reverse')}
+              {pendingReversal ? t('slice3.retryReversal') : t('slice3.actions.reverse')}
             </Button>
           </div>
           <div className='space-y-2'>

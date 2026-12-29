@@ -7,6 +7,7 @@ import { UserCircle, Stethoscope } from "lucide-react";
 import type { ColumnDef } from "@/components/ui/data-table/types";
 import type { MedicalRecordEntity } from "@/types/medical-records";
 import type { MedicalActionsProps } from "./MedicalActions";
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 interface UseColumnsOptions {
   locale: string;
@@ -45,7 +46,7 @@ export function useMedicalColumns({ locale, ActionsComponent }: UseColumnsOption
               </div>
             )}
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-text-primary">{name}</p>
+              <p className="truncate text-sm font-medium text-text-primary"><StudentNameWithCode name={name} code={row.student?.studentCode} /></p>
               {(grade || cls) && (
                 <p className="truncate text-xs text-text-muted">{[grade, cls].filter(Boolean).join(" • ")}</p>
               )}

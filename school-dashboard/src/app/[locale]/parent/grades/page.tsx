@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import { useParentContext } from "@/features/parent-dashboard/context/ParentContext";
 import { ChildSelector } from "@/features/parent-dashboard/components/ChildSelector";
 import { GradesSummary } from "@/features/parent-dashboard/components/grades/GradesSummary";
@@ -81,6 +82,7 @@ function StateCard({
 }
 
 export default function ParentGradesPage() {
+  const locale = useLocale();
   const t = useTranslations("parents");
   const { selectedChild, selectedChildId, isLoading: ctxLoading, error: ctxError } = useParentContext();
   const [academicYearId, setAcademicYearId] = useState<string | undefined>(undefined);
@@ -178,7 +180,7 @@ export default function ParentGradesPage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-text-primary">{t("gradesAndReports")}</h1>
-          <p className="text-sm text-text-secondary">{selectedChild.studentName}</p>
+          <p className="text-sm text-text-secondary"><StudentNameWithCode name={locale === 'ar' ? selectedChild.studentNameAr || selectedChild.studentName : selectedChild.studentName} code={selectedChild.studentCode} /></p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Select

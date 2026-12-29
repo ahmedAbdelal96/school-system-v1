@@ -17,6 +17,7 @@ import { useBorrowingList, useSyncOverdue } from "@/lib/api/hooks/use-library";
 import { BorrowStatusBadge } from "../BorrowStatusBadge";
 import { BorrowingActions } from "./BorrowingActions";
 import { BorrowForm } from "../BorrowForm";
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import type { ColumnDef } from "@/components/ui/data-table/types";
 import type {
   BorrowRecordEntity,
@@ -94,7 +95,7 @@ export function BorrowingList() {
               </div>
             )}
             <div>
-              <p className="text-sm font-medium text-text-primary">{name ?? "-"}</p>
+              <p className="text-sm font-medium text-text-primary"><StudentNameWithCode name={name || '-'} code={row.student?.studentCode} /></p>
               {cls && <p className="text-xs text-text-muted">{cls}</p>}
             </div>
           </div>

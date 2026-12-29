@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import { useParentContext } from '@/features/parent-dashboard/context/ParentContext';
 import { ChildSelector } from '@/features/parent-dashboard/components/ChildSelector';
 import { RecentGradesWidget } from '@/features/parent-dashboard/components/widgets/RecentGradesWidget';
@@ -177,7 +178,7 @@ export default function ParentDashboardPage() {
               </AvatarFallback>
             </Avatar>
             <div className="flex-1 min-w-0">
-              <p className="text-lg font-bold text-text-primary">{selectedChild.studentName}</p>
+              <p className="text-lg font-bold text-text-primary"><StudentNameWithCode name={locale === 'ar' ? selectedChild.studentNameAr || selectedChild.studentName : selectedChild.studentName} code={selectedChild.studentCode} /></p>
               <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">
                 {selectedChild.className && (
                   <span className="flex items-center gap-1 font-semibold text-text-primary">

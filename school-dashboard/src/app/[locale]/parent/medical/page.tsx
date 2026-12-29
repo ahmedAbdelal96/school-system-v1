@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import { HeartPulse, GraduationCap } from "lucide-react";
 import { useParentContext } from "@/features/parent-dashboard/context/ParentContext";
 import { ChildSelector } from "@/features/parent-dashboard/components/ChildSelector";
@@ -8,6 +9,7 @@ import { ParentMedicalView } from "@/features/medical-records/components/ParentM
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function ParentMedicalPage() {
+  const locale = useLocale();
   const t = useTranslations("parents");
   const tMedical = useTranslations("medicalRecords");
   const { selectedChild, selectedChildId, isLoading } = useParentContext();
@@ -45,7 +47,7 @@ export default function ParentMedicalPage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-text-primary">{tMedical("parent.title")}</h1>
-            <p className="text-sm text-text-muted">{selectedChild.studentName}</p>
+            <p className="text-sm text-text-muted"><StudentNameWithCode name={locale === 'ar' ? selectedChild.studentNameAr || selectedChild.studentName : selectedChild.studentName} code={selectedChild.studentCode} /></p>
           </div>
         </div>
         <ChildSelector />

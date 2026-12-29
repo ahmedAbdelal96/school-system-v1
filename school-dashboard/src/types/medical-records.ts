@@ -5,6 +5,7 @@
 
 export interface MedicalRecordStudent {
   id: string;
+  studentCode?: string;
   fullName: string;
   nameAr?: string;
   avatar?: string;

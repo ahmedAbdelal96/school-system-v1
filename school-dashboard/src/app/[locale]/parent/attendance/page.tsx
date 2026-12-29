@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import { useParentContext } from "@/features/parent-dashboard/context/ParentContext";
 import { ChildSelector } from "@/features/parent-dashboard/components/ChildSelector";
 import { AttendanceStats } from "@/features/parent-dashboard/components/attendance/AttendanceStats";
@@ -137,7 +138,7 @@ export default function ParentAttendancePage() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-text-primary">{t("attendanceHistory")}</h1>
-          <p className="text-sm text-text-secondary">{selectedChild.studentName}</p>
+          <p className="text-sm text-text-secondary"><StudentNameWithCode name={locale === 'ar' ? selectedChild.studentNameAr || selectedChild.studentName : selectedChild.studentName} code={selectedChild.studentCode} /></p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={month.toString()} onValueChange={(v) => setMonth(parseInt(v))}>

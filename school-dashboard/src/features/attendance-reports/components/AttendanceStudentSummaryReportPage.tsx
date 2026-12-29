@@ -411,6 +411,7 @@ export default function AttendanceStudentSummaryReportPage({
         <h1 className='text-2xl font-bold tracking-tight text-text-primary'>
           {t('student.header.title', { studentName })}
         </h1>
+        {resolvedSummary.studentCode && <p className='text-sm text-text-secondary'><bdi>{resolvedSummary.studentCode}</bdi></p>}
         <p className='text-sm text-text-secondary'>
           {t(getViewerTitleKey(viewer), {
             className: resolvedSummary.className || t('student.header.noClass'),

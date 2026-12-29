@@ -732,6 +732,7 @@ export class TeacherNotesService {
       updatedAt: note.updatedAt,
       studentName: note.student?.users?.fullName,
       studentNameAr: note.student?.users?.nameAr,
+      studentCode: note.student?.studentCode,
       teacherName: note.teacher?.users?.fullName,
       teacherNameAr: note.teacher?.users?.nameAr,
       studentClassName: note.student?.classes?.name,

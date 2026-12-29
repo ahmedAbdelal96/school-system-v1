@@ -57,6 +57,11 @@ describe('TeacherNotesService', () => {
     );
   });
 
+  it('maps the actual student code alongside Arabic and English names', () => {
+    const result = (service as any).mapToEntity({ id: 'note-1', student: { studentCode: 'ST-000001', users: { fullName: 'Student', nameAr: 'الطالب' } } });
+    expect(result).toEqual(expect.objectContaining({ studentCode: 'ST-000001', studentName: 'Student', studentNameAr: 'الطالب' }));
+  });
+
   it('rejects teacher-note access when a teacher targets a student outside their school', async () => {
     prisma.users.findUnique.mockResolvedValue({ schoolId: 'school-a', roleId: 'role-teacher' });
     prisma.roles.findUnique.mockResolvedValue({ name: 'Teacher' });

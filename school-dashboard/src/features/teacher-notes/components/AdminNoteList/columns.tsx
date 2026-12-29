@@ -29,6 +29,7 @@ export function useNoteColumns({ locale, ActionsComponent }: UseColumnsOptions):
             <GraduationCap className="h-4 w-4 flex-shrink-0 text-brand-500" />
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-text-primary">{name ?? "—"}</p>
+              {row.studentCode && <p className="text-xs text-text-muted"><bdi>{row.studentCode}</bdi></p>}
               {row.studentClassName && (
                 <p className="text-xs text-text-muted">{row.studentClassName}</p>
               )}

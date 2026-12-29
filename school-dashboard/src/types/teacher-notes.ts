@@ -19,6 +19,7 @@ export interface TeacherNoteEntity {
   // Denormalized from relations
   studentName?: string;
   studentNameAr?: string;
+  studentCode?: string;
   teacherName?: string;
   teacherNameAr?: string;
   teacher?: {

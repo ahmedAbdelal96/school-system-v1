@@ -69,6 +69,9 @@ export class TeacherNoteEntity {
   })
   studentNameAr?: string;
 
+  @ApiPropertyOptional({ description: 'Student code within the school' })
+  studentCode?: string;
+
   @ApiPropertyOptional({
     description: 'Teacher name',
     example: 'Dr. Fatima Hassan',

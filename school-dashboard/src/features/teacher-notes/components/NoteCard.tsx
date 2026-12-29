@@ -65,6 +65,7 @@ export function NoteCard({ note, locale, onEdit, onDelete, readOnly = false }: N
             <div className="flex items-center gap-1.5 min-w-0">
               <GraduationCap className="h-3.5 w-3.5 flex-shrink-0 text-brand-500" />
               <span className="truncate text-xs font-medium text-text-primary">{studentName}</span>
+              {note.studentCode && <span className="text-xs text-text-muted"><bdi>{note.studentCode}</bdi></span>}
               {note.studentClassName && (
                 <span className="flex-shrink-0 rounded bg-surface-secondary px-1.5 py-0.5 text-[10px] text-text-muted">
                   {note.studentClassName}

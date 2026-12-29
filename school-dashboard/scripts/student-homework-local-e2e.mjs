@@ -14,7 +14,7 @@ let homework, browser, testClass, createdHomework, teacherLogin;
 try {
   const student = await db.students.findFirstOrThrow({ where: { isDeleted: false, status: 'Active', users: { email: { not: null }, roles: { name: 'Student' } }, studentAcademicYears: { some: { placementStatus: 'assigned' } } }, include: { users: true } });
   const sample = await db.homework.findFirstOrThrow({ where: { schoolId: student.schoolId, classId: student.classId } });
-  homework = await db.homework.create({ data: { schoolId: student.schoolId, classId: student.classId, subjectId: sample.subjectId, teacherId: sample.teacherId, title: marker, titleAr: marker, description: 'أجب عن السؤال.', dueDate: new Date('2000-01-01T00:00:00.000Z'), totalMarks: 10 } });
+  homework = await db.homework.create({ data: { schoolId: student.schoolId, classId: student.classId, subjectId: sample.subjectId, teacherId: sample.teacherId, title: marker, titleAr: marker, description: 'أجب عن السؤال.', attachmentUrl: 'https://example.com/homework.pdf', dueDate: new Date('2000-01-01T00:00:00.000Z'), totalMarks: 10 } });
   const foreign = await db.homework.findFirstOrThrow({ where: { schoolId: { not: student.schoolId } }, select: { id: true } });
   const otherClass = await db.homework.findFirstOrThrow({ where: { schoolId: student.schoolId, classId: { not: student.classId } }, select: { id: true } });
   const loginResponse = await fetch('http://localhost:8000/api/v1/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: student.users.email, password: process.env.SEED_PASSWORD || 'School@2026' }) });
@@ -51,12 +51,15 @@ try {
   ]);
   await page.goto('http://localhost:3000/ar/student/homework', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.getByRole('link', { name: new RegExp(marker) }).click({ timeout: 90000 });
+  if (await page.getByRole('link', { name: 'فتح مرفق الواجب' }).getAttribute('href') !== 'https://example.com/homework.pdf') throw Error('Homework attachment link is missing');
   await page.getByLabel('الإجابة', { exact: true }).fill('إجابة الطالب للاختبار');
+  await page.getByLabel('أو رابط الإجابة').fill('https://example.com/answer.pdf');
   await page.getByRole('button', { name: 'تسليم الواجب', exact: true }).click();
   await page.getByText('إجابتك', { exact: true }).waitFor({ timeout: 60000 });
   await page.getByText('إجابة الطالب للاختبار', { exact: true }).waitFor({ timeout: 10000 });
   const submissions = await db.homeworkSubmissions.findMany({ where: { homeworkId: homework.id, studentId: student.id } });
-  if (submissions.length !== 1 || submissions[0].submittedText !== 'إجابة الطالب للاختبار') throw Error('Submission was not persisted exactly once');
+  if (submissions.length !== 1 || (submissions[0].submittedText !== 'إجابة الطالب للاختبار' || submissions[0].submissionUrl !== 'https://example.com/answer.pdf')) throw Error('Submission was not persisted exactly once');
+  if (await page.getByRole('link', { name: 'فتح رابط الإجابة' }).getAttribute('href') !== 'https://example.com/answer.pdf') throw Error('Submission link is missing');
   const duplicate = await fetch(`http://localhost:8000/api/v1/students/me/homework/${homework.id}/submit`, { method: 'POST', headers, body: JSON.stringify({ submittedText: 'duplicate' }) });
   if (duplicate.status !== 409) throw Error(`Duplicate submission returned ${duplicate.status}`);
   const forbiddenGrade = await fetch(`http://localhost:8000/api/v1/homework/teacher/me/submission/${submissions[0].id}/grade`, { method: 'POST', headers: { authorization: `Bearer ${otherLogin.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ marksObtained: 8 }) });
@@ -71,7 +74,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('http://localhost:3000/en/student/homework', { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.getByRole('link', { name: new RegExp(marker) }).getByText('Submitted', { exact: true }).waitFor({ timeout: 60000 });
-  console.log('PASS mobile Arabic and desktop English homework, teacher creation and grade, persisted status, duplicate and class/school access');
+  console.log('PASS mobile Arabic and desktop English homework, teacher creation, attachment and answer links, grade, persisted status, duplicate and class/school access');
 } finally {
   if (browser) await browser.close();
   if (createdHomework && teacherLogin) {

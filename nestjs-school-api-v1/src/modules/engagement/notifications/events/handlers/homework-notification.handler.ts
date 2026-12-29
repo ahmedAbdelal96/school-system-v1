@@ -60,7 +60,7 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
             titleAr,
             priority: NotificationPriority.Medium,
             data: { homeworkId, type: 'homework_assigned' },
-            actionUrl: `/homework/${homeworkId}`,
+            actionUrl: `/student/homework/${homeworkId}`,
           },
         );
 
@@ -82,7 +82,7 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
                 studentId: student.id,
                 type: 'homework_assigned',
               },
-              actionUrl: `/parent/children/${student.id}/homework`,
+              actionUrl: `/parent/children/${student.id}`,
             },
           );
         }
@@ -101,6 +101,7 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
   async onHomeworkGraded(params: HomeworkGradedParams): Promise<void> {
     await this.safeExecute('homework_graded', async () => {
       const {
+        homeworkId,
         studentId,
         studentUserId,
         studentName,
@@ -127,8 +128,8 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
         {
           titleAr,
           priority: NotificationPriority.Medium,
-          data: { submissionId, type: 'homework_graded' },
-          actionUrl: `/homework/submissions/${submissionId}`,
+          data: { homeworkId, submissionId, type: 'homework_graded' },
+          actionUrl: `/student/homework/${homeworkId}`,
         },
       );
 
@@ -144,8 +145,8 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
           {
             titleAr,
             priority: NotificationPriority.Medium,
-            data: { submissionId, studentId, type: 'homework_graded' },
-            actionUrl: `/parent/children/${studentId}/homework`,
+            data: { homeworkId, submissionId, studentId, type: 'homework_graded' },
+            actionUrl: `/parent/children/${studentId}`,
           },
         );
       }
@@ -187,7 +188,7 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
           titleAr,
           priority,
           data: { homeworkId, type: 'homework_deadline' },
-          actionUrl: `/homework/${homeworkId}`,
+          actionUrl: `/student/homework/${homeworkId}`,
         },
       );
 
@@ -202,7 +203,7 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
             titleAr,
             priority,
             data: { homeworkId, studentId, type: 'homework_deadline' },
-            actionUrl: `/parent/children/${studentId}/homework`,
+            actionUrl: `/parent/children/${studentId}`,
           },
         );
       }

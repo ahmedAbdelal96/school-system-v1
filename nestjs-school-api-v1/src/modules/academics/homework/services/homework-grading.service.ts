@@ -99,6 +99,7 @@ export class HomeworkGradingService {
 
     if (student?.users && homework) {
       await this.notificationEvents.onHomeworkGraded({
+        homeworkId: homework.id,
         studentId: student.id,
         studentUserId: student.users.id,
         studentName: student.users.fullName || 'Student',

@@ -52,6 +52,7 @@ export interface HomeworkAssignedParams {
 }
 
 export interface HomeworkGradedParams {
+  homeworkId: string;
   studentId: string;
   studentUserId: string;
   studentName: string;

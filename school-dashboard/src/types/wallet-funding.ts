@@ -16,6 +16,8 @@ export interface CreateWalletTopUpIntentDto {
 }
 
 export interface WalletTopUpIntentEntity {
+  studentName?: string | null;
+  reviewNote?: string | null;
   id: string;
   schoolId: string;
   studentId: string;

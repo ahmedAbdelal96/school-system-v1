@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { PageBreadCrumb } from '@/components/common/PageBreadCrumb';
 import FeesFinancePage from '@/features/fees-finance/components/FeesFinancePage';
+import { Link } from '@/i18n/navigation';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -11,6 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function AdminFeesFinancePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'feesFinance' });
+  const wallet = await getTranslations({ locale, namespace: 'walletFunding' });
 
   return (
     <div className='space-y-6'>
@@ -21,6 +23,9 @@ export default async function AdminFeesFinancePage({ params }: { params: Promise
           { label: t('title') },
         ]}
       />
+      <Link href='/admin/fees-finance/wallet-review' className='inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-primary px-4 text-sm font-medium text-text-primary hover:bg-surface-tertiary'>
+        {wallet('review.title')}
+      </Link>
       <FeesFinancePage initialTab='overview' />
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { Link } from '@/i18n/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,7 +17,6 @@ type Props = {
 
 export function TopUpPaymentCard({ intent, payment, onRetryPayment, retrying = false }: Props) {
   const t = useTranslations('walletFunding');
-  const locale = useLocale();
   const resolvedPayment = payment ?? (intent.checkoutUrl
     ? {
         intentId: intent.id,
@@ -30,7 +29,7 @@ export function TopUpPaymentCard({ intent, payment, onRetryPayment, retrying = f
       }
     : null);
   const checkoutUrl = resolvedPayment?.checkoutUrl || intent.checkoutUrl || null;
-  const canRetry = Boolean(onRetryPayment) && !['Confirmed', 'Paid', 'Cancelled', 'Expired'].includes(intent.status);
+  const canRetry = Boolean(onRetryPayment) && ['Pending', 'Failed'].includes(intent.status) && !checkoutUrl;
 
   return (
     <Card>
@@ -40,7 +39,6 @@ export function TopUpPaymentCard({ intent, payment, onRetryPayment, retrying = f
       </CardHeader>
       <CardContent className='space-y-4'>
         <div className='grid gap-3 sm:grid-cols-2'>
-          <Detail label={t('payment.intentId')} value={intent.id} />
           <Detail label={t('payment.amount')} value={`${Number(intent.amount).toFixed(2)} ${intent.currency}`} />
           <Detail label={t('payment.provider')} value={resolvedPayment?.provider || intent.provider || '-'} />
           <Detail label={t('payment.status')} value={<TopUpStatusBadge status={intent.status} />} />
@@ -49,7 +47,6 @@ export function TopUpPaymentCard({ intent, payment, onRetryPayment, retrying = f
         {checkoutUrl ? (
           <div className='rounded-xl border border-border-light bg-surface-tertiary p-4'>
             <p className='text-sm font-medium text-text-primary'>{t('payment.checkoutReady')}</p>
-            <p className='mt-1 break-all text-sm text-text-secondary'>{checkoutUrl}</p>
             <div className='mt-4 flex flex-wrap gap-3'>
               <a
                 href={checkoutUrl}
@@ -60,7 +57,7 @@ export function TopUpPaymentCard({ intent, payment, onRetryPayment, retrying = f
                 {t('actions.continuePayment')}
               </a>
               <Link
-                href={`/${locale}/parent/wallet/top-up/${intent.id}`}
+                href={`/parent/wallet/top-up/${intent.id}`}
                 className='inline-flex h-11 items-center justify-center rounded-xl border border-border-light bg-surface-primary px-4 text-sm font-medium text-text-primary transition-colors hover:bg-surface-tertiary'
               >
                 {t('actions.viewStatus')}

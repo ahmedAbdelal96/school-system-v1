@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { PageBreadCrumb } from '@/components/common/PageBreadCrumb';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTopUpIntents } from '@/lib/api/hooks/use-wallet-funding';
+import { useChildrenOverview } from '@/lib/api/hooks/use-parents';
 import { TopUpHistoryTable } from './TopUpHistoryTable';
 import { AlertTriangle } from 'lucide-react';
 
@@ -11,9 +12,10 @@ export function WalletTopUpHistoryView() {
   const t = useTranslations('walletFunding');
   const locale = useLocale();
   const intentsQuery = useTopUpIntents();
+  const childrenQuery = useChildrenOverview();
 
   const studentNamesById = Object.fromEntries(
-    (intentsQuery.data || []).map((intent) => [intent.studentId, intent.studentId]),
+    (childrenQuery.data?.children || []).map((child) => [child.studentId, locale === 'ar' ? child.studentNameAr || child.studentName : child.studentName]),
   );
 
   const pageError = intentsQuery.error?.message || null;
@@ -49,7 +51,7 @@ export function WalletTopUpHistoryView() {
         <CardContent>
           <TopUpHistoryTable
             intents={intentsQuery.data || []}
-            loading={intentsQuery.isLoading}
+            loading={intentsQuery.isLoading || childrenQuery.isLoading}
             error={null}
             studentNamesById={studentNamesById}
           />

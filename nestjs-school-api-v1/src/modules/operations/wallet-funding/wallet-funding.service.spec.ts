@@ -7,6 +7,7 @@ describe('WalletFundingService', () => {
   const makePrismaMock = () => {
     const prismaMock: any = {
       users: { findFirst: jest.fn().mockResolvedValue({ fullName: 'Parent User', email: 'parent@example.invalid', phone: '+201000000000' }) },
+      auditLogs: { create: jest.fn().mockResolvedValue({}) },
       students: {
         findFirst: jest.fn(),
         findMany: jest.fn().mockResolvedValue([{ id: 'student-1', studentCode: 'ST-000001' }, { id: 'student-2', studentCode: 'ST-000002' }]),
@@ -391,6 +392,30 @@ describe('WalletFundingService', () => {
     expect(results.every((result) => result.status === 'rejected')).toBe(true);
     expect(paymobMock.createCheckoutIntent).toHaveBeenCalledTimes(1);
     expect(prismaMock.walletTopUpIntents.updateMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('records a school review without confirming or crediting the wallet', async () => {
+    const { service, prismaMock, walletMock } = createService();
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent({ status: 'PaymentPending' }));
+    await expect(service.recordPendingReview('school-1', 'staff-1', 'intent-1', 'Awaiting provider response')).resolves.toEqual({ saved: true });
+    expect(prismaMock.auditLogs.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.walletTopUpIntents.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: 'school-1', status: 'PaymentPending' }) }));
+    expect(walletMock.topUp).not.toHaveBeenCalled();
+  });
+
+  it('rejects review after a request has changed status', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent({ status: 'Confirmed' }));
+    await expect(service.recordPendingReview('school-1', 'staff-1', 'intent-1', 'Review complete')).rejects.toThrow('no longer needs review');
+    expect(prismaMock.auditLogs.create).not.toHaveBeenCalled();
+  });
+
+  it('does not save or audit a stale review when the request changes concurrently', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.walletTopUpIntents.findFirst.mockResolvedValue(makeIntent({ status: 'PaymentPending' }));
+    prismaMock.walletTopUpIntents.updateMany.mockResolvedValue({ count: 0 });
+    await expect(service.recordPendingReview('school-1', 'staff-1', 'intent-1', 'Review in progress')).rejects.toThrow('changed during review');
+    expect(prismaMock.auditLogs.create).not.toHaveBeenCalled();
   });
 
   it('returns existing checkout data on repeated create-payment requests', async () => {

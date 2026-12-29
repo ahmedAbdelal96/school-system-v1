@@ -11,7 +11,7 @@ const password = process.env.SEED_PASSWORD || 'School@2026';
 const prisma = new PrismaClient();
 const apiBase = process.env.WALLET_TEST_API || 'http://localhost:8000';
 const marker = `wallet-ui-${randomUUID()}`;
-let browser, page, userId, studentId, schoolId, intentId, secondStudentId, secondUserId, unlinkedStudentId, unlinkedUserId, fixtureSchoolId, fixtureParentId;
+let browser, page, userId, studentId, schoolId, intentId, secondStudentId, secondUserId, unlinkedStudentId, unlinkedUserId, fixtureSchoolId, fixtureParentId, fixtureAdminId;
 try {
   let link = await prisma.parentStudents.findFirstOrThrow({ where: { parentId: { not: null }, users: { email: { not: null }, phone: { not: null }, isDeleted: false }, schoolId: { not: null } }, include: { users: true } });
   if (process.env.WALLET_TEST_CURRENCY) {
@@ -165,6 +165,42 @@ try {
   if (Number(secondWallet.balance) !== 50 || Number((await prisma.studentWallets.findUniqueOrThrow({ where: { id: wallet.id } })).balance) !== 50) throw Error('Child wallet balances are not isolated');
   const secondTransactions = await prisma.walletTransactions.findMany({ where: { schoolId, walletId: secondWallet.id }, select: { id: true, currency: true } });
   if (secondTransactions.length !== 1 || secondTransactions[0].currency !== schoolCurrency || await prisma.ledgerJournal.count({ where: { schoolId, sourceType: 'WalletTransaction', sourceId: secondTransactions[0].id } }) !== 1) throw Error('Second child has duplicate or incorrect wallet/ledger entries');
+  if (fixtureSchoolId) {
+    const pendingIntent = await prisma.walletTopUpIntents.create({ data: { schoolId, studentId, parentUserId: link.parentId, amount: 17, currency: schoolCurrency, status: 'PaymentPending', idempotencyKey: randomUUID() } });
+    await page.goto(`http://localhost:3000/ar/parent/wallet/top-up/${pendingIntent.id}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.getByText('طلب الشحن قيد المراجعة.', { exact: false }).first().waitFor({ timeout: 45000 });
+    if (await page.getByRole('button', { name: 'إعادة المحاولة' }).count()) throw Error('Parent can retry an ambiguous payment');
+    const denied = await fetch(`${apiBase}/api/v1/wallet-funding/admin/top-up-intents?status=PaymentPending`, { headers: { authorization: `Bearer ${login.accessToken}` } });
+    if (denied.status !== 403) throw Error(`Parent was not denied school review access (${denied.status})`);
+    const deniedWrite = await fetch(`${apiBase}/api/v1/wallet-funding/admin/top-up-intents/${pendingIntent.id}/review`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ note: 'Not authorized' }) });
+    if (deniedWrite.status !== 403) throw Error(`Parent was not denied school review write (${deniedWrite.status})`);
+    const adminTemplate = await prisma.users.findFirstOrThrow({ where: { email: { not: null }, isDeleted: false, roles: { name: 'Admin' } } });
+    const otherAdminResponse = await fetch(`${apiBase}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: adminTemplate.email, password }) });
+    const otherAdmin = await otherAdminResponse.json();
+    if (!otherAdminResponse.ok) throw Error(`Other-school admin authentication failed (${otherAdminResponse.status})`);
+    const crossSchoolReview = await fetch(`${apiBase}/api/v1/wallet-funding/admin/top-up-intents/${pendingIntent.id}/review`, { method: 'POST', headers: { authorization: `Bearer ${otherAdmin.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ note: 'Other school review' }) });
+    if (crossSchoolReview.status !== 404) throw Error(`Cross-school review should be denied (${crossSchoolReview.status})`);
+    const admin = await prisma.users.create({ data: { schoolId, fullName: `${marker}-admin`, email: `admin-${marker}@example.invalid`, passwordHash: adminTemplate.passwordHash, roleId: adminTemplate.roleId } });
+    fixtureAdminId = admin.id;
+    const adminResponse = await fetch(`${apiBase}/api/v1/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: admin.email, password }) });
+    const adminLogin = await adminResponse.json();
+    if (!adminResponse.ok) throw Error(`Admin authentication failed (${adminResponse.status})`);
+    await page.context().addCookies([
+      { name: 'school_access_token', value: adminLogin.accessToken, domain: 'localhost', path: '/', sameSite: 'Lax' },
+      { name: 'school_refresh_token', value: adminLogin.refreshToken, domain: 'localhost', path: '/', sameSite: 'Lax' },
+      { name: 'school_user_role', value: 'Admin', domain: 'localhost', path: '/', sameSite: 'Lax' },
+    ]);
+    await page.goto('http://localhost:3000/ar/admin/fees-finance/wallet-review', { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.getByText(marker, { exact: false }).first().waitFor({ timeout: 45000 });
+    await page.getByText(new RegExp(`17(?:\\.00)?\\s+${schoolCurrency}`)).first().waitFor({ timeout: 45000 });
+    await page.getByLabel('ملاحظات المراجعة').fill('في انتظار تأكيد البوابة');
+    await page.getByRole('button', { name: 'حفظ الملاحظة' }).click();
+    await page.getByText('تم حفظ الملاحظة. حالة الدفع لم تتغير.').waitFor({ timeout: 45000 });
+    const reviewed = await prisma.walletTopUpIntents.findUniqueOrThrow({ where: { id: pendingIntent.id } });
+    if (reviewed.status !== 'PaymentPending' || reviewed.metadata?.schoolReview?.note !== 'في انتظار تأكيد البوابة') throw Error('Review incorrectly changed payment or did not save note');
+    if (await prisma.auditLogs.count({ where: { userId: admin.id, action: 'WALLET_TOPUP_REVIEW_RECORDED', resourceId: pendingIntent.id } }) !== 1) throw Error('Review audit record missing');
+    await prisma.auditLogs.deleteMany({ where: { userId: admin.id, action: 'WALLET_TOPUP_REVIEW_RECORDED', resourceId: pendingIntent.id } });
+  }
   console.log(`PASS: switched between two children and credited each once in ${schoolCurrency}; cross-school access and duplicate requests denied`);
 } catch (error) {
   if (page) console.error('Page:', page.url(), 'headings:', await page.locator('h1,h2').allTextContents().catch(() => []), 'alerts:', await page.locator('[role=alert]').allTextContents().catch(() => []), 'body:', (await page.locator('body').innerText().catch(() => '')).slice(-1500));
@@ -200,6 +236,7 @@ try {
   if (userId) await prisma.users.deleteMany({ where: { id: userId, fullName: marker } });
   if (fixtureSchoolId) {
     await prisma.ledgerAccount.deleteMany({ where: { schoolId: fixtureSchoolId } });
+    if (fixtureAdminId) await prisma.users.deleteMany({ where: { id: fixtureAdminId, schoolId: fixtureSchoolId } });
     if (fixtureParentId) await prisma.users.deleteMany({ where: { id: fixtureParentId, schoolId: fixtureSchoolId } });
     await prisma.schools.deleteMany({ where: { id: fixtureSchoolId, name: marker } });
   }

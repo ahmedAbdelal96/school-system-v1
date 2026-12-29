@@ -14,12 +14,13 @@ import { mapWalletFundingError } from '../utils/validation';
 import { TopUpPaymentCard } from './TopUpPaymentCard';
 import { TopUpStatusBadge } from './TopUpStatusBadge';
 import { toast } from 'sonner';
+import Button from '@/components/ui/button/Button';
 
 type Props = {
   intentId: string;
 };
 
-const PAYABLE_STATUSES = new Set(['Pending', 'Failed', 'AwaitingPayment', 'PaymentPending']);
+const PAYABLE_STATUSES = new Set(['Pending', 'Failed']);
 
 export function WalletTopUpStatusView({ intentId }: Props) {
   const t = useTranslations('walletFunding');
@@ -76,6 +77,9 @@ export function WalletTopUpStatusView({ intentId }: Props) {
       <div>
         <h1 className='text-2xl font-bold text-text-primary'>{t('paymentStatus.title')}</h1>
         <p className='mt-1 text-sm text-text-secondary'>{t('paymentStatus.description')}</p>
+        <div className='mt-3'>
+          <Button type='button' variant='outline' isLoading={intentQuery.isFetching} onClick={() => void intentQuery.refetch()}>{t('actions.refreshStatus')}</Button>
+        </div>
       </div>
 
       {intentQuery.isLoading ? (
@@ -96,12 +100,12 @@ export function WalletTopUpStatusView({ intentId }: Props) {
             </CardHeader>
             <CardContent>
               <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-4'>
-                <Summary label={t('payment.intentId')} value={intentQuery.data.id} />
                 <Summary label={t('payment.amount')} value={`${Number(intentQuery.data.amount).toFixed(2)} ${intentQuery.data.currency}`} />
                 <Summary label={t('payment.provider')} value={intentQuery.data.provider || '-'} />
                 <Summary label={t('payment.status')} value={<TopUpStatusBadge status={intentQuery.data.status} />} />
               </div>
               <div className='mt-4 rounded-xl border border-border-light bg-surface-tertiary p-4 text-sm text-text-secondary'>
+                {intentQuery.data.status === 'PaymentPending' && <p role='status'>{t('errors.paymentReview')}</p>}
                 <p>{t('paymentStatus.student')}: {childName}</p>
                 <p className='mt-1'>{t('paymentStatus.createdAt')}: {formatDate(intentQuery.data.createdAt, locale)}</p>
                 <p className='mt-1'>{t('paymentStatus.confirmedAt')}: {formatDate(intentQuery.data.confirmedAt, locale)}</p>

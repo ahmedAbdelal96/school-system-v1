@@ -1,7 +1,8 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ForbiddenException } from '@nestjs/common';
-import { Auth, CurrentSchool } from '../../platform/auth/decorators';
+import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators';
+import { ReviewWalletTopUpDto } from './dto/review-wallet-top-up.dto';
 import {
   AdminListWalletGatewayTransactionsQueryDto,
   AdminListWalletTopUpIntentsQueryDto,
@@ -22,6 +23,18 @@ import { WalletFundingService } from './wallet-funding.service';
 @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'], requireSchoolAccess: true })
 export class WalletFundingAdminController {
   constructor(private readonly walletFundingService: WalletFundingService) {}
+
+  @Post('top-up-intents/:id/review')
+  @ApiOperation({ summary: 'Record a review note without confirming payment' })
+  reviewTopUpIntent(
+    @Param('id', ParseUUIDPipe) intentId: string,
+    @Body() body: ReviewWalletTopUpDto,
+    @CurrentSchool() schoolId?: string | null,
+    @CurrentUser('id') userId?: string,
+  ) {
+    if (!userId) throw new ForbiddenException('Authenticated user is required');
+    return this.walletFundingService.recordPendingReview(this.requireSchoolId(schoolId), userId, intentId, body.note);
+  }
 
   @Get('top-up-intents')
   @ApiOperation({ summary: 'List wallet top-up intents for the current school' })

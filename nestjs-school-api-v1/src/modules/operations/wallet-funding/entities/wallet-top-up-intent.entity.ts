@@ -13,6 +13,12 @@ export class WalletTopUpIntentEntity {
   @ApiPropertyOptional({ nullable: true })
   studentCode?: string | null;
 
+  @ApiPropertyOptional({ nullable: true })
+  studentName?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  reviewNote?: string | null;
+
   @ApiProperty()
   parentUserId!: string;
 

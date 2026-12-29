@@ -80,6 +80,7 @@
     "continuePayment": "Continue to Payment",
     "viewStatus": "View Status",
     "retryPayment": "Retry Payment",
+    "refreshStatus": "Refresh status",
     "resumeRequest": "Resume top-up request"
   },
   "messages": {
@@ -87,6 +88,21 @@
     "paymentCreated": "Checkout link created successfully.",
     "checkoutSuccess": "Payment flow started successfully.",
     "retryPending": "A top-up request for {amount} is awaiting recovery. Resume it to check its result without creating another request."
+  },
+  "review": {
+    "title": "Wallet top-ups to review",
+    "description": "Review wallet top-ups whose payment status needs checking.",
+    "pending": "Requests to review",
+    "empty": "No wallet top-ups need review right now.",
+    "nextStep": "Check the transaction with the payment provider before taking action. The wallet is credited only after payment is confirmed.",
+    "note": "Review notes",
+    "save": "Save note",
+    "saved": "Note saved. The payment status has not changed.",
+    "saveError": "Could not save the note. Refresh the list, check the request status and try again.",
+    "retry": "Try again",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page}"
   },
   "validation": {
     "amountRequired": "Top-up amount is required.",

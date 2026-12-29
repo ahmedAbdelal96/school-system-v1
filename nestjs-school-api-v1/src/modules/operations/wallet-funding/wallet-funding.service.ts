@@ -252,6 +252,7 @@ export class WalletFundingService {
     const [items, total] = await Promise.all([
       this.prisma.walletTopUpIntents.findMany({
         where,
+        include: { students: { select: { studentCode: true, users: { select: { fullName: true, nameAr: true } } } } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -260,11 +261,37 @@ export class WalletFundingService {
     ]);
 
     return {
-      items: items.map((intent) => this.toEntity(intent)),
+      items: items.map((intent) => ({
+        ...this.toEntity(intent, intent.students?.studentCode),
+        studentName: intent.students?.users?.nameAr || intent.students?.users?.fullName || null,
+        providerPaymentKey: null,
+        checkoutUrl: null,
+        idempotencyKey: null,
+        reviewNote: typeof (intent.metadata as any)?.schoolReview?.note === 'string' ? (intent.metadata as any).schoolReview.note : null,
+        metadata: null,
+      })),
       total,
       page,
       limit,
     };
+  }
+
+  async recordPendingReview(schoolId: string, userId: string, intentId: string, input: string): Promise<{ saved: true }> {
+    const note = input.trim();
+    if (note.length < 3) throw new BadRequestException('Review note is too short');
+    return this.prisma.$transaction(async (tx) => {
+      const intent = await tx.walletTopUpIntents.findFirst({ where: { id: intentId, schoolId } });
+      if (!intent) throw new NotFoundException('Wallet top-up intent not found');
+      if (intent.status !== WalletTopUpIntentStatus.PaymentPending) throw new ConflictException('Request no longer needs review');
+      const metadata = intent.metadata && typeof intent.metadata === 'object' && !Array.isArray(intent.metadata) ? intent.metadata as Record<string, Prisma.JsonValue> : {};
+      const updated = await tx.walletTopUpIntents.updateMany({
+        where: { id: intentId, schoolId, status: WalletTopUpIntentStatus.PaymentPending, updatedAt: intent.updatedAt },
+        data: { metadata: { ...metadata, schoolReview: { note, userId, reviewedAt: new Date().toISOString() } } as Prisma.InputJsonValue },
+      });
+      if (updated.count !== 1) throw new ConflictException('Request changed during review');
+      await tx.auditLogs.create({ data: { userId, action: 'WALLET_TOPUP_REVIEW_RECORDED', category: 'FINANCE', resourceType: 'WalletTopUpIntent', resourceId: intentId, details: { schoolId, note }, severity: 'info' } });
+      return { saved: true as const };
+    });
   }
 
   async adminGetTopUpIntent(schoolId: string, intentId: string): Promise<WalletTopUpIntentEntity> {
@@ -1149,7 +1176,7 @@ export class WalletFundingService {
       providerReference: intent.providerReference ?? null,
       checkoutUrl: intent.checkoutUrl ?? null,
       idempotencyKey: intent.idempotencyKey ?? null,
-      metadata: intent.metadata ?? null,
+      metadata: null,
       expiresAt: intent.expiresAt?.toISOString() ?? null,
       confirmedAt: intent.confirmedAt?.toISOString() ?? null,
       failedAt: intent.failedAt?.toISOString() ?? null,

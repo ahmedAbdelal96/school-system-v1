@@ -39,8 +39,8 @@ export function TopUpHistoryTable({
       {
         id: 'child',
         header: t('history.child'),
-        accessor: (row) => studentNamesById[row.studentId] || row.studentId,
-        cell: (row) => <StudentNameWithCode name={studentNamesById[row.studentId] || row.studentId} code={row.studentCode} />,
+        accessor: (row) => studentNamesById[row.studentId] || t('balance.childFallback'),
+        cell: (row) => <StudentNameWithCode name={studentNamesById[row.studentId] || t('balance.childFallback')} code={row.studentCode} />,
       },
       {
         id: 'amount',
@@ -99,7 +99,7 @@ export function TopUpHistoryTable({
           <DataTableActionButton
             icon={<FileText />}
             label={t('actions.viewStatus')}
-            onClick={() => router.push(`/${locale}/parent/wallet/top-up/${row.id}`)}
+            onClick={() => router.push(`/parent/wallet/top-up/${row.id}`)}
           />
         )}
         ariaLabel={t('history.title')}

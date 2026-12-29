@@ -231,16 +231,9 @@ export class NotificationProcessor {
       await this.outboxService.markProcessing(job.data.outboxEventId);
     }
 
-    // TODO: Implement FCM/Web Push integration
-    // For now, just log
-    this.logger.log(
-      `[Push] Would send to user ${job.data.userId}: ${job.data.title}`,
-      'handleDeliverPush',
-    );
-
-    await this.tryMarkOutboxCompleted(job.data.outboxEventId, 'handleDeliverPush');
-
-    return { delivered: true, channel: 'push' };
+    // Let Bull record failure and route the outbox through its retry/dead-letter path.
+    // No provider is configured; logging a notification is not delivery.
+    throw new Error('Push notification delivery is not configured');
   }
 
   // =========================================================================

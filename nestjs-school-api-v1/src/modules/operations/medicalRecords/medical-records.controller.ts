@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 
@@ -368,12 +369,7 @@ export class MedicalRecordsController {
     @Param('studentId') studentId: string,
     @CurrentUser('schoolId') schoolId: string,
   ): Promise<any> {
-    // TODO: Implement emergency information system
-    return {
-      message: 'Emergency info endpoint - to be implemented',
-      studentId,
-      schoolId,
-    };
+    throw new ServiceUnavailableException('Emergency information is not available');
   }
 
   /**
@@ -400,10 +396,6 @@ export class MedicalRecordsController {
     @Body() emergencyDto: any,
     @CurrentUser('schoolId') schoolId: string,
   ): Promise<any> {
-    // TODO: Implement emergency alert system
-    return {
-      message: 'Emergency alert endpoint - to be implemented',
-      schoolId,
-    };
+    throw new ServiceUnavailableException('Emergency alerts are not available');
   }
 }

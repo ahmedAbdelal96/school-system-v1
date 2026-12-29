@@ -52,6 +52,28 @@ export class AnnouncementsEventsService {
     this.logger.setContext(AnnouncementsEventsService.name);
   }
 
+  private assertAnnouncementOwner(announcement: { createdBy: string | null }, user: any): void {
+    const roles = new Set((user.roles || []).map((role: string) => role.toLowerCase()));
+    if (!['superadmin', 'itsupport', 'admin'].some((role) => roles.has(role)) &&
+        (!user.id || announcement.createdBy !== user.id)) {
+      throw new ForbiddenException('You can only manage announcements that you created');
+    }
+  }
+
+  private async assertAudienceInSchool(audience: { classes?: string[]; students?: string[]; parents?: string[] } | undefined, schoolId: string): Promise<void> {
+    const classes = [...new Set(audience?.classes || [])];
+    const students = [...new Set(audience?.students || [])];
+    const parents = [...new Set(audience?.parents || [])];
+    const [classCount, studentCount, parentCount] = await Promise.all([
+      classes.length ? this.prisma.classes.count({ where: { schoolId, id: { in: classes }, isDeleted: false } }) : 0,
+      students.length ? this.prisma.students.count({ where: { schoolId, id: { in: students }, isDeleted: false } }) : 0,
+      parents.length ? this.prisma.users.count({ where: { schoolId, id: { in: parents }, isDeleted: false, roles: { name: 'Parent' } } }) : 0,
+    ]);
+    if (classCount !== classes.length || studentCount !== students.length || parentCount !== parents.length) {
+      throw new ForbiddenException('Announcement audience must belong to the current school');
+    }
+  }
+
   // Temporary Prisma-like methods for missing tables
   /**
    * @desc Create a new comment
@@ -214,13 +236,8 @@ export class AnnouncementsEventsService {
   ): Promise<AnnouncementEntity> {
     this.logger.log(`Creating announcement: ${createDto.title}`, 'createAnnouncement');
 
-    // Validate school access
-    if (
-      currentUser.schoolId !== createDto.targetAudience?.classes?.[0] &&
-      !createDto.targetAudience?.classes?.includes(currentUser.schoolId)
-    ) {
-      throw new ForbiddenException('Cannot create announcements for other schools');
-    }
+    if (!currentUser.schoolId || !currentUser.id) throw new ForbiddenException('School and user context are required');
+    await this.assertAudienceInSchool(createDto.targetAudience, currentUser.schoolId);
 
     // Set publish date
     const publishAt = createDto.publishAt ? new Date(createDto.publishAt) : new Date();
@@ -229,6 +246,7 @@ export class AnnouncementsEventsService {
       const announcement = await this.prisma.announcements.create({
         data: {
           schoolId: currentUser.schoolId,
+          createdBy: currentUser.id,
           title: createDto.title,
           titleAr: createDto.titleAr || '',
           content: createDto.content,
@@ -276,6 +294,7 @@ export class AnnouncementsEventsService {
     // Build where clause
     const where: any = {
       schoolId: currentUser.schoolId,
+      isDeleted: false,
     };
 
     // Filter by search
@@ -290,7 +309,10 @@ export class AnnouncementsEventsService {
 
     // Filter active only (published and not expired)
     if (activeOnly) {
-      where.date = { lte: new Date() }; // Published before now
+      const now = new Date();
+      where.announcementStatus = 'Published';
+      where.publishAt = { lte: now };
+      where.AND = [{ OR: [{ expireAt: null }, { expireAt: { gt: now } }] }];
     }
 
     try {
@@ -383,6 +405,7 @@ export class AnnouncementsEventsService {
       where: {
         id,
         schoolId: currentUser.schoolId,
+        isDeleted: false,
       },
     });
 
@@ -390,8 +413,8 @@ export class AnnouncementsEventsService {
       throw new NotFoundException('Announcement not found');
     }
 
-    // Check permissions - TODO: Implement proper permission check
-    // For now, allow all authenticated users
+    this.assertAnnouncementOwner(announcement, currentUser);
+    await this.assertAudienceInSchool(updateDto.targetAudience, currentUser.schoolId);
 
     try {
       const updatedAnnouncement = await this.prisma.announcements.update({
@@ -754,6 +777,7 @@ export class AnnouncementsEventsService {
       where: {
         id,
         schoolId: currentUser.schoolId,
+        isDeleted: false,
       },
     });
 
@@ -761,9 +785,12 @@ export class AnnouncementsEventsService {
       throw new NotFoundException('Announcement not found');
     }
 
+    this.assertAnnouncementOwner(announcement, currentUser);
+
     try {
-      await this.prisma.announcements.delete({
+      await this.prisma.announcements.update({
         where: { id },
+        data: { isDeleted: true, deletedAt: new Date(), deletedBy: currentUser.id },
       });
 
       this.logger.log(`Announcement removed successfully: ${id}`, 'removeAnnouncement');
@@ -790,6 +817,7 @@ export class AnnouncementsEventsService {
       where: {
         id,
         schoolId: currentUser.schoolId,
+        isDeleted: false,
       },
     });
 
@@ -797,11 +825,16 @@ export class AnnouncementsEventsService {
       throw new NotFoundException('Announcement not found');
     }
 
+    this.assertAnnouncementOwner(announcement, currentUser);
+
     try {
       const updatedAnnouncement = await this.prisma.announcements.update({
         where: { id },
         data: {
-          publishAt: new Date(), // Set publish date to now
+          publishAt: new Date(),
+          publishedAt: new Date(),
+          publishedBy: currentUser.id,
+          announcementStatus: 'Published',
         },
         include: {
           schools: true,
@@ -829,8 +862,11 @@ export class AnnouncementsEventsService {
   async archiveAnnouncement(id: string, currentUser: any): Promise<AnnouncementEntity> {
     this.logger.log(`Archiving announcement: ${id}`, 'archiveAnnouncement');
 
-    // For now, just delete the announcement since the schema doesn't have status field
-    return this.removeAnnouncement(id, currentUser) as any;
+    const announcement = await this.prisma.announcements.findFirst({ where: { id, schoolId: currentUser.schoolId, isDeleted: false } });
+    if (!announcement) throw new NotFoundException('Announcement not found');
+    this.assertAnnouncementOwner(announcement, currentUser);
+    const archived = await this.prisma.announcements.update({ where: { id }, data: { announcementStatus: 'Archived' }, include: { schools: true } });
+    return this.mapAnnouncementToEntity(archived);
   }
 
   /**
@@ -916,21 +952,20 @@ export class AnnouncementsEventsService {
   private mapAnnouncementToEntity(announcement: any): AnnouncementEntity {
     return {
       id: announcement.id,
-      type: AnnouncementType.General, // Default type since not stored in DB
-      status: AnnouncementStatus.Published, // Default status since not stored in DB
-      priority: PriorityLevel.Medium, // Default priority since not stored in DB
+      type: announcement.announcementType ?? AnnouncementType.General,
+      status: announcement.announcementStatus ?? AnnouncementStatus.Draft,
+      priority: announcement.priority ?? PriorityLevel.Medium,
       title: announcement.title,
       titleAr: announcement.titleAr,
       content: announcement.content,
-      targetAudience: announcement.audience ? JSON.parse(announcement.audience) : {},
-      publishAt: announcement.date,
-      expireAt: undefined, // Not stored in DB
+      targetAudience: typeof announcement.audience === 'string' ? JSON.parse(announcement.audience) : (announcement.audience ?? {}),
+      publishAt: announcement.publishAt,
+      expireAt: announcement.expireAt ?? undefined,
       autoArchive: true, // Default
-      allowComments: true, // Default
-      requireCommentModeration: false, // Default
-      allowReactions: true, // Default
-      createdBy: 'system', // Not stored in DB
-      createdByName: 'System', // Default
+      allowComments: announcement.allowComments,
+      requireCommentModeration: announcement.requireCommentModeration,
+      allowReactions: announcement.allowReactions,
+      createdBy: announcement.createdBy ?? '',
       schoolId: announcement.schoolId,
       createdAt: announcement.createdAt,
       updatedAt: announcement.updatedAt,

@@ -10,6 +10,7 @@ import Button from '@/components/ui/button/Button';
 import Badge from '@/components/ui/badge/Badge';
 import { Loader2, Save, Download } from 'lucide-react';
 import type { ExamEntity, ExamResultEntity } from '@/types/exam';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 // Schema generator
 const createBulkResultSchema = (maxMarks: number, t: any) =>
@@ -18,6 +19,7 @@ const createBulkResultSchema = (maxMarks: number, t: any) =>
       z.object({
         studentId: z.string(),
         studentName: z.string(),
+        studentCode: z.string().optional(),
         rollNo: z.string().optional(),
         isAbsent: z.boolean().default(false),
         score: z.coerce.number(),
@@ -49,6 +51,7 @@ interface Student {
   id: string;
   name: string;
   rollNo?: string;
+  studentCode?: string | null;
 }
 
 interface MarkEntryTableProps {
@@ -83,6 +86,7 @@ export function MarkEntryTable({
         return {
           studentId: student.id,
           studentName: student.name,
+          studentCode: student.studentCode || undefined,
           rollNo: student.rollNo,
           isAbsent: result?.isAbsent || false,
           score: result ? result.score : 0,
@@ -252,7 +256,7 @@ function MarkEntryRow({ index, field, control, register, setValue, errors, passi
             </td>
             <td className="px-6 py-4">
                 <div className="font-medium text-text-primary">
-                    {field.studentName}
+                    <StudentNameWithCode name={field.studentName} code={field.studentCode} />
                 </div>
                 {field.rollNo && (
                     <div className="text-xs text-text-muted mt-0.5">

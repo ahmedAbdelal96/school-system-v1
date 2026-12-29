@@ -11,7 +11,7 @@ export interface OperationalRequest {
   status: OperationalRequestStatus;
   schoolId: string;
   requester: { id: string; fullName: string; nameAr?: string | null };
-  student?: { id: string; fullName: string; nameAr?: string | null } | null;
+  student?: { id: string; studentCode: string; fullName: string; nameAr?: string | null } | null;
   fromDate: string;
   toDate: string;
   requestedLeaveTime?: string | null;

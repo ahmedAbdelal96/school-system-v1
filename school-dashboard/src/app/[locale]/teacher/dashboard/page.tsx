@@ -26,6 +26,7 @@ import {
 import { KpiCard } from '@/components/dashboard/KpiCard';
 import { RiskCenterCard, RiskAlert } from '@/components/dashboard/RiskCenterCard';
 import { ActionToolbar } from '@/components/dashboard/ActionToolbar';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import { IntelligenceCard } from '@/components/dashboard/IntelligenceCard';
 import { EmployeeCommandCenter } from '@/components/employee/EmployeeCommandCenter';
 import { Button } from '@/components/ui/button';
@@ -234,7 +235,7 @@ export default function TeacherDashboardPage() {
                 >
                   <div className="min-w-0 flex-1 pr-2 rtl:pr-0 rtl:pl-2">
                     <p className="font-bold text-text-primary truncate">
-                      {item.studentName || item.student?.user?.fullName || 'Student'}
+                      <StudentNameWithCode name={item.studentName || item.student?.user?.fullName || 'Student'} code={item.studentCode || item.student?.studentCode} />
                     </p>
                     <p className="text-[11px] text-text-muted truncate">
                       {item.homeworkTitle || item.homework?.title || 'Assignment'}

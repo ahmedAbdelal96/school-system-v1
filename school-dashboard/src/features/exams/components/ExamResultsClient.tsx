@@ -68,6 +68,7 @@ export function ExamResultsClient({ examId, scope = 'admin' }: ExamResultsClient
     return selectedStudentsData.data.map(student => ({
       id: student.id,
       name: student.user?.fullName || student.user?.nameAr || 'Unknown Student',
+      studentCode: student.studentCode,
       rollNo: undefined // Not in StudentEntity? Maybe add later
     }));
   }, [selectedStudentsData]);

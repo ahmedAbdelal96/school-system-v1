@@ -11,6 +11,7 @@ import Select from "@/components/form/Select";
 import { Input } from "@/components/ui/input";
 import { CheckCircle2, Clock, Search } from "lucide-react";
 import { format } from "date-fns";
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 const statusBadge = (status: string, locale: string) => {
   const map: Record<string, { color: "success" | "error" | "warning" | "light"; ar: string }> = {
@@ -75,7 +76,7 @@ export default function AttendanceRecordsPage() {
       const name = record.student?.fullName ?? record.studentName ?? "";
       const nameAr = record.student?.nameAr ?? "";
       const className = record.class?.name ?? record.className ?? "";
-      return `${name} ${nameAr} ${className}`.toLowerCase().includes(term);
+      return `${name} ${nameAr} ${className} ${record.studentCode ?? record.student?.studentCode ?? ''}`.toLowerCase().includes(term);
     });
   }, [records, search]);
 
@@ -179,7 +180,7 @@ export default function AttendanceRecordsPage() {
                 <CardContent className="flex items-center justify-between gap-4 p-4">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
                     <div>
-                      <p className="text-sm font-semibold text-text-primary">{name}</p>
+                      <p className="text-sm font-semibold text-text-primary"><StudentNameWithCode name={name} code={record.studentCode ?? record.student?.studentCode} /></p>
                       <div className="flex items-center gap-2 text-xs text-text-muted">
                         {className && <span>{className}</span>}
                         {record.checkIn && (

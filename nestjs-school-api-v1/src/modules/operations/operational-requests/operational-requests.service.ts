@@ -28,7 +28,7 @@ export interface OperationalRequestResponse {
   status: OperationalRequestStatus;
   schoolId: string;
   requester: { id: string; fullName: string; nameAr?: string | null };
-  student?: { id: string; fullName: string; nameAr?: string | null } | null;
+  student?: { id: string; studentCode: string; fullName: string; nameAr?: string | null } | null;
   fromDate: string;
   toDate: string;
   requestedLeaveTime?: string | null;
@@ -85,6 +85,7 @@ const absenceSelect = Prisma.validator<Prisma.AbsenceRequestsSelect>()({
   student: {
     select: {
       id: true,
+      studentCode: true,
       users: { select: { fullName: true, nameAr: true } },
     },
   },
@@ -783,6 +784,7 @@ export class OperationalRequestsService {
       requester: row.parent.users,
       student: {
         id: row.student.id,
+        studentCode: row.student.studentCode,
         fullName: row.student.users?.fullName ?? '',
         nameAr: row.student.users?.nameAr,
       },

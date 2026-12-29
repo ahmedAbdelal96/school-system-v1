@@ -95,7 +95,10 @@ describe('Students authorization HTTP contract', () => {
         },
         {
           provide: StudentStatisticsService,
-          useValue: { getDashboardStatistics: jest.fn(), getStudentStatistics: jest.fn() },
+          useValue: {
+            getDashboardStatistics: async () => ({ financial: { totalFeesPending: 500 }, pendingActions: { pendingFees: 4, pendingAdmissions: 1, pendingDocuments: 0 } }),
+            getStudentStatistics: async () => ({ studentId: student.id, financial: { pendingFees: 500 } }),
+          },
         },
         {
           provide: StudentIntelligenceService,
@@ -128,5 +131,15 @@ describe('Students authorization HTTP contract', () => {
       .set('x-test-profile', 'other-school')
       .send({ address: 'x' })
       .expect(403);
+  });
+
+  it('masks school and student financial statistics from teachers', async () => {
+    const studentResponse = await request(app.getHttpServer()).get(`/students/${student.id}/stats`).set('x-test-profile', 'viewer').expect(200);
+    expect(studentResponse.body.data.financial).toBeNull();
+    const dashboardResponse = await request(app.getHttpServer()).get('/students/stats/dashboard').set('x-test-profile', 'viewer').expect(200);
+    expect(dashboardResponse.body.data.financial).toBeNull();
+    expect(dashboardResponse.body.data.pendingActions.pendingFees).toBeNull();
+    const adminResponse = await request(app.getHttpServer()).get(`/students/${student.id}/stats`).set('x-test-profile', 'admin').expect(200);
+    expect(adminResponse.body.data.financial.pendingFees).toBe(500);
   });
 });

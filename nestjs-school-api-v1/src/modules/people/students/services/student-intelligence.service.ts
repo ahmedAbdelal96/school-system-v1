@@ -14,6 +14,7 @@ import {
   StudentTimelineResponseDto,
 } from '../dto/student-statistics.dto';
 import { resolveSchoolCurrency } from '../../../../common/finance/school-currency';
+import { canViewStudentFinance } from '../utils/student-data-access';
 
 /**
  * ============================================================================
@@ -44,7 +45,7 @@ export class StudentIntelligenceService {
   };
 
   private readonly CACHE_PREFIX = {
-    INTELLIGENCE: 'student:intelligence',
+    INTELLIGENCE: 'student:intelligence:v2',
     TIMELINE: 'student:timeline',
   };
 
@@ -69,12 +70,6 @@ export class StudentIntelligenceService {
   ): Promise<StudentIntelligenceResponseDto> {
     this.logger.debug(`Fetching 360 intelligence for student: ${studentId}`);
 
-    const cacheKey = `${this.CACHE_PREFIX.INTELLIGENCE}:${studentId}`;
-    const cached = await this.cacheManager.get<StudentIntelligenceResponseDto>(cacheKey);
-    if (cached) {
-      return this.applyRoleMasking(cached, userRoles);
-    }
-
     const student = await this.prisma.students.findUnique({
       where: { id: studentId },
       include: {
@@ -84,7 +79,7 @@ export class StudentIntelligenceService {
       },
     });
 
-    if (!student || student.isDeleted) {
+    if (!student || student.isDeleted || (schoolId && student.schoolId !== schoolId)) {
       throw new NotFoundException(`Student not found with ID ${studentId}`);
     }
 
@@ -114,18 +109,7 @@ export class StudentIntelligenceService {
     const behavioralScore = behaviorStats.score;
 
     // Weighted composite health score
-    const overallHealthScore = Math.min(
-      100,
-      Math.max(
-        0,
-        Math.round(
-          academicScore * 0.35 +
-            attendanceScore * 0.35 +
-            behavioralScore * 0.15 +
-            financialScore * 0.15,
-        ),
-      ),
-    );
+    const overallHealthScore = null;
 
     const radar: StudentRadarMetricsDto = {
       academicScore,
@@ -136,10 +120,10 @@ export class StudentIntelligenceService {
     };
 
     // Determine Truancy Risk Level
-    let truancyRisk: 'LOW' | 'MEDIUM' | 'HIGH' = 'LOW';
-    if (attendanceScore < 75 || attendanceStats.unexcusedAbsences >= 5) {
+    let truancyRisk: 'LOW' | 'MEDIUM' | 'HIGH' | null = attendanceScore == null ? null : 'LOW';
+    if (attendanceScore != null && (attendanceScore < 75 || attendanceStats.unexcusedAbsences >= 5)) {
       truancyRisk = 'HIGH';
-    } else if (attendanceScore < 88 || attendanceStats.unexcusedAbsences >= 3) {
+    } else if (attendanceScore != null && (attendanceScore < 88 || attendanceStats.unexcusedAbsences >= 3)) {
       truancyRisk = 'MEDIUM';
     }
 
@@ -170,9 +154,6 @@ export class StudentIntelligenceService {
       truancyRisk,
     };
 
-    // Save to cache
-    await this.cacheManager.set(cacheKey, result, this.CACHE_TTL.INTELLIGENCE);
-
     return this.applyRoleMasking(result, userRoles);
   }
 
@@ -183,13 +164,14 @@ export class StudentIntelligenceService {
     studentId: string,
     query: StudentTimelineQueryDto,
     schoolId?: string,
+    userRoles: string[] = [],
   ): Promise<StudentTimelineResponseDto> {
     const student = await this.prisma.students.findUnique({
       where: { id: studentId },
       select: { id: true, schoolId: true, isDeleted: true, createdAt: true },
     });
 
-    if (!student || student.isDeleted) {
+    if (!student || student.isDeleted || (schoolId && student.schoolId !== schoolId)) {
       throw new NotFoundException(`Student not found with ID ${studentId}`);
     }
 
@@ -197,6 +179,7 @@ export class StudentIntelligenceService {
     const limit = Number(query.limit) || 30;
     const offset = Number(query.offset) || 0;
     const requestedCategory = (query.category || 'ALL').toUpperCase();
+    const canViewFinance = canViewStudentFinance(userRoles);
 
     // Collect all chronological domain records concurrently
     const [
@@ -210,7 +193,7 @@ export class StudentIntelligenceService {
       this.fetchPlacementEvents(student.id, activeSchoolId, student.createdAt),
       this.fetchGradeTimelineEvents(student.id, activeSchoolId),
       this.fetchAttendanceTimelineEvents(student.id, activeSchoolId),
-      this.fetchFeeTimelineEvents(student.id, activeSchoolId),
+      canViewFinance ? this.fetchFeeTimelineEvents(student.id, activeSchoolId) : Promise.resolve([]),
       this.fetchMedicalTimelineEvents(student.id, activeSchoolId),
       this.fetchNotesTimelineEvents(student.id, activeSchoolId),
     ]);
@@ -265,9 +248,9 @@ export class StudentIntelligenceService {
     const summaryRows = await this.prisma.$queryRawUnsafe<Array<{ status: string | null; count: bigint }>>(
       `SELECT "status"::text AS status, COUNT(*)::bigint AS count
        FROM "attendance"
-       WHERE "studentId" = $1::uuid AND "isDeleted" = false
+       WHERE "studentId" = $1::uuid AND "schoolId" = $2::uuid AND "isDeleted" = false
        GROUP BY "status"`,
-      studentId,
+      studentId, schoolId,
     );
 
     const statusCounts = summaryRows.reduce<Record<string, number>>((acc, row) => {
@@ -284,7 +267,7 @@ export class StudentIntelligenceService {
 
     const attendancePercentage = totalDays > 0
       ? Number((((presentDays + lateDays) / totalDays) * 100).toFixed(2))
-      : 100;
+      : null;
 
     return {
       totalDays,
@@ -300,6 +283,7 @@ export class StudentIntelligenceService {
     const aggregate = await this.prisma.grades.aggregate({
       where: {
         studentId,
+        schoolId,
         isDeleted: false,
         score: { not: null },
       },
@@ -307,91 +291,37 @@ export class StudentIntelligenceService {
       _avg: { score: true },
     });
 
-    const averageScore = aggregate._avg.score !== null && aggregate._avg.score !== undefined
-      ? Math.round(Number(aggregate._avg.score))
-      : 85; // neutral default if no exams yet
-
     return {
       totalExams: aggregate._count._all,
-      score: Math.min(100, Math.max(0, averageScore)),
+      // Raw scores may have different maximums; they cannot be presented as a percentage.
+      score: null,
     };
   }
 
   private async computeFinancialHealth(studentId: string, schoolId: string) {
     const currency = await resolveSchoolCurrency(this.prisma, schoolId);
 
-    // Pull from active fee invoices if available, otherwise student fees
-    const [invoices, studentFees, wallet] = await Promise.all([
-      this.prisma.feeInvoices.findMany({
-        where: {
-          studentId,
-          schoolId,
-          isVoided: false,
-        },
-        select: {
-          totalAmount: true,
-          paidAmount: true,
-          balanceAmount: true,
-          status: true,
-          dueDate: true,
-        },
-      }),
-      this.prisma.studentFees.findMany({
-        where: { studentId },
-        select: { amount: true, status: true, dueDate: true },
-      }),
-      this.prisma.studentWallets.findUnique({
-        where: { studentId },
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const where = { studentId, schoolId, isVoided: false };
+    const [invoices, overdue, wallet] = await Promise.all([
+      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true, balanceAmount: true }, _count: { _all: true } }),
+      this.prisma.feeInvoices.aggregate({ where: { ...where, dueDate: { lt: today }, balanceAmount: { gt: 0 } }, _sum: { balanceAmount: true } }),
+      this.prisma.studentWallets.findFirst({
+        where: { studentId, schoolId },
         select: { balance: true },
       }),
     ]);
 
-    const now = new Date();
-    let totalFees = 0;
-    let paidFees = 0;
-    let overdueFees = 0;
-
-    if (invoices.length > 0) {
-      for (const inv of invoices) {
-        const total = Number(inv.totalAmount || 0);
-        const paid = Number(inv.paidAmount || 0);
-        const balance = Number(inv.balanceAmount || 0);
-        totalFees += total;
-        paidFees += paid;
-        if (balance > 0 && inv.dueDate < now) {
-          overdueFees += balance;
-        }
-      }
-    } else {
-      for (const fee of studentFees) {
-        const amount = Number(fee.amount || 0);
-        totalFees += amount;
-        const isPaid = ['paid', 'success', 'completed'].includes(
-          (fee.status || '').toLowerCase(),
-        );
-        if (isPaid) {
-          paidFees += amount;
-        } else if (fee.dueDate < now) {
-          overdueFees += amount;
-        }
-      }
-    }
-
-    const pendingFees = Math.max(0, Number((totalFees - paidFees).toFixed(2)));
-    let status: 'CLEAR' | 'PENDING' | 'OVERDUE' = 'CLEAR';
+    const totalFees = Number(invoices._sum.totalAmount ?? 0);
+    const paidFees = Number(invoices._sum.paidAmount ?? 0);
+    const pendingFees = Number(invoices._sum.balanceAmount ?? 0);
+    const overdueFees = Number(overdue._sum.balanceAmount ?? 0);
+    let status: 'CLEAR' | 'PENDING' | 'OVERDUE' | 'NO_INVOICES' = invoices._count._all === 0 ? 'NO_INVOICES' : 'CLEAR';
     if (overdueFees > 0) {
       status = 'OVERDUE';
     } else if (pendingFees > 0) {
       status = 'PENDING';
-    }
-
-    // Financial score out of 100
-    let score = 100;
-    if (overdueFees > 0 && totalFees > 0) {
-      const overdueRatio = overdueFees / totalFees;
-      score = Math.max(20, Math.round(100 - overdueRatio * 80));
-    } else if (status === 'OVERDUE') {
-      score = 40;
     }
 
     return {
@@ -402,49 +332,18 @@ export class StudentIntelligenceService {
       walletBalance: wallet ? Number(wallet.balance || 0) : 0,
       currency,
       status,
-      score,
+      score: null,
     };
   }
 
   private async computeBehaviorHealth(studentId: string, schoolId: string) {
-    const notes = await this.prisma.teacherNotes.findMany({
-      where: { studentId },
-      select: { note: true, createdAt: true },
-    });
-
-    let positiveNotes = 0;
-    let negativeNotes = 0;
-
-    for (const n of notes) {
-      const text = (n.note || '').toLowerCase();
-      const isNeg = /(warn|incident|misbehav|problem|disciplin|suspend|violat)/.test(text);
-      const isPos = /(excel|good|great|improv|achiev|award|participat|praise|help)/.test(text);
-      if (isNeg) negativeNotes++;
-      if (isPos) positiveNotes++;
-    }
-
-    let score = 100;
-    if (notes.length > 0) {
-      const totalEvaluated = positiveNotes + negativeNotes;
-      if (totalEvaluated > 0) {
-        score = Math.round((positiveNotes / totalEvaluated) * 100);
-      } else if (negativeNotes > 0) {
-        score = Math.max(20, 100 - negativeNotes * 20);
-      }
-    }
-
-    return {
-      totalNotes: notes.length,
-      positiveNotes,
-      negativeNotes,
-      score: Math.min(100, Math.max(0, score)),
-      recentNotes: notes.slice(0, 5),
-    };
+    // Free-form notes are not a verified behavior assessment.
+    return { positiveNotes: null, negativeNotes: null, score: null };
   }
 
   private async fetchMedicalConditions(studentId: string, schoolId: string) {
     return this.prisma.medicalRecords.findMany({
-      where: { studentId },
+      where: { studentId, schoolId },
       orderBy: { date: 'desc' },
       take: 5,
     });
@@ -547,8 +446,8 @@ export class StudentIntelligenceService {
 
     // 2. Attendance / Truancy Alert
     if (
-      data.attendanceStats.attendancePercentage < 85 ||
-      data.attendanceStats.unexcusedAbsences >= 3
+      data.attendanceStats.attendancePercentage != null &&
+      (data.attendanceStats.attendancePercentage < 85 || data.attendanceStats.unexcusedAbsences >= 3)
     ) {
       alerts.push({
         id: 'alert-att-risk',
@@ -573,10 +472,10 @@ export class StudentIntelligenceService {
         id: `alert-med-${topMed.id}`,
         type: 'MEDICAL',
         severity: 'INFO',
-        title: 'Active Medical Condition On File',
-        titleAr: 'ملف حالة طبية أو حساسية مسجل',
-        message: `Condition diagnosed: ${topMed.diagnosis}${topMed.treatment ? ` (${topMed.treatment})` : ''}`,
-        messageAr: `التشخيص المسجل: ${topMed.diagnosis}`,
+        title: 'Medical visit on file',
+        titleAr: 'زيارة طبية مسجلة',
+        message: 'A previous medical visit is recorded. Open the medical record for details.',
+        messageAr: 'توجد زيارة طبية سابقة مسجلة. راجع الملف الطبي للتفاصيل.',
         actionTab: 'health',
         actionLabel: 'Open Medical Record',
         actionLabelAr: 'فتح الملف الطبي',
@@ -753,7 +652,7 @@ export class StudentIntelligenceService {
     schoolId: string,
   ): Promise<StudentTimelineItemDto[]> {
     const records = await this.prisma.medicalRecords.findMany({
-      where: { studentId },
+      where: { studentId, schoolId },
       orderBy: { createdAt: 'desc' },
       take: 10,
     });
@@ -777,7 +676,7 @@ export class StudentIntelligenceService {
     schoolId: string,
   ): Promise<StudentTimelineItemDto[]> {
     const notes = await this.prisma.teacherNotes.findMany({
-      where: { studentId },
+      where: { studentId, schoolId },
       include: {
         teacher: {
           include: { users: { select: { fullName: true } } },
@@ -809,24 +708,22 @@ export class StudentIntelligenceService {
     data: StudentIntelligenceResponseDto,
     userRoles: string[],
   ): StudentIntelligenceResponseDto {
-    const normalizedRoles = userRoles.map((r) => r.toUpperCase());
-    const hasFinancialAccess = normalizedRoles.some((r) =>
-      ['ADMIN', 'SUPER_ADMIN', 'ACCOUNTANT', 'FINANCE', 'PRINCIPAL'].includes(r),
-    );
-
-    if (hasFinancialAccess || userRoles.length === 0) {
+    if (canViewStudentFinance(userRoles)) {
       return data;
     }
 
     return {
       ...data,
+      radar: { ...data.radar, financialScore: null },
+      alerts: data.alerts.filter((alert) => alert.type !== 'FINANCIAL'),
       financialHealth: {
         ...data.financialHealth,
-        totalFees: 0,
-        paidFees: 0,
-        pendingFees: 0,
-        overdueFees: 0,
-        walletBalance: 0,
+        status: null,
+        totalFees: null,
+        paidFees: null,
+        pendingFees: null,
+        overdueFees: null,
+        walletBalance: null,
         isMasked: true,
       },
     };

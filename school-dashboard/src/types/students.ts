@@ -105,11 +105,11 @@ export interface StudentListResponse {
 }
 
 export interface StudentRadarMetrics {
-  academicScore: number;
-  attendanceScore: number;
-  financialScore: number;
-  behavioralScore: number;
-  overallHealthScore: number;
+  academicScore: number | null;
+  attendanceScore: number | null;
+  financialScore: number | null;
+  behavioralScore: number | null;
+  overallHealthScore: number | null;
 }
 
 export interface StudentAlertItem {
@@ -143,16 +143,16 @@ export interface StudentIntelligenceData {
   alerts: StudentAlertItem[];
   siblings: StudentSiblingItem[];
   financialHealth: {
-    status: 'CLEAR' | 'PENDING' | 'OVERDUE';
-    totalFees: number;
-    paidFees: number;
-    pendingFees: number;
-    overdueFees: number;
-    walletBalance: number;
+    status: 'CLEAR' | 'PENDING' | 'OVERDUE' | 'NO_INVOICES' | null;
+    totalFees: number | null;
+    paidFees: number | null;
+    pendingFees: number | null;
+    overdueFees: number | null;
+    walletBalance: number | null;
     currency: string;
     isMasked?: boolean;
   };
-  truancyRisk: 'LOW' | 'MEDIUM' | 'HIGH';
+  truancyRisk: 'LOW' | 'MEDIUM' | 'HIGH' | null;
 }
 
 export interface StudentTimelineItem {

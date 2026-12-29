@@ -20,11 +20,13 @@ describe('StudentIntelligenceService', () => {
     },
     feeInvoices: {
       findMany: jest.fn(),
+      aggregate: jest.fn(),
     },
     studentFees: {
       findMany: jest.fn(),
     },
     studentWallets: {
+      findFirst: jest.fn(),
       findUnique: jest.fn(),
     },
     medicalRecords: {
@@ -74,6 +76,23 @@ describe('StudentIntelligenceService', () => {
   });
 
   describe('getIntelligence', () => {
+    it('does not fabricate attendance or academic scores when there are no records', async () => {
+      prismaMock.$queryRawUnsafe.mockResolvedValue([]);
+      prismaMock.grades.aggregate.mockResolvedValue({ _count: { _all: 0 }, _avg: { score: null } });
+      const attendance = await (service as any).computeAttendanceHealth('student-1', 'school-1');
+      const academic = await (service as any).computeAcademicHealth('student-1', 'school-1');
+      expect(attendance.attendancePercentage).toBeNull();
+      expect(academic.score).toBeNull();
+      expect(prismaMock.grades.aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: 'school-1' }) }));
+    });
+
+    it('does not report a fully paid account when no invoices exist', async () => {
+      prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: null, paidAmount: null, balanceAmount: null }, _count: { _all: 0 } }).mockResolvedValueOnce({ _sum: { balanceAmount: null } });
+      prismaMock.studentWallets.findFirst.mockResolvedValue(null);
+      const result = await (service as any).computeFinancialHealth('student-1', 'school-1');
+      expect(result.status).toBe('NO_INVOICES');
+      expect(result.score).toBeNull();
+    });
     it('throws NotFoundException if student is not found or deleted', async () => {
       cacheManagerMock.get.mockResolvedValue(null);
       prismaMock.students.findUnique.mockResolvedValue(null);
@@ -81,6 +100,13 @@ describe('StudentIntelligenceService', () => {
       await expect(service.getIntelligence('non-existent-id')).rejects.toThrow(
         NotFoundException,
       );
+    });
+
+    it('rejects a student from another school before loading private facts', async () => {
+      prismaMock.students.findUnique.mockResolvedValue({ id: 'student-1', schoolId: 'other-school', isDeleted: false });
+      await expect(service.getIntelligence('student-1', 'school-1', ['ADMIN'])).rejects.toBeInstanceOf(NotFoundException);
+      expect(prismaMock.feeInvoices.aggregate).not.toHaveBeenCalled();
+      expect(prismaMock.medicalRecords.findMany).not.toHaveBeenCalled();
     });
 
     it('computes radar metrics, alerts, and sibling discovery successfully', async () => {
@@ -116,8 +142,9 @@ describe('StudentIntelligenceService', () => {
           dueDate: new Date(Date.now() + 86400000),
         },
       ]);
+      prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: 10000, paidAmount: 10000, balanceAmount: 0 }, _count: { _all: 1 } }).mockResolvedValueOnce({ _sum: { balanceAmount: 0 } });
       prismaMock.studentFees.findMany.mockResolvedValue([]);
-      prismaMock.studentWallets.findUnique.mockResolvedValue({ balance: 500 });
+      prismaMock.studentWallets.findFirst.mockResolvedValue({ balance: 500 });
       prismaMock.schools.findUnique.mockResolvedValue({ currency: 'SAR' });
 
       // Teacher Notes: 2 positive notes
@@ -149,11 +176,11 @@ describe('StudentIntelligenceService', () => {
       const result = await service.getIntelligence('student-1', 'school-1', ['ADMIN']);
 
       expect(result.studentId).toBe('student-1');
-      expect(result.radar.academicScore).toBe(90);
+      expect(result.radar.academicScore).toBeNull();
       expect(result.radar.attendanceScore).toBe(100);
-      expect(result.radar.financialScore).toBe(100);
-      expect(result.radar.behavioralScore).toBe(100);
-      expect(result.radar.overallHealthScore).toBe(97);
+      expect(result.radar.financialScore).toBeNull();
+      expect(result.radar.behavioralScore).toBeNull();
+      expect(result.radar.overallHealthScore).toBeNull();
       expect(result.truancyRisk).toBe('LOW');
       expect(result.siblings.length).toBe(1);
       expect(result.siblings[0].fullName).toBe('Sara Ahmed');
@@ -192,8 +219,9 @@ describe('StudentIntelligenceService', () => {
           dueDate: new Date(Date.now() - 86400000 * 10), // 10 days ago
         },
       ]);
+      prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: 5000, paidAmount: 2000, balanceAmount: 3000 }, _count: { _all: 1 } }).mockResolvedValueOnce({ _sum: { balanceAmount: 3000 } });
       prismaMock.studentFees.findMany.mockResolvedValue([]);
-      prismaMock.studentWallets.findUnique.mockResolvedValue({ balance: 0 });
+      prismaMock.studentWallets.findFirst.mockResolvedValue({ balance: 0 });
       prismaMock.schools.findUnique.mockResolvedValue({ currency: 'SAR' });
 
       // Teacher note: 1 disciplinary note
@@ -219,7 +247,7 @@ describe('StudentIntelligenceService', () => {
       expect(alertTypes).toContain('FINANCIAL');
       expect(alertTypes).toContain('ATTENDANCE');
       expect(alertTypes).toContain('MEDICAL');
-      expect(alertTypes).toContain('BEHAVIORAL');
+      expect(alertTypes).not.toContain('BEHAVIORAL');
     });
 
     it('masks financial details for non-financial roles', async () => {
@@ -237,8 +265,9 @@ describe('StudentIntelligenceService', () => {
       prismaMock.feeInvoices.findMany.mockResolvedValue([
         { totalAmount: 12000, paidAmount: 6000, balanceAmount: 6000, status: 'Open', dueDate: new Date() },
       ]);
+      prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: 12000, paidAmount: 6000, balanceAmount: 6000 }, _count: { _all: 1 } }).mockResolvedValueOnce({ _sum: { balanceAmount: 0 } });
       prismaMock.studentFees.findMany.mockResolvedValue([]);
-      prismaMock.studentWallets.findUnique.mockResolvedValue(null);
+      prismaMock.studentWallets.findFirst.mockResolvedValue(null);
       prismaMock.schools.findUnique.mockResolvedValue({ currency: 'SAR' });
       prismaMock.teacherNotes.findMany.mockResolvedValue([]);
       prismaMock.medicalRecords.findMany.mockResolvedValue([]);
@@ -248,12 +277,27 @@ describe('StudentIntelligenceService', () => {
       const result = await service.getIntelligence('student-mask', 'school-1', ['TEACHER']);
 
       expect(result.financialHealth.isMasked).toBe(true);
-      expect(result.financialHealth.totalFees).toBe(0);
-      expect(result.financialHealth.paidFees).toBe(0);
+      expect(result.financialHealth.totalFees).toBeNull();
+      expect(result.financialHealth.paidFees).toBeNull();
+      expect(result.financialHealth.status).toBeNull();
+      expect(result.radar.financialScore).toBeNull();
+      expect(result.alerts.some((alert) => alert.type === 'FINANCIAL')).toBe(false);
     });
   });
 
   describe('getTimeline', () => {
+    it('does not load financial events for a teacher', async () => {
+      prismaMock.students.findUnique.mockResolvedValue({ id: 'student-tl', schoolId: 'school-1', isDeleted: false, createdAt: new Date('2024-01-01') });
+      prismaMock.studentPlacementHistory.findMany.mockResolvedValue([]);
+      prismaMock.grades.findMany.mockResolvedValue([]);
+      prismaMock.attendance.findMany.mockResolvedValue([]);
+      prismaMock.medicalRecords.findMany.mockResolvedValue([]);
+      prismaMock.teacherNotes.findMany.mockResolvedValue([]);
+      const result = await service.getTimeline('student-tl', { category: 'FINANCE' }, 'school-1', ['TEACHER']);
+      expect(result.total).toBe(0);
+      expect(prismaMock.feeInvoices.findMany).not.toHaveBeenCalled();
+    });
+
     it('aggregates events from admissions, grades, attendance, fees, medical, and notes', async () => {
       prismaMock.students.findUnique.mockResolvedValue({
         id: 'student-tl',
@@ -306,7 +350,7 @@ describe('StudentIntelligenceService', () => {
       prismaMock.medicalRecords.findMany.mockResolvedValue([]);
       prismaMock.teacherNotes.findMany.mockResolvedValue([]);
 
-      const result = await service.getTimeline('student-tl', { category: 'ALL' }, 'school-1');
+      const result = await service.getTimeline('student-tl', { category: 'ALL' }, 'school-1', ['ADMIN']);
 
       expect(result.total).toBe(5); // 1 admission + 1 placement + 1 grade + 1 attendance + 1 invoice
       expect(result.items.length).toBe(5);

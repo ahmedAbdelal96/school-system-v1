@@ -28,11 +28,11 @@ export function StudentIntelligenceRadar({
   if (isLoading) {
     return (
       <IntelligenceCard
-        title={isAr ? 'مؤشر الصحة الشامل للطالب (Health Radar)' : 'Executive Health Radar'}
+        title={isAr ? 'ملخص الطالب' : 'Student overview'}
         subtitle={
           isAr
-            ? 'تحليل ذكي متعدد الأبعاد للأداء الأكاديمي والانتظام والسلوك'
-            : 'Multi-dimensional executive performance & engagement health'
+            ? 'الدرجات والحضور والموقف المالي حسب البيانات المتاحة'
+            : 'Grades, attendance and financial status from available records'
         }
         isLoading
       />
@@ -44,9 +44,9 @@ export function StudentIntelligenceRadar({
   const { radar, truancyRisk, financialHealth } = intelligence;
 
   // Visual status for overall health
-  const overallScore = radar?.overallHealthScore ?? 0;
-  const isExcellent = overallScore >= 85;
-  const isGood = overallScore >= 70 && overallScore < 85;
+  const overallScore = radar?.overallHealthScore;
+  const isExcellent = overallScore != null && overallScore >= 85;
+  const isGood = overallScore != null && overallScore >= 70 && overallScore < 85;
 
   const scoreBadgeBg = isExcellent
     ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
@@ -71,11 +71,11 @@ export function StudentIntelligenceRadar({
 
   return (
     <IntelligenceCard
-      title={isAr ? 'مؤشر الصحة الشامل للطالب (Health Radar)' : 'Executive Health Radar'}
+      title={isAr ? 'ملخص الطالب' : 'Student overview'}
       subtitle={
         isAr
-          ? 'تحليل ذكي متعدد الأبعاد للأداء الأكاديمي والانتظام والسلوك'
-          : 'Multi-dimensional executive performance & engagement health'
+          ? 'الدرجات والحضور والموقف المالي حسب البيانات المتاحة'
+          : 'Grades, attendance and financial status from available records'
       }
       icon={<Activity className="h-4 w-4" />}
       iconBg="bg-primary/10"
@@ -83,17 +83,17 @@ export function StudentIntelligenceRadar({
     >
       {/* Header Badges */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-        <span
+        {truancyRisk && <span
           className={`px-2.5 py-1 rounded-full text-xs font-bold border ${truancyBadge.classes}`}
         >
           {truancyBadge.label}
-        </span>
-        <div
+        </span>}
+        {overallScore != null && <div
           className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-extrabold border ${scoreBadgeBg}`}
         >
           <ShieldCheck className="h-3.5 w-3.5" />
-          <span>{overallScore}% Overall Score</span>
-        </div>
+          <span>{overallScore}% {isAr ? 'المؤشر العام' : 'Overall score'}</span>
+        </div>}
       </div>
 
       {/* Dimensional Metric Bars */}
@@ -105,14 +105,14 @@ export function StudentIntelligenceRadar({
               <GraduationCap className="h-3.5 w-3.5 text-blue-600" />
               {isAr ? 'الأداء الأكاديمي' : 'Academic Score'}
             </span>
-            <span className="font-bold text-text-primary">{radar.academicScore}%</span>
+            <span className="font-bold text-text-primary">{radar.academicScore == null ? '—' : `${radar.academicScore}%`}</span>
           </div>
-          <div className="h-2 w-full rounded-full bg-surface-tertiary overflow-hidden">
+          {radar.academicScore != null && <div className="h-2 w-full rounded-full bg-surface-tertiary overflow-hidden">
             <div
               className="h-full bg-blue-500 rounded-full transition-all duration-500"
               style={{ width: `${Math.min(100, Math.max(0, radar.academicScore))}%` }}
             />
-          </div>
+          </div>}
         </div>
 
         {/* 2. Attendance Score */}
@@ -122,14 +122,14 @@ export function StudentIntelligenceRadar({
               <Clock className="h-3.5 w-3.5 text-emerald-600" />
               {isAr ? 'نسبة الحضور' : 'Attendance Rate'}
             </span>
-            <span className="font-bold text-text-primary">{radar.attendanceScore}%</span>
+            <span className="font-bold text-text-primary">{radar.attendanceScore == null ? '—' : `${radar.attendanceScore}%`}</span>
           </div>
-          <div className="h-2 w-full rounded-full bg-surface-tertiary overflow-hidden">
+          {radar.attendanceScore != null && <div className="h-2 w-full rounded-full bg-surface-tertiary overflow-hidden">
             <div
               className="h-full bg-emerald-500 rounded-full transition-all duration-500"
               style={{ width: `${Math.min(100, Math.max(0, radar.attendanceScore))}%` }}
             />
-          </div>
+          </div>}
         </div>
 
         {/* 3. Behavioral Standing */}
@@ -139,14 +139,14 @@ export function StudentIntelligenceRadar({
               <Heart className="h-3.5 w-3.5 text-purple-600" />
               {isAr ? 'السلوك والانضباط' : 'Behavioral Standing'}
             </span>
-            <span className="font-bold text-text-primary">{radar.behavioralScore}%</span>
+            <span className="font-bold text-text-primary">{radar.behavioralScore == null ? '—' : `${radar.behavioralScore}%`}</span>
           </div>
-          <div className="h-2 w-full rounded-full bg-surface-tertiary overflow-hidden">
+          {radar.behavioralScore != null && <div className="h-2 w-full rounded-full bg-surface-tertiary overflow-hidden">
             <div
               className="h-full bg-purple-500 rounded-full transition-all duration-500"
               style={{ width: `${Math.min(100, Math.max(0, radar.behavioralScore))}%` }}
             />
-          </div>
+          </div>}
         </div>
 
         {/* 4. Financial Standing */}
@@ -158,14 +158,20 @@ export function StudentIntelligenceRadar({
             </span>
             <span
               className={`font-bold ${
-                financialHealth.status === 'CLEAR'
+                financialHealth.isMasked || financialHealth.status == null || financialHealth.status === 'NO_INVOICES'
+                  ? 'text-text-muted'
+                  : financialHealth.status === 'CLEAR'
                   ? 'text-emerald-600'
                   : financialHealth.status === 'PENDING'
                   ? 'text-amber-600'
                   : 'text-rose-600'
               }`}
             >
-              {financialHealth.status === 'CLEAR'
+              {financialHealth.isMasked || financialHealth.status == null
+                ? (isAr ? 'غير متاح' : 'Unavailable')
+                : financialHealth.status === 'NO_INVOICES'
+                ? (isAr ? 'لا توجد فواتير' : 'No invoices')
+                : financialHealth.status === 'CLEAR'
                 ? isAr
                   ? 'مسدد بالكامل'
                   : 'Clear'
@@ -178,7 +184,7 @@ export function StudentIntelligenceRadar({
                 : 'Overdue'}
             </span>
           </div>
-          <div className="h-2 w-full rounded-full bg-surface-tertiary overflow-hidden">
+          {radar.financialScore != null && !financialHealth.isMasked && <div className="h-2 w-full rounded-full bg-surface-tertiary overflow-hidden">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
                 financialHealth.status === 'CLEAR'
@@ -189,7 +195,7 @@ export function StudentIntelligenceRadar({
               }`}
               style={{ width: `${Math.min(100, Math.max(0, radar.financialScore))}%` }}
             />
-          </div>
+          </div>}
         </div>
       </div>
     </IntelligenceCard>

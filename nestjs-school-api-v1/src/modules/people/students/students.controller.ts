@@ -22,6 +22,7 @@ import { StudentStatisticsService } from './services/student-statistics.service'
 import { StudentIntelligenceService } from './services/student-intelligence.service';
 import { UpdateStudentDto, QueryStudentsDto } from './dto';
 import { StudentTimelineQueryDto } from './dto/student-statistics.dto';
+import { canViewStudentFinance } from './utils/student-data-access';
 import { BulkDeleteStudentsDto } from './dto/bulk-delete-students.dto';
 import { BulkUpdateStatusDto } from './dto/bulk-update-status.dto';
 import { BulkPromoteDto } from './dto/bulk-promote.dto';
@@ -269,11 +270,11 @@ export class StudentsController {
     schoolScoped: true,
   })
   @ApiGetDashboardStatistics()
-  async getDashboardStatistics(@CurrentSchool() schoolId?: string) {
+  async getDashboardStatistics(@CurrentSchool() schoolId?: string, @CurrentUser() user?: any) {
     const result = await this.statisticsService.getDashboardStatistics(schoolId);
     return {
       success: true,
-      data: result,
+      data: canViewStudentFinance(user?.roles || []) ? result : { ...result, financial: null, pendingActions: { ...result.pendingActions, pendingFees: null } },
       message: 'Dashboard statistics retrieved successfully',
     };
   }
@@ -288,13 +289,14 @@ export class StudentsController {
   async getStudentStatistics(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: any,
   ) {
     const student = await this.queryService.findOne(id, schoolId);
     this.assertScopedStudentAccess(student, schoolId);
     const result = await this.statisticsService.getStudentStatistics(id);
     return {
       success: true,
-      data: result,
+      data: canViewStudentFinance(user?.roles || []) ? result : { ...result, financial: null },
       message: 'Student statistics retrieved successfully',
     };
   }
@@ -339,6 +341,7 @@ export class StudentsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: StudentTimelineQueryDto,
     @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: any,
   ) {
     const student = await this.queryService.findOne(id, schoolId);
     this.assertScopedStudentAccess(student, schoolId);
@@ -346,6 +349,7 @@ export class StudentsController {
       id,
       query,
       schoolId || (student as any)?.schoolId,
+      user?.roles || [],
     );
     return {
       success: true,

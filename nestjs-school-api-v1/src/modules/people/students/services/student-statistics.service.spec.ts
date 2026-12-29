@@ -9,6 +9,11 @@ describe('StudentStatisticsService', () => {
     students: {
       count: jest.fn(),
     },
+    teacherNotes: { count: jest.fn() },
+    parentStudents: { count: jest.fn() },
+    schoolSettings: { findUnique: jest.fn() },
+    feeInvoices: { aggregate: jest.fn() },
+    studentWallets: { findFirst: jest.fn() },
     $queryRawUnsafe: jest.fn(),
   } as any;
 
@@ -63,5 +68,49 @@ describe('StudentStatisticsService', () => {
     expect(result.rank).toBe(2);
     expect(typeof result.rank).toBe('number');
     expect(result.totalStudentsInGrade).toBe(12);
+  });
+
+  it('does not turn free-text notes into disciplinary facts', async () => {
+    const service = createService();
+    prismaMock.teacherNotes.count.mockResolvedValue(3);
+    const result = await (service as any).computeStudentBehaviorStats('student-1', 'school-1');
+    expect(result).toEqual({ totalNotes: 3, positiveNotes: null, negativeNotes: null, warnings: null, suspensions: null, achievements: null });
+    expect(prismaMock.teacherNotes.count).toHaveBeenCalledWith({ where: { studentId: 'student-1', schoolId: 'school-1' } });
+  });
+
+  it('does not call an absence request a parent meeting', async () => {
+    const service = createService();
+    prismaMock.parentStudents.count.mockResolvedValue(2);
+    const result = await (service as any).computeStudentParentEngagementStats('student-1', 'school-1');
+    expect(result).toEqual({ linkedParents: 2, parentMeetings: null, lastParentContact: null });
+    expect(prismaMock.parentStudents.count).toHaveBeenCalledWith({ where: { studentId: 'student-1', schoolId: 'school-1' } });
+  });
+
+  it('uses invoice balances, including partial payments, and the school currency', async () => {
+    const service = createService();
+    prismaMock.schoolSettings.findUnique.mockResolvedValue({ currency: 'SAR' });
+    prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: 100, paidAmount: 40, balanceAmount: 60 } }).mockResolvedValueOnce({ _sum: { balanceAmount: 35 } });
+    prismaMock.studentWallets.findFirst.mockResolvedValue({ balance: 5, _count: { walletTransactions: 2 } });
+    const result = await (service as any).computeStudentFinancialStats('student-1', 'school-1');
+    expect(result).toEqual({ totalFees: 100, paidFees: 40, pendingFees: 60, overdueFees: 35, walletBalance: 5, totalTransactions: 2, currency: 'SAR' });
+    expect(prismaMock.feeInvoices.aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: 'school-1', studentId: 'student-1', isVoided: false }) }));
+    expect(prismaMock.studentWallets.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { studentId: 'student-1', schoolId: 'school-1' } }));
+  });
+
+  it('refreshes financial facts even when student statistics are cached', async () => {
+    const service = createService();
+    cacheManagerMock.get.mockResolvedValue({ studentId: 'student-1', financial: { pendingFees: 100 } });
+    validationServiceMock.validateExists.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
+    jest.spyOn(service as any, 'computeStudentFinancialStats').mockResolvedValue({ pendingFees: 60 });
+    const result = await service.getStudentStatistics('student-1');
+    expect(result.financial?.pendingFees).toBe(60);
+  });
+
+  it('aggregates dashboard finance within one school and does not mix school currencies', async () => {
+    const service = createService();
+    prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: 100, paidAmount: 40, balanceAmount: 60 } }).mockResolvedValueOnce({ _sum: { balanceAmount: 35 } });
+    expect(await (service as any).computeDashboardFinancialStats('school-1')).toEqual({ totalFeesCollected: 40, totalFeesPending: 60, totalFeesOverdue: 35, collectionRate: 40 });
+    expect(await (service as any).computeDashboardFinancialStats(undefined)).toBeNull();
+    expect(await (service as any).computePendingFeesStudentsCount(undefined)).toBeNull();
   });
 });

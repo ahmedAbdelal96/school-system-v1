@@ -58,8 +58,8 @@ export class StudentStatisticsService {
 
   // Cache key prefixes
   private readonly CACHE_PREFIX = {
-    STUDENT_STATS: 'student:stats',
-    DASHBOARD_STATS: 'student:dashboard',
+    STUDENT_STATS: 'student:stats:v2',
+    DASHBOARD_STATS: 'student:dashboard:v2',
   };
 
   constructor(
@@ -110,9 +110,12 @@ export class StudentStatisticsService {
     const cacheKey = `${this.CACHE_PREFIX.STUDENT_STATS}:${studentId}`;
     const cached = await this.cacheManager.get<StudentStatisticsDto>(cacheKey);
 
-    if (cached !== undefined) {
+    if (cached != null) {
       this.logger.debug(`Cache HIT for student statistics: ${studentId}`);
-      return cached;
+      // Financial events can change without a student-profile cache invalidation.
+      // Re-read canonical balances so a warm cache never serves a stale amount.
+      const student = await this.validationService.validateExists(studentId);
+      return { ...cached, financial: await this.computeStudentFinancialStats(student.id, (student as any).schoolId) };
     }
 
     this.logger.debug(`Cache MISS for student statistics: ${studentId}`);
@@ -135,9 +138,9 @@ export class StudentStatisticsService {
         (student as any).gradeLevelId,
       ),
       this.computeStudentFinancialStats(student.id, (student as any).schoolId),
-      this.computeStudentBehaviorStats(student.id),
+      this.computeStudentBehaviorStats(student.id, (student as any).schoolId),
       this.computeStudentActivityStats(student.id),
-      this.computeStudentParentEngagementStats(student.id),
+      this.computeStudentParentEngagementStats(student.id, (student as any).schoolId),
     ]);
 
     const statistics: StudentStatisticsDto = {
@@ -196,9 +199,13 @@ export class StudentStatisticsService {
     const cacheKey = `${this.CACHE_PREFIX.DASHBOARD_STATS}:${schoolId || 'all'}`;
     const cached = await this.cacheManager.get<DashboardStatisticsDto>(cacheKey);
 
-    if (cached !== undefined) {
+    if (cached != null) {
       this.logger.debug(`Cache HIT for dashboard statistics`);
-      return cached;
+      const [financial, pendingFees] = await Promise.all([
+        this.computeDashboardFinancialStats(schoolId),
+        this.computePendingFeesStudentsCount(schoolId),
+      ]);
+      return { ...cached, financial, pendingActions: { ...cached.pendingActions, pendingFees } };
     }
 
     this.logger.debug(`Cache MISS for dashboard statistics`);
@@ -283,10 +290,7 @@ export class StudentStatisticsService {
       },
       // Gender is not modeled in current Users schema.
       // Keep stable response contract until gender field is introduced.
-      byGender: {
-        male: 0,
-        female: 0,
-      },
+      byGender: null,
       byGradeLevel,
       attendance: attendanceOverview,
       academic: academicOverview,
@@ -294,7 +298,7 @@ export class StudentStatisticsService {
       newEnrollmentsThisMonth,
       pendingActions: {
         pendingAdmissions,
-        pendingDocuments: 0, // Requires document workflow module integration.
+        pendingDocuments: null,
         pendingFees,
       },
     };
@@ -414,13 +418,14 @@ export class StudentStatisticsService {
 
   private async computeStudentFinancialStats(studentId: string, schoolId: string) {
     const currency = await resolveSchoolCurrency(this.prisma, schoolId);
-    const [fees, wallet] = await Promise.all([
-      this.prisma.studentFees.findMany({
-        where: { studentId },
-        select: { amount: true, status: true, dueDate: true },
-      }),
-      this.prisma.studentWallets.findUnique({
-        where: { studentId },
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const where = { schoolId, studentId, isVoided: false };
+    const [invoices, overdue, wallet] = await Promise.all([
+      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true, balanceAmount: true } }),
+      this.prisma.feeInvoices.aggregate({ where: { ...where, dueDate: { lt: today }, balanceAmount: { gt: 0 } }, _sum: { balanceAmount: true } }),
+      this.prisma.studentWallets.findFirst({
+        where: { studentId, schoolId },
         select: {
           id: true,
           balance: true,
@@ -429,53 +434,26 @@ export class StudentStatisticsService {
       }),
     ]);
 
-    const now = new Date();
-    const totalFees = fees.reduce((sum, fee) => sum + this.toNumber(fee.amount), 0);
-    const paidFees = fees
-      .filter((fee) => this.isPaidFeeStatus(fee.status))
-      .reduce((sum, fee) => sum + this.toNumber(fee.amount), 0);
-    const overdueFees = fees
-      .filter((fee) => !this.isPaidFeeStatus(fee.status) && fee.dueDate < now)
-      .reduce((sum, fee) => sum + this.toNumber(fee.amount), 0);
-
     return {
-      totalFees,
-      paidFees,
-      pendingFees: Math.max(0, Number((totalFees - paidFees).toFixed(2))),
-      overdueFees,
+      totalFees: this.toNumber(invoices._sum.totalAmount),
+      paidFees: this.toNumber(invoices._sum.paidAmount),
+      pendingFees: this.toNumber(invoices._sum.balanceAmount),
+      overdueFees: this.toNumber(overdue._sum.balanceAmount),
       walletBalance: wallet ? this.toNumber(wallet.balance) : 0,
       totalTransactions: wallet?._count.walletTransactions || 0,
       currency,
     };
   }
 
-  private async computeStudentBehaviorStats(studentId: string) {
-    const notes = await this.prisma.teacherNotes.findMany({
-      where: { studentId },
-      select: { note: true },
-    });
-
-    let positiveNotes = 0;
-    let negativeNotes = 0;
-    let suspensions = 0;
-
-    for (const row of notes) {
-      const text = (row.note || '').toLowerCase();
-      const isNegative = /(warn|warning|incident|misbehav|problem|disciplin|suspend)/.test(text);
-      const isPositive = /(excellent|good|great|improv|achiev|award|participat|helpful)/.test(text);
-
-      if (isNegative) negativeNotes++;
-      if (isPositive) positiveNotes++;
-      if (/(suspend)/.test(text)) suspensions++;
-    }
-
+  private async computeStudentBehaviorStats(studentId: string, schoolId: string) {
+    const totalNotes = await this.prisma.teacherNotes.count({ where: { studentId, schoolId } });
     return {
-      totalNotes: notes.length,
-      positiveNotes,
-      negativeNotes,
-      warnings: negativeNotes,
-      suspensions,
-      achievements: positiveNotes,
+      totalNotes,
+      positiveNotes: null,
+      negativeNotes: null,
+      warnings: null,
+      suspensions: null,
+      achievements: null,
     };
   }
 
@@ -504,22 +482,12 @@ export class StudentStatisticsService {
     };
   }
 
-  private async computeStudentParentEngagementStats(studentId: string) {
-    const [linkedParents, parentMeetings] = await Promise.all([
-      this.prisma.parentStudents.count({ where: { studentId } }),
-      this.prisma.absenceRequests.count({ where: { studentId } }),
-    ]);
-
-    const lastParentContact = await this.prisma.absenceRequests.findFirst({
-      where: { studentId },
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
-    });
-
+  private async computeStudentParentEngagementStats(studentId: string, schoolId: string) {
+    const linkedParents = await this.prisma.parentStudents.count({ where: { studentId, schoolId } });
     return {
       linkedParents,
-      parentMeetings,
-      lastParentContact: lastParentContact?.createdAt?.toISOString() || null,
+      parentMeetings: null,
+      lastParentContact: null,
     };
   }
 
@@ -601,46 +569,31 @@ export class StudentStatisticsService {
   }
 
   private async computeDashboardFinancialStats(schoolId?: string) {
-    const fees = await this.prisma.studentFees.findMany({
-      where: schoolId ? { schoolId } : {},
-      select: {
-        amount: true,
-        status: true,
-        dueDate: true,
-      },
-    });
-
-    const now = new Date();
-    let total = 0;
-    let paid = 0;
-    let overdue = 0;
-
-    for (const fee of fees) {
-      const amount = this.toNumber(fee.amount);
-      total += amount;
-      if (this.isPaidFeeStatus(fee.status)) {
-        paid += amount;
-      } else if (fee.dueDate < now) {
-        overdue += amount;
-      }
-    }
-
-    const pending = Math.max(0, Number((total - paid).toFixed(2)));
+    if (!schoolId) return null;
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const where = { schoolId, isVoided: false };
+    const [invoices, overdueInvoices] = await Promise.all([
+      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true, balanceAmount: true } }),
+      this.prisma.feeInvoices.aggregate({ where: { ...where, dueDate: { lt: today }, balanceAmount: { gt: 0 } }, _sum: { balanceAmount: true } }),
+    ]);
+    const total = this.toNumber(invoices._sum.totalAmount);
+    const paid = this.toNumber(invoices._sum.paidAmount);
     return {
-      totalFeesCollected: Number(paid.toFixed(2)),
-      totalFeesPending: pending,
-      totalFeesOverdue: Number(overdue.toFixed(2)),
-      collectionRate: total > 0 ? Number(((paid / total) * 100).toFixed(2)) : 0,
+      totalFeesCollected: paid,
+      totalFeesPending: this.toNumber(invoices._sum.balanceAmount),
+      totalFeesOverdue: this.toNumber(overdueInvoices._sum.balanceAmount),
+      collectionRate: total > 0 ? Number(((paid / total) * 100).toFixed(2)) : null,
     };
   }
 
-  private async computePendingFeesStudentsCount(schoolId?: string): Promise<number> {
+  private async computePendingFeesStudentsCount(schoolId?: string): Promise<number | null> {
+    if (!schoolId) return null;
     const rows = await this.prisma.$queryRawUnsafe<Array<{ student_count: bigint }>>(
-      `SELECT COUNT(DISTINCT sf."studentId")::bigint AS student_count
-       FROM "studentFees" sf
-       WHERE LOWER(sf."status") NOT IN ('paid', 'success', 'completed')
-         ${schoolId ? 'AND sf."schoolId" = $1::uuid' : ''}`,
-      ...(schoolId ? [schoolId] : []),
+      `SELECT COUNT(DISTINCT i."studentId")::bigint AS student_count
+       FROM "fee_invoices" i
+       WHERE i."schoolId" = $1::uuid AND i."isVoided" = false AND i."balanceAmount" > 0`,
+      schoolId,
     );
 
     return Number(rows[0]?.student_count || 0);
@@ -659,11 +612,6 @@ export class StudentStatisticsService {
   private getMonthStart(): Date {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
-  }
-
-  private isPaidFeeStatus(status?: string | null): boolean {
-    const normalized = (status || '').toLowerCase();
-    return normalized === 'paid' || normalized === 'success' || normalized === 'completed';
   }
 
   private toNumber(value: unknown): number {

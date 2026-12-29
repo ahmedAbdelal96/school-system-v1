@@ -121,6 +121,7 @@ export class StudentStatisticsDto {
   // Financial Statistics
   @ApiProperty({
     description: 'Financial statistics',
+    nullable: true,
     example: {
       totalFees: 15000,
       paidFees: 12000,
@@ -138,27 +139,27 @@ export class StudentStatisticsDto {
     walletBalance: number;
     totalTransactions: number;
     currency: string;
-  };
+  } | null;
 
   // Behavioral Statistics
   @ApiProperty({
-    description: 'Behavioral statistics',
+    description: 'Note count and confirmed behavioral statistics; null means unavailable',
     example: {
       totalNotes: 3,
-      positiveNotes: 2,
-      negativeNotes: 1,
-      warnings: 0,
-      suspensions: 0,
-      achievements: 5,
+      positiveNotes: null,
+      negativeNotes: null,
+      warnings: null,
+      suspensions: null,
+      achievements: null,
     },
   })
   behavior: {
     totalNotes: number;
-    positiveNotes: number;
-    negativeNotes: number;
-    warnings: number;
-    suspensions: number;
-    achievements: number;
+    positiveNotes: number | null;
+    negativeNotes: number | null;
+    warnings: number | null;
+    suspensions: number | null;
+    achievements: number | null;
   };
 
   // Activity Participation
@@ -180,16 +181,16 @@ export class StudentStatisticsDto {
 
   // Parent Engagement
   @ApiProperty({
-    description: 'Parent engagement statistics',
+    description: 'Parent links and verified engagement statistics; null means unavailable',
     example: {
       linkedParents: 2,
-      parentMeetings: 4,
-      lastParentContact: '2024-12-15T10:30:00Z',
+      parentMeetings: null,
+      lastParentContact: null,
     },
   })
   parentEngagement: {
     linkedParents: number;
-    parentMeetings: number;
+    parentMeetings: number | null;
     lastParentContact: string | null;
   };
 }
@@ -228,7 +229,7 @@ export class DashboardStatisticsDto {
   byGender: {
     male: number;
     female: number;
-  };
+  } | null;
 
   @ApiProperty({
     description: 'Students by grade level',
@@ -273,6 +274,7 @@ export class DashboardStatisticsDto {
 
   @ApiProperty({
     description: 'Financial overview',
+    nullable: true,
     example: {
       totalFeesCollected: 5500000,
       totalFeesPending: 450000,
@@ -284,8 +286,8 @@ export class DashboardStatisticsDto {
     totalFeesCollected: number;
     totalFeesPending: number;
     totalFeesOverdue: number;
-    collectionRate: number;
-  };
+    collectionRate: number | null;
+  } | null;
 
   @ApiProperty({
     description: 'New enrollments this month',
@@ -303,8 +305,8 @@ export class DashboardStatisticsDto {
   })
   pendingActions: {
     pendingAdmissions: number;
-    pendingDocuments: number;
-    pendingFees: number;
+    pendingDocuments: number | null;
+    pendingFees: number | null;
   };
 }
 
@@ -312,20 +314,20 @@ export class DashboardStatisticsDto {
  * Radar metrics for executive student health evaluation
  */
 export class StudentRadarMetricsDto {
-  @ApiProperty({ description: 'Academic score out of 100', example: 88 })
-  academicScore: number;
+  @ApiProperty({ description: 'Academic score, or null when unavailable', nullable: true })
+  academicScore: number | null;
 
-  @ApiProperty({ description: 'Attendance score out of 100', example: 95 })
-  attendanceScore: number;
+  @ApiProperty({ description: 'Attendance score, or null when unavailable', nullable: true })
+  attendanceScore: number | null;
 
-  @ApiProperty({ description: 'Financial standing score out of 100', example: 100 })
-  financialScore: number;
+  @ApiProperty({ description: 'Financial standing score, or null when unavailable or restricted', nullable: true })
+  financialScore: number | null;
 
-  @ApiProperty({ description: 'Behavioral standing score out of 100', example: 90 })
-  behavioralScore: number;
+  @ApiProperty({ description: 'Verified behavioral score, or null when unavailable', nullable: true })
+  behavioralScore: number | null;
 
-  @ApiProperty({ description: 'Aggregated composite student health score (0-100)', example: 93 })
-  overallHealthScore: number;
+  @ApiProperty({ description: 'Verified overall score, or null when unavailable', nullable: true })
+  overallHealthScore: number | null;
 }
 
 /**
@@ -433,12 +435,12 @@ export class StudentIntelligenceResponseDto {
     },
   })
   financialHealth: {
-    status: 'CLEAR' | 'PENDING' | 'OVERDUE';
-    totalFees: number;
-    paidFees: number;
-    pendingFees: number;
-    overdueFees: number;
-    walletBalance: number;
+    status: 'CLEAR' | 'PENDING' | 'OVERDUE' | 'NO_INVOICES' | null;
+    totalFees: number | null;
+    paidFees: number | null;
+    pendingFees: number | null;
+    overdueFees: number | null;
+    walletBalance: number | null;
     currency: string;
     isMasked?: boolean;
   };
@@ -448,7 +450,7 @@ export class StudentIntelligenceResponseDto {
     enum: ['LOW', 'MEDIUM', 'HIGH'],
     example: 'LOW',
   })
-  truancyRisk: 'LOW' | 'MEDIUM' | 'HIGH';
+  truancyRisk: 'LOW' | 'MEDIUM' | 'HIGH' | null;
 }
 
 /**

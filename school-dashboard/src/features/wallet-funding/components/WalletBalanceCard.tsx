@@ -20,7 +20,7 @@ export function WalletBalanceCard({ studentId, studentCode, studentName, stats, 
   const t = useTranslations('walletFunding');
   const locale = useLocale();
   const currency = stats?.currency ?? '';
-  const balance = stats?.balance ?? '0.00';
+  const balance = stats?.balance ?? '—';
   const totalTransactions = stats?.totalTransactions ?? 0;
 
   return (
@@ -53,7 +53,6 @@ export function WalletBalanceCard({ studentId, studentCode, studentName, stats, 
               </div>
               <div className='text-end text-xs text-text-secondary'>
                 <div>{t('balance.transactions')}: {totalTransactions}</div>
-                <div>{studentId}</div>
               </div>
             </div>
 

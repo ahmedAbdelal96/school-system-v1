@@ -125,9 +125,10 @@ export function ParentWalletTopUpView({ studentId }: Props) {
         studentName={childName}
         stats={statsQuery.data ?? null}
         loading={childQuery.isLoading || statsQuery.isLoading}
+        error={statsQuery.isError ? t('errors.generic') : null}
       />
 
-      {!pending && <TopUpIntentForm
+      {!pending && !childQuery.isError && !statsQuery.isError && statsQuery.data?.currency && <TopUpIntentForm
         onSubmit={handleSubmit}
         isSubmitting={createIntent.isPending || createPayment.isPending}
         resetKey={resetKey}

@@ -68,7 +68,6 @@ export function TopUpIntentForm({ onSubmit, isSubmitting = false, resetKey = 0, 
       </div>
 
       <div className='flex flex-wrap items-center justify-between gap-3'>
-        <p className='text-xs text-text-secondary'>{t('form.idempotencyNote')}</p>
         <Button type='submit' isLoading={isSubmitting}>
           {t('actions.createIntent')}
         </Button>

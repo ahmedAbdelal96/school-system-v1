@@ -21,6 +21,7 @@ import {
   AlertTriangle,
   Receipt,
   CheckCircle2,
+  Wallet,
 } from 'lucide-react';
 import { KpiCard } from '@/components/dashboard/KpiCard';
 import { RiskCenterCard, RiskAlert } from '@/components/dashboard/RiskCenterCard';
@@ -126,27 +127,33 @@ export default function ParentDashboardPage() {
   }
 
   const quickActions = [
+    ...(selectedChild ? [{
+      label: isAr ? 'شحن المحفظة' : 'Top up wallet',
+      href: `/parent/children/${selectedChild.studentId}/wallet/top-up`,
+      icon: <Wallet className="h-4 w-4" />,
+      variant: 'outline' as const,
+    }] : []),
     {
       label: t('viewGrades'),
-      href: `/${locale}/parent/grades`,
+      href: '/parent/grades',
       icon: <BarChart3 className="h-4 w-4" />,
       variant: 'outline' as const,
     },
     {
       label: t('viewAttendance'),
-      href: `/${locale}/parent/attendance`,
+      href: '/parent/attendance',
       icon: <Clock className="h-4 w-4" />,
       variant: 'outline' as const,
     },
     {
       label: isAr ? 'الفواتير والرسوم' : 'Tuition & Fees',
-      href: `/${locale}/parent/finance`,
+      href: '/parent/finance',
       icon: <Receipt className="h-4 w-4" />,
       variant: 'outline' as const,
     },
     {
       label: t('viewMedical'),
-      href: selectedChild ? `/${locale}/parent/children/${selectedChild.studentId}/medical` : `/${locale}/parent/medical`,
+      href: selectedChild ? `/parent/children/${selectedChild.studentId}/medical` : '/parent/medical',
       icon: <HeartPulse className="h-4 w-4" />,
       variant: 'outline' as const,
     },

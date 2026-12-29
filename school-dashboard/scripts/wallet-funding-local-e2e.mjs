@@ -13,7 +13,7 @@ const apiBase = process.env.WALLET_TEST_API || 'http://localhost:8000';
 const marker = `wallet-ui-${randomUUID()}`;
 let browser, page, userId, studentId, schoolId, intentId;
 try {
-  const link = await prisma.parentStudents.findFirstOrThrow({ where: { parentId: { not: null }, users: { email: { not: null }, isDeleted: false }, schoolId: { not: null } }, include: { users: true } });
+  const link = await prisma.parentStudents.findFirstOrThrow({ where: { parentId: { not: null }, users: { email: { not: null }, phone: { not: null }, isDeleted: false }, schoolId: { not: null } }, include: { users: true } });
   schoolId = link.schoolId;
   const user = await prisma.users.create({ data: { schoolId, fullName: marker, passwordHash: marker } });
   userId = user.id;
@@ -21,7 +21,7 @@ try {
   studentId = student.id;
   await prisma.parentStudents.create({ data: { parentId: link.parentId, studentId, schoolId } });
   browser = await chromium.launch({ headless: true, channel: 'chrome' });
-  page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page = await browser.newPage({ viewport: process.env.WALLET_TEST_MOBILE ? { width: 390, height: 844 } : { width: 1280, height: 900 } });
   page.on('pageerror', (error) => console.error('Page error:', error.message));
   page.on('requestfailed', (request) => console.error('Request failed:', request.method(), request.url(), request.failure()?.errorText));
   let lost = false, attempts = 0, concurrentPaymentTested = false;
@@ -53,7 +53,13 @@ try {
     { name: 'school_tenant_id', value: schoolId, domain: 'localhost', path: '/', httpOnly: false, sameSite: 'Lax' },
     { name: 'school_user_role', value: 'Parent', domain: 'localhost', path: '/', httpOnly: false, sameSite: 'Lax' },
   ]);
-  await page.goto(`http://localhost:3000/ar/parent/children/${studentId}/wallet/top-up`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.addInitScript((id) => localStorage.setItem('parent-dashboard:selected-child-id', id), studentId);
+  await page.goto('http://localhost:3000/ar/parent/dashboard', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  const topUpLink = page.getByRole('link', { name: 'شحن المحفظة' });
+  await topUpLink.waitFor({ timeout: 60000 });
+  if (!(await topUpLink.getAttribute('href'))?.includes(studentId)) throw Error('Dashboard top-up action did not target the selected child');
+  await topUpLink.click();
+  await page.waitForURL((url) => url.pathname.includes(`/children/${studentId}/wallet/top-up`), { timeout: 60000 });
   await page.waitForFunction(() => { const form = document.querySelector('input[type=number]')?.closest('form'); return form && Object.keys(form).some((key) => key.startsWith('__reactProps$')); }, { timeout: 60000 });
   await page.getByText(marker, { exact: true }).first().waitFor({ timeout: 45000 });
   await page.getByText('العملة', { exact: true }).waitFor({ timeout: 45000 });

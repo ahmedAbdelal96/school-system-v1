@@ -44,6 +44,7 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
   }, [selectedChildId]);
 
   useEffect(() => {
+    if (isLoading || error) return;
     if (childrenList.length === 0) {
       if (selectedChildId !== null) {
         queueMicrotask(() => setSelectedChildId(null));
@@ -68,7 +69,7 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
         queueMicrotask(() => setSelectedChildId(nextSelection));
       }
     }
-  }, [childrenList, selectedChildId]);
+  }, [childrenList, selectedChildId, isLoading, error]);
 
   const selectedChild = childrenList.find((child) => child.studentId === selectedChildId) || null;
 

@@ -71,6 +71,9 @@ export class FamilyChildItemDto {
   @ApiProperty({ description: 'Student ID' })
   studentId: string;
 
+  @ApiProperty({ description: 'Stable student code within the school' })
+  studentCode: string;
+
   @ApiProperty({ description: 'Student full name' })
   fullName: string;
 
@@ -126,6 +129,9 @@ export class FamilyInvoiceSummaryItemDto {
   @ApiProperty({ description: 'Student name' })
   studentName: string;
 
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
+
   @ApiProperty({ description: 'Invoice title' })
   title: string;
 
@@ -154,6 +160,9 @@ export class FamilyPaymentSummaryItemDto {
 
   @ApiProperty({ description: 'Student name' })
   studentName: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
 
   @ApiProperty({ description: 'Payment amount' })
   amount: number;
@@ -206,6 +215,9 @@ export class FamilySiblingDiscountItemDto {
 
   @ApiProperty({ description: 'Student name' })
   studentName: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
 
   @ApiProperty({ description: 'Invoice number' })
   invoiceNumber: string;

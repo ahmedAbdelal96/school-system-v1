@@ -26,6 +26,7 @@ export interface FamilyChildFinancial {
 export interface FamilyChildItem {
   id: string;
   studentId: string;
+  studentCode: string;
   fullName: string;
   nameAr?: string | null;
   avatar?: string | null;
@@ -49,6 +50,7 @@ export interface FamilyInvoiceSummaryItem {
   id: string;
   invoiceNumber: string;
   studentName: string;
+  studentCode?: string | null;
   title: string;
   totalAmount: number;
   paidAmount: number;
@@ -61,6 +63,7 @@ export interface FamilyPaymentSummaryItem {
   id: string;
   receiptNumber: string;
   studentName: string;
+  studentCode?: string | null;
   amount: number;
   paymentDate: string;
   method: string;
@@ -83,6 +86,7 @@ export interface FamilySiblingDiscountItem {
   adjustmentId: string;
   studentId: string;
   studentName: string;
+  studentCode?: string | null;
   invoiceNumber: string;
   siblingRank: number;
   discountPercent: number;

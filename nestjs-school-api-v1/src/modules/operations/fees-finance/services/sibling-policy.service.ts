@@ -26,7 +26,9 @@ export interface SiblingPolicyConfig {
 
 export interface StudentSiblingEvaluation {
   studentId: string;
+  studentCode?: string;
   studentName?: string;
+  studentNameAr?: string | null;
   familyParentId?: string;
   parentName?: string;
   siblingCount: number;
@@ -374,6 +376,7 @@ export class SiblingPolicyService {
       },
       select: {
         id: true,
+        studentCode: true,
         users: { select: { fullName: true, nameAr: true } },
       },
     });
@@ -411,6 +414,8 @@ export class SiblingPolicyService {
         policy,
       });
       evaluation.studentName = student.users?.fullName || evaluation.studentName;
+      evaluation.studentNameAr = student.users?.nameAr || null;
+      evaluation.studentCode = student.studentCode;
       evaluations.push(evaluation);
     }
 

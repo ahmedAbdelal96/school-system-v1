@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import {
   Receipt,
   TrendingDown,
@@ -230,7 +231,7 @@ export function FamilyFinancialOverview({
                         {inv.invoiceNumber}
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-text-primary">
-                        {inv.studentName}
+                        <StudentNameWithCode name={inv.studentName} code={inv.studentCode} />
                       </td>
                       <td className="px-5 py-3.5 text-text-secondary">{inv.title}</td>
                       <td className="px-5 py-3.5 font-mono font-semibold text-text-primary">
@@ -295,7 +296,7 @@ export function FamilyFinancialOverview({
                         {pmt.receiptNumber}
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-text-primary">
-                        {pmt.studentName}
+                        <StudentNameWithCode name={pmt.studentName} code={pmt.studentCode} />
                       </td>
                       <td className="px-5 py-3.5 font-mono font-bold text-emerald-600 dark:text-emerald-400">
                         +{pmt.amount.toLocaleString()} {currency}
@@ -344,7 +345,7 @@ export function FamilyFinancialOverview({
                       className="hover:bg-surface-secondary/40 transition-colors"
                     >
                       <td className="px-5 py-3.5 font-semibold text-text-primary">
-                        {adj.studentName}
+                        <StudentNameWithCode name={adj.studentName} code={adj.studentCode} />
                       </td>
                       <td className="px-5 py-3.5">
                         <Badge

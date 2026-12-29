@@ -131,6 +131,21 @@ describe('FeesFinanceService invoice ledger write-through', () => {
     return { service, loggerMock, ledgerService, prismaMock };
   };
 
+  it('includes the stable student code when matching an invoice search', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.students = {
+      findMany: jest.fn().mockResolvedValue([{ id: 'student-1' }]),
+    };
+
+    await expect(service.findStudentIdsForInvoiceSearch('school-1', 'ST-000123')).resolves.toEqual(['student-1']);
+    expect(prismaMock.students.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        schoolId: 'school-1',
+        OR: expect.arrayContaining([{ studentCode: { contains: 'ST-000123', mode: 'insensitive' } }]),
+      }),
+    }));
+  });
+
   it('writes a balanced invoice journal when required accounts exist', async () => {
     const { service, ledgerService } = createService();
     const txMock = createTxMock();

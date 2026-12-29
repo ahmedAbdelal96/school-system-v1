@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import {
   Users,
   Sparkles,
@@ -52,6 +53,7 @@ export function SiblingDiscountPreviewModal({
         fam.students.some(
           (s) =>
             (s.studentName && s.studentName.toLowerCase().includes(term)) ||
+            (s.studentCode && s.studentCode.toLowerCase().includes(term)) ||
             s.studentId.toLowerCase().includes(term),
         ),
     );
@@ -236,7 +238,7 @@ export function SiblingDiscountPreviewModal({
                               {t('siblingPolicy.rankBadge', { rank: st.siblingRank })}
                             </Badge>
                             <span className="font-semibold text-text-primary">
-                              {st.studentName || st.studentId}
+                              <StudentNameWithCode name={st.studentName || st.studentId} code={st.studentCode} />
                             </span>
                           </div>
 

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import Alert from '@/components/ui/alert/Alert';
 import { useChildrenFinanceOverview } from '@/lib/api/hooks/use-parents';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 type Props = {
   locale: string;
@@ -46,7 +47,7 @@ export function ParentFinanceOverviewView({ locale }: Props) {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.studentId} className='border-b border-border-light'>
-                  <td className='px-3 py-2'>{row.studentName}</td>
+                  <td className='px-3 py-2'><StudentNameWithCode name={locale === 'ar' ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /></td>
                   <td className='px-3 py-2'>{row.balanceAmount}</td>
                   <td className='px-3 py-2'>{row.overdueCount}</td>
                   <td className='px-3 py-2'>

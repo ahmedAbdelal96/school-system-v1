@@ -200,6 +200,7 @@ export class FamilyIntelligenceService {
       return {
         id: link.id,
         studentId,
+        studentCode: st.studentCode,
         fullName: st.users?.fullName || 'Student',
         nameAr: st.users?.nameAr,
         avatar: st.users?.avatar,
@@ -270,9 +271,11 @@ export class FamilyIntelligenceService {
 
     // Format invoices and payments summary
     const studentNameMap = new Map<string, string>();
+    const studentCodeMap = new Map<string, string>();
     sortedStudentLinks.forEach((l) => {
       if (l.students) {
         studentNameMap.set(l.students.id, l.students.users?.fullName || 'Child');
+        studentCodeMap.set(l.students.id, l.students.studentCode);
       }
     });
 
@@ -280,6 +283,7 @@ export class FamilyIntelligenceService {
       id: inv.id,
       invoiceNumber: inv.invoiceNumber,
       studentName: studentNameMap.get(inv.studentId) || 'Child',
+      studentCode: studentCodeMap.get(inv.studentId) || null,
       title: inv.title,
       totalAmount: Number(inv.totalAmount),
       paidAmount: Number(inv.paidAmount),
@@ -292,6 +296,7 @@ export class FamilyIntelligenceService {
       id: pmt.id,
       receiptNumber: pmt.receiptNumber,
       studentName: studentNameMap.get(pmt.studentId) || 'Child',
+      studentCode: studentCodeMap.get(pmt.studentId) || null,
       amount: Number(pmt.amount),
       paymentDate: pmt.paymentDate.toISOString().slice(0, 10),
       method: pmt.method,
@@ -306,6 +311,7 @@ export class FamilyIntelligenceService {
         adjustmentId: adj.id,
         studentId: adj.studentId,
         studentName: studentNameMap.get(adj.studentId) || 'Child',
+        studentCode: studentCodeMap.get(adj.studentId) || null,
         invoiceNumber: targetInvoice?.invoiceNumber || '-',
         siblingRank: meta.siblingRank || child?.siblingRank || 2,
         discountPercent: meta.discountPercent || (child?.financial?.siblingDiscountPercent ?? 10),

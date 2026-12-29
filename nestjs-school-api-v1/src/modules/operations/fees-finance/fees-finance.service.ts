@@ -766,13 +766,14 @@ export class FeesFinanceService {
         },
       }),
     ]);
-    const studentNameMap = await this.getStudentNameMap(
-      rows.map((invoice) => invoice.studentId),
-      scopedSchoolId,
-    );
+    const invoiceStudentIds = rows.map((invoice) => invoice.studentId);
+    const [studentNameMap, studentIdentityMap] = await Promise.all([
+      this.getStudentNameMap(invoiceStudentIds, scopedSchoolId),
+      this.getStudentIdentityMap(invoiceStudentIds, scopedSchoolId),
+    ]);
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
     const data = rows.map((invoice) =>
-      this.toInvoiceReadModel(invoice, studentNameMap.get(invoice.studentId), currency),
+      this.toInvoiceReadModel(invoice, studentNameMap.get(invoice.studentId), currency, studentIdentityMap.get(invoice.studentId)),
     );
     return {
       page,
@@ -799,9 +800,12 @@ export class FeesFinanceService {
       },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    const studentNameMap = await this.getStudentNameMap([invoice.studentId], scopedSchoolId);
+    const [studentNameMap, studentIdentityMap] = await Promise.all([
+      this.getStudentNameMap([invoice.studentId], scopedSchoolId),
+      this.getStudentIdentityMap([invoice.studentId], scopedSchoolId),
+    ]);
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
-    return this.toInvoiceReadModel(invoice, studentNameMap.get(invoice.studentId), currency);
+    return this.toInvoiceReadModel(invoice, studentNameMap.get(invoice.studentId), currency, studentIdentityMap.get(invoice.studentId));
   }
   async lockInvoice(id, dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
@@ -2178,15 +2182,17 @@ export class FeesFinanceService {
         take: limit,
       }),
     ]);
-    const studentNameMap = await this.getStudentNameMap(
-      invoices.map((item) => item.studentId),
-      scopedSchoolId,
-    );
+    const invoiceStudentIds = invoices.map((item) => item.studentId);
+    const [studentNameMap, studentIdentityMap] = await Promise.all([
+      this.getStudentNameMap(invoiceStudentIds, scopedSchoolId),
+      this.getStudentIdentityMap(invoiceStudentIds, scopedSchoolId),
+    ]);
     const data = invoices.map((item) => ({
       invoiceId: item.id,
       invoiceNumber: item.invoiceNumber,
       studentId: item.studentId,
       studentName: studentNameMap.get(item.studentId) || 'Unknown Student',
+      ...studentIdentityMap.get(item.studentId),
       dueDate: item.dueDate.toISOString().slice(0, 10),
       balanceAmount: this.decimalToNumber(item.balanceAmount),
       daysOverdue: this.calculateDaysOverdue(item.dueDate),
@@ -2617,6 +2623,7 @@ export class FeesFinanceService {
             studentId,
             studentName: link.students?.users?.fullName || 'Unknown Student',
             studentNameAr: link.students?.users?.nameAr || null,
+            studentCode: link.students?.studentCode || null,
             invoicesCount,
             overdueCount,
             totalAmount: this.decimalToNumber(invoiceAgg._sum.totalAmount || 0),
@@ -3707,12 +3714,22 @@ export class FeesFinanceService {
       },
     });
   }
-  toInvoiceReadModel(invoice, studentName, currency: string) {
+  async getStudentIdentityMap(studentIds, schoolId) {
+    if (!studentIds.length) return new Map();
+    const rows = await this.prisma.students.findMany({
+      where: { id: { in: [...new Set(studentIds)] }, schoolId },
+      select: { id: true, studentCode: true, users: { select: { nameAr: true } } },
+    });
+    return new Map(rows.map((row) => [row.id, { studentCode: row.studentCode, studentNameAr: row.users?.nameAr || null }]));
+  }
+  toInvoiceReadModel(invoice, studentName, currency: string, identity?: { studentCode: string; studentNameAr: string | null }) {
     return {
       id: invoice.id,
       invoiceNumber: invoice.invoiceNumber,
       studentId: invoice.studentId,
       studentName: studentName || 'Unknown Student',
+      studentCode: identity?.studentCode,
+      studentNameAr: identity?.studentNameAr,
       termId: invoice.termId || null,
       termName: invoice.term?.name || null,
       termNameAr: invoice.term?.nameAr || null,
@@ -4490,6 +4507,7 @@ export class FeesFinanceService {
       where: {
         schoolId,
         OR: [
+          { studentCode: { contains: search, mode: 'insensitive' } },
           { users: { fullName: { contains: search, mode: 'insensitive' } } },
           { users: { nameAr: { contains: search, mode: 'insensitive' } } },
           { users: { email: { contains: search, mode: 'insensitive' } } },

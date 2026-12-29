@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class FeeStructureEntity {
   @ApiProperty()
@@ -73,6 +73,12 @@ export class FeeInvoiceEntity {
 
   @ApiProperty()
   studentName!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentNameAr?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  studentCode?: string | null;
 
   @ApiProperty()
   totalAmount!: number;

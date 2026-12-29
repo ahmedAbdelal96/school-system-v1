@@ -2,7 +2,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import { Link } from '@/i18n/navigation';
 import { useQuery } from '@tanstack/react-query';
 import Alert from '@/components/ui/alert/Alert';
@@ -67,6 +68,7 @@ type FeesFinancePageProps = {
 };
 
 export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinancePageProps) {
+  const locale = useLocale();
   const t = useTranslations('feesFinance');
   const tCommon = useTranslations('common');
   const tAcademicYears = useTranslations('academicYears');
@@ -456,7 +458,7 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   const invoiceColumns = useMemo(
     () => [
       { id: 'invoice', header: t('invoices.invoice'), accessor: (row: any) => row.invoiceNumber },
-      { id: 'student', header: t('invoices.student'), accessor: (row: any) => row.studentName },
+      { id: 'student', header: t('invoices.student'), accessor: (row: any) => locale === 'ar' ? row.studentNameAr || row.studentName : row.studentName, cell: (row: any) => <StudentNameWithCode name={locale === 'ar' ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /> },
       { id: 'total', header: t('invoices.total'), accessor: (row: any) => row.totalAmount },
       { id: 'paid', header: t('invoices.paid'), accessor: (row: any) => row.paidAmount },
       { id: 'balance', header: t('invoices.balance'), accessor: (row: any) => row.balanceAmount },
@@ -469,7 +471,7 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
         ),
       },
     ],
-    [t],
+    [t, locale],
   );
 
   useEffect(() => {
@@ -785,7 +787,7 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
             <h3 className='mb-2 text-sm font-semibold'>{t('slice2.remindersTitle')}</h3>
             {(remindersQuery.data?.data || []).map((row) => (
               <div key={row.invoiceId} className='mb-2 rounded border border-border-light px-3 py-2 text-xs'>
-                <p>{row.invoiceNumber} - {row.studentName}</p>
+                <p>{row.invoiceNumber} - <StudentNameWithCode name={locale === 'ar' ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /></p>
                 <p>{t('slice2.daysOverdueMin')}: {row.daysOverdue}</p>
               </div>
             ))}
@@ -938,7 +940,7 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
       {activeTab === 'overview' && invoiceDetailsQuery.data ? (
         <section className='rounded-2xl border border-border-light bg-surface-primary p-5'>
           <h2 className='mb-3 text-lg font-semibold text-text-primary'>{t('invoices.detailsTitle')}</h2>
-          <p className='text-sm text-text-secondary'>{invoiceDetailsQuery.data.invoiceNumber} - {invoiceDetailsQuery.data.studentName}</p>
+          <p className='text-sm text-text-secondary'>{invoiceDetailsQuery.data.invoiceNumber} - <StudentNameWithCode name={locale === 'ar' ? invoiceDetailsQuery.data.studentNameAr || invoiceDetailsQuery.data.studentName : invoiceDetailsQuery.data.studentName} code={invoiceDetailsQuery.data.studentCode} /></p>
           <p className='text-sm text-text-secondary'>
             {t('invoices.detailsSummary', {
               total: invoiceDetailsQuery.data.totalAmount,

@@ -15,6 +15,7 @@ export interface ParentChildrenFinanceOverview {
     studentId: string;
     studentName: string;
     studentNameAr?: string | null;
+    studentCode?: string | null;
     invoicesCount: number;
     overdueCount: number;
     totalAmount: number;

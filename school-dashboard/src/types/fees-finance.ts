@@ -224,6 +224,8 @@ export interface FeeInvoice {
   invoiceNumber: string;
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   totalAmount: number;
   paidAmount: number;
   balanceAmount: number;
@@ -276,6 +278,8 @@ export interface ReminderCandidate {
   invoiceNumber: string;
   studentId: string;
   studentName: string;
+  studentNameAr?: string | null;
+  studentCode?: string | null;
   dueDate: string;
   balanceAmount: number;
   daysOverdue: number;
@@ -382,7 +386,9 @@ export interface PreviewSiblingDiscountsDto {
 
 export interface StudentSiblingEvaluation {
   studentId: string;
+  studentCode?: string;
   studentName?: string;
+  studentNameAr?: string | null;
   familyParentId?: string;
   parentName?: string;
   siblingCount: number;

@@ -36,6 +36,7 @@ export class HomeworkGradingService {
     submissionId: string,
     gradeDto: GradeSubmissionDto,
     currentUserId: string,
+    currentUserSchoolId?: string,
   ): Promise<HomeworkSubmissionEntity> {
     this.logger.log(`Grading submission ${submissionId}`, 'grade');
 
@@ -43,6 +44,7 @@ export class HomeworkGradingService {
     const { submission } = await this.validationService.validateSubmissionForGrading(
       submissionId,
       currentUserId,
+      currentUserSchoolId,
     );
 
     // Validate marks
@@ -103,7 +105,7 @@ export class HomeworkGradingService {
         homeworkTitle: homework.title,
         subjectName: homework.subject?.name || 'Subject',
         marks: marksObtained,
-        totalMarks: homework.totalMarks?.toNumber() || 100,
+        totalMarks: homework.totalMarks?.toNumber() ?? 100,
         submissionId: submission.id,
       });
     }
@@ -112,7 +114,7 @@ export class HomeworkGradingService {
   /**
    * Bulk grade multiple submissions
    */
-  async bulkGrade(bulkGradeDto: BulkGradeDto, currentUserId: string): Promise<BulkGradeResult> {
+  async bulkGrade(bulkGradeDto: BulkGradeDto, currentUserId: string, currentUserSchoolId?: string, homeworkId?: string): Promise<BulkGradeResult> {
     this.logger.log(`Bulk grading ${bulkGradeDto.submissions.length} submissions`, 'bulkGrade');
 
     const result: BulkGradeResult = {
@@ -128,7 +130,11 @@ export class HomeworkGradingService {
         const { submission } = await this.validationService.validateSubmissionForGrading(
           sub.submissionId,
           currentUserId,
+          currentUserSchoolId,
         );
+        if (homeworkId && submission.homeworkId !== homeworkId) {
+          throw new Error('Submission does not belong to this homework');
+        }
 
         // Validate marks
         this.validationService.validateMarks(sub.marksObtained, submission.totalMarks);
@@ -172,6 +178,7 @@ export class HomeworkGradingService {
     submissionId: string,
     gradeDto: GradeSubmissionDto,
     currentUserId: string,
+    currentUserSchoolId?: string,
   ): Promise<HomeworkSubmissionEntity> {
     this.logger.log(`Updating grade for submission ${submissionId}`, 'updateGrade');
 
@@ -179,6 +186,7 @@ export class HomeworkGradingService {
     const { submission } = await this.validationService.validateSubmissionForGrading(
       submissionId,
       currentUserId,
+      currentUserSchoolId,
     );
 
     // Validate marks
@@ -209,11 +217,12 @@ export class HomeworkGradingService {
   async removeGrade(
     submissionId: string,
     currentUserId: string,
+    currentUserSchoolId?: string,
   ): Promise<HomeworkSubmissionEntity> {
     this.logger.log(`Removing grade from submission ${submissionId}`, 'removeGrade');
 
     // Validate submission and teacher access
-    await this.validationService.validateSubmissionForGrading(submissionId, currentUserId);
+    await this.validationService.validateSubmissionForGrading(submissionId, currentUserId, currentUserSchoolId);
 
     // Remove grade with transaction
     const updatedSubmission = await this.prisma.$transaction(async (tx) => {
@@ -234,7 +243,7 @@ export class HomeworkGradingService {
             },
           },
           homework: {
-            select: { id: true, title: true, totalMarks: true, teacherId: true },
+            select: { id: true, title: true, totalMarks: true, teacherId: true, schoolId: true },
           },
           grader: {
             select: { fullName: true },

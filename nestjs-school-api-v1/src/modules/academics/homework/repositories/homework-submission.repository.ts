@@ -13,6 +13,7 @@ export type SubmissionWithRelations = PrismaSubmission & {
     title: string;
     totalMarks: Prisma.Decimal | null;
     teacherId: string;
+    schoolId: string;
   } | null;
   grader?: { fullName: string } | null;
 };
@@ -62,7 +63,7 @@ export class HomeworkSubmissionRepository {
         },
       },
       homework: {
-        select: { id: true, title: true, totalMarks: true, teacherId: true },
+        select: { id: true, title: true, totalMarks: true, teacherId: true, schoolId: true },
       },
       grader: {
         select: { fullName: true },

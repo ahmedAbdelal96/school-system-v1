@@ -131,9 +131,10 @@ export class HomeworkSubmissionService {
     currentUserId: string,
     currentUserSchoolId?: string,
   ): Promise<HomeworkSubmissionEntity[]> {
+    const teacher = await this.validationService.validateTeacher(currentUserId, currentUserSchoolId);
     const submissions = await this.submissionRepository.findUngradedByTeacher(
-      currentUserId,
-      currentUserSchoolId,
+      teacher.id,
+      teacher.schoolId,
     );
 
     return submissions.map((sub) => this.mapToEntity(sub));

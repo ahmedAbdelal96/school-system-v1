@@ -61,6 +61,7 @@ export class HomeworkValidationService {
     const teacher = await this.prisma.teachers.findFirst({
       where: {
         userId,
+        isDeleted: false,
         ...(schoolId && { schoolId }),
       },
       select: { id: true, userId: true, schoolId: true },
@@ -163,7 +164,7 @@ export class HomeworkValidationService {
         classId: homework.classId,
         teacherId: homework.teacherId,
         dueDate: homework.dueDate,
-        totalMarks: homework.totalMarks?.toNumber() || null,
+        totalMarks: homework.totalMarks?.toNumber() ?? null,
       },
     };
   }
@@ -178,7 +179,8 @@ export class HomeworkValidationService {
   ): Promise<HomeworkValidationResult> {
     const { homework } = await this.validateHomeworkExists(homeworkId, schoolId);
 
-    if (homework.teacherId !== userId) {
+    const teacher = await this.validateTeacher(userId, homework.schoolId);
+    if (homework.teacherId !== teacher.id) {
       throw new ForbiddenException(
         'Only the teacher who created this homework can perform this action',
       );
@@ -261,6 +263,7 @@ export class HomeworkValidationService {
   async validateSubmissionForGrading(
     submissionId: string,
     teacherUserId: string,
+    schoolId?: string,
   ): Promise<SubmissionValidationResult> {
     const submission = await this.submissionRepository.findById(submissionId);
 
@@ -272,7 +275,11 @@ export class HomeworkValidationService {
       throw new NotFoundException('Homework for this submission not found');
     }
 
-    if (submission.homework.teacherId !== teacherUserId) {
+    if (submission.homework.schoolId !== submission.schoolId || (schoolId && submission.schoolId !== schoolId)) {
+      throw new NotFoundException('Submission not found');
+    }
+    const teacher = await this.validateTeacher(teacherUserId, submission.schoolId);
+    if (submission.homework.teacherId !== teacher.id) {
       throw new ForbiddenException('Only the assigned teacher can grade this submission');
     }
 
@@ -282,7 +289,7 @@ export class HomeworkValidationService {
         homeworkId: submission.homeworkId,
         studentId: submission.studentId,
         teacherId: submission.homework.teacherId,
-        totalMarks: submission.homework.totalMarks?.toNumber() || null,
+        totalMarks: submission.homework.totalMarks?.toNumber() ?? null,
       },
     };
   }

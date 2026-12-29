@@ -101,7 +101,7 @@ export class HomeworkQueryService {
 
     const { data, total } = await this.homeworkRepository.findMany({
       schoolId: teacher.schoolId,
-      teacherId: currentUserId,
+      teacherId: teacher.id,
       subjectId: filters.subjectId,
       classId: filters.classId,
       status: filters.status,
@@ -267,9 +267,9 @@ export class HomeworkQueryService {
     );
 
     const [homeworkStats, submissionStats, completionData] = await Promise.all([
-      this.homeworkRepository.getStats(teacher.schoolId, currentUserId),
-      this.submissionRepository.getStats(teacher.schoolId, currentUserId),
-      this.homeworkRepository.findWithStudentCount(teacher.schoolId, currentUserId),
+      this.homeworkRepository.getStats(teacher.schoolId, teacher.id),
+      this.submissionRepository.getStats(teacher.schoolId, teacher.id),
+      this.homeworkRepository.findWithStudentCount(teacher.schoolId, teacher.id),
     ]);
 
     let totalCompletionRate = 0;

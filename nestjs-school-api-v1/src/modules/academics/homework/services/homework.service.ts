@@ -62,13 +62,13 @@ export class HomeworkService {
           schoolId: teacher.schoolId,
           subjectId: createHomeworkDto.subjectId,
           classId: createHomeworkDto.classId,
-          teacherId: currentUserId,
+          teacherId: teacher.id,
           title: createHomeworkDto.title,
           titleAr: createHomeworkDto.titleAr,
           description: createHomeworkDto.description,
           attachmentUrl: createHomeworkDto.attachmentUrl,
           dueDate,
-          totalMarks: createHomeworkDto.totalMarks
+          totalMarks: createHomeworkDto.totalMarks != null
             ? new Decimal(createHomeworkDto.totalMarks)
             : null,
         },
@@ -168,7 +168,7 @@ export class HomeworkService {
           }),
           ...(dueDate && { dueDate }),
           ...(updateHomeworkDto.totalMarks !== undefined && {
-            totalMarks: updateHomeworkDto.totalMarks
+            totalMarks: updateHomeworkDto.totalMarks != null
               ? new Decimal(updateHomeworkDto.totalMarks)
               : null,
           }),

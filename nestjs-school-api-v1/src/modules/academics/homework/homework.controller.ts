@@ -404,8 +404,9 @@ export class HomeworkController {
     @Param('submissionId', ParseUUIDPipe) submissionId: string,
     @Body() gradeDto: GradeSubmissionDto,
     @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId?: string,
   ): Promise<HomeworkSubmissionEntity> {
-    return this.gradingService.grade(submissionId, gradeDto, userId);
+    return this.gradingService.grade(submissionId, gradeDto, userId, schoolId);
   }
 
   @Post('teacher/me/submission/:submissionId/grade')
@@ -420,8 +421,9 @@ export class HomeworkController {
     @Param('submissionId', ParseUUIDPipe) submissionId: string,
     @Body() gradeDto: GradeSubmissionDto,
     @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId?: string,
   ): Promise<HomeworkSubmissionEntity> {
-    return this.gradingService.grade(submissionId, gradeDto, userId);
+    return this.gradingService.grade(submissionId, gradeDto, userId, schoolId);
   }
 
   @Post(':id/bulk-grade')
@@ -433,11 +435,12 @@ export class HomeworkController {
   @ApiResponse({ status: 200, description: 'Bulk grading result' })
   @ApiParam({ name: 'id', description: 'Homework ID' })
   bulkGrade(
-    @Param('id', ParseUUIDPipe) _homeworkId: string,
+    @Param('id', ParseUUIDPipe) homeworkId: string,
     @Body() bulkGradeDto: BulkGradeDto,
     @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId?: string,
   ): Promise<BulkGradeResult> {
-    return this.gradingService.bulkGrade(bulkGradeDto, userId);
+    return this.gradingService.bulkGrade(bulkGradeDto, userId, schoolId, homeworkId);
   }
 
   @Patch('submission/:submissionId/grade')
@@ -452,8 +455,9 @@ export class HomeworkController {
     @Param('submissionId', ParseUUIDPipe) submissionId: string,
     @Body() gradeDto: GradeSubmissionDto,
     @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId?: string,
   ): Promise<HomeworkSubmissionEntity> {
-    return this.gradingService.updateGrade(submissionId, gradeDto, userId);
+    return this.gradingService.updateGrade(submissionId, gradeDto, userId, schoolId);
   }
 
   @Delete('submission/:submissionId/grade')
@@ -467,7 +471,8 @@ export class HomeworkController {
   removeGrade(
     @Param('submissionId', ParseUUIDPipe) submissionId: string,
     @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId?: string,
   ): Promise<HomeworkSubmissionEntity> {
-    return this.gradingService.removeGrade(submissionId, userId);
+    return this.gradingService.removeGrade(submissionId, userId, schoolId);
   }
 }

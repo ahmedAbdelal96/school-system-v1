@@ -19,6 +19,7 @@ describe('LedgerService journal writer', () => {
       feeStructures: {
         findFirst: jest.fn(),
       },
+      financeAccountMappings: { findMany: jest.fn().mockResolvedValue([]) },
       ledgerAccount: {
         findMany: jest.fn(),
         findFirst: jest.fn(),
@@ -785,7 +786,11 @@ describe('LedgerService journal writer', () => {
   it('backfills the original invoice charge before separate adjustments', async () => {
     const { service } = createService();
     const journal = jest.spyOn(service, 'createJournal').mockResolvedValue({ id: 'journal' } as any);
-    const tx = { ledgerAccount: { findMany: jest.fn().mockResolvedValue([{ code: '1400' }, { code: '3100' }]) } };
+    const tx = {
+      ledgerAccount: { findMany: jest.fn().mockResolvedValue([{ code: '1400' }, { code: '3100' }]) },
+      financeAccountMappings: { findMany: jest.fn().mockResolvedValue([]) },
+      schoolSettings: { findUnique: jest.fn().mockResolvedValue({ financeMode: 'BillingOnly' }) },
+    };
     await (service as any).createBackfillInvoiceJournal(tx, {
       schoolId: 'school-1', invoice: {
         id: 'invoice-1', invoiceNumber: 'INV-1', studentId: 'student-1', issueDate: new Date('2026-01-01'),
@@ -793,6 +798,23 @@ describe('LedgerService journal writer', () => {
       },
     });
     expect(journal.mock.calls[0][0].lines.map((line) => line.amount)).toEqual([100, 100]);
+  });
+
+  it('uses the school account mappings when backfilling an invoice', async () => {
+    const { service } = createService();
+    const journal = jest.spyOn(service, 'createJournal').mockResolvedValue({ id: 'journal' } as any);
+    const tx = {
+      ledgerAccount: { findMany: jest.fn().mockResolvedValue([{ code: 'AR-CUSTOM' }, { code: 'REV-CUSTOM' }]) },
+      financeAccountMappings: { findMany: jest.fn().mockResolvedValue([
+        { mappingKey: 'STUDENT_RECEIVABLE', account: { code: 'AR-CUSTOM', isActive: true, schoolId: 'school-1' } },
+        { mappingKey: 'TUITION_REVENUE', account: { code: 'REV-CUSTOM', isActive: true, schoolId: 'school-1' } },
+      ]) },
+      schoolSettings: { findUnique: jest.fn().mockResolvedValue({ financeMode: 'BillingOnly' }) },
+    };
+    await (service as any).createBackfillInvoiceJournal(tx, { schoolId: 'school-1', invoice: {
+      id: 'invoice-1', invoiceNumber: 'INV-1', studentId: 'student-1', issueDate: new Date('2026-01-01'), totalAmount: '100',
+    } });
+    expect(journal.mock.calls[0][0].lines.map((line) => line.accountCode)).toEqual(['AR-CUSTOM', 'REV-CUSTOM']);
   });
 
   it('marks already journaled records in the dry-run', async () => {

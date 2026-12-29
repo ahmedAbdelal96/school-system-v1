@@ -107,15 +107,14 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
 
   it('posts a manually created adjustment to the ledger in the same transaction', async () => {
     const adjustment = { id: 'adj-1', invoiceId: 'invoice-1', studentId: 'student-1', type: 'Credit', amount: 10, reason: 'Correction' };
-    const tx = { feeAdjustments: { create: jest.fn().mockResolvedValue(adjustment) } };
+    const invoice = { id: 'invoice-1', studentId: 'student-1' };
+    const tx = { $queryRaw: jest.fn(), feeInvoices: { findFirst: jest.fn().mockResolvedValue(invoice) }, feeAdjustments: { create: jest.fn().mockResolvedValue(adjustment) } };
     const prisma: any = {
       schoolSettings: { findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
       $transaction: jest.fn(async (callback) => callback(tx)),
     };
     const service = new FeesFinanceService(prisma, createLoggerMock() as any, new LedgerService(prisma));
-    const invoice = { id: 'invoice-1', studentId: 'student-1' };
     jest.spyOn(service as any, 'assertDateNotClosed').mockResolvedValue(undefined);
-    jest.spyOn(service as any, 'requireInvoice').mockResolvedValue(invoice);
     jest.spyOn(service as any, 'ensureInvoiceWritable').mockReturnValue(undefined);
     const writeJournal = jest.spyOn(service as any, 'tryCreateAdjustmentLedgerJournal').mockResolvedValue(undefined);
     const recompute = jest.spyOn(service, 'recomputeInvoiceState').mockResolvedValue(undefined);
@@ -334,11 +333,13 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
   it('reverses invoice cancellation and restore journals correctly', async () => {
     const { service, ledgerService } = createService();
     const txMock = createTxMock();
+    txMock.feeAdjustments = { findMany: jest.fn().mockResolvedValue([]) };
     txMock.ledgerJournal.findFirst.mockImplementation(({ where }: any) => {
       if (where?.sourceType === 'FeeInvoice' && where?.sourceEventType === 'CREATED') {
         return {
           id: 'invoice-created-journal',
           schoolId: 'school-1',
+          status: 'POSTED',
           reversalOfJournalId: 'invoice-cancel-journal',
         };
       }
@@ -347,6 +348,7 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
         return {
           id: 'invoice-cancel-journal',
           schoolId: 'school-1',
+          status: 'POSTED',
           reversalOfJournalId: null,
         };
       }
@@ -362,6 +364,9 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
       sourceEventType: 'CANCELLED',
       reason: 'Cancelled',
     });
+    txMock.ledgerJournal.findFirst.mockImplementation(({ where }: any) => where?.sourceType === 'FeeInvoice'
+      ? { id: 'invoice-created-journal', status: 'REVERSED', reversalOfJournalId: 'invoice-cancel-journal' }
+      : where?.id === 'invoice-cancel-journal' ? { id: 'invoice-cancel-journal', status: 'POSTED', reversalOfJournalId: null } : null);
     await (service as any).tryReverseInvoiceLedgerJournal(txMock, {
       invoice: { id: 'invoice-1', invoiceNumber: 'INV-001' },
       user: { id: 'user-1' },
@@ -377,8 +382,8 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
       'user-1',
       txMock,
       expect.objectContaining({
-        sourceType: 'FeeInvoice',
-        sourceId: 'invoice-1',
+        sourceType: 'FeeInvoiceLifecycle',
+        sourceId: 'invoice-created-journal',
         sourceEventType: 'CANCELLED',
       }),
     );
@@ -389,8 +394,8 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
       'user-1',
       txMock,
       expect.objectContaining({
-        sourceType: 'FeeInvoice',
-        sourceId: 'invoice-1',
+        sourceType: 'FeeInvoiceLifecycle',
+        sourceId: 'invoice-cancel-journal',
         sourceEventType: 'REOPENED',
       }),
     );

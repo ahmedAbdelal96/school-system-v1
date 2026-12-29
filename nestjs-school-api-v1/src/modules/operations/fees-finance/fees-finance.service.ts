@@ -844,6 +844,7 @@ export class FeesFinanceService {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${id}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
       const invoice = await tx.feeInvoices.findFirst({ where: { id, schoolId: scopedSchoolId } });
       if (!invoice) throw new NotFoundException('Invoice not found');
       if (invoice.isVoided) {
@@ -877,6 +878,7 @@ export class FeesFinanceService {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${id}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
       const invoice = await tx.feeInvoices.findFirst({ where: { id, schoolId: scopedSchoolId } });
       if (!invoice) throw new NotFoundException('Invoice not found');
       if (!invoice.isVoided) {
@@ -913,6 +915,7 @@ export class FeesFinanceService {
     this.requireControlRole(user);
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${id}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
       const invoice = await tx.feeInvoices.findFirst({ where: { id, schoolId: scopedSchoolId } });
       if (!invoice) throw new NotFoundException('Invoice not found');
       this.ensureInvoiceWritable(invoice);
@@ -1154,6 +1157,7 @@ export class FeesFinanceService {
     if (existing) return { ...existing, currency };
     await this.ensureNoDuplicatePayment(scopedSchoolId, dto, user);
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${dto.invoiceId}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
       const invoice = await tx.feeInvoices.findFirst({
         where: { id: dto.invoiceId, studentId: dto.studentId, schoolId: scopedSchoolId },
       });
@@ -1640,61 +1644,43 @@ export class FeesFinanceService {
       reason: string;
     },
   ): Promise<void> {
-    const original = await tx.ledgerJournal.findFirst({
-      where: {
-        schoolId: context.schoolId,
-        sourceType: 'FeeInvoice',
-        sourceId: context.invoice.id,
-        sourceEventType: 'CREATED',
-      },
-      select: { id: true, schoolId: true, reversalOfJournalId: true },
+    const adjustments = await tx.feeAdjustments.findMany({
+      where: { schoolId: context.schoolId, invoiceId: context.invoice.id }, select: { id: true },
     });
-
-    if (!original) {
-      await this.handleLedgerUnavailable(
-        tx,
-        context.schoolId,
-        `Original invoice journal not found for ${context.invoice.id}`,
-      );
-      return;
-    }
-
-    const journalToReverse =
-      context.sourceEventType === 'REOPENED' ? original.reversalOfJournalId : original.id;
-
-    if (!journalToReverse) {
-      await this.handleLedgerUnavailable(
-        tx,
-        context.schoolId,
-        `No reversible invoice journal found for ${context.invoice.id}`,
-      );
-      return;
-    }
-
-    try {
-      await this.ledgerService.reverseJournal(
-        journalToReverse,
-        context.reason,
-        context.user?.id ?? null,
-        tx,
-        {
-          sourceType: 'FeeInvoice',
-          sourceId: context.invoice.id,
-          sourceEventType: context.sourceEventType,
-          sourceIdempotencyKey: `ledger:fee-invoice-${context.sourceEventType.toLowerCase()}:${context.invoice.id}`,
-          description:
-            context.sourceEventType === 'CANCELLED'
-              ? `Invoice cancelled: ${context.invoice.invoiceNumber || context.invoice.id}`
-              : `Invoice reopened: ${context.invoice.invoiceNumber || context.invoice.id}`,
-        },
-      );
-    } catch (error) {
-      await this.handleLedgerFailure(
-        tx,
-        context.schoolId,
-        `Failed to reverse invoice ledger journal for ${context.invoice.id}`,
-        error,
-      );
+    const sources = [
+      { sourceType: 'FeeInvoice', sourceId: context.invoice.id },
+      ...adjustments.map((adjustment) => ({ sourceType: 'FeeAdjustment', sourceId: adjustment.id })),
+    ];
+    for (const source of sources) {
+      let journal = await tx.ledgerJournal.findFirst({
+        where: { schoolId: context.schoolId, ...source, sourceEventType: 'CREATED' },
+        select: { id: true, status: true, reversalOfJournalId: true },
+      });
+      if (!journal) {
+        await this.handleLedgerUnavailable(tx, context.schoolId, `Original ${source.sourceType} journal not found for ${source.sourceId}`);
+        continue;
+      }
+      const visited = new Set<string>();
+      while (journal.status === 'REVERSED') {
+        if (!journal.reversalOfJournalId || visited.has(journal.id)) {
+          throw new ConflictException('Invoice journal reversal chain is incomplete');
+        }
+        visited.add(journal.id);
+        journal = await tx.ledgerJournal.findFirst({
+          where: { schoolId: context.schoolId, id: journal.reversalOfJournalId },
+          select: { id: true, status: true, reversalOfJournalId: true },
+        });
+        if (!journal) throw new ConflictException('Invoice journal reversal chain is incomplete');
+      }
+      try {
+        await this.ledgerService.reverseJournal(journal.id, context.reason, context.user?.id ?? null, tx, {
+          sourceType: 'FeeInvoiceLifecycle', sourceId: journal.id, sourceEventType: context.sourceEventType,
+          sourceIdempotencyKey: `ledger:invoice-lifecycle:${journal.id}`,
+          description: `${context.sourceEventType}: ${context.invoice.invoiceNumber || context.invoice.id}`,
+        });
+      } catch (error) {
+        await this.handleLedgerFailure(tx, context.schoolId, `Failed to reverse ${source.sourceType} journal for ${source.sourceId}`, error);
+      }
     }
   }
   private async tryCreatePaymentReversalLedgerJournal(
@@ -2178,9 +2164,11 @@ export class FeesFinanceService {
         : this.startOfDay(new Date()),
       scopedSchoolId,
     );
-    const invoice = await this.requireInvoice(dto.invoiceId, dto.studentId, scopedSchoolId);
-    this.ensureInvoiceWritable(invoice);
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${dto.invoiceId}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
+      const invoice = await tx.feeInvoices.findFirst({ where: { id: dto.invoiceId, studentId: dto.studentId, schoolId: scopedSchoolId } });
+      if (!invoice) throw new NotFoundException('Invoice not found for selected student');
+      this.ensureInvoiceWritable(invoice);
       const adjustment = await tx.feeAdjustments.create({
         data: {
           schoolId: scopedSchoolId,

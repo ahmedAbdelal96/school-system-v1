@@ -58,6 +58,7 @@ import {
 
 type PrismaDecimalLike = { toNumber: () => number } | number | string | null | undefined;
 type LedgerDbClient = Prisma.TransactionClient | PrismaService;
+type BackfillAccountCodes = { receivable: string; revenue: string; cash: string; bank: string; clearing: string; discount: string };
 
 export type LedgerJournalLineInput = {
   accountCode?: string;
@@ -288,6 +289,33 @@ export class LedgerService {
     ];
   }
 
+  private async backfillAccountCodes(client: LedgerDbClient, schoolId: string): Promise<BackfillAccountCodes> {
+    const [mappings, settings] = await Promise.all([
+      client.financeAccountMappings.findMany({ where: { schoolId, isActive: true }, include: { account: true } }),
+      client.schoolSettings.findUnique({ where: { schoolId }, select: { financeMode: true } }),
+    ]);
+    const definitions = [
+      ['receivable', 'STUDENT_RECEIVABLE', '1400'], ['revenue', 'TUITION_REVENUE', '3100'],
+      ['cash', 'CASH', '1100'], ['bank', 'BANK', '1200'],
+      ['clearing', 'PAYMENT_CLEARING', '1300'], ['discount', 'DISCOUNTS_WAIVERS', '4100'],
+    ] as const;
+    const result = {} as BackfillAccountCodes;
+    for (const [field, key, fallback] of definitions) {
+      const mapping = mappings.find((row) => row.mappingKey === key);
+      if (mapping && (!mapping.account.isActive || mapping.account.schoolId !== schoolId)) {
+        throw new ConflictException(`Invalid account mapping: ${key}`);
+      }
+      result[field] = mapping?.account.code ??
+        (settings?.financeMode === FinanceOperatingMode.FullAccounting ? `missing-mapping:${key}` : fallback);
+    }
+    return result;
+  }
+
+  private backfillPaymentCode(method: string, codes: BackfillAccountCodes): string | null {
+    const fallback = this.resolveBackfillPaymentDebitAccountCode(method);
+    return fallback === '1100' ? codes.cash : fallback === '1200' ? codes.bank : fallback === '1300' ? codes.clearing : null;
+  }
+
   private async createBackfillInvoiceJournal(
     tx: Prisma.TransactionClient,
     context: {
@@ -306,7 +334,8 @@ export class LedgerService {
       userId?: string | null;
     },
   ): Promise<LedgerJournalEntity | null> {
-    const requiredCodes = ['1400', '3100'];
+    const codes = await this.backfillAccountCodes(tx, context.schoolId);
+    const requiredCodes = [codes.receivable, codes.revenue];
     const accounts = await tx.ledgerAccount.findMany({
       where: {
         schoolId: context.schoolId,
@@ -346,7 +375,7 @@ export class LedgerService {
         createdBy: context.userId ?? null,
         lines: [
           {
-            accountCode: '1400',
+            accountCode: codes.receivable,
             direction: 'DEBIT',
             amount: originalInvoiceAmount(context.invoice).toNumber(),
             studentId: context.invoice.studentId,
@@ -356,7 +385,7 @@ export class LedgerService {
             memo: `Invoice ${context.invoice.invoiceNumber}`,
           },
           {
-            accountCode: '3100',
+            accountCode: codes.revenue,
             direction: 'CREDIT',
             amount: originalInvoiceAmount(context.invoice).toNumber(),
             studentId: context.invoice.studentId,
@@ -392,7 +421,8 @@ export class LedgerService {
       sourceEventType: 'RECEIVED' | 'CONFIRMED';
     },
   ): Promise<LedgerJournalEntity | null> {
-    const debitAccountCode = this.resolveBackfillPaymentDebitAccountCode(context.payment.method);
+    const codes = await this.backfillAccountCodes(tx, context.schoolId);
+    const debitAccountCode = this.backfillPaymentCode(context.payment.method, codes);
     if (!debitAccountCode) {
       this.logger.warn(
         `Skipping backfill payment journal for ${context.payment.id} in school ${context.schoolId}: unsupported payment method "${context.payment.method}"`,
@@ -400,7 +430,7 @@ export class LedgerService {
       return null;
     }
 
-    const requiredCodes = [debitAccountCode, '1400'];
+    const requiredCodes = [debitAccountCode, codes.receivable];
     const accounts = await tx.ledgerAccount.findMany({
       where: {
         schoolId: context.schoolId,
@@ -451,7 +481,7 @@ export class LedgerService {
             memo: `Payment ${context.payment.receiptNumber}`,
           },
           {
-            accountCode: '1400',
+            accountCode: codes.receivable,
             direction: 'CREDIT',
             amount: this.toNumber(context.payment.amount),
             studentId: context.payment.studentId,
@@ -488,7 +518,8 @@ export class LedgerService {
     },
   ): Promise<LedgerJournalEntity | null> {
     const isCredit = context.adjustment.type === 'Credit';
-    const requiredCodes = isCredit ? ['4100', '1400'] : ['1400', '3100'];
+    const codes = await this.backfillAccountCodes(tx, context.schoolId);
+    const requiredCodes = isCredit ? [codes.discount, codes.receivable] : [codes.receivable, codes.revenue];
     const accounts = await tx.ledgerAccount.findMany({
       where: {
         schoolId: context.schoolId,
@@ -529,7 +560,7 @@ export class LedgerService {
         lines: isCredit
           ? [
               {
-                accountCode: '4100',
+                accountCode: codes.discount,
                 direction: 'DEBIT',
                 amount: this.toNumber(context.adjustment.amount),
                 studentId: context.adjustment.studentId,
@@ -540,7 +571,7 @@ export class LedgerService {
                 memo: context.adjustment.reason,
               },
               {
-                accountCode: '1400',
+                accountCode: codes.receivable,
                 direction: 'CREDIT',
                 amount: this.toNumber(context.adjustment.amount),
                 studentId: context.adjustment.studentId,
@@ -553,7 +584,7 @@ export class LedgerService {
             ]
           : [
               {
-                accountCode: '1400',
+                accountCode: codes.receivable,
                 direction: 'DEBIT',
                 amount: this.toNumber(context.adjustment.amount),
                 studentId: context.adjustment.studentId,
@@ -564,7 +595,7 @@ export class LedgerService {
                 memo: context.adjustment.reason,
               },
               {
-                accountCode: '3100',
+                accountCode: codes.revenue,
                 direction: 'CREDIT',
                 amount: this.toNumber(context.adjustment.amount),
                 studentId: context.adjustment.studentId,
@@ -1868,6 +1899,7 @@ export class LedgerService {
     schoolId: string,
     query: QueryLedgerDto,
   ): Promise<LedgerBackfillDryRunResponseEntity> {
+    const codes = await this.backfillAccountCodes(this.prisma, schoolId);
     const dateFrom = query.dateFrom ? this.startOfDayLocal(new Date(query.dateFrom)) : null;
     const dateTo = query.dateTo ? this.endOfDayLocal(new Date(query.dateTo)) : null;
     const includeDetails = query.includeDetails === true;
@@ -1991,7 +2023,6 @@ export class LedgerService {
       this.prisma.ledgerAccount.findMany({
         where: {
           schoolId,
-          code: { in: ['1100', '1200', '1300', '1400', '3100', '4100'] },
         },
         select: {
           code: true,
@@ -2088,7 +2119,7 @@ export class LedgerService {
         };
       }
 
-      const requiredCodes = ['1400', '3100'];
+      const requiredCodes = [codes.receivable, codes.revenue];
       if (!hasRequiredAccounts(requiredCodes)) {
         return {
           eventType,
@@ -2128,7 +2159,7 @@ export class LedgerService {
         };
       }
 
-      const debitAccountCode = this.resolveBackfillPaymentDebitAccountCode(row.method);
+      const debitAccountCode = this.backfillPaymentCode(row.method, codes);
       if (!debitAccountCode) {
         return {
           eventType,
@@ -2139,7 +2170,7 @@ export class LedgerService {
         };
       }
 
-      const requiredCodes = [debitAccountCode, '1400'];
+      const requiredCodes = [debitAccountCode, codes.receivable];
       if (!hasRequiredAccounts(requiredCodes)) {
         return {
           eventType,
@@ -2188,7 +2219,7 @@ export class LedgerService {
         };
       }
 
-      const requiredCodes = row.type === 'Credit' ? ['4100', '1400'] : ['1400', '3100'];
+      const requiredCodes = row.type === 'Credit' ? [codes.discount, codes.receivable] : [codes.receivable, codes.revenue];
       if (!hasRequiredAccounts(requiredCodes)) {
         return {
           eventType,
@@ -2255,7 +2286,7 @@ export class LedgerService {
         };
       }
       const method = row.payment?.method ?? '';
-      const debitAccountCode = this.resolveBackfillPaymentDebitAccountCode(method);
+      const debitAccountCode = this.backfillPaymentCode(method, codes);
       if (!debitAccountCode) {
         return {
           eventType,
@@ -2266,7 +2297,7 @@ export class LedgerService {
         };
       }
 
-      const requiredCodes = [debitAccountCode, '1400'];
+      const requiredCodes = [debitAccountCode, codes.receivable];
       if (!hasRequiredAccounts(requiredCodes)) {
         return {
           eventType,

@@ -14,14 +14,20 @@ localTest('Student finance statement against the existing local database', () =>
   let schoolId: string;
   let studentId: string;
   let invoiceId: string;
+  let lifecycleInvoiceId: string;
 
   afterAll(async () => {
     if (!prisma) return;
     try {
       await prisma.ledgerJournal.deleteMany({ where: { schoolId, id: { in: journalIds } } });
+      if (lifecycleInvoiceId) {
+        const lifecyclePostings = await prisma.ledgerPosting.findMany({ where: { schoolId, invoiceId: lifecycleInvoiceId }, select: { journalId: true } });
+        await prisma.ledgerJournal.deleteMany({ where: { schoolId, id: { in: lifecyclePostings.map((item) => item.journalId) } } });
+      }
       await prisma.ledgerJournal.deleteMany({ where: { schoolId, sourceId: { in: sourceIds }, sourceType: { in: ['FeeInvoice', 'FeePayment', 'FeeAdjustment', 'FeePaymentReversal'] } } });
       await prisma.ledgerAccount.deleteMany({ where: { schoolId, id: { in: accountIds }, name: marker } });
       if (invoiceId) await prisma.feeInvoices.deleteMany({ where: { id: invoiceId, schoolId, invoiceNumber: marker } });
+      if (lifecycleInvoiceId) await prisma.feeInvoices.deleteMany({ where: { id: lifecycleInvoiceId, schoolId, invoiceNumber: `${marker}-lifecycle` } });
     } finally { await prisma.$disconnect(); }
   });
 
@@ -113,5 +119,36 @@ localTest('Student finance statement against the existing local database', () =>
         expect(result.balance).toBeCloseTo(Number(aggregate._sum.balanceAmount || 0), 2);
       }
     }
+  });
+
+  it('keeps discounted invoice cancellation and repeated reopening aligned with receivables', async () => {
+    const logger = { setContext: jest.fn(), warn: jest.fn(), error: jest.fn(), log: jest.fn() };
+    const ledger = new LedgerService(prisma as unknown as PrismaService);
+    const service = new (FeesFinanceService as any)(prisma, logger, ledger);
+    const actor = { roles: ['Admin'], schoolId };
+    const invoice = await prisma.feeInvoices.create({ data: {
+      schoolId, studentId, invoiceNumber: `${marker}-lifecycle`, title: marker,
+      totalAmount: 90, paidAmount: 0, balanceAmount: 90,
+      issueDate: new Date('2026-01-01'), dueDate: new Date('2026-12-01'), financialIdentitySnapshot: { grossAmount: '100' },
+    } });
+    lifecycleInvoiceId = invoice.id;
+    await prisma.feeAdjustments.create({ data: { schoolId, studentId, invoiceId: invoice.id, type: 'Credit', amount: 10, reason: marker, effectiveDate: new Date('2026-01-02') } });
+    const backfill = await ledger.applyBackfill(schoolId, undefined, { dateFrom: '2026-01-01', dateTo: '2026-01-10', invoiceId: invoice.id, maxRecords: 10, dryRunFirst: false });
+    expect(backfill.createdCount).toBe(2);
+    const statement = () => ledger.getStudentStatement(schoolId, studentId, { invoiceId: invoice.id });
+    expect((await statement()).summary.closingBalance).toBe(90);
+    for (let cycle = 0; cycle < 2; cycle++) {
+      await service.cancelInvoice(invoice.id, { reason: marker }, actor, schoolId);
+      expect((await statement()).summary.closingBalance).toBe(0);
+      await service.reopenInvoice(invoice.id, { reason: marker }, actor, schoolId);
+      expect((await statement()).summary.closingBalance).toBe(90);
+    }
+    const concurrent = await Promise.allSettled([
+      service.cancelInvoice(invoice.id, { reason: marker }, actor, schoolId),
+      service.createAdjustment({ invoiceId: invoice.id, studentId, type: 'Credit', amount: 5, reason: marker }, actor, schoolId),
+    ]);
+    expect(concurrent[0].status).toBe('fulfilled');
+    expect((await statement()).summary.closingBalance).toBe(0);
+    expect((await prisma.feeInvoices.findUniqueOrThrow({ where: { id: invoice.id } })).isVoided).toBe(true);
   });
 });

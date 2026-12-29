@@ -693,6 +693,8 @@ enum RsvpStatus {
 // ===============================================
 
 model Schools {
+  driverTrips DriverTrips[]
+  driverTripStudents DriverTripStudents[]
   id                        String                        @id @default(uuid()) @map("_id") @db.Uuid
   name                      String                        @db.VarChar(255)
   nameAr                    String?                       @default("") @db.VarChar(255)
@@ -704,7 +706,7 @@ model Schools {
   email                     String?                       @db.VarChar(100)
   website                   String?                       @db.VarChar(255)
   logo                      String?                       @db.VarChar(500)
-  currency                  String                        @default("SAR") @db.VarChar(3)
+  currency                  String                        @db.VarChar(3)
   isDeleted                 Boolean                       @default(false)
   deletedAt                 DateTime?                     @db.Timestamp(6)
   deletedBy                 String?                       @db.Uuid
@@ -953,6 +955,7 @@ model UserPersonas {
 }
 
 model Users {
+  driverTrips DriverTrips[]
   id                                                     String                     @id @default(uuid()) @map("_id") @db.Uuid
   schoolId                                               String?                    @db.Uuid
   fullName                                               String                     @db.VarChar(255)
@@ -1176,6 +1179,7 @@ model StudentCodeCounters {
 }
 
 model Students {
+  driverTripStudents DriverTripStudents[]
   id                      String                    @id @default(uuid()) @map("_id") @db.Uuid
   schoolId                String                    @db.Uuid
   userId                  String                    @unique @db.Uuid
@@ -1576,6 +1580,7 @@ model Timetables {
 // ===============================================
 
 model Attendance {
+  driverTripEvents DriverTripEvents[]
   // Primary Info
   id        String @id @default(uuid()) @map("_id") @db.Uuid
   sessionId String @db.Uuid // Pair check-in/out events
@@ -2705,7 +2710,7 @@ model CafeteriaItems {
   name                String                @db.VarChar(100)
   nameAr              String?               @default("") @db.VarChar(100)
   price               Decimal               @db.Decimal(10, 2)
-  currency            String                @default("SAR") @db.VarChar(3)
+  currency            String                @db.VarChar(3)
   category            String?               @db.VarChar(50)
   stock               Int?                  @default(0)
   status              CafeteriaStatus       @default(Available)
@@ -2824,7 +2829,7 @@ model WalletTransactions {
   balanceBefore           Decimal?        @db.Decimal(10, 2)
   balanceAfter            Decimal?        @db.Decimal(10, 2)
   createdBy               String?         @db.Uuid
-  currency                String          @default("EGP") @db.VarChar(3)
+  currency                String          @db.VarChar(3)
   createdAt               DateTime        @default(now()) @db.Timestamp(6)
   updatedAt               DateTime        @updatedAt @db.Timestamp(6)
   schools                 Schools         @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -2845,7 +2850,7 @@ model WalletTopUpIntents {
   studentId                 String                      @db.Uuid
   parentUserId              String                      @db.Uuid
   amount                    Decimal                     @db.Decimal(10, 2)
-  currency                  String                      @default("EGP") @db.VarChar(3)
+  currency                  String                      @db.VarChar(3)
   status                    WalletTopUpIntentStatus     @default(Pending)
   provider                  GatewayProvider?
   providerOrderId           String?                     @db.VarChar(120)
@@ -2884,7 +2889,7 @@ model WalletGatewayTransactions {
   providerReference     String?                  @db.VarChar(120)
   status                GatewayTransactionStatus @default(Received)
   amount                Decimal                  @db.Decimal(10, 2)
-  currency              String                   @default("EGP") @db.VarChar(3)
+  currency              String                   @db.VarChar(3)
   rawRequest            Json?
   rawResponse           Json?
   rawWebhookPayload     Json?
@@ -2960,7 +2965,7 @@ model StudentFees {
   description    String?
   paidBy         String?          @db.Uuid
   amount         Decimal          @db.Decimal(10, 2)
-  currency       String           @default("SAR") @db.VarChar(3)
+  currency       String           @db.VarChar(3)
   dueDate        DateTime         @db.Date
   status         String           @default("unpaid") @db.VarChar(20)
   createdAt      DateTime         @default(now()) @db.Timestamp(6)
@@ -2987,7 +2992,7 @@ model FeeStructures {
   title          String            @db.VarChar(255)
   titleAr        String?           @default("") @db.VarChar(255)
   amount         Decimal           @db.Decimal(10, 2)
-  currency       String            @default("SAR") @db.VarChar(3)
+  currency       String            @db.VarChar(3)
   installments   Int               @default(1)
   isActive       Boolean           @default(true)
   createdBy      String?           @db.Uuid
@@ -3330,7 +3335,7 @@ model LedgerJournal {
   sourceEventType      String              @db.VarChar(100)
   description          String?
   status               LedgerJournalStatus @default(POSTED)
-  currency             String              @default("EGP") @db.VarChar(3)
+  currency             String              @db.VarChar(3)
   totalDebit           Decimal             @default(0) @db.Decimal(12, 2)
   totalCredit          Decimal             @default(0) @db.Decimal(12, 2)
   sourceIdempotencyKey String?             @db.VarChar(120)
@@ -3430,7 +3435,7 @@ model LedgerPosting {
   accountId        String                 @db.Uuid
   direction        LedgerPostingDirection
   amount           Decimal                @db.Decimal(12, 2)
-  currency         String                 @default("EGP") @db.VarChar(3)
+  currency         String                 @db.VarChar(3)
   studentId        String?                @db.Uuid
   invoiceId        String?                @db.Uuid
   paymentId        String?                @db.Uuid
@@ -3723,6 +3728,7 @@ model AcademicCalendar {
 // ===============================================
 
 model Buses {
+  driverTrips DriverTrips[]
   id             String           @id @default(uuid()) @map("_id") @db.Uuid
   schoolId       String?          @db.Uuid
   busNumber      String           @db.VarChar(20)
@@ -3750,6 +3756,7 @@ model Buses {
 }
 
 model BusRoutes {
+  driverTrips DriverTrips[]
   id               String             @id @default(uuid()) @map("_id") @db.Uuid
   schoolId         String?            @db.Uuid
   name             String             @db.VarChar(100)
@@ -3777,6 +3784,53 @@ model BusRoutes {
   @@index([schoolId, busId], map: "idx_bus_routes_school_bus")
   @@index([schoolId, isDeleted], map: "idx_bus_routes_active")
   @@map("busRoutes")
+}
+
+model DriverTrips {
+  id        String @id @db.Uuid
+  schoolId  String @db.Uuid
+  routeId   String @db.Uuid
+  busId     String @db.Uuid
+  driverId  String @db.Uuid
+  startedAt DateTime @default(now()) @db.Timestamp(6)
+  endedAt   DateTime? @db.Timestamp(6)
+  school Schools @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  route BusRoutes @relation(fields: [routeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  bus Buses @relation(fields: [busId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  driver Users @relation(fields: [driverId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students DriverTripStudents[]
+
+  @@index([schoolId, driverId, endedAt], map: "driver_trips_driver_open")
+  @@map("driver_trips")
+}
+
+model DriverTripStudents {
+  tripId String @db.Uuid
+  schoolId String @db.Uuid
+  studentId String @db.Uuid
+  attendanceSessionId String @unique(map: "driver_trip_students_session_unique") @db.Uuid
+  trip DriverTrips @relation(fields: [tripId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  school Schools @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  student Students @relation(fields: [studentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  events DriverTripEvents[]
+
+  @@id([tripId, studentId])
+  @@map("driver_trip_students")
+}
+
+model DriverTripEvents {
+  id String @id @db.Uuid
+  tripId String @db.Uuid
+  studentId String @db.Uuid
+  action String @db.VarChar(10)
+  recordedAt DateTime @default(now()) @db.Timestamp(6)
+  attendanceId String? @db.Uuid
+  student DriverTripStudents @relation(fields: [tripId, studentId], references: [tripId, studentId], onDelete: NoAction, onUpdate: NoAction)
+  attendance Attendance? @relation(fields: [attendanceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tripId, studentId, action])
+  @@index([tripId, studentId, recordedAt], map: "driver_trip_events_student")
+  @@map("driver_trip_events")
 }
 
 model StudentBusRoutes {
@@ -4178,7 +4232,7 @@ model SchoolSettings {
   weekStartDay      String               @default("Sunday") @db.VarChar(20)
   timezone          String               @default("Asia/Riyadh") @db.VarChar(50)
   locale            String               @default("ar-SA") @db.VarChar(10)
-  currency          String               @default("SAR") @db.VarChar(3)
+  currency          String               @db.VarChar(3)
   financeMode       FinanceOperatingMode @default(BillingOnly)
   siblingDiscountPolicy Json?
   partnerSettlementPayableAccountCode String? @db.VarChar(50)

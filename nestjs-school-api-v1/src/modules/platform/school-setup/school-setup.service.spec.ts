@@ -15,6 +15,7 @@ describe('SchoolSetupService', () => {
   };
   const settings = {
     schoolId: 'school-1',
+    currency: 'EGP',
     setupStatus: 'in_progress',
     setupProgress: { completedSteps: [] },
     enableExams: true,
@@ -133,7 +134,7 @@ describe('SchoolSetupService', () => {
     await expect(
       new SchoolSetupService(prisma, undefined, academicContext).save('school-1', {
         step: 'calendar',
-        data: { currency: 'EGP' },
+        data: { currency: 'AED' },
       }),
     ).rejects.toThrow('cannot be changed after financial activation');
   });

@@ -93,6 +93,7 @@ export async function seedFinanceDomain(
         invoiceNumber: `${school.plan.key.toUpperCase()}-INV-${invoiceSerial.toString().padStart(7, '0')}`,
         title: inv.title,
         totalAmount: inv.amount,
+        currency: settings.currency,
         paidAmount,
         balanceAmount: balance,
         status: invoiceStatus,
@@ -151,6 +152,7 @@ export async function seedFinanceDomain(
             paymentDate: addDays(issuedAt, rng.int(3, 85)),
             receiptNumber: `${school.plan.key.toUpperCase()}-RCPT-${receiptSerial.toString().padStart(8, '0')}`,
             amount: paymentAmount,
+            currency: settings.currency,
             reversedAmount: reversalAmount,
             method: rng.pick([PaymentMethod.Cash, PaymentMethod.Card, PaymentMethod.BankTransfer]),
             referenceNo: `REF-${school.plan.key.toUpperCase()}-${receiptSerial}`,
@@ -168,7 +170,7 @@ export async function seedFinanceDomain(
             const available = new Prisma.Decimal(installment.amount as number).minus(installment.paidAmount as number);
             const alloc = Prisma.Decimal.min(remainingPayment, available);
             if (alloc.lte(0)) continue;
-            allocationRows.push({ id: randomUUID(), schoolId: school.schoolId, paymentId, installmentId: installment.id!, amount: alloc });
+            allocationRows.push({ id: randomUUID(), schoolId: school.schoolId, paymentId, installmentId: installment.id!, amount: alloc, currency: settings.currency });
             const paid = new Prisma.Decimal(installment.paidAmount as number).plus(alloc);
             installment.paidAmount = paid;
             installment.balance = new Prisma.Decimal(installment.amount as number).minus(paid);
@@ -182,6 +184,7 @@ export async function seedFinanceDomain(
               invoiceId,
               studentId: student.studentId,
               amount: reversalAmount,
+              currency: settings.currency,
               reason: 'Seeded correction case',
               reversedBy: school.adminUsers[2] ?? school.adminUsers[0],
               auditMeta: { source: 'seed', scenario: 'refund' },
@@ -203,6 +206,7 @@ export async function seedFinanceDomain(
           studentId: student.studentId,
           type: adjustmentType,
           amount: adjustmentAmount,
+          currency: settings.currency,
           reason: rng.pick(['Sibling discount adjustment', 'Late registration fee correction', 'Transport route change', 'Administrative adjustment']),
           effectiveDate: dateOnly(addDays(issuedAt, rng.int(0, 40))),
           createdBy: school.adminUsers[2] ?? school.adminUsers[0],

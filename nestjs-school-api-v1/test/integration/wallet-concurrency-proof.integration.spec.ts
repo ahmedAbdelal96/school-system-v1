@@ -65,12 +65,15 @@ describeProof('Wallet PostgreSQL concurrency proof', () => {
     await Promise.all([setupClient.$connect(), clientA.$connect(), clientB.$connect()]);
 
     const school = await setupClient.schools.create({
-      data: { name: `Wallet Concurrency Proof ${Date.now()}` },
+      data: { name: `Wallet Concurrency Proof ${Date.now()}`, currency: 'EGP' },
     });
     schoolId = school.id;
     await setupClient.schoolSettings.create({
       data: { schoolId, currency: 'EGP', financeMode: FinanceOperatingMode.FullAccounting },
     });
+    await setupClient.financialPeriods.create({ data: {
+      schoolId, name: 'Wallet proof period', startDate: new Date('2000-01-01'), endDate: new Date('2100-12-31'), status: 'OPEN',
+    } });
     await setupClient.ledgerAccount.createMany({
       data: [
         {
@@ -112,7 +115,7 @@ describeProof('Wallet PostgreSQL concurrency proof', () => {
     });
 
     const rollbackSchool = await setupClient.schools.create({
-      data: { name: `Wallet Rollback Proof ${Date.now()}` },
+      data: { name: `Wallet Rollback Proof ${Date.now()}`, currency: 'EGP' },
     });
     rollbackSchoolId = rollbackSchool.id;
     await setupClient.schoolSettings.create({
@@ -295,7 +298,7 @@ describeProof('Wallet PostgreSQL concurrency proof', () => {
 
   it('rejects cross-tenant wallet access without creating financial records', async () => {
     const tenantB = await setupClient.schools.create({
-      data: { name: `Wallet Tenant B ${Date.now()}` },
+      data: { name: `Wallet Tenant B ${Date.now()}`, currency: 'EGP' },
     });
     try {
       const walletB = await setupClient.studentWallets.create({

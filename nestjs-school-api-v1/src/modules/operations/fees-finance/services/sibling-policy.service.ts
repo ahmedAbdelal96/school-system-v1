@@ -106,6 +106,7 @@ export class SiblingPolicyService {
     user: any,
   ): Promise<SiblingPolicyConfig> {
     const existing = await this.getPolicy(schoolId);
+    const school = await this.prisma.schools.findUniqueOrThrow({ where: { id: schoolId }, select: { currency: true } });
 
     const mergedPolicy: SiblingPolicyConfig = {
       enabled: dto.enabled ?? existing.enabled,
@@ -122,6 +123,7 @@ export class SiblingPolicyService {
       where: { schoolId },
       create: {
         schoolId,
+        currency: school.currency,
         siblingDiscountPolicy: mergedPolicy as any,
       },
       update: {

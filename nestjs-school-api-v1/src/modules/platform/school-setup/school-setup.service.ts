@@ -207,6 +207,7 @@ export class SchoolSetupService {
         create: {
           schoolId,
           ...settingsData,
+          currency: requestedCurrency ?? current?.currency ?? (await tx.schools.findUniqueOrThrow({ where: { id: schoolId }, select: { currency: true } })).currency,
           setupStatus: current?.setupStatus === 'complete' ? 'complete' : 'in_progress',
           setupProgress: { completedSteps, lastSavedAt: new Date().toISOString() },
         },
@@ -231,6 +232,7 @@ export class SchoolSetupService {
       where: { schoolId },
       create: {
         schoolId,
+        currency: snapshot.settings?.currency ?? (await this.prisma.schools.findUniqueOrThrow({ where: { id: schoolId }, select: { currency: true } })).currency,
         setupStatus: 'complete',
         setupProgress: {
           completedSteps: SCHOOL_SETUP_STEPS,

@@ -487,7 +487,7 @@ export class SchoolsService {
   }
 
   async updateEmailDomainPolicy(id: string, dto: UpdateEmailDomainPolicyDto) {
-    await this.findOne(id);
+    const school = await this.findOne(id);
 
     await this.prisma.schoolSettings.upsert({
       where: { schoolId: id },
@@ -497,6 +497,7 @@ export class SchoolsService {
       },
       create: {
         schoolId: id,
+        currency: school.currency,
         emailDomainPolicy: dto.emailDomainPolicy,
         enforceForSchoolUsers: dto.enforceForSchoolUsers ?? true,
       },

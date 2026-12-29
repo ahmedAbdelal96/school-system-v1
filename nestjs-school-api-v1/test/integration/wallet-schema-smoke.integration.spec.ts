@@ -33,7 +33,7 @@ describeSmoke('Wallet schema reconciliation PostgreSQL smoke test', () => {
     await prisma.$connect();
 
     const school = await prisma.schools.create({
-      data: { name: `Wallet Schema Smoke ${Date.now()}` },
+      data: { name: `Wallet Schema Smoke ${Date.now()}`, currency: 'EGP' },
     });
     schoolId = school.id;
 

@@ -19,6 +19,7 @@ describe('SiblingPolicyService', () => {
 
   beforeEach(async () => {
     prismaMock = {
+      schools: { findUniqueOrThrow: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
       schoolSettings: {
         findUnique: jest.fn(),
         upsert: jest.fn(),

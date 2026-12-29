@@ -26,6 +26,9 @@ describe('finance seed consistency', () => {
     } as unknown as SchoolRuntime;
     await seedFinanceDomain(prisma as any, makeRng(123), school);
     expect(rows.feeStructures.every((item) => item.currency === 'AED')).toBe(true);
+    for (const name of ['feeInvoices', 'feePayments', 'feePaymentAllocations', 'feeAdjustments', 'feePaymentReversals']) {
+      expect(rows[name].every((item) => item.currency === 'AED')).toBe(true);
+    }
 
     expect(rows.feeAdjustments.length).toBeGreaterThan(0);
     expect(rows.feePaymentReversals.length).toBeGreaterThan(0);

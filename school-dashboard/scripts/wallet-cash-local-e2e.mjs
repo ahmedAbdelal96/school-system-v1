@@ -109,6 +109,9 @@ try {
   await page.getByRole('link', { name: 'عرض الإيصال' }).click();
   await page.getByText('إيصال شحن المحفظة').waitFor({ timeout: 45000 });
   await page.getByText(marker, { exact: false }).first().waitFor({ timeout: 45000 });
+  await page.emulateMedia({ media: 'print' });
+  if (await page.getByRole('button', { name: 'طباعة الإيصال' }).isVisible()) throw Error('Print action is visible on printed receipt');
+  await page.emulateMedia({ media: 'screen' });
   await page.goBack();
   await page.getByRole('button', { name: 'اختر الطالب' }).click();
   await page.getByPlaceholder('ابحث باسم الطالب أو رقمه').fill(marker);
@@ -139,6 +142,20 @@ try {
   const tx = await p.walletTransactions.findMany({
     where: { schoolId, walletId: wallet.id },
   });
+  for (const movement of tx) {
+    const response = await fetch(`http://localhost:8000/api/v1/wallet/transactions/${movement.id}/receipt`, { headers: { authorization: `Bearer ${login.accessToken}` } });
+    const receipt = await response.json();
+    if (!response.ok || receipt.transactionType !== movement.transactionType || Number(receipt.amount) !== Number(movement.amount)) throw Error(`Invalid receipt for ${movement.transactionType} (${response.status})`);
+  }
+  for (const kind of ['top-up', 'deduct']) {
+    const missingKey = await fetch(`http://localhost:8000/api/v1/wallet/${wallet.id}/${kind}`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ amount: 1 }) });
+    if (missingKey.status !== 400) throw Error(`${kind} accepted a request without an idempotency key (${missingKey.status})`);
+  }
+  const fakeOnline = await fetch(`http://localhost:8000/api/v1/wallet/${wallet.id}/top-up`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify({ amount: 1, paymentMethod: 'Online', idempotencyKey: randomUUID() }) });
+  if (fakeOnline.status !== 400) throw Error(`Manual online credit was accepted (${fakeOnline.status})`);
+  const bounded = await fetch(`http://localhost:8000/api/v1/wallet/${wallet.id}/transactions?limit=1`, { headers: { authorization: `Bearer ${login.accessToken}` } });
+  const boundedBody = await bounded.json();
+  if (!bounded.ok || boundedBody.items.length !== 1 || boundedBody.total !== 3) throw Error('Legacy transaction endpoint was not paginated');
   if (
     Number(wallet.balance) !== 100 ||
     tx.length !== 3 ||
@@ -184,6 +201,8 @@ try {
     { name: 'school_user_role', value: 'Accountant', domain: 'localhost', path: '/', sameSite: 'Lax' },
   ]);
   await separate.goto('http://localhost:3000/ar/admin/fees-finance/wallet', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await separate.getByText(marker, { exact: false }).first().waitFor({ timeout: 45000 });
+  await separate.getByText(/5 .*\S+/).first().waitFor({ timeout: 45000 });
   await separate.getByRole('button', { name: 'متابعة العملية' }).click({ timeout: 45000 });
   await separate.getByText('هناك عملية لم تصل نتيجتها.', { exact: false }).waitFor({ state: 'hidden', timeout: 45000 });
   const repeat = await fetch(`http://localhost:8000/api/v1/wallet/operation-requests/${recoveryKey}/execute`, { method: 'POST', headers: { authorization: `Bearer ${login.accessToken}` } });

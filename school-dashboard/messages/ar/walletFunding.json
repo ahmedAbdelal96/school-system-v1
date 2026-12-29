@@ -93,7 +93,7 @@
     "title": "محافظ الطلاب", "description": "ابحث عن الطالب لإدارة رصيد محفظته ومراجعة حركاتها.",
     "selectStudent": "اختر الطالب", "search": "ابحث باسم الطالب أو رقمه", "noStudents": "لا يوجد طلاب مطابقون. أدخل حرفين على الأقل.",
     "loading": "جاري تحميل البيانات...", "loadError": "تعذر تحميل بيانات المحفظة.", "retry": "إعادة المحاولة",
-    "receiptTitle": "إيصال شحن المحفظة", "receiptNumber": "رقم الإيصال", "receiptDate": "تاريخ الشحن", "receiptReversed": "تم استرداد هذه الحركة.", "viewReceipt": "عرض الإيصال", "printReceipt": "طباعة الإيصال",
+    "receiptTitle": "إيصال شحن المحفظة", "debitReceiptTitle": "إيصال خصم من المحفظة", "refundReceiptTitle": "إيصال استرداد حركة", "movementDate": "تاريخ الحركة", "receiptNote": "البيان", "receiptNumber": "رقم الإيصال", "receiptDate": "تاريخ الشحن", "receiptReversed": "تم استرداد هذه الحركة.", "viewReceipt": "عرض الإيصال", "printReceipt": "طباعة الإيصال",
     "balance": "الرصيد", "amount": "المبلغ", "cashTopUp": "شحن نقدي", "deduct": "خصم من المحفظة",
     "movements": "حركات المحفظة", "empty": "لا توجد حركات مطابقة.", "credit": "شحن", "debit": "خصم", "refunded": "حركة مستردة", "filterType": "نوع الحركة", "allTypes": "كل الحركات", "from": "من تاريخ", "to": "إلى تاريخ", "previous": "السابق", "next": "التالي", "page": "صفحة {page}",
     "refund": "استرداد الحركة", "reason": "سبب الاسترداد", "confirmRefund": "تأكيد الاسترداد", "onlineRefundDeferred": "استرداد الشحن الإلكتروني يتطلب تأكيد إرجاع المبلغ من بوابة الدفع.",

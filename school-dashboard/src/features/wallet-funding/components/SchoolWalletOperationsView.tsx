@@ -30,6 +30,10 @@ type Movement = {
 };
 type Pending = {
   walletId: string;
+  studentName?: string;
+  studentCode?: string;
+  currency?: string;
+  displayAmount?: string | number;
   kind: "top-up" | "deduct" | "refund";
   amount?: number;
   transactionId?: string;
@@ -107,7 +111,8 @@ export function SchoolWalletOperationsView() {
   });
   const action = useMutation({
     mutationFn: async (request: Pending) => {
-      await httpClient.post('/wallet/operation-requests', request);
+      const { walletId, kind, key, amount, transactionId, reason } = request;
+      await httpClient.post('/wallet/operation-requests', { walletId, kind, key, ...(kind === 'refund' ? { transactionId, reason } : { amount }) });
       return httpClient.post(`/wallet/operation-requests/${request.key}/execute`);
     },
     onSuccess: async (_result, request) => {
@@ -131,7 +136,7 @@ export function SchoolWalletOperationsView() {
     }
     busy.current = true;
     const value =
-      "key" in request ? request : { ...request, key: crypto.randomUUID() };
+      "key" in request ? request : { ...request, key: crypto.randomUUID(), studentName: student?.name, studentCode: student?.code, currency: wallet.data?.currency, displayAmount: request.kind === 'refund' ? movements.data?.items.find((item) => item.id === request.transactionId)?.amount : request.amount };
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(value));
       setPending(value);
@@ -181,6 +186,8 @@ export function SchoolWalletOperationsView() {
         <Card>
           <CardContent className="space-y-3 p-4">
             <p role="status">{t("pending")}</p>
+            {pending.studentName && <p className="font-semibold">{pending.studentName} <bdi>{pending.studentCode}</bdi></p>}
+            <p>{t(pending.kind === 'top-up' ? 'credit' : pending.kind === 'deduct' ? 'debit' : 'refunded')}{(pending.displayAmount ?? pending.amount) !== undefined && <> · <bdi>{pending.displayAmount ?? pending.amount} {pending.currency}</bdi></>}</p>
             {action.isError && <p role="alert" className="text-sm text-text-secondary">{t('actionError')}</p>}
             <Button
               type="button"
@@ -365,7 +372,7 @@ export function SchoolWalletOperationsView() {
                   <p className="text-sm text-text-secondary">
                     {new Date(item.createdAt).toLocaleString()}
                   </p>
-                  {item.transactionType === 'Credit' && item.paymentMethod === 'Cash' && <Link className="inline-flex min-h-11 items-center rounded-xl border border-border-light px-4 text-sm" href={`/admin/fees-finance/wallet/receipt/${item.id}`}>{t('viewReceipt')}</Link>}
+                  {(item.transactionType !== 'Credit' || item.paymentMethod === 'Cash') && <Link className="inline-flex min-h-11 items-center rounded-xl border border-border-light px-4 text-sm" href={`/admin/fees-finance/wallet/receipt/${item.id}`}>{t('viewReceipt')}</Link>}
                   {item.transactionType === "Credit" && item.paymentMethod === "Online" && !item.isReversed && (
                     <p className="text-sm text-text-secondary">{t("onlineRefundDeferred")}</p>
                   )}

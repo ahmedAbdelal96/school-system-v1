@@ -1,5 +1,6 @@
 import {
   Body,
+  BadRequestException,
   Controller,
   ForbiddenException,
   Get,
@@ -16,6 +17,7 @@ import { WalletEntity, WalletTransactionEntity } from './entities';
 import { WalletService } from './wallet.service';
 import { WalletMovementsQuery } from './dto/wallet-movements.query';
 import { WalletOperationRequestDto } from './dto/wallet-operation-request.dto';
+import { PaymentMethod } from '@prisma/client';
 
 @ApiTags('Wallet')
 @ApiBearerAuth()
@@ -102,6 +104,8 @@ export class WalletController {
     @CurrentSchool() schoolId?: string | null,
     @CurrentUser('id') userId?: string,
   ): Promise<WalletTransactionEntity> {
+    if (!dto.idempotencyKey?.trim()) throw new BadRequestException('Idempotency key is required');
+    if (dto.paymentMethod && dto.paymentMethod !== PaymentMethod.Cash) throw new BadRequestException('Manual wallet top-up must be cash');
     return this.walletService.topUp(this.requireSchoolId(schoolId), walletId, dto, userId);
   }
 
@@ -114,6 +118,7 @@ export class WalletController {
     @CurrentSchool() schoolId?: string | null,
     @CurrentUser('id') userId?: string,
   ): Promise<WalletTransactionEntity> {
+    if (!dto.idempotencyKey?.trim()) throw new BadRequestException('Idempotency key is required');
     return this.walletService.deduct(this.requireSchoolId(schoolId), walletId, dto, userId);
   }
 
@@ -134,17 +139,18 @@ export class WalletController {
     @Param('transactionId', ParseUUIDPipe) transactionId: string,
     @CurrentSchool() schoolId?: string | null,
   ) {
-    return this.walletService.getCashTopUpReceipt(this.requireSchoolId(schoolId), transactionId);
+    return this.walletService.getMovementReceipt(this.requireSchoolId(schoolId), transactionId);
   }
 
   @Get(':walletId/transactions')
   @ApiOperation({ summary: 'List transactions for a wallet' })
-  @ApiResponse({ status: 200, type: [WalletTransactionEntity] })
+  @ApiResponse({ status: 200, description: 'Paginated wallet movements' })
   listTransactions(
     @Param('walletId', ParseUUIDPipe) walletId: string,
+    @Query() query: WalletMovementsQuery,
     @CurrentSchool() schoolId?: string | null,
-  ): Promise<WalletTransactionEntity[]> {
-    return this.walletService.listWalletTransactions(this.requireSchoolId(schoolId), walletId);
+  ) {
+    return this.walletService.listWalletMovements(this.requireSchoolId(schoolId), walletId, query);
   }
 
   @Get(':walletId/movements')

@@ -79,6 +79,7 @@ try {
   await page.goto('http://localhost:3000/ar/parent/dashboard', { waitUntil: 'domcontentloaded', timeout: 90000 });
   const topUpLink = page.getByRole('link', { name: 'شحن المحفظة' });
   await topUpLink.waitFor({ timeout: 60000 });
+  await topUpLink.evaluate(async (element) => { for (let i = 0; i < 200 && !Object.keys(element).some((key) => key.startsWith('__reactProps$')); i++) await new Promise((resolve) => setTimeout(resolve, 100)); });
   if (!(await topUpLink.getAttribute('href'))?.includes(studentId)) throw Error('Dashboard top-up action did not target the selected child');
   await topUpLink.click();
   await page.waitForURL((url) => url.pathname.includes(`/children/${studentId}/wallet/top-up`), { timeout: 60000 });

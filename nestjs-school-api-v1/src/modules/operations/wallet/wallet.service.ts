@@ -86,7 +86,20 @@ export class WalletService {
       where: { scope: this.operationScope(schoolId, userId), status: 'Processing', resourceType: 'WalletOperation' },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
     });
-    return rows.map((row) => row.responsePayload);
+    const walletIds = rows.map((row) => row.resourceId).filter((id): id is string => !!id);
+    const wallets = await this.prisma.studentWallets.findMany({
+      where: { schoolId, id: { in: walletIds } },
+      select: { id: true, students: { select: { studentCode: true, users: { select: { nameAr: true, fullName: true } } } } },
+    });
+    const refundIds = rows.map((row) => (row.responsePayload as { transactionId?: string } | null)?.transactionId).filter((id): id is string => !!id);
+    const refunds = refundIds.length ? await this.prisma.walletTransactions.findMany({ where: { schoolId, id: { in: refundIds } }, select: { id: true, walletId: true, amount: true } }) : [];
+    const currency = rows.length ? await resolveSchoolCurrency(this.prisma, schoolId) : null;
+    return rows.map((row) => {
+      const wallet = wallets.find((item) => item.id === row.resourceId);
+      const payload = row.responsePayload as { transactionId?: string; amount?: number };
+      const refund = refunds.find((item) => item.id === payload.transactionId && item.walletId === row.resourceId);
+      return { ...payload, displayAmount: refund ? refund.amount.toString() : payload.amount, studentName: wallet?.students?.users?.nameAr || wallet?.students?.users?.fullName || '', studentCode: wallet?.students?.studentCode || '', currency };
+    });
   }
 
   async registerOperation(schoolId: string, userId: string, body: WalletOperationRequestDto) {
@@ -308,8 +321,8 @@ export class WalletService {
         }
       }
 
-      const before = this.toNumber(walletBefore.balance);
-      const after = before + amount;
+      const before = new Prisma.Decimal(walletBefore.balance ?? 0);
+      const after = before.plus(amount);
 
       await tx.studentWallets.update({
         where: { id: wallet.id },
@@ -395,6 +408,7 @@ export class WalletService {
               existingRecord.ledgerJournalId = journalId;
             }
           }
+          if (!existingRecord.ledgerJournalId) throw new ConflictException('Wallet deduction requires a posted accounting journal');
           return existing as WalletTransactionRecord;
         }
       }
@@ -541,9 +555,9 @@ export class WalletService {
         throw new NotFoundException('Wallet not found');
       }
 
-      const currentBalance = this.toNumber(currentWallet.balance);
-      const nextBalance = currentBalance + balanceDelta;
-      if (nextBalance < 0) {
+      const currentBalance = new Prisma.Decimal(currentWallet.balance ?? 0);
+      const nextBalance = currentBalance.plus(balanceDelta);
+      if (nextBalance.isNegative()) {
         throw new ConflictException('Refund would make wallet balance negative');
       }
 
@@ -594,22 +608,6 @@ export class WalletService {
     return this.mapTransaction(createdRefund);
   }
 
-  async listWalletTransactions(
-    schoolId: string,
-    walletId: string,
-  ): Promise<WalletTransactionEntity[]> {
-    await this.requireWallet(schoolId, walletId);
-
-    const transactions = await this.prisma.walletTransactions.findMany({
-      where: { schoolId, walletId },
-      orderBy: [{ createdAt: 'desc' }],
-    });
-
-    return transactions.map((transaction) =>
-      this.mapTransaction(transaction as WalletTransactionRecord),
-    );
-  }
-
   async listWalletMovements(schoolId: string, walletId: string, query: WalletMovementsQuery) {
     await this.requireWallet(schoolId, walletId);
     const page = query.page ?? 1;
@@ -634,9 +632,9 @@ export class WalletService {
     return { items: items.map((item) => ({ ...this.mapTransaction(item), isReversed: reversed.has(item.id) })), total, page, limit };
   }
 
-  async getCashTopUpReceipt(schoolId: string, transactionId: string) {
+  async getMovementReceipt(schoolId: string, transactionId: string) {
     const transaction = await this.requireTransaction(schoolId, transactionId);
-    if (transaction.transactionType !== TransactionType.Credit || transaction.paymentMethod !== PaymentMethod.Cash || !transaction.ledgerJournalId) throw new NotFoundException('Cash receipt not found');
+    if ((transaction.transactionType === TransactionType.Credit && transaction.paymentMethod !== PaymentMethod.Cash) || !transaction.ledgerJournalId) throw new NotFoundException('Receipt not found');
     const wallet = await this.requireWallet(schoolId, transaction.walletId);
     if (!wallet.studentId) throw new NotFoundException('Cash receipt not found');
     const [school, student, journal, reversal] = await Promise.all([
@@ -646,7 +644,7 @@ export class WalletService {
       this.prisma.walletTransactions.findFirst({ where: { schoolId, walletId: wallet.id, reversalOfTransactionId: transaction.id }, select: { id: true } }),
     ]);
     if (!school || !student || !journal) throw new NotFoundException('Cash receipt not found');
-    return { schoolName: school.nameAr || school.name, studentName: student.users?.nameAr || student.users?.fullName || '', studentCode: student.studentCode, receiptNumber: journal.journalNo, amount: transaction.amount.toString(), currency: transaction.currency, createdAt: transaction.createdAt.toISOString(), isReversed: !!reversal };
+    return { schoolName: school.nameAr || school.name, studentName: student.users?.nameAr || student.users?.fullName || '', studentCode: student.studentCode, receiptNumber: journal.journalNo, amount: transaction.amount.toString(), currency: transaction.currency, createdAt: transaction.createdAt.toISOString(), isReversed: !!reversal, transactionType: transaction.transactionType, note: transaction.note };
   }
 
   private async ensureWalletForStudentInternal(
@@ -1195,11 +1193,10 @@ export class WalletService {
   }
 
   private normalizeAmount(amount: number): number {
-    if (typeof amount !== 'number' || Number.isNaN(amount) || amount <= 0) {
-      throw new ForbiddenException('Amount must be positive');
+    if (typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0 || new Prisma.Decimal(amount).decimalPlaces() > 2) {
+      throw new BadRequestException('Amount must be positive with at most two decimal places');
     }
-
-    return Number(amount.toFixed(2));
+    return amount;
   }
 
   private mapWallet(wallet: WalletRecord, currency: string): WalletEntity {

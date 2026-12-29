@@ -93,7 +93,7 @@
     "title": "Student wallets", "description": "Find a student to manage their wallet balance and review movements.",
     "selectStudent": "Select student", "search": "Search by student name or code", "noStudents": "No matching students. Enter at least two characters.",
     "loading": "Loading...", "loadError": "Could not load the wallet.", "retry": "Try again",
-    "receiptTitle": "Wallet top-up receipt", "receiptNumber": "Receipt number", "receiptDate": "Top-up date", "receiptReversed": "This movement has been refunded.", "viewReceipt": "View receipt", "printReceipt": "Print receipt",
+    "receiptTitle": "Wallet top-up receipt", "debitReceiptTitle": "Wallet deduction receipt", "refundReceiptTitle": "Wallet refund receipt", "movementDate": "Transaction date", "receiptNote": "Details", "receiptNumber": "Receipt number", "receiptDate": "Top-up date", "receiptReversed": "This movement has been refunded.", "viewReceipt": "View receipt", "printReceipt": "Print receipt",
     "balance": "Balance", "amount": "Amount", "cashTopUp": "Cash top-up", "deduct": "Deduct from wallet",
     "movements": "Wallet movements", "empty": "No matching movements.", "credit": "Top-up", "debit": "Deduction", "refunded": "Refund", "filterType": "Movement type", "allTypes": "All movements", "from": "From date", "to": "To date", "previous": "Previous", "next": "Next", "page": "Page {page}",
     "refund": "Refund movement", "reason": "Reason for refund", "confirmRefund": "Confirm refund", "onlineRefundDeferred": "Refunding an online top-up requires confirmation from the payment gateway.",

@@ -97,6 +97,12 @@ describe('WalletService', () => {
     expect(prismaMock.idempotencyKeys.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ scope: 'wallet:operations:school-1:cashier-1', status: 'Processing', resourceId: 'wallet-1' }) }));
   });
 
+  it('rejects amounts with fractions smaller than the currency minor unit', async () => {
+    const { service, prismaMock } = createService();
+    await expect(service.topUp('school-1', 'wallet-1', { amount: 1.005 })).rejects.toThrow('at most two decimal places');
+    expect(prismaMock.studentWallets.update).not.toHaveBeenCalled();
+  });
+
   it('cannot execute an operation outside the accountant scope', async () => {
     const { service, prismaMock } = createService();
     prismaMock.idempotencyKeys.findUnique.mockResolvedValue(null);

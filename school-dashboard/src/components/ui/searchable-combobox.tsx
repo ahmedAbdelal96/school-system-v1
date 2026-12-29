@@ -25,6 +25,7 @@ type SearchableComboboxProps = {
   searchValue?: string;
   className?: string;
   allowClear?: boolean;
+  menuPosition?: 'overlay' | 'inline';
 };
 
 export function SearchableCombobox({
@@ -42,6 +43,7 @@ export function SearchableCombobox({
   searchValue,
   className,
   allowClear = false,
+  menuPosition = 'overlay',
 }: SearchableComboboxProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [internalSearch, setInternalSearch] = useState('');
@@ -137,7 +139,10 @@ export function SearchableCombobox({
       </button>
 
       {isOpen ? (
-        <div className="absolute z-50 mt-2 w-full rounded-xl border border-border-light bg-surface-primary shadow-theme-md">
+        <div className={cn(
+          menuPosition === 'inline' ? 'relative z-10 mt-2' : 'absolute z-50 mt-2',
+          'w-full rounded-xl border border-border-light bg-surface-primary shadow-theme-md',
+        )}>
           <div className="border-b border-border-light p-2">
             <input
               ref={inputRef}

@@ -24,6 +24,28 @@ export interface QueryNfcTagsDto {
   q?: string;
 }
 
+export interface QueryAssignableNfcStudentsDto {
+  page?: number;
+  limit?: number;
+  search?: string;
+}
+
+export interface NfcAssignableStudent {
+  id: string;
+  studentCode: string;
+  fullName: string;
+  nameAr: string;
+  gradeName: string;
+  gradeNameAr: string;
+  className: string;
+  classNameAr: string;
+}
+
+export interface NfcAssignableStudentsResponse {
+  data: NfcAssignableStudent[];
+  meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
 export interface QueryNfcCardHistoryDto {
   page?: number;
   limit?: number;

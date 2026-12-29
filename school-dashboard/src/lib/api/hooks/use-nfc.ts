@@ -11,6 +11,7 @@ import type {
   NfcUsageTimelineResponseEntity,
   QueryNfcCardHistoryDto,
   QueryNfcTagsDto,
+  QueryAssignableNfcStudentsDto,
   QueryNfcUsageDto,
   ReplaceNfcTagDto,
   UpdateNfcTagDto,
@@ -24,6 +25,8 @@ interface MutationToastOptions {
 export const nfcKeys = {
   all: ['nfc'] as const,
   tags: () => [...nfcKeys.all, 'tags'] as const,
+  assignableStudents: (params: QueryAssignableNfcStudentsDto) =>
+    [...nfcKeys.all, 'assignable-students', params] as const,
   tag: (id: string) => [...nfcKeys.all, 'tag', id] as const,
   lookup: (uid: string) => [...nfcKeys.all, 'lookup', uid] as const,
   studentCurrentCard: (studentId: string) => [...nfcKeys.all, 'student', studentId, 'current-card'] as const,
@@ -65,6 +68,14 @@ export function useNfcTags(params?: QueryNfcTagsDto) {
   return useQuery({
     queryKey: [...nfcKeys.tags(), params || {}] as const,
     queryFn: () => nfcApi.listTags(params).then((res) => res.data),
+  });
+}
+
+export function useAssignableNfcStudents(params: QueryAssignableNfcStudentsDto, enabled = true) {
+  return useQuery({
+    queryKey: nfcKeys.assignableStudents(params),
+    queryFn: () => nfcApi.listAssignableStudents(params).then((response) => response.data),
+    enabled,
   });
 }
 

@@ -4,6 +4,7 @@ export * from './update-nfc-tag.dto';
 export * from './assign-nfc-tag.dto';
 export * from './replace-nfc-tag.dto';
 export * from './query-nfc-tags.dto';
+export * from './query-assignable-nfc-students.dto';
 export * from './resolve-nfc-scan-event.dto';
 export * from './apply-gate-attendance.dto';
 export * from './process-pending-nfc-scans.dto';

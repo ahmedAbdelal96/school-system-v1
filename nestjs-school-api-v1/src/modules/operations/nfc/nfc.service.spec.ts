@@ -42,6 +42,8 @@ describe('NfcService', () => {
     },
     students: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
+      count: jest.fn(),
     },
     $executeRaw: jest.fn(async () => undefined),
   });
@@ -113,6 +115,48 @@ describe('NfcService', () => {
         }),
       }),
     );
+  });
+
+  it('lists assignable students for the current school without requiring current-year placement', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.students.count.mockResolvedValue(1);
+    prismaMock.students.findMany.mockResolvedValue([
+      {
+        id: 'student-1',
+        studentCode: 'STU-001',
+        status: 'Active',
+        users: { fullName: 'Student One', nameAr: 'طالب واحد' },
+        gradeLevels: { name: 'Grade 1', nameAr: 'الصف الأول' },
+        classes: { name: 'Class A', nameAr: 'فصل أ' },
+      },
+    ]);
+
+    const result = await service.listAssignableStudents('school-1', {
+      page: 1,
+      limit: 20,
+      search: 'STU-001',
+    });
+
+    expect(prismaMock.students.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          schoolId: 'school-1',
+          isDeleted: false,
+          status: { in: ['Active', 'Inactive', 'Suspended'] },
+          nfcTags: { none: { schoolId: 'school-1', status: 'ACTIVE' } },
+          OR: expect.arrayContaining([
+            { studentCode: { contains: 'STU-001', mode: 'insensitive' } },
+          ]),
+        }),
+        skip: 0,
+        take: 20,
+        orderBy: [{ studentCode: 'asc' }, { id: 'asc' }],
+      }),
+    );
+    expect(result.data).toEqual([
+      expect.objectContaining({ id: 'student-1', studentCode: 'STU-001', nameAr: 'طالب واحد' }),
+    ]);
+    expect(result.meta).toEqual({ total: 1, page: 1, limit: 20, totalPages: 1 });
   });
 
   it('rejects duplicate UIDs', async () => {

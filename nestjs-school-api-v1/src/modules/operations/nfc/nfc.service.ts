@@ -16,6 +16,7 @@ import {
   NfcTags,
   RecordingMethod,
   Prisma,
+  StudentStatus,
 } from '@prisma/client';
 import { AttendanceStatus as SharedAttendanceStatus } from '../../../shared/constants/attendance-status.enum';
 import { PrismaService } from '../../../database/prisma/prisma.service';
@@ -34,6 +35,7 @@ import {
   NfcTagStatus,
   ProcessPendingNfcScansDto,
   QueryNfcTagsDto,
+  QueryAssignableNfcStudentsDto,
   ReplaceNfcTagDto,
   UpdateNfcTagDto,
 } from './dto';
@@ -152,6 +154,68 @@ export class NfcService {
     });
 
     return tags.map((tag) => this.mapTag(tag));
+  }
+
+  async listAssignableStudents(schoolId: string, query: QueryAssignableNfcStudentsDto) {
+    const page = Math.max(1, Number(query.page ?? 1));
+    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 20)));
+    const search = query.search?.trim();
+    const where: Prisma.StudentsWhereInput = {
+      schoolId,
+      isDeleted: false,
+      status: { in: [StudentStatus.Active, StudentStatus.Inactive, StudentStatus.Suspended] },
+      nfcTags: { none: { schoolId, status: 'ACTIVE' } },
+      ...(search
+        ? {
+            OR: [
+              { studentCode: { contains: search, mode: 'insensitive' } },
+              {
+                users: {
+                  is: {
+                    OR: [
+                      { fullName: { contains: search, mode: 'insensitive' } },
+                      { nameAr: { contains: search, mode: 'insensitive' } },
+                    ],
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, students] = await this.prisma.$transaction([
+      this.prisma.students.count({ where }),
+      this.prisma.students.findMany({
+        where,
+        select: {
+          id: true,
+          studentCode: true,
+          status: true,
+          users: { select: { fullName: true, nameAr: true } },
+          gradeLevels: { select: { name: true, nameAr: true } },
+          classes: { select: { name: true, nameAr: true } },
+        },
+        orderBy: [{ studentCode: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ]);
+
+    return {
+      data: students.map((student) => ({
+        id: student.id,
+        studentCode: student.studentCode,
+        status: student.status,
+        fullName: student.users?.fullName ?? '',
+        nameAr: student.users?.nameAr ?? '',
+        gradeName: student.gradeLevels?.name ?? '',
+        gradeNameAr: student.gradeLevels?.nameAr ?? '',
+        className: student.classes?.name ?? '',
+        classNameAr: student.classes?.nameAr ?? '',
+      })),
+      meta: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    };
   }
 
   async getTagById(schoolId: string, id: string): Promise<NfcTagEntity> {

@@ -8,8 +8,7 @@ import { Modal } from '@/components/ui/modal';
 import Button from '@/components/ui/button/Button';
 import { SearchableCombobox, type ComboboxOption } from '@/components/ui/searchable-combobox';
 import { FormActions } from '@/components/ui/form';
-import { useStudentList } from '@/lib/api/hooks/use-students';
-import { useAssignNfcTag } from '@/lib/api/hooks/use-nfc';
+import { useAssignableNfcStudents, useAssignNfcTag } from '@/lib/api/hooks/use-nfc';
 import { assignNfcTagSchema, type AssignNfcTagFormValues } from '../utils/validation';
 
 interface AssignTagModalProps {
@@ -40,11 +39,11 @@ export function AssignTagModal({ isOpen, tagId, tagUid, onClose, onSuccess }: As
     isFetching,
     error: studentsError,
     refetch,
-  } = useStudentList({
+  } = useAssignableNfcStudents({
     page: 1,
     limit: 20,
     search: debouncedSearch || undefined,
-  }, { enabled: isOpen });
+  }, isOpen);
   const studentsErrorStatus = (studentsError as { response?: { status?: number } } | null)?.response?.status;
 
   const options: ComboboxOption[] = useMemo(
@@ -53,13 +52,13 @@ export function AssignTagModal({ isOpen, tagId, tagUid, onClose, onSuccess }: As
         value: student.id,
         label: [
           locale === 'ar'
-            ? student.user?.nameAr || student.user?.fullName
-            : student.user?.fullName || student.user?.nameAr,
+            ? student.nameAr || student.fullName
+            : student.fullName || student.nameAr,
           student.studentCode,
         ].filter(Boolean).join(' · '),
         description: [
-          student.gradeLevel?.nameAr || student.gradeLevel?.name,
-          student.class?.nameAr || student.class?.name,
+          locale === 'ar' ? student.gradeNameAr || student.gradeName : student.gradeName || student.gradeNameAr,
+          locale === 'ar' ? student.classNameAr || student.className : student.className || student.classNameAr,
         ].filter(Boolean).join(' • '),
       })),
     [locale, studentsData?.data],
@@ -96,7 +95,6 @@ export function AssignTagModal({ isOpen, tagId, tagUid, onClose, onSuccess }: As
       title={t('actions.assign')}
       description={<>{t('tags.uid')}: <bdi dir="ltr" className="font-mono">{tagUid}</bdi></>}
       closeLabel={common('actions.close')}
-      overflowVisible
       className="max-w-2xl p-6"
     >
       <form onSubmit={onSubmit} className="space-y-5">
@@ -124,6 +122,7 @@ export function AssignTagModal({ isOpen, tagId, tagUid, onClose, onSuccess }: As
                   setSelectedStudentLabel(option?.label || '');
                 }}
                 allowClear
+                menuPosition="inline"
               />
             )}
           />

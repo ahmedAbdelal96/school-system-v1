@@ -14,6 +14,7 @@ import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators
 import {
   AssignNfcTagDto,
   CreateNfcTagDto,
+  QueryAssignableNfcStudentsDto,
   QueryNfcCardHistoryDto,
   QueryNfcTagsDto,
   QueryNfcUsageDto,
@@ -22,7 +23,6 @@ import {
 } from './dto';
 import {
   NfcCardHistoryResponseEntity,
-  NfcCurrentCardEntity,
   NfcUsageTimelineResponseEntity,
   NfcTagEntity,
   NfcTagReplacementResponseEntity,
@@ -42,7 +42,10 @@ export class NfcController {
   })
   @ApiOperation({ summary: 'List NFC tags for the current school' })
   @ApiResponse({ status: 200, type: [NfcTagEntity] })
-  listTags(@CurrentSchool() schoolId?: string | null, @Query() query?: QueryNfcTagsDto): Promise<NfcTagEntity[]> {
+  listTags(
+    @CurrentSchool() schoolId?: string | null,
+    @Query() query?: QueryNfcTagsDto,
+  ): Promise<NfcTagEntity[]> {
     return this.nfcService.listTags(this.requireSchoolId(schoolId), query ?? {});
   }
 
@@ -58,6 +61,23 @@ export class NfcController {
     @CurrentSchool() schoolId?: string | null,
   ): Promise<NfcTagEntity> {
     return this.nfcService.getTagByUid(this.requireSchoolId(schoolId), uid);
+  }
+
+  @Get('assignable-students')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({ summary: 'Search school students eligible for NFC card assignment' })
+  @ApiResponse({ status: 200, description: 'Paginated students belonging to the current school' })
+  listAssignableStudents(
+    @CurrentSchool() schoolId?: string | null,
+    @Query() query?: QueryAssignableNfcStudentsDto,
+  ) {
+    return this.nfcService.listAssignableStudents(
+      this.requireSchoolId(schoolId),
+      query ?? new QueryAssignableNfcStudentsDto(),
+    );
   }
 
   @Get(':id/history')

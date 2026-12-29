@@ -4,6 +4,7 @@ import type {
   CreateNfcTagDto,
   NfcCardHistoryResponseEntity,
   NfcCardUsageLogEntity,
+  NfcAssignableStudentsResponse,
   NfcScanResolutionEntity,
   NfcTagEntity,
   NfcTagReplacementResponseEntity,
@@ -11,6 +12,7 @@ import type {
   QueryNfcCardHistoryDto,
   QueryNfcTagsDto,
   QueryNfcUsageDto,
+  QueryAssignableNfcStudentsDto,
   ReplaceNfcTagDto,
   UpdateNfcTagDto,
 } from '@/types/nfc';
@@ -20,6 +22,9 @@ const BASE_URL = '/nfc';
 export const nfcApi = {
   listTags: (params?: QueryNfcTagsDto) =>
     httpClient.get<NfcTagEntity[]>(`${BASE_URL}/tags`, { params }),
+
+  listAssignableStudents: (params?: QueryAssignableNfcStudentsDto) =>
+    httpClient.get<NfcAssignableStudentsResponse>(`${BASE_URL}/tags/assignable-students`, { params }),
 
   getTag: (id: string) => httpClient.get<NfcTagEntity>(`${BASE_URL}/tags/${id}`),
 

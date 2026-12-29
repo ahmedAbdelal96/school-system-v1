@@ -8,6 +8,7 @@ describe('UploadsAccessPolicyService', () => {
     schools: { findFirst: jest.fn() },
     parentStudents: { findFirst: jest.fn() },
     uploads: { findFirst: jest.fn() },
+    homeworkSubmissions: { findFirst: jest.fn() },
     complaintAttachments: { findFirst: jest.fn() },
     absenceRequestAttachments: { findFirst: jest.fn() },
     staffRequestAttachments: { findFirst: jest.fn() },
@@ -30,6 +31,16 @@ describe('UploadsAccessPolicyService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     policy = new UploadsAccessPolicyService(prisma as never);
+  });
+
+  it('limits answer files to the submitting student, assigned teacher and linked parent', async () => {
+    const answer = { ...upload, accessLevel: FileAccessLevel.Authorized, relatedEntity: 'homework', relatedEntityId: 'hw' };
+    prisma.homeworkSubmissions.findFirst.mockResolvedValue({ student: { userId: 'owner-a', parentStudents: [] }, homework: { teacher: { userId: 'teacher-a', schoolId: 'school-a', isDeleted: false } } });
+    await expect(policy.assertCanRead(answer, { sub: 'teacher-a', schoolId: 'school-a', roles: ['Teacher'], permissions: [] })).resolves.toBeUndefined();
+    await expect(policy.assertCanRead(answer, { sub: 'stranger', schoolId: 'school-a', roles: ['Teacher'], permissions: ['uploads:read'] })).rejects.toBeInstanceOf(ForbiddenException);
+    prisma.homeworkSubmissions.findFirst.mockResolvedValue({ student: { userId: 'owner-a', parentStudents: [{ parentId: 'parent-a' }] }, homework: { teacher: { userId: 'teacher-a', schoolId: 'school-a', isDeleted: false } } });
+    await expect(policy.assertCanRead(answer, { sub: 'parent-a', schoolId: 'school-a', roles: ['Parent'], permissions: [] })).resolves.toBeUndefined();
+    await expect(policy.assertCanRead(answer, { sub: 'parent-a', schoolId: 'school-b', roles: ['Parent'], permissions: [] })).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('rejects a private file when the requester only knows its id', async () => {

@@ -82,7 +82,7 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
                 studentId: student.id,
                 type: 'homework_assigned',
               },
-              actionUrl: `/parent/children/${student.id}`,
+              actionUrl: `/parent/children/${student.id}/homework`,
             },
           );
         }
@@ -146,7 +146,7 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
             titleAr,
             priority: NotificationPriority.Medium,
             data: { homeworkId, submissionId, studentId, type: 'homework_graded' },
-            actionUrl: `/parent/children/${studentId}`,
+            actionUrl: `/parent/children/${studentId}/homework`,
           },
         );
       }
@@ -203,7 +203,7 @@ export class HomeworkNotificationHandler extends BaseNotificationHandler {
             titleAr,
             priority,
             data: { homeworkId, studentId, type: 'homework_deadline' },
-            actionUrl: `/parent/children/${studentId}`,
+            actionUrl: `/parent/children/${studentId}/homework`,
           },
         );
       }

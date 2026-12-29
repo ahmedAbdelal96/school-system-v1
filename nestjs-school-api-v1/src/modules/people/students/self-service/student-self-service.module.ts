@@ -4,6 +4,7 @@ import { FeesFinanceModule } from '../../../operations/fees-finance/fees-finance
 import { ComplaintsModule } from '../../../engagement/complaints/complaints.module';
 import { NotificationsModule } from '../../../engagement/notifications/notifications.module';
 import { HomeworkModule } from '../../../academics/homework/homework.module';
+import { UploadsModule } from '../../../operations/uploads/uploads.module';
 import { StudentSelfController } from './student-self.controller';
 import { StudentSelfService } from './student-self.service';
 import { AcademicYearsModule } from '../../../academics/academic-years/academic-years.module';
@@ -15,6 +16,7 @@ import { AcademicYearsModule } from '../../../academics/academic-years/academic-
     ComplaintsModule,
     NotificationsModule,
     HomeworkModule,
+    UploadsModule,
     AcademicYearsModule,
   ],
   controllers: [StudentSelfController],

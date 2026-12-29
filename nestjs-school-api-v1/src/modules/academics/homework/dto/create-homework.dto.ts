@@ -59,6 +59,11 @@ export class CreateHomeworkDto {
 }
 
 export class SubmitHomeworkDto {
+  @ApiPropertyOptional({ description: 'Uploaded answer file ID' })
+  @IsOptional()
+  @IsUUID()
+  submissionUploadId?: string;
+
   @ApiPropertyOptional({ description: 'Submission URL (file upload)' })
   @IsOptional()
   @IsString()

@@ -3,6 +3,8 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags, ApiQuery } from '@ne
 import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators';
 import { FeesFinanceService } from '../../operations/fees-finance/fees-finance.service';
 import { ParentValidationService } from './services/parent-validation.service';
+import { StudentSelfService } from '../students/self-service/student-self.service';
+import { StudentSelfQueryDto } from '../students/self-service/dto/student-self-service.dto';
 import {
   QueryFinanceAudienceListDto,
   QueryStudentLedgerDto,
@@ -34,6 +36,7 @@ export class ParentDashboardController {
     private readonly childAttendanceService: ChildAttendanceService,
     private readonly parentValidationService: ParentValidationService,
     private readonly feesFinanceService: FeesFinanceService,
+    private readonly studentSelfService: StudentSelfService,
   ) {}
 
   // ==================== OVERVIEW ====================
@@ -66,6 +69,18 @@ export class ParentDashboardController {
     @CurrentSchool() schoolId: string,
   ): Promise<ChildOverview> {
     return this.childrenOverviewService.getChildOverview(userId, studentId, schoolId);
+  }
+
+  @Get('children/:studentId/homework')
+  @Auth({ roles: ['PARENT'], requireSchoolAccess: true })
+  async getChildHomework(
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId: string,
+    @Query() query: StudentSelfQueryDto,
+  ) {
+    await this.parentValidationService.validateParentHasChild(userId, studentId, schoolId);
+    return this.studentSelfService.getHomework(studentId, schoolId, query);
   }
 
   // ==================== GRADES ====================

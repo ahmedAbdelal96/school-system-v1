@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { openAuthenticatedUpload } from '@/lib/api/uploads-storage';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
@@ -128,7 +129,7 @@ export function GradingModal({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => window.open(submission.submissionUrl!, '_blank')}
+                    onClick={() => submission.submissionUrl!.startsWith('upload:') ? openAuthenticatedUpload(submission.submissionUrl!.slice(7), 'homework-answer') : window.open(submission.submissionUrl!, '_blank', 'noopener,noreferrer')}
                   >
                     <ExternalLink className="h-4 w-4 mr-2" />
                     Open

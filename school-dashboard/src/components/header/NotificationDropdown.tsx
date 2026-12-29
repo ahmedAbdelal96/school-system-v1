@@ -55,11 +55,9 @@ function NotificationItem({
   const isAr = locale === "ar";
   const title = isAr && notification.titleAr ? notification.titleAr : notification.title;
   // Older homework notifications used routes that never existed in the portals.
-  const oldParentHomework = notification.actionUrl?.match(/^\/parent\/children\/([0-9a-f-]{36})\/homework$/i);
   const oldStudentHomework = notification.actionUrl?.match(/^\/homework\/([0-9a-f-]{36})$/i);
   const oldSubmission = notification.actionUrl?.match(/^\/homework\/submissions\/[0-9a-f-]{36}$/i);
-  const actionUrl = oldParentHomework ? '/parent/children/' + oldParentHomework[1]
-    : oldStudentHomework ? '/student/homework/' + oldStudentHomework[1]
+  const actionUrl = oldStudentHomework ? '/student/homework/' + oldStudentHomework[1]
     : oldSubmission ? '/student/homework' : notification.actionUrl;
 
   const handleClick = () => {

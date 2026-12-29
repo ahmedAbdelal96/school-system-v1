@@ -59,6 +59,16 @@ export class UploadsAccessPolicyService {
 
     if (upload.uploadedBy === actor.sub) return;
 
+    // Answer files are private to their student, assigned teacher and linked guardians.
+    if (upload.relatedEntity === 'homework') {
+      const submission = await this.prisma.homeworkSubmissions.findFirst({
+        where: { schoolId, homeworkId: upload.relatedEntityId ?? '', submissionUrl: `upload:${upload.id}`, homework: { schoolId }, student: { schoolId, isDeleted: false } },
+        select: { student: { select: { userId: true, parentStudents: { where: { parentId: actor.sub, schoolId }, select: { parentId: true }, take: 1 } } }, homework: { select: { teacher: { select: { userId: true, schoolId: true, isDeleted: true } } } } },
+      });
+      if (submission && (submission.student.userId === actor.sub || submission.student.parentStudents.length > 0 || (submission.homework.teacher.userId === actor.sub && submission.homework.teacher.schoolId === schoolId && !submission.homework.teacher.isDeleted))) return;
+      throw new ForbiddenException('You are not authorized to access this answer file');
+    }
+
     if (this.hasPermission(actor, UPLOAD_PERMISSIONS.manage)) return;
 
     if (upload.accessLevel === 'School') {

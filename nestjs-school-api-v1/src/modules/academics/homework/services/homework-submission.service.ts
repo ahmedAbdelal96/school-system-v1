@@ -33,7 +33,7 @@ export class HomeworkSubmissionService {
   ): Promise<HomeworkSubmissionEntity> {
     this.logger.log(`Student ${currentUserId} submitting homework ${homeworkId}`, 'submit');
 
-    if (!submitDto.submittedText?.trim() && !submitDto.submissionUrl?.trim()) {
+    if (!submitDto.submittedText?.trim() && !submitDto.submissionUrl?.trim() && !submitDto.submissionUploadId) {
       throw new BadRequestException('An answer or submission URL is required');
     }
 
@@ -46,6 +46,17 @@ export class HomeworkSubmissionService {
     // Validate can submit
     const { isLate } = await this.validationService.validateStudentCanSubmit(homeworkId, student);
 
+    if (submitDto.submissionUploadId && submitDto.submissionUrl?.trim()) {
+      throw new BadRequestException('Choose an uploaded file or an external link');
+    }
+    if (submitDto.submissionUploadId) {
+      const upload = await this.prisma.uploads.findFirst({
+        where: { id: submitDto.submissionUploadId, schoolId: student.schoolId, uploadedBy: currentUserId, isDeleted: false, relatedEntity: 'homework', relatedEntityId: homeworkId, accessLevel: 'Authorized' },
+        select: { id: true },
+      });
+      if (!upload) throw new ForbiddenException('Answer file is not available');
+    }
+
     // Create submission with transaction
     const submission = await this.prisma.$transaction(async (tx) => {
       return this.submissionRepository.create(
@@ -53,7 +64,7 @@ export class HomeworkSubmissionService {
           schoolId: student.schoolId,
           homeworkId,
           studentId: student.id,
-          submissionUrl: submitDto.submissionUrl,
+          submissionUrl: submitDto.submissionUploadId ? `upload:${submitDto.submissionUploadId}` : submitDto.submissionUrl,
           submittedText: submitDto.submittedText,
           isLate,
         },

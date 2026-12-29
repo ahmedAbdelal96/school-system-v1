@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLocale } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import httpClient from "@/lib/api/http-client";
+import { openAuthenticatedUpload } from "@/lib/api/uploads-storage";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -145,6 +146,8 @@ export function StudentHomeworkDetails({ id }: { id: string }) {
   const ar = locale === "ar";
   const [answer, setAnswer] = useState("");
   const [url, setUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [uploadedId, setUploadedId] = useState<string | null>(null);
   const client = useQueryClient();
   const q = useQuery({
     queryKey: [...key, "detail", id],
@@ -153,15 +156,31 @@ export function StudentHomeworkDetails({ id }: { id: string }) {
         .data.data,
   });
   const submit = useMutation({
-    mutationFn: async () =>
-      httpClient.post(`/students/me/homework/${id}/submit`, {
+    mutationFn: async () => {
+      let fileId = uploadedId;
+      if (file && !fileId) {
+        const form = new FormData();
+        form.append("file", file);
+        const response = await httpClient.post<{ data: { id: string } }>(
+          `/students/me/homework/${id}/attachments`,
+          form,
+          { headers: { "Content-Type": "multipart/form-data" } },
+        );
+        fileId = response.data.data.id;
+        setUploadedId(fileId);
+      }
+      return httpClient.post(`/students/me/homework/${id}/submit`, {
         submittedText: answer,
-        submissionUrl: url,
-      }),
+        submissionUrl: fileId ? undefined : url,
+        submissionUploadId: fileId ?? undefined,
+      });
+    },
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: key });
       setAnswer("");
       setUrl("");
+      setFile(null);
+      setUploadedId(null);
     },
   });
   const hw = q.data;
@@ -238,6 +257,19 @@ export function StudentHomeworkDetails({ id }: { id: string }) {
                       {ar ? "فتح رابط الإجابة" : "Open submitted link"}
                     </a>
                   )}
+                {hw.submission.submissionUrl?.startsWith("upload:") && (
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      openAuthenticatedUpload(
+                        hw.submission!.submissionUrl!.slice(7),
+                        "homework-answer",
+                      )
+                    }
+                  >
+                    {ar ? "فتح ملف الإجابة" : "Open answer file"}
+                  </Button>
+                )}
                 {hw.submission.marksObtained !== null && (
                   <p>
                     {ar ? "الدرجة: " : "Mark: "}
@@ -265,7 +297,7 @@ export function StudentHomeworkDetails({ id }: { id: string }) {
                   className="space-y-3"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    if (answer.trim() || url.trim()) submit.mutate();
+                    if (answer.trim() || url.trim() || file) submit.mutate();
                   }}
                 >
                   <label htmlFor="answer" className="block text-sm font-medium">
@@ -289,9 +321,30 @@ export function StudentHomeworkDetails({ id }: { id: string }) {
                     type="url"
                     maxLength={500}
                     value={url}
+                    disabled={!!file || submit.isPending}
                     onChange={(e) => setUrl(e.target.value)}
                     className="min-h-11 w-full rounded-md border border-border bg-surface-primary px-3"
                   />
+                  <label
+                    htmlFor="answer-file"
+                    className="block text-sm font-medium"
+                  >
+                    {ar ? "أو أرفق ملف الإجابة" : "Or attach an answer file"}
+                  </label>
+                  <input
+                    id="answer-file"
+                    type="file"
+                    accept=".pdf,.doc,.docx"
+                    disabled={submit.isPending || !!url.trim()}
+                    onChange={(e) => {
+                      setFile(e.target.files?.[0] ?? null);
+                      setUploadedId(null);
+                    }}
+                    className="block min-h-11 w-full text-sm"
+                  />
+                  {file && (
+                    <p className="text-sm text-text-muted">{file.name}</p>
+                  )}
                   {submit.isError && (
                     <p role="alert" className="text-danger">
                       {ar
@@ -302,7 +355,8 @@ export function StudentHomeworkDetails({ id }: { id: string }) {
                   <Button
                     type="submit"
                     disabled={
-                      submit.isPending || (!answer.trim() && !url.trim())
+                      submit.isPending ||
+                      (!answer.trim() && !url.trim() && !file)
                     }
                   >
                     {submit.isPending

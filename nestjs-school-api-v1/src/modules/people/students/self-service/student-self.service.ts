@@ -585,7 +585,7 @@ export class StudentSelfService {
       () =>
         this.prisma.homework.findMany({
           where,
-          orderBy: { dueDate: 'asc' },
+          orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
           skip: (query.page - 1) * query.limit,
           take: query.limit,
           include: {
@@ -605,6 +605,7 @@ export class StudentSelfService {
         title: row.title,
         titleAr: row.titleAr,
         description: row.description,
+        attachmentUrl: row.attachmentUrl,
         dueDate: row.dueDate,
         totalMarks: row.totalMarks === null ? null : Number(row.totalMarks),
         subject: row.subject,
@@ -613,6 +614,8 @@ export class StudentSelfService {
           ? {
               id: row.submissions[0].id,
               submittedAt: row.submissions[0].submittedAt,
+              submittedText: row.submissions[0].submittedText,
+              submissionUrl: row.submissions[0].submissionUrl,
               marksObtained:
                 row.submissions[0].marksObtained === null
                   ? null

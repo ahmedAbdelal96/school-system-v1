@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
+import { useLocale } from "next-intl";
 import { notFound } from "next/navigation";
 import { useChildOverview } from "@/lib/api/hooks/use-parents";
 import { StudentProfileHeader } from "@/features/parent-dashboard/components/profile/StudentProfileHeader";
@@ -23,6 +25,7 @@ export default function ChildProfilePage({ params }: PageProps) {
   const { studentId } = React.use(params);
   const { data: student, isLoading, error } = useChildOverview(studentId);
   const t = useTranslations("parents");
+  const locale = useLocale();
 
   const relationshipLabel = student?.relationship
     ? (() => {
@@ -66,6 +69,7 @@ export default function ChildProfilePage({ params }: PageProps) {
   return (
     <div className="space-y-6 p-6">
       <StudentProfileHeader student={student} />
+      <Link href={`/${locale}/parent/children/${studentId}/homework`} className="inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-elevated px-4 font-semibold text-primary">{locale === "ar" ? "واجبات الطالب" : "Student homework"}</Link>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-1">

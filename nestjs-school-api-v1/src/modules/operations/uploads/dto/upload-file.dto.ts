@@ -35,6 +35,7 @@ export const UPLOAD_RELATED_ENTITIES = [
   'absenceRequests',
   'leaves',
   'partners',
+  'homework',
 ] as const;
 
 export class UploadFileDto {

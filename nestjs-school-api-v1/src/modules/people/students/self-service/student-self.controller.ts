@@ -1,4 +1,7 @@
-import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { UploadsService } from '../../../operations/uploads/uploads.service';
+import { UploadFileInterceptor } from '../../../operations/uploads/upload-file.interceptor';
+import { FileAccessLevel, FileCategory } from '../../../operations/uploads/dto/upload-file.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Auth, CurrentSchool, CurrentUser } from '../../../platform/auth/decorators';
 import { AuthUserContext } from '../../../platform/auth/interface/auth-user-context.interface';
@@ -23,6 +26,7 @@ export class StudentSelfController {
   constructor(
     private readonly service: StudentSelfService,
     private readonly homeworkSubmissionService: HomeworkSubmissionService,
+    private readonly uploadsService: UploadsService,
   ) {}
 
   @Get()
@@ -84,6 +88,21 @@ export class StudentSelfController {
     @Query() query: StudentSelfQueryDto,
   ) {
     return this.list(this.service.getHomeworkForUser(userId, schoolId, query));
+  }
+
+  @Post('homework/:homeworkId/attachments')
+  @UseInterceptors(UploadFileInterceptor('file'))
+  async uploadHomeworkAnswer(
+    @Param('homeworkId') homeworkId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser('sub') userId: string,
+    @CurrentSchool() schoolId: string,
+  ) {
+    const homework = await this.service.getHomeworkDetailsForUser(userId, schoolId, homeworkId);
+    if (homework.submission) throw new BadRequestException('Homework already submitted');
+    if (!file) throw new BadRequestException('No file provided');
+    const upload = await this.uploadsService.uploadFile(file, { category: FileCategory.Document, accessLevel: FileAccessLevel.Authorized, relatedEntity: 'homework', relatedEntityId: homeworkId, generateThumbnail: false, compress: false }, userId, schoolId);
+    return { data: { id: upload.id, name: upload.originalName } };
   }
 
   @Post('homework/:homeworkId/submit')

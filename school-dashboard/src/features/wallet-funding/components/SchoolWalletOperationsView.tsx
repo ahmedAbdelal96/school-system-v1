@@ -8,6 +8,7 @@ import { useMe } from "@/lib/api/hooks/use-auth";
 import { SearchableCombobox } from "@/components/ui/searchable-combobox";
 import Button from "@/components/ui/button/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link } from '@/i18n/navigation';
 
 type Student = { id: string; name: string; code: string };
 type Wallet = {
@@ -21,9 +22,11 @@ type Movement = {
   transactionType: "Credit" | "Debit" | "Refund";
   amount: number;
   currency: string;
+  paymentMethod?: string | null;
   createdAt: string;
   reversalOfTransactionId?: string | null;
   note?: string | null;
+  isReversed: boolean;
 };
 type Pending = {
   walletId: string;
@@ -48,6 +51,10 @@ export function SchoolWalletOperationsView() {
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [refundId, setRefundId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [type, setType] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
   const [storageError, setStorageError] = useState(false);
   const busy = useRef(false);
@@ -66,6 +73,14 @@ export function SchoolWalletOperationsView() {
       setStorageError(true);
     }
   }, [storageKey]);
+  const serverPending = useQuery({
+    queryKey: ['school-wallet-pending', user?.schoolId, user?.id],
+    queryFn: () => httpClient.get<Pending[]>('/wallet/operation-requests/pending').then((r) => r.data),
+    enabled: !!storageKey,
+  });
+  useEffect(() => {
+    if (!pending && serverPending.data?.length) setPending(serverPending.data[0]);
+  }, [serverPending.data, pending]);
   const students = useQuery({
     queryKey: ["school-wallet-search", debounced],
     queryFn: () =>
@@ -83,27 +98,21 @@ export function SchoolWalletOperationsView() {
     enabled: !!student,
   });
   const movements = useQuery({
-    queryKey: ["school-wallet-movements", wallet.data?.id],
+    queryKey: ["school-wallet-movements", wallet.data?.id, page, type, dateFrom, dateTo],
     queryFn: () =>
       httpClient
-        .get<Movement[]>(`/wallet/${wallet.data!.id}/transactions`)
+        .get<{items: Movement[]; total: number; page: number; limit: number}>(`/wallet/${wallet.data!.id}/movements`, { params: { page, limit: 20, ...(type ? { type } : {}), ...(dateFrom ? { dateFrom } : {}), ...(dateTo ? { dateTo } : {}) } })
         .then((r) => r.data),
     enabled: !!wallet.data?.id,
   });
   const action = useMutation({
-    mutationFn: (request: Pending) =>
-      request.kind === "refund"
-        ? httpClient.post(
-            `/wallet/transactions/${request.transactionId}/refund`,
-            { reason: request.reason, idempotencyKey: request.key },
-          )
-        : httpClient.post(`/wallet/${request.walletId}/${request.kind}`, {
-            amount: request.amount,
-            idempotencyKey: request.key,
-            ...(request.kind === "top-up" ? { paymentMethod: "Cash" } : {}),
-          }),
-    onSuccess: async () => {
+    mutationFn: async (request: Pending) => {
+      await httpClient.post('/wallet/operation-requests', request);
+      return httpClient.post(`/wallet/operation-requests/${request.key}/execute`);
+    },
+    onSuccess: async (_result, request) => {
       if (storageKey) sessionStorage.removeItem(storageKey);
+      queryClient.setQueryData<Pending[]>(['school-wallet-pending', user?.schoolId, user?.id], (items) => (items || []).filter((item) => item.key !== request.key));
       setPending(null);
       setAmount("");
       setReason("");
@@ -112,6 +121,7 @@ export function SchoolWalletOperationsView() {
       await queryClient.invalidateQueries({
         queryKey: ["school-wallet-movements"],
       });
+      await queryClient.invalidateQueries({ queryKey: ['school-wallet-pending'] });
     },
   });
   const submit = async (request: Omit<Pending, "key"> | Pending) => {
@@ -137,7 +147,9 @@ export function SchoolWalletOperationsView() {
         ?.status;
       if (status && [400, 403, 404, 409, 422].includes(status)) {
         sessionStorage.removeItem(storageKey);
+        queryClient.setQueryData<Pending[]>(['school-wallet-pending', user?.schoolId, user?.id], (items) => (items || []).filter((item) => item.key !== value.key));
         setPending(null);
+        await queryClient.invalidateQueries({ queryKey: ['school-wallet-pending'] });
       }
     } finally {
       busy.current = false;
@@ -149,13 +161,9 @@ export function SchoolWalletOperationsView() {
     Number.isFinite(amountValue) &&
     amountValue > 0 &&
     !pending &&
+    !serverPending.isLoading && !serverPending.isError &&
     !storageError &&
     !action.isPending;
-  const reversed = new Set(
-    (movements.data || [])
-      .map((item) => item.reversalOfTransactionId)
-      .filter(Boolean),
-  );
 
   return (
     <div className="space-y-6">
@@ -168,10 +176,12 @@ export function SchoolWalletOperationsView() {
           {t("storageError")}
         </p>
       )}
+      {serverPending.isError && <div role="alert" className="space-y-2"><p>{t('loadError')}</p><Button type="button" variant="outline" onClick={() => void serverPending.refetch()}>{t('retry')}</Button></div>}
       {pending && (
         <Card>
           <CardContent className="space-y-3 p-4">
             <p role="status">{t("pending")}</p>
+            {action.isError && <p role="alert" className="text-sm text-text-secondary">{t('actionError')}</p>}
             <Button
               type="button"
               isLoading={action.isPending}
@@ -312,6 +322,11 @@ export function SchoolWalletOperationsView() {
             <CardTitle>{t("movements")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-3">
+              <label className="text-sm">{t('filterType')}<select aria-label={t('filterType')} value={type} onChange={(event) => { setType(event.target.value); setPage(1); }} className="mt-1 h-11 w-full rounded-xl border border-border-light bg-surface-primary px-3"><option value="">{t('allTypes')}</option><option value="Credit">{t('credit')}</option><option value="Debit">{t('debit')}</option><option value="Refund">{t('refunded')}</option></select></label>
+              <label className="text-sm">{t('from')}<input aria-label={t('from')} type="date" value={dateFrom} onChange={(event) => { setDateFrom(event.target.value); setPage(1); }} className="mt-1 h-11 w-full rounded-xl border border-border-light bg-surface-primary px-3" /></label>
+              <label className="text-sm">{t('to')}<input aria-label={t('to')} type="date" value={dateTo} onChange={(event) => { setDateTo(event.target.value); setPage(1); }} className="mt-1 h-11 w-full rounded-xl border border-border-light bg-surface-primary px-3" /></label>
+            </div>
             {movements.isLoading ? (
               <p role="status">{t("loading")}</p>
             ) : movements.isError ? (
@@ -325,10 +340,10 @@ export function SchoolWalletOperationsView() {
                   {t("retry")}
                 </Button>
               </div>
-            ) : !movements.data?.length ? (
+            ) : !movements.data?.items.length ? (
               <p>{t("empty")}</p>
             ) : (
-              movements.data.map((item) => (
+              movements.data.items.map((item) => (
                 <div
                   key={item.id}
                   className="space-y-2 rounded-xl border border-border-light p-3"
@@ -350,8 +365,12 @@ export function SchoolWalletOperationsView() {
                   <p className="text-sm text-text-secondary">
                     {new Date(item.createdAt).toLocaleString()}
                   </p>
-                  {item.transactionType !== "Refund" &&
-                    !reversed.has(item.id) && (
+                  {item.transactionType === 'Credit' && item.paymentMethod === 'Cash' && <Link className="inline-flex min-h-11 items-center rounded-xl border border-border-light px-4 text-sm" href={`/admin/fees-finance/wallet/receipt/${item.id}`}>{t('viewReceipt')}</Link>}
+                  {item.transactionType === "Credit" && item.paymentMethod === "Online" && !item.isReversed && (
+                    <p className="text-sm text-text-secondary">{t("onlineRefundDeferred")}</p>
+                  )}
+                  {item.transactionType !== "Refund" && !(item.transactionType === "Credit" && item.paymentMethod === "Online") &&
+                    !item.isReversed && (
                       <Button
                         type="button"
                         variant="outline"
@@ -394,6 +413,7 @@ export function SchoolWalletOperationsView() {
                 </div>
               ))
             )}
+            {movements.data && movements.data.total > movements.data.limit && <div className="flex items-center justify-between"><Button type="button" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t('previous')}</Button><span>{t('page', { page })}</span><Button type="button" variant="outline" disabled={page * movements.data.limit >= movements.data.total} onClick={() => setPage(page + 1)}>{t('next')}</Button></div>}
           </CardContent>
         </Card>
       )}

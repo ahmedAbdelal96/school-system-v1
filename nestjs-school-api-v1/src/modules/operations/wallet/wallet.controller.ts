@@ -14,6 +14,8 @@ import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators
 import { DeductWalletDto, RefundWalletTransactionDto, TopUpWalletDto } from './dto';
 import { WalletEntity, WalletTransactionEntity } from './entities';
 import { WalletService } from './wallet.service';
+import { WalletMovementsQuery } from './dto/wallet-movements.query';
+import { WalletOperationRequestDto } from './dto/wallet-operation-request.dto';
 
 @ApiTags('Wallet')
 @ApiBearerAuth()
@@ -24,6 +26,24 @@ import { WalletService } from './wallet.service';
 })
 export class WalletController {
   constructor(private readonly walletService: WalletService) {}
+
+  @Get('operation-requests/pending')
+  pendingOperations(@CurrentSchool() schoolId?: string | null, @CurrentUser('id') userId?: string) {
+    if (!userId) throw new ForbiddenException('Authenticated user is required');
+    return this.walletService.pendingOperations(this.requireSchoolId(schoolId), userId);
+  }
+
+  @Post('operation-requests')
+  registerOperation(@Body() body: WalletOperationRequestDto, @CurrentSchool() schoolId?: string | null, @CurrentUser('id') userId?: string) {
+    if (!userId) throw new ForbiddenException('Authenticated user is required');
+    return this.walletService.registerOperation(this.requireSchoolId(schoolId), userId, body);
+  }
+
+  @Post('operation-requests/:key/execute')
+  executeOperation(@Param('key', ParseUUIDPipe) key: string, @CurrentSchool() schoolId?: string | null, @CurrentUser('id') userId?: string) {
+    if (!userId) throw new ForbiddenException('Authenticated user is required');
+    return this.walletService.executeOperation(this.requireSchoolId(schoolId), userId, key);
+  }
 
   @Get('students/search')
   searchStudents(@Query('q') query: string, @CurrentSchool() schoolId?: string | null) {
@@ -109,6 +129,14 @@ export class WalletController {
     return this.walletService.refundTransaction(this.requireSchoolId(schoolId), transactionId, dto, userId);
   }
 
+  @Get('transactions/:transactionId/receipt')
+  getCashTopUpReceipt(
+    @Param('transactionId', ParseUUIDPipe) transactionId: string,
+    @CurrentSchool() schoolId?: string | null,
+  ) {
+    return this.walletService.getCashTopUpReceipt(this.requireSchoolId(schoolId), transactionId);
+  }
+
   @Get(':walletId/transactions')
   @ApiOperation({ summary: 'List transactions for a wallet' })
   @ApiResponse({ status: 200, type: [WalletTransactionEntity] })
@@ -117,6 +145,15 @@ export class WalletController {
     @CurrentSchool() schoolId?: string | null,
   ): Promise<WalletTransactionEntity[]> {
     return this.walletService.listWalletTransactions(this.requireSchoolId(schoolId), walletId);
+  }
+
+  @Get(':walletId/movements')
+  listMovements(
+    @Param('walletId', ParseUUIDPipe) walletId: string,
+    @Query() query: WalletMovementsQuery,
+    @CurrentSchool() schoolId?: string | null,
+  ) {
+    return this.walletService.listWalletMovements(this.requireSchoolId(schoolId), walletId, query);
   }
 
   private requireSchoolId(schoolId?: string | null): string {

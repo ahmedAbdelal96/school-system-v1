@@ -9,6 +9,7 @@ describe('WalletService', () => {
         findFirst: jest.fn(),
         findMany: jest.fn(),
       },
+      idempotencyKeys: { create: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
       studentWallets: {
         findFirst: jest.fn(),
         findMany: jest.fn(),
@@ -87,6 +88,20 @@ describe('WalletService', () => {
     expect(prismaMock.students.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: 'school-1', isDeleted: false }), take: 20 }));
     await expect(service.searchStudents('school-1', 'a')).resolves.toEqual([]);
     expect(prismaMock.students.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists pending operations under the school and accountant identity', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.studentWallets.findFirst.mockResolvedValue(makeWallet());
+    await service.registerOperation('school-1', 'cashier-1', { kind: 'top-up', walletId: 'wallet-1', key: 'key-1', amount: 25 });
+    expect(prismaMock.idempotencyKeys.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ scope: 'wallet:operations:school-1:cashier-1', status: 'Processing', resourceId: 'wallet-1' }) }));
+  });
+
+  it('cannot execute an operation outside the accountant scope', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.idempotencyKeys.findUnique.mockResolvedValue(null);
+    await expect(service.executeOperation('school-2', 'cashier-2', 'key-1')).rejects.toBeInstanceOf(NotFoundException);
+    expect(prismaMock.idempotencyKeys.findUnique).toHaveBeenCalledWith({ where: { scope_idempotencyKey: { scope: 'wallet:operations:school-2:cashier-2', idempotencyKey: 'key-1' } } });
   });
 
   it('creates a wallet for a student', async () => {
@@ -377,6 +392,23 @@ describe('WalletService', () => {
     prismaMock.walletTransactions.findFirst.mockResolvedValue(makeTransaction({ transactionType: TransactionType.Refund }));
     await expect(service.refundTransaction('school-1', 'tx-1', { reason: 'duplicate refund' }, 'user-1')).rejects.toBeInstanceOf(ConflictException);
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('does not reverse online top-ups without gateway refund confirmation', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.walletTransactions.findFirst.mockResolvedValue(makeTransaction({ transactionType: TransactionType.Credit, paymentMethod: PaymentMethod.Online }));
+    await expect(service.refundTransaction('school-1', 'tx-1', { reason: 'customer request' }, 'user-1')).rejects.toBeInstanceOf(ConflictException);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('scopes paginated movements and checks reversals outside the current page', async () => {
+    const { service, prismaMock } = createService();
+    prismaMock.studentWallets.findFirst.mockResolvedValue(makeWallet());
+    prismaMock.walletTransactions.count = jest.fn().mockResolvedValue(1);
+    prismaMock.walletTransactions.findMany.mockResolvedValueOnce([makeTransaction()]).mockResolvedValueOnce([{ reversalOfTransactionId: 'tx-1' }]);
+    const page = await service.listWalletMovements('school-1', 'wallet-1', { page: 1, limit: 20, type: TransactionType.Credit });
+    expect(page.items[0].isReversed).toBe(true);
+    expect(prismaMock.walletTransactions.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: 'school-1', walletId: 'wallet-1', transactionType: TransactionType.Credit }), take: 20 }));
   });
 
   it('requires a meaningful refund reason', async () => {

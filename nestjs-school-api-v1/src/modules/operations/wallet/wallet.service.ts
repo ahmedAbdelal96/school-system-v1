@@ -12,6 +12,9 @@ import { resolveSchoolCurrency } from '../../../common/finance/school-currency';
 import { LedgerService } from '../ledger/ledger.service';
 import { DeductWalletDto, RefundWalletTransactionDto, TopUpWalletDto } from './dto';
 import { WalletEntity, WalletTransactionEntity } from './entities';
+import { WalletMovementsQuery } from './dto/wallet-movements.query';
+import { WalletOperationRequestDto } from './dto/wallet-operation-request.dto';
+import { createHash } from 'crypto';
 
 type WalletRecord = {
   id: string;
@@ -74,6 +77,56 @@ export class WalletService {
       orderBy: [{ studentCode: 'asc' }, { id: 'asc' }], take: 20,
     });
     return students.map((student) => ({ id: student.id, code: student.studentCode, name: student.users?.nameAr || student.users?.fullName || '' }));
+  }
+
+  private operationScope(schoolId: string, userId: string) { return `wallet:operations:${schoolId}:${userId}`; }
+
+  async pendingOperations(schoolId: string, userId: string) {
+    const rows = await this.prisma.idempotencyKeys.findMany({
+      where: { scope: this.operationScope(schoolId, userId), status: 'Processing', resourceType: 'WalletOperation' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 50,
+    });
+    return rows.map((row) => row.responsePayload);
+  }
+
+  async registerOperation(schoolId: string, userId: string, body: WalletOperationRequestDto) {
+    await this.requireWallet(schoolId, body.walletId);
+    if (body.kind === 'refund') {
+      const original = await this.requireTransaction(schoolId, body.transactionId!);
+      if (original.walletId !== body.walletId) throw new NotFoundException('Wallet transaction not found');
+      if (!body.reason?.trim() || body.reason.trim().length < 3) throw new BadRequestException('A refund reason is required');
+    }
+    const payload = { walletId: body.walletId, kind: body.kind, key: body.key, ...(body.kind === 'refund' ? { transactionId: body.transactionId!, reason: body.reason!.trim() } : { amount: body.amount! }) };
+    const requestHash = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    const scope = this.operationScope(schoolId, userId);
+    try {
+      await this.prisma.idempotencyKeys.create({ data: { scope, idempotencyKey: body.key, requestHash, status: 'Processing', responsePayload: payload, resourceType: 'WalletOperation', resourceId: body.walletId, expiresAt: new Date(Date.now() + 3650 * 86400000) } });
+    } catch (error: any) {
+      if (error?.code !== 'P2002') throw error;
+      const existing = await this.prisma.idempotencyKeys.findUnique({ where: { scope_idempotencyKey: { scope, idempotencyKey: body.key } } });
+      if (!existing || existing.requestHash !== requestHash) throw new ConflictException('Operation key was reused with different details');
+    }
+    return payload;
+  }
+
+  async executeOperation(schoolId: string, userId: string, key: string) {
+    const scope = this.operationScope(schoolId, userId);
+    const record = await this.prisma.idempotencyKeys.findUnique({ where: { scope_idempotencyKey: { scope, idempotencyKey: key } } });
+    if (!record || record.resourceType !== 'WalletOperation' || !record.responsePayload || typeof record.responsePayload !== 'object' || Array.isArray(record.responsePayload)) throw new NotFoundException('Wallet operation not found');
+    if (record.status === 'Failed') throw new ConflictException('Wallet operation was rejected');
+    const request = record.responsePayload as unknown as WalletOperationRequestDto;
+    let result: WalletTransactionEntity;
+    try {
+      if (request.kind === 'top-up') result = await this.topUp(schoolId, request.walletId, { amount: request.amount!, paymentMethod: PaymentMethod.Cash, idempotencyKey: key }, userId);
+      else if (request.kind === 'deduct') result = await this.deduct(schoolId, request.walletId, { amount: request.amount!, idempotencyKey: key }, userId);
+      else if (request.kind === 'refund') result = await this.refundTransaction(schoolId, request.transactionId!, { reason: request.reason!, idempotencyKey: key }, userId);
+      else throw new BadRequestException('Invalid wallet operation');
+    } catch (error: any) {
+      if ([400, 403, 404, 409, 422].includes(error?.status)) await this.prisma.idempotencyKeys.updateMany({ where: { id: record.id, status: 'Processing' }, data: { status: 'Failed' } });
+      throw error;
+    }
+    await this.prisma.idempotencyKeys.updateMany({ where: { id: record.id, status: 'Processing' }, data: { status: 'Completed' } });
+    return result;
   }
 
   async getWalletByStudent(schoolId: string, studentId: string): Promise<WalletEntity> {
@@ -444,6 +497,9 @@ export class WalletService {
     if (original.transactionType === TransactionType.Refund) {
       throw new ConflictException('A refund cannot be refunded again');
     }
+    if (original.transactionType === TransactionType.Credit && original.paymentMethod === PaymentMethod.Online) {
+      throw new ConflictException('Online top-up refunds require confirmed payment gateway refund');
+    }
     const wallet = await this.requireWallet(schoolId, original.walletId);
 
     const idempotencyKey = this.normalizeIdempotencyKey(
@@ -552,6 +608,45 @@ export class WalletService {
     return transactions.map((transaction) =>
       this.mapTransaction(transaction as WalletTransactionRecord),
     );
+  }
+
+  async listWalletMovements(schoolId: string, walletId: string, query: WalletMovementsQuery) {
+    await this.requireWallet(schoolId, walletId);
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const from = query.dateFrom ? new Date(query.dateFrom) : undefined;
+    const to = query.dateTo ? new Date(query.dateTo) : undefined;
+    if (to && /^\d{4}-\d{2}-\d{2}$/.test(query.dateTo!)) to.setUTCDate(to.getUTCDate() + 1);
+    if (from && to && from >= to) throw new BadRequestException('Invalid date range');
+    const where: Prisma.WalletTransactionsWhereInput = {
+      schoolId, walletId, ...(query.type ? { transactionType: query.type } : {}),
+      ...(from || to ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) } } : {}),
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.walletTransactions.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit }),
+      this.prisma.walletTransactions.count({ where }),
+    ]);
+    const reversals = items.length ? await this.prisma.walletTransactions.findMany({
+      where: { schoolId, walletId, reversalOfTransactionId: { in: items.map((item) => item.id) } },
+      select: { reversalOfTransactionId: true },
+    }) : [];
+    const reversed = new Set(reversals.map((item) => item.reversalOfTransactionId));
+    return { items: items.map((item) => ({ ...this.mapTransaction(item), isReversed: reversed.has(item.id) })), total, page, limit };
+  }
+
+  async getCashTopUpReceipt(schoolId: string, transactionId: string) {
+    const transaction = await this.requireTransaction(schoolId, transactionId);
+    if (transaction.transactionType !== TransactionType.Credit || transaction.paymentMethod !== PaymentMethod.Cash || !transaction.ledgerJournalId) throw new NotFoundException('Cash receipt not found');
+    const wallet = await this.requireWallet(schoolId, transaction.walletId);
+    if (!wallet.studentId) throw new NotFoundException('Cash receipt not found');
+    const [school, student, journal, reversal] = await Promise.all([
+      this.prisma.schools.findFirst({ where: { id: schoolId }, select: { name: true, nameAr: true } }),
+      this.prisma.students.findFirst({ where: { id: wallet.studentId, schoolId }, select: { studentCode: true, users: { select: { fullName: true, nameAr: true } } } }),
+      this.prisma.ledgerJournal.findFirst({ where: { id: transaction.ledgerJournalId, schoolId, sourceType: 'WalletTransaction', sourceId: transaction.id }, select: { journalNo: true } }),
+      this.prisma.walletTransactions.findFirst({ where: { schoolId, walletId: wallet.id, reversalOfTransactionId: transaction.id }, select: { id: true } }),
+    ]);
+    if (!school || !student || !journal) throw new NotFoundException('Cash receipt not found');
+    return { schoolName: school.nameAr || school.name, studentName: student.users?.nameAr || student.users?.fullName || '', studentCode: student.studentCode, receiptNumber: journal.journalNo, amount: transaction.amount.toString(), currency: transaction.currency, createdAt: transaction.createdAt.toISOString(), isReversed: !!reversal };
   }
 
   private async ensureWalletForStudentInternal(

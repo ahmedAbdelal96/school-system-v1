@@ -364,8 +364,9 @@ export default async function middleware(
     }
     const { roles, schoolId } = session.user;
     const platformUser = schoolId === null && roles.some((role) => role === 'Superadmin' || role === 'ITSupport');
+    const accountantPath = getPathWithoutLocale(pathname);
     const accountantWallet = !platformRoute && schoolId !== null && roles.includes('Accountant') &&
-      ['/admin/fees-finance/wallet', '/admin/fees-finance/wallet-review'].includes(getPathWithoutLocale(pathname));
+      (['/admin/fees-finance/wallet', '/admin/fees-finance/wallet-review'].includes(accountantPath) || /^\/admin\/fees-finance\/wallet\/receipt\/[0-9a-f-]+$/i.test(accountantPath));
     const access = accountantWallet ? 'allow' : portalAccess(session.user, platformRoute ? 'platform' : 'school');
     if (access === 'school') return NextResponse.redirect(new URL(`/${locale}/admin/dashboard`, request.url));
     if (access === 'platform') return NextResponse.redirect(new URL(`/${locale}/super-admin/dashboard`, request.url));

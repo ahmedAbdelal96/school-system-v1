@@ -207,6 +207,7 @@ function HistoryTable({
 
   return (
     <DataTable
+      printTitle={t('student.history.title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.attendanceId}

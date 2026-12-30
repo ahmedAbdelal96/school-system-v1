@@ -36,7 +36,7 @@ export function StudentPrintView({
   };
 
   return (
-    <div className="student-print-view hidden text-black">
+    <div className="student-print-view text-black">
       <header className="border-b-2 border-black pb-4">
         <p className="text-xs font-semibold uppercase tracking-wide">{t('printTitle')}</p>
         <h1 className="mt-1 text-2xl font-black">{name}</h1>

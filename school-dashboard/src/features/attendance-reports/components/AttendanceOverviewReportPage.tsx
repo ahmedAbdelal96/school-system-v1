@@ -8,6 +8,7 @@ import Select from '@/components/form/Select';
 import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
 import { searchClassOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
+import { ExcelButton, PrintButton, PrintTable } from '@/features/printing';
 import Alert from '@/components/ui/alert/Alert';
 import {
   useAttendanceOverviewBreakdown,
@@ -237,9 +238,52 @@ export default function AttendanceOverviewReportPage() {
 
   return (
     <div className='space-y-6'>
-      <div className='space-y-2'>
-        <h1 className='text-2xl font-bold tracking-tight text-text-primary'>{t('title')}</h1>
-        <p className='text-sm text-text-secondary'>{t('description')}</p>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
+        <div className='space-y-2'>
+          <h1 className='text-2xl font-bold tracking-tight text-text-primary'>{t('title')}</h1>
+          <p className='text-sm text-text-secondary'>{t('description')}</p>
+        </div>
+        <div className='flex flex-wrap gap-2'>
+          <PrintButton
+            title={t('title')}
+            contextLines={[`${filters.dateFrom ?? ''} — ${filters.dateTo ?? ''}`]}
+            overview={kpis.map((kpi) => ({ label: kpi.label, value: String(kpi.value) }))}
+            documentType='attendance-overview-report'
+            disabled={!summary}
+            content={
+              <PrintTable
+                headers={[t('trend.title'), t('kpis.overallRate'), t('summary.presentCount'), t('summary.absentCount'), t('kpis.lateCount')]}
+                align={['start', 'center', 'center', 'center', 'center']}
+                rows={(trendQuery.data?.trend || []).map((point) => [
+                  point.label,
+                  formatPercent(point.attendanceRate),
+                  String(point.presentCount),
+                  String(point.absentCount),
+                  String(point.lateCount),
+                ])}
+              />
+            }
+          />
+          <ExcelButton
+            filename={t('title')}
+            disabled={!summary}
+            sheets={() => [
+              {
+                name: t('title'),
+                title: t('title'),
+                contextLines: [`${filters.dateFrom ?? ''} — ${filters.dateTo ?? ''}`],
+                headers: [t('trend.title'), t('kpis.overallRate'), t('summary.presentCount'), t('summary.absentCount'), t('kpis.lateCount')],
+                rows: (trendQuery.data?.trend || []).map((point) => [
+                  point.label,
+                  formatPercent(point.attendanceRate),
+                  point.presentCount,
+                  point.absentCount,
+                  point.lateCount,
+                ]),
+              },
+            ]}
+          />
+        </div>
       </div>
 
       <SectionCard title={t('filters.title')} description={t('filters.description')}>

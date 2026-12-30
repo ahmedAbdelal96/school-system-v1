@@ -30,12 +30,16 @@ const DynamicSidebar: React.FC<DynamicSidebarProps> = ({
   // Finance-operations screens ship their nav labels in their own namespace
   // (financeOperations.nav.*) so navigation.json stays untouched.
   const tFinanceOps = useTranslations("financeOperations");
+  // Printing screens likewise ship their nav labels in printing.nav.*.
+  const tPrinting = useTranslations("printing");
   const navLabel = (namespace: string, key: string) =>
     t.has(`${namespace}.${key}`)
       ? t(`${namespace}.${key}`)
       : tFinanceOps.has(`nav.${key}`)
         ? tFinanceOps(`nav.${key}`)
-        : t(`${namespace}.${key}`);
+        : tPrinting.has(`nav.${key}`)
+          ? tPrinting(`nav.${key}`)
+          : t(`${namespace}.${key}`);
   const isRTL = locale === "ar";
 
   // Remove locale prefix from pathname for matching

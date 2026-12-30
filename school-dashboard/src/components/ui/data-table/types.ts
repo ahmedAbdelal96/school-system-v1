@@ -229,6 +229,16 @@ export interface DataTableProps<T = any> {
   
   /** Export configuration */
   exportConfig?: ExportConfig;
+
+  /**
+   * Unified print outlet: when set, the toolbar shows the shared
+   * "طباعة / PDF" + Excel actions printing exactly the rows on
+   * screen (action columns excluded) under the school identity.
+   */
+  printTitle?: string;
+  printContextLines?: string[];
+  printDocumentType?: string;
+  printOrientation?: 'portrait' | 'landscape';
   
   // ==================== Styling ====================
   

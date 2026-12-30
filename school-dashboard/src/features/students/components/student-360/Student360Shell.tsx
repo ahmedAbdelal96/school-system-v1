@@ -14,6 +14,8 @@ import { useMe } from '@/lib/api/hooks/use-auth';
 import { Student360Header } from './Student360Header';
 import { Student360Tabs, Student360TabKey } from './Student360Tabs';
 import { StudentPrintView } from './StudentPrintView';
+import { PrintButton } from '@/features/printing';
+import { useTranslations } from 'next-intl';
 
 import OverviewTab from './tabs/OverviewTab';
 import ProfileTab from './tabs/ProfileTab';
@@ -36,6 +38,7 @@ const ADMIN_ROLES = ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'SUPERADMIN'
 export function Student360Shell({ studentId }: Student360ShellProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const tPrint = useTranslations('students.profile360');
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -132,10 +135,7 @@ export function Student360Shell({ studentId }: Student360ShellProps) {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 w-full max-w-full">
-      {/* Print-only clean file (header, cards, health, alerts, loaded timeline) */}
-      <StudentPrintView profile={profile} timelineItems={timelineItems} />
-
-      <div className="space-y-6 print:hidden">
+      <div className="space-y-6">
         {/* 1. Persistent Student 360 Header */}
         <Student360Header
           student={student}
@@ -147,7 +147,55 @@ export function Student360Shell({ studentId }: Student360ShellProps) {
           onEditProfile={() => handleTabChange('profile')}
           profile={profile}
           onSwitchStudent={handleSwitchStudent}
-          onPrint={() => window.print()}
+          printAction={
+            <PrintButton
+              size="sm"
+              label={tPrint('printFile')}
+              title={tPrint('printTitle')}
+              contextLines={[
+                [
+                  profile?.student.gradeName,
+                  profile?.student.sectionName,
+                  profile?.student.academicYearName,
+                ]
+                  .filter(Boolean)
+                  .join(' • '),
+              ]}
+              overview={
+                profile
+                  ? [
+                      {
+                        label: tPrint('attendancePercent'),
+                        value:
+                          profile.cards.attendancePercent === null
+                            ? '—'
+                            : `${profile.cards.attendancePercent}%`,
+                      },
+                      {
+                        label: tPrint('averagePercent'),
+                        value:
+                          profile.cards.averagePercent === null
+                            ? '—'
+                            : `${profile.cards.averagePercent}%`,
+                      },
+                      {
+                        label: tPrint('overdueTotal'),
+                        value: String(profile.cards.overdueTotal ?? '—'),
+                      },
+                    ]
+                  : []
+              }
+              documentType="student-file"
+              referenceId={studentId}
+              sensitive
+              showSignatures={false}
+              shellVariant="minimal"
+              disabled={!profile}
+              content={
+                <StudentPrintView profile={profile} timelineItems={timelineItems} />
+              }
+            />
+          }
         />
 
         {/* 2. URL-based Navigation Tabs */}

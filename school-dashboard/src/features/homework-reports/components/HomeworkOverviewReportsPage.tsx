@@ -206,6 +206,7 @@ function AssignmentsTable({
 
   return (
     <DataTable
+      printTitle={t('title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.homeworkId}
@@ -663,6 +664,7 @@ export default function HomeworkOverviewReportsPage() {
           ) : studentSummaryQuery.data?.rows.length ? (
             <div className='grid gap-6 xl:grid-cols-2'>
               <DataTable
+                printTitle={t('phase2.students.title')}
                 data={studentSummaryQuery.data.rows.slice(0, 20)}
                 columns={[
                   { id: 'studentName', header: t('phase2.students.student'), accessor: (row) => isAr ? row.studentNameAr || row.studentName : row.studentName, cell: (row) => <StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /> },

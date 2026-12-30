@@ -167,6 +167,7 @@ function StudentsTable({
 
   return (
     <DataTable
+      printTitle={t('class.students.title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.studentId}

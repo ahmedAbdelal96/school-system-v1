@@ -244,6 +244,7 @@ export const adminNavigation: NavigationConfig = {
         { key: "medicalReports", path: "/reports/medical" },
         { key: "engagementReports", path: "/reports/engagement" },
         { key: "securityComplianceReports", path: "/reports/security-compliance" },
+        { key: "govOutputs", path: "/printing/gov" },
       ],
     },
   ],
@@ -254,6 +255,7 @@ export const adminNavigation: NavigationConfig = {
       icon: <Icons.Gear />,
       subItems: [
         { key: "schoolSetup", path: "/school-setup" },
+        { key: "printingIdentity", path: "/printing/identity" },
         { key: "academicYear", path: "/academic-years" },
         { key: "departments", path: "/grade-levels" },
         { key: "schoolProfile", path: "/academic-calendar" },

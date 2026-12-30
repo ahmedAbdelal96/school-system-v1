@@ -10,9 +10,11 @@
 
 import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { toast } from 'sonner';
-import { FileSpreadsheet, Printer } from 'lucide-react';
 import Button from '@/components/ui/button/Button';
+import { ExcelButton, PrintButton } from '@/features/printing';
+import { timetableEditorApi } from '@/lib/api/timetable-editor';
+import { fetchAllClasses } from '@/lib/api/entity-lookups';
+import { WEEK_DAYS } from '@/types/timetable-editor';
 import {
   useTimetableOptions,
   useTimetableView,
@@ -21,20 +23,17 @@ import {
   useAcademicTerms,
   useAllAcademicYears,
 } from '@/lib/api/hooks/use-academic-years';
-import { useMe } from '@/lib/api/hooks/use-auth';
-import type { EditorEntry } from '@/types/timetable-editor';
+import type { EditorEntry, TimetableViewData } from '@/types/timetable-editor';
 import {
   EmptyPanel,
   ErrorPanel,
   LoadingPanel,
   PickerCombobox,
   ScheduleGrid,
-  SchedulePrintStyles,
   YearTermSectionSelectors,
-  exportScheduleToExcel,
+  entriesBySlot,
+  entryKey,
   localizedName,
-  printAreaClass,
-  printScheduleArea,
   type ScheduleSelection,
 } from './shared';
 
@@ -54,7 +53,6 @@ export default function TimetableViews() {
 
   const yearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTerms(selection.academicYearId || undefined);
-  const meQuery = useMe();
   // Real teacher/room records with UUIDs from the options endpoint;
   // the room view endpoint only accepts a room UUID.
   const optionsQuery = useTimetableOptions(
@@ -100,35 +98,8 @@ export default function TimetableViews() {
     return parts.join(' • ');
   };
 
-  const exportExcel = async () => {
-    if (!view) return;
-    try {
-      await exportScheduleToExcel({
-        title,
-        dayStructure: view.dayStructure,
-        entries: view.entries,
-        dayLabel: (day) => t(`grid.days.${day}`),
-        periodLabel: (order, label, isBreak) =>
-          label || (isBreak ? t('dayStructure.break') : `${t('grid.period')} ${order}`),
-        cellText,
-      });
-    } catch {
-      toast.error(t('views.exportError'));
-    }
-  };
-
   const hasEntries = (view?.entries ?? []).length > 0;
 
-  // Print header: school (when the session carries it), title,
-  // year/term — resolved from real data, omitted when unknown.
-  const me = meQuery.data as
-    | { user?: { schoolName?: string; schoolNameAr?: string; school?: { name?: string; nameAr?: string } } }
-    | undefined;
-  const schoolName = localizedName(
-    locale,
-    me?.user?.schoolName ?? me?.user?.school?.name,
-    me?.user?.schoolNameAr ?? me?.user?.school?.nameAr,
-  );
   const yearName = (() => {
     const year = (yearsQuery.data?.data ?? []).find(
       (row) => row.id === selection.academicYearId,
@@ -143,10 +114,137 @@ export default function TimetableViews() {
     }>).find((row) => row.id === selection.termId);
     return term ? localizedName(locale, term.name, term.nameAr) : '';
   })();
+  const contextLine = yearName
+    ? termName
+      ? t('views.academicYearTerm', { year: yearName, term: termName })
+      : yearName
+    : '';
+
+  const gridFor = (data: TimetableViewData, viewKind: ViewKind) => (
+    <ScheduleGrid
+      dayStructure={data.dayStructure}
+      entries={data.entries}
+      renderCell={(_day, _period, entry) => (
+        <div className="min-h-14 rounded-xl bg-gray-50 px-2.5 py-2">
+          {entry ? (
+            <>
+              <span className="block font-bold text-gray-900">
+                {localizedName(locale, entry.subjectName, entry.subjectNameAr) ||
+                  t('editor.unknownSubject')}
+              </span>
+              {viewKind !== 'teacher' && entry.teacherName ? (
+                <span className="block text-xs text-gray-600">{entry.teacherName}</span>
+              ) : null}
+              {viewKind !== 'section' && entry.sectionName ? (
+                <span className="block text-xs text-gray-600">{entry.sectionName}</span>
+              ) : null}
+              {viewKind !== 'room' && entry.roomName ? (
+                <span className="block text-xs text-gray-500">{entry.roomName}</span>
+              ) : null}
+            </>
+          ) : (
+            <span className="text-xs text-gray-400">—</span>
+          )}
+        </div>
+      )}
+    />
+  );
+
+  const excelSheets = () => {
+    if (!view) return [];
+    const days = view.dayStructure?.workingDays.length
+      ? WEEK_DAYS.filter((d) => view.dayStructure?.workingDays.includes(d))
+      : WEEK_DAYS.filter((d) => view.entries.some((e) => e.dayOfWeek === d));
+    const periods = view.dayStructure?.periods.length
+      ? view.dayStructure.periods
+      : [...new Set(view.entries.map((e) => e.periodOrder))]
+          .sort((a, b) => a - b)
+          .map((order) => ({ order, startTime: '', endTime: '', label: null, isBreak: false }));
+    const bySlot = entriesBySlot(view.entries);
+    return [
+      {
+        name: title,
+        title,
+        contextLines: [contextLine],
+        headers: ['', ...days.map((d) => t(`grid.days.${d}`))],
+        rows: periods.map((period) => [
+          `${period.label || (period.isBreak ? t('dayStructure.break') : `${t('grid.period')} ${period.order}`)}${
+            period.startTime ? ` (${period.startTime}–${period.endTime})` : ''
+          }`,
+          ...days.map((day) => {
+            if (period.isBreak) return period.label || t('dayStructure.break');
+            const entry = bySlot.get(entryKey(day, period.order));
+            return entry ? cellText(entry) : '';
+          }),
+        ]),
+      },
+    ];
+  };
+
+  /** Bulk: every section's published timetable, one page each. */
+  const prepareAllSections = async () => {
+    const classRows = (await fetchAllClasses()) as Array<Record<string, unknown>>;
+    const sections = classRows
+      .map((row) => ({
+        id: String(row.id ?? ''),
+        label:
+          localizedName(
+            locale,
+            typeof row.name === 'string' ? row.name : undefined,
+            typeof row.nameAr === 'string' ? row.nameAr : null,
+          ) || String(row.id ?? ''),
+      }))
+      .filter((row) => row.id);
+    const views: Array<{ label: string; data: TimetableViewData }> = [];
+    for (let i = 0; i < sections.length; i += 5) {
+      const chunk = sections.slice(i, i + 5);
+      const results = await Promise.all(
+        chunk.map(async (section) => {
+          try {
+            const data = await timetableEditorApi.getView(
+              'section',
+              section.id,
+              selection.academicYearId,
+              selection.termId,
+            );
+            return { label: section.label, data };
+          } catch {
+            return null;
+          }
+        }),
+      );
+      for (const result of results) {
+        if (result && result.data.entries.length > 0) views.push(result);
+      }
+    }
+    if (views.length === 0) throw new Error('no-published-timetables');
+    const totalLessons = views.reduce((sum, item) => sum + item.data.entries.length, 0);
+    return {
+      overview: [
+        { label: t('views.tabs.section'), value: String(views.length) },
+        { label: t('grid.period'), value: String(totalLessons) },
+      ],
+      countLabel: `${views.length} • ${contextLine}`,
+      content: (
+        <div>
+          {views.map((item, index) => (
+            <div
+              key={item.label}
+              className={index < views.length - 1 ? 'printing-page-break' : ''}
+            >
+              <h3 className="mb-3 text-center text-lg font-extrabold text-gray-900">
+                {t('views.sectionTitle')} — {item.label}
+              </h3>
+              {gridFor(item.data, 'section')}
+            </div>
+          ))}
+        </div>
+      ),
+    };
+  };
 
   return (
     <div className="space-y-4">
-      <SchedulePrintStyles />
 
       <div className="flex flex-wrap gap-2 print:hidden" role="tablist">
         {(['section', 'teacher', 'room'] as ViewKind[]).map((value) => (
@@ -160,15 +258,38 @@ export default function TimetableViews() {
             {t(`views.tabs.${value}`)}
           </Button>
         ))}
-        <div className="ms-auto flex gap-2">
-          <Button variant="outline" disabled={!hasEntries} onClick={printScheduleArea}>
-            <Printer className="h-4 w-4" />
-            {t('views.print')}
-          </Button>
-          <Button variant="outline" disabled={!hasEntries} onClick={exportExcel}>
-            <FileSpreadsheet className="h-4 w-4" />
-            {t('views.exportExcel')}
-          </Button>
+        <div className="ms-auto flex flex-wrap gap-2">
+          <PrintButton
+            title={title}
+            contextLines={[contextLine]}
+            overview={
+              view
+                ? [{ label: t('grid.period'), value: String(view.entries.length) }]
+                : []
+            }
+            documentType={`timetable-${kind}`}
+            referenceId={entityId || undefined}
+            defaultOrientation="landscape"
+            showSignatures={false}
+            disabled={!hasEntries}
+            content={view ? gridFor(view, kind) : null}
+          />
+          <ExcelButton
+            filename={title}
+            sheets={excelSheets}
+            label={t('views.exportExcel')}
+            disabled={!hasEntries}
+          />
+          <PrintButton
+            label={t('views.printAllSections')}
+            title={t('views.printAllSections')}
+            contextLines={[contextLine]}
+            documentType="timetable-all-sections"
+            defaultOrientation="landscape"
+            showSignatures={false}
+            disabled={!selection.academicYearId}
+            prepare={prepareAllSections}
+          />
         </div>
       </div>
 
@@ -233,58 +354,14 @@ export default function TimetableViews() {
           description={t('views.emptyDescription')}
         />
       ) : (
-        <div className={printAreaClass}>
+        <div>
           <header className="mb-4 text-center">
-            {schoolName ? (
-              <p className="text-base font-bold text-text-primary">{schoolName}</p>
-            ) : null}
             <h2 className="text-xl font-extrabold text-text-primary">{title}</h2>
-            {yearName ? (
-              <p className="mt-1 text-sm text-text-secondary">
-                {termName
-                  ? t('views.academicYearTerm', { year: yearName, term: termName })
-                  : yearName}
-              </p>
+            {contextLine ? (
+              <p className="mt-1 text-sm text-text-secondary">{contextLine}</p>
             ) : null}
-            <p className="mt-1 hidden text-xs text-text-muted print:block">
-              {t('views.printedOn', {
-                date: new Date().toLocaleDateString(locale),
-              })}
-            </p>
           </header>
-          <ScheduleGrid
-            dayStructure={view?.dayStructure ?? null}
-            entries={view?.entries ?? []}
-            renderCell={(_day, _period, entry) => (
-              <div className="min-h-14 rounded-xl bg-surface-secondary px-2.5 py-2">
-                {entry ? (
-                  <>
-                    <span className="block font-bold text-text-primary">
-                      {localizedName(locale, entry.subjectName, entry.subjectNameAr) ||
-                        t('editor.unknownSubject')}
-                    </span>
-                    {kind !== 'teacher' && entry.teacherName ? (
-                      <span className="block text-xs text-text-secondary">
-                        {entry.teacherName}
-                      </span>
-                    ) : null}
-                    {kind !== 'section' && entry.sectionName ? (
-                      <span className="block text-xs text-text-secondary">
-                        {entry.sectionName}
-                      </span>
-                    ) : null}
-                    {kind !== 'room' && entry.roomName ? (
-                      <span className="block text-xs text-text-muted">
-                        {entry.roomName}
-                      </span>
-                    ) : null}
-                  </>
-                ) : (
-                  <span className="text-xs text-text-muted">—</span>
-                )}
-              </div>
-            )}
-          />
+          {view ? gridFor(view, kind) : null}
         </div>
       )}
     </div>

@@ -29,6 +29,7 @@ import { DataTableLoading } from './DataTableLoading';
 import { DataTableEmpty } from './DataTableEmpty';
 import { DataTablePagination } from './DataTablePagination';
 import { DataTableExport } from './DataTableExport';
+import { ExcelButton, PrintButton, PrintTable } from '@/features/printing';
 import {
   getColumnAlignment,
   sortData,
@@ -89,6 +90,10 @@ export function DataTable<T = any>({
   
   // Export
   exportConfig,
+  printTitle,
+  printContextLines,
+  printDocumentType,
+  printOrientation,
   
   // Styling
   className = '',
@@ -160,6 +165,35 @@ export function DataTable<T = any>({
     return result;
   }, [safeData, activeFilters, activeSort, columns]);
   
+  // Unified print outlet data: string-headed, non-action columns and
+  // the exact rows on screen (filtered/sorted as displayed).
+  const printableColumns = useMemo(
+    () =>
+      columns.filter(
+        (column: any) =>
+          typeof column.header === 'string' &&
+          column.header.trim() &&
+          !isActionColumnId(getColumnId(column)) &&
+          (column.accessor || column.accessorKey || getColumnId(column)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [columns],
+  );
+  const printableRows = useMemo(
+    () =>
+      processedData.map((row) =>
+        printableColumns.map((column: any) => {
+          const value = getCellValue(row, column);
+          if (value === null || value === undefined) return '—';
+          if (typeof value === 'boolean') return value ? '✓' : '—';
+          if (typeof value === 'object') return '—';
+          return String(value);
+        }),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [processedData, printableColumns],
+  );
+
   // Handle sort column click
   const handleSortClick = (columnId: string) => {
     const column = columns.find((col) => getColumnId(col) === columnId);
@@ -219,14 +253,61 @@ export function DataTable<T = any>({
   
   return (
     <div className={`${className}`}>
-      {/* Toolbar: Export button */}
-      {exportConfig?.enabled && (
-        <div className={`mb-4 flex ${rtl ? 'justify-start' : 'justify-end'}`}>
-          <DataTableExport
-            data={processedData}
-            columns={columns}
-            config={exportConfig}
-          />
+      {/* Toolbar: unified print/PDF + Excel, and legacy export */}
+      {(printTitle || exportConfig?.enabled) && (
+        <div className="mb-4 flex flex-wrap justify-end gap-2">
+          {printTitle ? (
+            <>
+              <PrintButton
+                size="sm"
+                title={printTitle}
+                contextLines={printContextLines}
+                overview={[
+                  {
+                    label: rtl ? 'عدد الصفوف' : 'Rows',
+                    value: String(printableRows.length),
+                  },
+                ]}
+                documentType={printDocumentType ?? 'report-table'}
+                defaultOrientation={
+                  printOrientation ??
+                  (printableColumns.length > 6 ? 'landscape' : 'portrait')
+                }
+                showSignatures={false}
+                content={
+                  <PrintTable
+                    headers={printableColumns.map(
+                      (column: any) => column.header as string,
+                    )}
+                    rows={printableRows}
+                    fontSize={printableColumns.length > 7 ? 11 : 13}
+                  />
+                }
+              />
+              <ExcelButton
+                size="sm"
+                filename={printTitle}
+                sheets={() => [
+                  {
+                    name: printTitle,
+                    title: printTitle,
+                    contextLines: printContextLines,
+                    headers: printableColumns.map(
+                      (column: any) => column.header as string,
+                    ),
+                    rows: printableRows,
+                  },
+                ]}
+              />
+            </>
+          ) : null}
+          {exportConfig?.enabled && (
+            <DataTableExport
+              data={processedData}
+              columns={columns}
+              config={exportConfig}
+            />
+          )}
         </div>
       )}
       

@@ -22,6 +22,7 @@ import Button from '@/components/ui/button/Button';
 import { Modal } from '@/components/ui/modal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { assessmentApi } from '@/lib/api/assessment';
+import { ExcelButton, PrintButton, PrintTable } from '@/features/printing';
 import {
   cardClass,
   ClassCombobox,
@@ -156,6 +157,56 @@ export default function ResultsOverview() {
       ]
     : [];
 
+  const classLabel = classes.find((item) => item.id === classId)?.label ?? '';
+  const contextLine = [context.yearLabel, context.termLabel, classLabel]
+    .filter(Boolean)
+    .join(' • ');
+  const statusText = (status: string) => {
+    const kind = statusKind(status);
+    return kind === 'unknown' && status && /[\u0600-\u06FF]/.test(status)
+      ? status
+      : t(`common.status${kind[0].toUpperCase()}${kind.slice(1)}` as never);
+  };
+  const printHeaders = [
+    t('results.student'),
+    t('results.total'),
+    t('results.percent'),
+    t('results.band'),
+    t('results.rank'),
+    t('results.status'),
+    t('results.failedSubjects'),
+    t('results.missingSubjects'),
+  ];
+  const printRows = students.map((student) => [
+    student.code ? `${student.name} (${student.code})` : student.name,
+    student.total === null
+      ? t('results.none')
+      : t('common.outOf', {
+          total: fmtNumber(student.total),
+          max: fmtNumber(student.maxTotal),
+        }),
+    fmtPercent(student.percent),
+    student.band ?? t('results.none'),
+    student.rank === null ? t('results.none') : fmtNumber(student.rank),
+    statusText(student.status),
+    student.failedSubjects.length > 0
+      ? student.failedSubjects.join('، ')
+      : t('results.none'),
+    student.subjects
+      .filter((subject) => subject.missingComponents.length > 0)
+      .map((subject) => localizedName(locale, subject.name, subject.nameAr))
+      .join('، ') || t('results.none'),
+  ]);
+  const printOverview = summary
+    ? [
+        { label: t('results.studentsCount'), value: fmtNumber(summary.studentsCount) },
+        { label: t('results.passCount'), value: fmtNumber(summary.passCount) },
+        { label: t('results.secondRoundCount'), value: fmtNumber(summary.secondRoundCount) },
+        { label: t('results.failCount'), value: fmtNumber(summary.failCount) },
+        { label: t('results.averagePercent'), value: fmtPercent(summary.averagePercent) },
+      ]
+    : [];
+
   return (
     <div className="space-y-5">
       <div className={cardClass}>
@@ -186,6 +237,36 @@ export default function ResultsOverview() {
               >
                 {t('results.publish')}
               </Button>
+              <PrintButton
+                title={t('results.title')}
+                contextLines={[contextLine]}
+                overview={printOverview}
+                documentType="class-results"
+                referenceId={classId || undefined}
+                defaultOrientation="landscape"
+                disabled={!ready || students.length === 0}
+                content={
+                  <PrintTable
+                    headers={printHeaders}
+                    rows={printRows}
+                    align={['start', 'center', 'center', 'center', 'center', 'center', 'start', 'start']}
+                    fontSize={12}
+                  />
+                }
+              />
+              <ExcelButton
+                filename={`${t('results.title')}-${classLabel}`}
+                disabled={!ready || students.length === 0}
+                sheets={() => [
+                  {
+                    name: t('results.title'),
+                    title: t('results.title'),
+                    contextLines: [contextLine],
+                    headers: printHeaders,
+                    rows: printRows,
+                  },
+                ]}
+              />
             </div>
             <p className="text-xs text-text-muted">{t('results.approvePublishHint')}</p>
           </div>

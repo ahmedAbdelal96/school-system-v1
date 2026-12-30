@@ -343,7 +343,8 @@
     "exportExcel": "Export Excel",
     "exportError": "Could not export the timetable to Excel. Try again.",
     "academicYearTerm": "{year} — {term}",
-    "printedOn": "Printed on {date}"
+    "printedOn": "Printed on {date}",
+    "printAllSections": "Print all section timetables"
   },
   "stages": {
     "Primary": "Primary",

@@ -343,7 +343,8 @@
     "exportExcel": "تصدير Excel",
     "exportError": "تعذّر تصدير الجدول إلى Excel. حاول مرة أخرى.",
     "academicYearTerm": "{year} — {term}",
-    "printedOn": "طُبع في {date}"
+    "printedOn": "طُبع في {date}",
+    "printAllSections": "طباعة جداول كل الشعب"
   },
   "stages": {
     "Primary": "الابتدائية",

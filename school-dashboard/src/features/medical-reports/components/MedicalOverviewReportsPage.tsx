@@ -134,6 +134,7 @@ function DetailsTable({
 
   return (
     <DataTable
+      printTitle={t('title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.recordId}

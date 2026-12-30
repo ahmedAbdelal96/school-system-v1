@@ -100,6 +100,7 @@ function DetailsTable({ rows, t }: { rows: SecurityComplianceDetailRow[]; t: Ret
 
   return (
     <DataTable
+      printTitle={t('title')}
       data={rows}
       columns={columns}
       getRowId={(row) => `${row.itemType}-${row.id}`}
@@ -137,6 +138,7 @@ function ActorRowsTable({
 
   return (
     <DataTable
+      printTitle={t('title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.actor}
@@ -175,6 +177,7 @@ function IpRowsTable({
 
   return (
     <DataTable
+      printTitle={t('title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.sourceIp}

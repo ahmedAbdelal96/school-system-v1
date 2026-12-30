@@ -8,6 +8,7 @@ import Select from '@/components/form/Select';
 import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
 import { searchClassOptions, searchSubjectOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
+import { ExcelButton, PrintButton, PrintTable } from '@/features/printing';
 import Alert from '@/components/ui/alert/Alert';
 import {
   useExamsOverviewBreakdown,
@@ -261,9 +262,50 @@ export default function ExamsOverviewReportPage() {
 
   return (
     <div className='space-y-6'>
-      <div className='space-y-2'>
-        <h1 className='text-2xl font-bold tracking-tight text-text-primary'>{t('title')}</h1>
-        <p className='text-sm text-text-secondary'>{t('description')}</p>
+      <div className='flex flex-wrap items-start justify-between gap-3'>
+        <div className='space-y-2'>
+          <h1 className='text-2xl font-bold tracking-tight text-text-primary'>{t('title')}</h1>
+          <p className='text-sm text-text-secondary'>{t('description')}</p>
+        </div>
+        <div className='flex flex-wrap gap-2'>
+          <PrintButton
+            title={t('title')}
+            contextLines={[`${filters.dateFrom ?? ''} — ${filters.dateTo ?? ''}`]}
+            overview={kpis.map((kpi) => ({ label: kpi.label, value: String(kpi.value) }))}
+            documentType='exams-overview-report'
+            disabled={!summary}
+            content={
+              <PrintTable
+                headers={[t('trend.title'), t('kpis.totalExams'), t('kpis.upcomingExams'), t('kpis.readinessRate')]}
+                align={['start', 'center', 'center', 'center']}
+                rows={(trendQuery.data?.trend || []).map((point) => [
+                  point.label,
+                  String(point.totalExams),
+                  String(point.upcomingExams),
+                  String(point.readyExams),
+                ])}
+              />
+            }
+          />
+          <ExcelButton
+            filename={t('title')}
+            disabled={!summary}
+            sheets={() => [
+              {
+                name: t('title'),
+                title: t('title'),
+                contextLines: [`${filters.dateFrom ?? ''} — ${filters.dateTo ?? ''}`],
+                headers: [t('trend.title'), t('kpis.totalExams'), t('kpis.upcomingExams'), t('kpis.readinessRate')],
+                rows: (trendQuery.data?.trend || []).map((point) => [
+                  point.label,
+                  point.totalExams,
+                  point.upcomingExams,
+                  point.readyExams,
+                ]),
+              },
+            ]}
+          />
+        </div>
       </div>
 
       <SectionCard title={t('filters.title')} description={t('filters.description')}>

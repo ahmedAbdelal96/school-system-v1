@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import Alert from '@/components/ui/alert/Alert';
 import Button from '@/components/ui/button/Button';
 import { financeOperationsApi } from '@/lib/api/finance-operations';
+import { PrintButton, PrintTable } from '@/features/printing';
 import type { CategoryTotal, MoneyValue } from '@/types/finance-operations';
 import {
   ErrorState,
@@ -115,14 +116,64 @@ export default function IncomeStatementPage() {
         title={t('title')}
         subtitle={t('subtitle')}
         action={
-          <Button
-            onClick={exportExcel}
-            disabled={!statement}
-            isLoading={exporting}
-            startIcon={<Download className="h-4 w-4" />}
-          >
-            {tc('exportExcel')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <PrintButton
+              title={t('title')}
+              contextLines={[`${range.from} — ${range.to}`]}
+              overview={
+                statement
+                  ? [
+                      { label: t('revenue'), value: money(statement.revenue.total) },
+                      { label: t('expenses'), value: money(statement.expenses.total) },
+                      {
+                        label: netProfit >= 0 ? t('netProfit') : t('netLoss'),
+                        value: money(statement.netProfit),
+                      },
+                    ]
+                  : []
+              }
+              documentType="income-statement"
+              disabled={!statement}
+              content={
+                statement ? (
+                  <PrintTable
+                    headers={[t('category'), tc('amount')]}
+                    align={['start', 'end']}
+                    rows={[
+                      [
+                        <span key="r" className="font-extrabold">{t('revenue')}</span>,
+                        <span key="rv" className="font-extrabold">
+                          {money(statement.revenue.total)}
+                        </span>,
+                      ],
+                      ...revenueRows.map((row) => [`— ${row.label}`, money(row.total)]),
+                      [
+                        <span key="e" className="font-extrabold">{t('expenses')}</span>,
+                        <span key="ev" className="font-extrabold">
+                          {money(statement.expenses.total)}
+                        </span>,
+                      ],
+                      ...expenseRows.map((row) => [`— ${row.label}`, money(row.total)]),
+                      [t('payroll'), money(statement.payroll.total)],
+                      [t('purchases'), money(statement.purchases.total)],
+                    ]}
+                    footerRow={[
+                      netProfit >= 0 ? t('netProfit') : t('netLoss'),
+                      money(statement.netProfit),
+                    ]}
+                  />
+                ) : null
+              }
+            />
+            <Button
+              onClick={exportExcel}
+              disabled={!statement}
+              isLoading={exporting}
+              startIcon={<Download className="h-4 w-4" />}
+            >
+              {tc('exportExcel')}
+            </Button>
+          </div>
         }
       />
       <PeriodFilter from={range.from} to={range.to} onChange={setRange} />

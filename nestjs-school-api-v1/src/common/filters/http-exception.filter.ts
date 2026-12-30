@@ -25,6 +25,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let message: string | string[] = 'Internal server error';
     let errors: any = null;
     let code: string | undefined;
+    let missing: any = null;
+    let missingCount: number | undefined;
 
     // معالجة HttpException من NestJS
     if (exception instanceof HttpException) {
@@ -35,6 +37,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message = (exceptionResponse as any).message || message;
         errors = (exceptionResponse as any).errors || null;
         code = (exceptionResponse as any).code;
+        // Structured missing-data list (e.g. government export 422):
+        // the client must see exactly what is incomplete, not just a
+        // message, before it may confirm exporting anyway.
+        missing = (exceptionResponse as any).missing || null;
+        missingCount = (exceptionResponse as any).missingCount;
       } else {
         message = exceptionResponse;
       }
@@ -85,6 +92,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       message,
       ...(code && { code }),
       ...(errors && { errors }),
+      ...(missing && { missing }),
+      ...(missingCount !== undefined && { missingCount }),
       // في Development: أضف الـ stack trace
       ...(process.env.NODE_ENV === 'development' &&
         exception instanceof Error && {

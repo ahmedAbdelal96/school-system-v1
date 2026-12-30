@@ -18,7 +18,6 @@ import {
   CheckCircle2,
   Hash,
   Lock,
-  Printer,
   Scale,
   Search,
   ShieldCheck,
@@ -29,6 +28,7 @@ import { ConfirmModal } from '@/components/common/ConfirmModal';
 import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
 import { SearchableCombobox } from '@/components/ui/searchable-combobox';
 import { assessmentApi } from '@/lib/api/assessment';
+import { PrintButton, PrintTable } from '@/features/printing';
 import { examApi } from '@/lib/api/exam';
 import type { ControlEntry } from '@/types/assessment';
 import {
@@ -86,8 +86,6 @@ export default function ControlRoom() {
   const [resolveNote, setResolveNote] = useState('');
   const [graceConfirm, setGraceConfirm] = useState(false);
   const [finalizeConfirm, setFinalizeConfirm] = useState(false);
-  const [sheetEntries, setSheetEntries] = useState<ControlEntry[]>([]);
-  const [printingSheet, setPrintingSheet] = useState(false);
   const cellRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   const selectedClass = classes.find((item) => item.id === classId);
@@ -261,17 +259,42 @@ export default function ControlRoom() {
     setFinalizeConfirm(true);
   };
 
-  const printSheet = async () => {
-    setPrintingSheet(true);
-    try {
-      const sheet = await assessmentApi.getControlSheet(selectedBatchId);
-      setSheetEntries(sheet.length > 0 ? sheet : entries);
-      window.setTimeout(() => window.print(), 150);
-    } catch (error) {
-      toast.error(errorMessage(error) || t('control.sheetError'));
-    } finally {
-      setPrintingSheet(false);
-    }
+  /** Entry sheet: secret numbers only, fetched fresh for print. */
+  const prepareSheet = async () => {
+    const sheet = await assessmentApi.getControlSheet(selectedBatchId);
+    const rows = sheet.length > 0 ? sheet : entries;
+    return {
+      overview: [
+        { label: t('control.secretNumber'), value: String(rows.length) },
+        {
+          label: t('control.finalScore'),
+          value: String(rows.filter((entry) => entry.finalScore !== null).length),
+        },
+      ],
+      content: (
+        <PrintTable
+          headers={[
+            t('control.secretNumber'),
+            t('control.firstScore'),
+            t('control.secondScore'),
+            t('control.finalScore'),
+            t('control.graceApplied'),
+          ]}
+          align={['start', 'center', 'center', 'center', 'center']}
+          rows={rows.map((entry) => [
+            <span key="secret" className="font-mono font-bold">
+              {entry.secretNumber}
+            </span>,
+            fmtNumber(entry.firstScore),
+            fmtNumber(entry.secondScore),
+            <span key="final" className="font-bold">
+              {fmtNumber(entry.finalScore)}
+            </span>,
+            entry.graceApplied ? `+${fmtNumber(entry.graceApplied)}` : '—',
+          ])}
+        />
+      ),
+    };
   };
 
   // Grace preview: exact when the batch carries a pass mark, honest otherwise.
@@ -322,13 +345,6 @@ export default function ControlRoom() {
 
   return (
     <div className="space-y-5">
-      <style>{`@media print {
-        body * { visibility: hidden !important; }
-        #assessment-control-sheet, #assessment-control-sheet * { visibility: visible !important; }
-        #assessment-control-sheet { position: absolute; inset: 0; width: 100%; }
-        @page { size: A4; margin: 12mm; }
-      }`}</style>
-
       {/* Create batch */}
       <div className={`${cardClass} print:hidden`}>
         <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-text-primary">
@@ -478,15 +494,21 @@ export default function ControlRoom() {
             >
               {t('control.applyGrace')}
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => void printSheet()}
-              disabled={!selectedBatchId || entries.length === 0 || printingSheet}
-              isLoading={printingSheet}
-              startIcon={<Printer className="h-4 w-4" aria-hidden />}
-            >
-              {t('control.printSheet')}
-            </Button>
+            <PrintButton
+              label={t('control.printSheet')}
+              title={t('control.sheetTitle')}
+              contextLines={[
+                [batch?.className, batch?.subjectName, batch?.componentName]
+                  .filter(Boolean)
+                  .join(' • '),
+                [context.yearLabel, context.termLabel].filter(Boolean).join(' • '),
+              ]}
+              documentType="control-sheet"
+              referenceId={selectedBatchId || undefined}
+              sensitive
+              disabled={!selectedBatchId || entries.length === 0}
+              prepare={prepareSheet}
+            />
             <Button
               onClick={handleFinalize}
               disabled={!selectedBatchId || finalized || entries.length === 0}
@@ -877,61 +899,6 @@ export default function ControlRoom() {
         variant="warning"
       />
 
-      {/* Print-only entry sheet: secret numbers only, no names */}
-      <div id="assessment-control-sheet" className="hidden print:block">
-        <section className="bg-white p-6 text-gray-900" dir={isAr ? 'rtl' : 'ltr'}>
-          <h2 className="mb-1 text-center text-2xl font-bold">
-            {t('control.sheetTitle')}
-          </h2>
-          <p className="mb-5 text-center text-sm text-gray-600">
-            {[batch?.className, batch?.subjectName, batch?.componentName]
-              .filter(Boolean)
-              .join(' • ')}
-          </p>
-          <table className="w-full border-collapse text-base">
-            <thead>
-              <tr className="bg-gray-100">
-                <th className="border border-gray-300 px-3 py-2 text-start">
-                  {t('control.secretNumber')}
-                </th>
-                <th className="border border-gray-300 px-3 py-2 text-center">
-                  {t('control.firstScore')}
-                </th>
-                <th className="border border-gray-300 px-3 py-2 text-center">
-                  {t('control.secondScore')}
-                </th>
-                <th className="border border-gray-300 px-3 py-2 text-center">
-                  {t('control.finalScore')}
-                </th>
-                <th className="border border-gray-300 px-3 py-2 text-center">
-                  {t('control.graceApplied')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sheetEntries.map((entry) => (
-                <tr key={entry.id}>
-                  <td className="border border-gray-300 px-3 py-2 font-mono font-bold">
-                    {entry.secretNumber}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-center">
-                    {fmtNumber(entry.firstScore)}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-center">
-                    {fmtNumber(entry.secondScore)}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-center font-bold">
-                    {fmtNumber(entry.finalScore)}
-                  </td>
-                  <td className="border border-gray-300 px-3 py-2 text-center">
-                    {entry.graceApplied ? `+${fmtNumber(entry.graceApplied)}` : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      </div>
     </div>
   );
 }

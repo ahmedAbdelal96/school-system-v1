@@ -112,6 +112,7 @@ function GapTable({
 
   return (
     <DataTable
+      printTitle={t('title')}
       data={rows}
       columns={columns}
       getRowId={(row) => `${row.gapType}-${row.entityId}`}

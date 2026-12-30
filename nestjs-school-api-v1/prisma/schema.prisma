@@ -823,6 +823,9 @@ model Schools {
   chatMessages              ChatMessages[]
   studentRestrictions       StudentRestrictions[]
   schoolSettings            SchoolSettings?
+  printSettings             SchoolPrintSettings?
+  printLogs                 PrintLogs[]
+  govExportColumnSettings   GovExportColumnSettings[]
   mediaFiles                MediaFiles[]
   notificationTemplates     NotificationTemplates[]
   uploads                   Uploads[] // Files uploaded within this school context
@@ -1084,6 +1087,8 @@ model Users {
   eventRsvps                                             EventRsvps[]
   eventAttendees                                         EventAttendees[]
   eventPhotosUploaded                                    EventPhotos[]
+
+  printLogs                                         PrintLogs[]                @relation("PrintLogPrinter")
 
   @@index([email], map: "idx_users_email")
   @@index([fullName], map: "idx_users_fullName")
@@ -5311,4 +5316,63 @@ model StudentHealthProfiles {
 
   @@index([schoolId], map: "idx_student_health_profiles_school")
   @@map("studentHealthProfiles")
+}
+
+// ===============================================
+// PRINTING & GOVERNMENT EXPORT (طباعة ومخرجات حكومية)
+// School print identity is configured once (license, footer,
+// signatures) and reused by every printed document. Print logs
+// record who printed a sensitive document. Government export
+// column settings are per school + template. Every row carries a
+// mandatory schoolId so central tenant enforcement covers it.
+// Templates are editable starting points, never an official
+// accreditation claim.
+// ===============================================
+
+model SchoolPrintSettings {
+  id            String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId      String   @unique @db.Uuid
+  licenseNumber String?  @db.VarChar(100)
+  footerNote    String?  @db.VarChar(500)
+  showPrintedBy Boolean  @default(true)
+  signatures    Json     @default("[]")
+  createdAt     DateTime @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime @updatedAt @db.Timestamp(6)
+
+  schools Schools @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("schoolPrintSettings")
+}
+
+model PrintLogs {
+  id           String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId     String   @db.Uuid
+  documentType String   @db.VarChar(80)
+  referenceId  String?  @db.VarChar(120)
+  title        String?  @db.VarChar(255)
+  copies       Int      @default(1)
+  printedBy    String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamp(6)
+
+  schools Schools @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  printer Users?  @relation("PrintLogPrinter", fields: [printedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([schoolId, createdAt], map: "idx_print_logs_school_created")
+  @@index([schoolId, documentType, createdAt], map: "idx_print_logs_school_type_created")
+  @@map("printLogs")
+}
+
+model GovExportColumnSettings {
+  id        String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId  String   @db.Uuid
+  template  String   @db.VarChar(50)
+  columns   Json     @default("[]")
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+
+  schools Schools @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([schoolId, template], map: "uq_gov_export_columns_school_template")
+  @@index([schoolId], map: "idx_gov_export_columns_school")
+  @@map("govExportColumnSettings")
 }

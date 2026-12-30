@@ -9,11 +9,12 @@ import { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Award, Eye, Loader2, Printer, Send } from 'lucide-react';
+import { Award, Eye, Loader2, Send } from 'lucide-react';
 import Button from '@/components/ui/button/Button';
 import { Modal } from '@/components/ui/modal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { assessmentApi } from '@/lib/api/assessment';
+import { PrintButton } from '@/features/printing';
 import type { CertificateDetail, CertificateSummary } from '@/types/assessment';
 import {
   cardClass,
@@ -44,7 +45,6 @@ function CertificateSheet({ detail }: { detail: CertificateDetail }) {
   return (
     <section
       className="mx-auto w-full max-w-[210mm] bg-white p-8 text-gray-900"
-      style={{ pageBreakAfter: 'always', breakAfter: 'page' }}
       dir={locale.startsWith('ar') ? 'rtl' : 'ltr'}
     >
       <div className="rounded-2xl border-4 border-double border-indigo-700 p-8">
@@ -219,8 +219,6 @@ export default function CertificatesPanel() {
   const [publishConfirm, setPublishConfirm] = useState(false);
   const [preview, setPreview] = useState<CertificateDetail | null>(null);
   const [previewLoadingId, setPreviewLoadingId] = useState('');
-  const [printDetails, setPrintDetails] = useState<CertificateDetail[]>([]);
-  const [preparingPrint, setPreparingPrint] = useState(false);
 
   const certificatesContext = {
     classId,
@@ -263,12 +261,6 @@ export default function CertificatesPanel() {
       toast.error(errorMessage(error) || t('certificates.publishError')),
   });
 
-  const printWith = (details: CertificateDetail[]) => {
-    setPrintDetails(details);
-    // Let React paint the print area before opening the print dialog.
-    window.setTimeout(() => window.print(), 150);
-  };
-
   const openPreview = async (certificate: CertificateSummary) => {
     setPreviewLoadingId(certificate.id);
     try {
@@ -281,36 +273,55 @@ export default function CertificatesPanel() {
     }
   };
 
-  const printClass = async () => {
-    setPreparingPrint(true);
-    try {
-      const details: CertificateDetail[] = [];
-      // Small chunks: a whole class without hammering the server at once.
-      for (let i = 0; i < latestCertificates.length; i += 5) {
-        const chunk = latestCertificates.slice(i, i + 5);
-        details.push(
-          ...(await Promise.all(
-            chunk.map((certificate) => assessmentApi.getCertificate(certificate.id)),
-          )),
-        );
-      }
-      printWith(details);
-    } catch (error) {
-      toast.error(errorMessage(error) || t('certificates.printError'));
-    } finally {
-      setPreparingPrint(false);
+  const classLabel = classes.find((item) => item.id === classId)?.label ?? '';
+  const contextLine = [context.yearLabel, context.termLabel, classLabel]
+    .filter(Boolean)
+    .join(' • ');
+
+  /** Bulk: latest published certificate per student, one page each. */
+  const prepareClassCertificates = async () => {
+    const details: CertificateDetail[] = [];
+    // Small chunks: a whole class without hammering the server at once.
+    for (let i = 0; i < latestCertificates.length; i += 5) {
+      const chunk = latestCertificates.slice(i, i + 5);
+      details.push(
+        ...(await Promise.all(
+          chunk.map((certificate) => assessmentApi.getCertificate(certificate.id)),
+        )),
+      );
     }
+    const percents = details
+      .map((detail) => detail.percent)
+      .filter((value): value is number => value !== null && Number.isFinite(value));
+    const average =
+      percents.length > 0
+        ? percents.reduce((sum, value) => sum + value, 0) / percents.length
+        : null;
+    return {
+      overview: [
+        { label: t('certificates.student'), value: String(details.length) },
+        ...(average !== null
+          ? [{ label: t('certificates.percent'), value: fmtPercent(average) }]
+          : []),
+      ],
+      countLabel: `${details.length} • ${contextLine}`,
+      content: (
+        <div>
+          {details.map((detail, index) => (
+            <div
+              key={detail.id}
+              className={index < details.length - 1 ? 'printing-page-break' : ''}
+            >
+              <CertificateSheet detail={detail} />
+            </div>
+          ))}
+        </div>
+      ),
+    };
   };
 
   return (
     <div className="space-y-5">
-      <style>{`@media print {
-        body * { visibility: hidden !important; }
-        #assessment-certificates-print, #assessment-certificates-print * { visibility: visible !important; }
-        #assessment-certificates-print { position: absolute; inset: 0; width: 100%; }
-        @page { size: A4; margin: 10mm; }
-      }`}</style>
-
       <div className={`${cardClass} print:hidden`}>
         <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end">
           <YearTermGradeSelectors context={context} showGrade={false} />
@@ -329,17 +340,18 @@ export default function CertificatesPanel() {
             >
               {t('certificates.publish')}
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => void printClass()}
-              disabled={!ready || latestCertificates.length === 0 || preparingPrint}
-              isLoading={preparingPrint}
-              startIcon={<Printer className="h-4 w-4" aria-hidden />}
-            >
-              {preparingPrint
-                ? t('certificates.preparingPrint')
-                : t('certificates.printClass')}
-            </Button>
+            <PrintButton
+              label={t('certificates.printClass')}
+              title={t('certificates.printClass')}
+              contextLines={[contextLine]}
+              documentType="certificates-class"
+              referenceId={classId || undefined}
+              sensitive
+              showSignatures={false}
+              shellVariant="minimal"
+              disabled={!ready || latestCertificates.length === 0}
+              prepare={prepareClassCertificates}
+            />
           </div>
         </div>
       </div>
@@ -441,12 +453,18 @@ export default function CertificatesPanel() {
                 <Button variant="outline" onClick={() => setPreview(null)}>
                   {t('common.close')}
                 </Button>
-                <Button
-                  startIcon={<Printer className="h-4 w-4" aria-hidden />}
-                  onClick={() => printWith([preview])}
-                >
-                  {t('certificates.printOne')}
-                </Button>
+                <PrintButton
+                  variant="primary"
+                  label={t('certificates.printOne')}
+                  title={t('certificates.certificateTitle')}
+                  contextLines={[contextLine, preview.student.name]}
+                  documentType="certificate"
+                  referenceId={preview.id}
+                  sensitive
+                  showSignatures={false}
+                  shellVariant="minimal"
+                  content={<CertificateSheet detail={preview} />}
+                />
               </div>
             </div>
             <div className="rounded-2xl border border-border-light bg-white">
@@ -472,12 +490,6 @@ export default function CertificatesPanel() {
         variant="warning"
       />
 
-      {/* Print-only area: one A4 page per student */}
-      <div id="assessment-certificates-print" className="hidden print:block">
-        {printDetails.map((detail) => (
-          <CertificateSheet key={detail.id} detail={detail} />
-        ))}
-      </div>
     </div>
   );
 }

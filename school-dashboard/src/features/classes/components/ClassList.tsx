@@ -7,6 +7,7 @@ import { useClassList } from '@/lib/api/hooks/use-classes';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import { ClassTable } from './ClassTable';
+import { AllClassRostersPrintButton } from './ClassRosterPrint';
 import Button from '@/components/ui/button/Button';
 import Input from '@/components/form/input/InputField';
 import Select from '@/components/form/Select';
@@ -144,14 +145,16 @@ export function ClassList({ basePath = '' }: ClassListProps) {
           </div>
         </div>
 
-        {/* Add New Button */}
-        <Button
-          onClick={() => router.push(`${basePath}/classes/new`)}
-          className="w-full md:w-auto"
-          startIcon={<PlusIcon className="h-5 w-5" />}
-        >
-          {t('actions.addNew')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <AllClassRostersPrintButton />
+          <Button
+            onClick={() => router.push(`${basePath}/classes/new`)}
+            className="w-full md:w-auto"
+            startIcon={<PlusIcon className="h-5 w-5" />}
+          >
+            {t('actions.addNew')}
+          </Button>
+        </div>
       </div>
 
       <ListKpiBar items={kpis} loading={isLoading} />

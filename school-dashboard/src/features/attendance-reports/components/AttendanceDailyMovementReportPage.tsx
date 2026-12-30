@@ -182,6 +182,7 @@ function ExceptionTable({
 
   return (
     <DataTable
+      printTitle={t('dailyMovement.title')}
       data={rows}
       columns={columns}
       getRowId={(row) => `${row.sessionId}:${row.exceptionType}`}

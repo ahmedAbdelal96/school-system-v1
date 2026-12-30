@@ -141,6 +141,7 @@ function RiskTable({
 
   return (
     <DataTable
+      printTitle={t('risks.title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.studentId}

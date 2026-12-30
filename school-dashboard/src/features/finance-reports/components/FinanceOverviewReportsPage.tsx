@@ -521,6 +521,7 @@ export default function FinanceOverviewReportsPage() {
           <p className='text-sm text-text-secondary'>{t('states.loadingFollowUp')}</p>
         ) : followUpQuery.data?.rows.length ? (
           <DataTable
+            printTitle={t('followUp.title')}
             data={followUpQuery.data.rows}
             columns={[
               { id: 'invoiceNumber', header: t('followUp.invoiceNumber'), accessor: (row) => row.invoiceNumber },
@@ -611,6 +612,7 @@ export default function FinanceOverviewReportsPage() {
         ) : overdueQuery.data?.rows.length ? (
           <>
             <DataTable
+              printTitle={t('overdue.title')}
               data={overdueQuery.data.rows}
               columns={[
                 { id: 'invoiceNumber', header: t('overdue.invoiceNumber'), accessor: (row) => row.invoiceNumber },

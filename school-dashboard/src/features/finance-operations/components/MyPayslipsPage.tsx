@@ -1,11 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { Printer } from 'lucide-react';
-import Button from '@/components/ui/button/Button';
 import { financeOperationsApi } from '@/lib/api/finance-operations';
+import { PrintButton, PrintTable } from '@/features/printing';
 import type { Payslip } from '@/types/finance-operations';
 import {
   EmptyState,
@@ -26,7 +25,6 @@ export default function MyPayslipsPage() {
   const statusLabel = useStatusLabel('payroll');
   const formatNumber = useNumberFormat();
   const months = tp.raw('months') as string[];
-  const [printingId, setPrintingId] = useState<string | null>(null);
 
   const payslipsQuery = useQuery({
     queryKey: ['finance-my-payslips'],
@@ -34,15 +32,6 @@ export default function MyPayslipsPage() {
   });
   const items = useMemo(() => payslipsQuery.data ?? [], [payslipsQuery.data]);
   const money = useMoney(items.find((i) => i.currency)?.currency);
-
-  const printPayslip = (payslip: Payslip) => {
-    setPrintingId(payslip.id);
-    // Let React apply the print-only visibility classes before printing.
-    window.setTimeout(() => {
-      window.print();
-      setPrintingId(null);
-    }, 50);
-  };
 
   const rows = (payslip: Payslip) => [
     { label: tp('baseSalary'), value: money(payslip.baseSalary, payslip.currency) },
@@ -53,9 +42,7 @@ export default function MyPayslipsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="print:hidden">
-        <PageHeader title={t('title')} subtitle={t('subtitle')} />
-      </div>
+      <PageHeader title={t('title')} subtitle={t('subtitle')} />
 
       {payslipsQuery.isLoading ? (
         <LoadingState />
@@ -68,9 +55,7 @@ export default function MyPayslipsPage() {
           {items.map((payslip) => (
             <article
               key={payslip.id}
-              className={`rounded-2xl border border-border-light bg-surface-primary p-5 ${
-                printingId && printingId !== payslip.id ? 'print:hidden' : ''
-              }`}
+              className="rounded-2xl border border-border-light bg-surface-primary p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-bold text-text-primary">
@@ -103,15 +88,43 @@ export default function MyPayslipsPage() {
                   </dd>
                 </div>
               </dl>
-              <div className="mt-4 flex justify-end print:hidden">
-                <Button
+              <div className="mt-4 flex justify-end">
+                <PrintButton
                   size="sm"
-                  variant="outline"
-                  onClick={() => printPayslip(payslip)}
-                  startIcon={<Printer className="h-4 w-4" />}
-                >
-                  {t('printPayslip')}
-                </Button>
+                  label={t('printPayslip')}
+                  title={`${t('title')} — ${months[payslip.month - 1] ?? payslip.month} ${formatNumber(payslip.year)}`}
+                  contextLines={[
+                    payslip.employeeName
+                      ? `${tp('employee')}: ${payslip.employeeName}`
+                      : '',
+                    payslip.paidAt ? `${tc('date')}: ${formatDate(payslip.paidAt)}` : '',
+                  ]}
+                  overview={[
+                    { label: tp('netPay'), value: money(payslip.netPay, payslip.currency) },
+                  ]}
+                  documentType="payslip"
+                  referenceId={payslip.id}
+                  sensitive
+                  defaultPaper="A5"
+                  content={
+                    <PrintTable
+                      headers={['', '']}
+                      align={['start', 'end']}
+                      rows={rows(payslip).map((row) => [
+                        <span key="label" className="text-gray-600">
+                          {row.label}
+                        </span>,
+                        <span key="value" className="font-bold">
+                          {row.value}
+                        </span>,
+                      ])}
+                      footerRow={[
+                        tp('netPay'),
+                        money(payslip.netPay, payslip.currency),
+                      ]}
+                    />
+                  }
+                />
               </div>
             </article>
           ))}

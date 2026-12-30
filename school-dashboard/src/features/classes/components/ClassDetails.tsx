@@ -7,6 +7,7 @@ import ComponentCard from '@/components/common/ComponentCard';
 import Badge from '@/components/ui/badge/Badge';
 import Button from '@/components/ui/button/Button';
 import { Loader2, Pencil, Users, TrendingUp, CheckCircle2, XCircle, ChevronLeft } from 'lucide-react';
+import { ClassRosterPrintActions } from './ClassRosterPrint';
 
 interface ClassDetailsProps {
   basePath?: string;
@@ -59,13 +60,20 @@ export default function ClassDetails({ basePath = '' }: ClassDetailsProps) {
             )}
           </div>
         </div>
-        <Button 
-          onClick={() => router.push(`${basePath}/classes/${classId}/edit`)}
-          variant="primary"
-          startIcon={<Pencil className="h-4 w-4" />}
-        >
-          {t('actions.edit')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <ClassRosterPrintActions
+            classId={classId}
+            classLabel={classData.nameAr || classData.name}
+            gradeLabel={classData.gradeLevels?.nameAr || classData.gradeLevels?.name}
+          />
+          <Button
+            onClick={() => router.push(`${basePath}/classes/${classId}/edit`)}
+            variant="primary"
+            startIcon={<Pencil className="h-4 w-4" />}
+          >
+            {t('actions.edit')}
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

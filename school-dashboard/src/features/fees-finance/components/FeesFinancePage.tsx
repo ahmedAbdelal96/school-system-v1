@@ -839,6 +839,8 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
       <section className='rounded-2xl border border-border-light bg-surface-primary p-5'>
         <h2 className='mb-3 text-lg font-semibold text-text-primary'>{t('invoices.listTitle')}</h2>
         <DataTable
+          printTitle={t('invoices.listTitle')}
+          printDocumentType='fee-invoices'
           data={invoices}
           columns={invoiceColumns}
           getRowId={(row: any) => row.id}

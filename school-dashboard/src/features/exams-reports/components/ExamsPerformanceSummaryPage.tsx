@@ -123,6 +123,7 @@ function PerformanceTable({
         <p className='px-4 py-6 text-sm text-text-secondary'>{emptyText}</p>
       ) : (
         <DataTable
+          printTitle={title}
           data={rows}
           columns={columns}
           getRowId={(row) => ('classId' in row ? row.classId : row.subjectId)}

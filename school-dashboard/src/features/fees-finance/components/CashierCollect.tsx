@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useQuery } from '@tanstack/react-query';
-import { Printer, Wallet } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import Alert from '@/components/ui/alert/Alert';
 import Button from '@/components/ui/button/Button';
 import Input from '@/components/ui/input';
@@ -13,6 +13,7 @@ import { feesFinanceApi } from '@/lib/api/fees-finance';
 import { feesFinanceKeys, usePostPayment } from '@/lib/api/hooks/use-fees-finance';
 import type { FeeInvoice, FeeReceipt } from '@/types/fees-finance';
 import { formatMoney, loadStudentOptions, roundMoney } from './finance-lookups';
+import { PrintButton, PrintTable } from '@/features/printing';
 
 function idempotencyKey() {
   return `pay_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
@@ -350,10 +351,52 @@ export function ReceiptCard({ receipt }: { receipt: FeeReceipt }) {
           {t('cashier.success')} · {receipt.receiptNumber} ·{' '}
           {formatMoney(locale, receipt.amount, receipt.currency)}
         </p>
-        <Button variant='outline' onClick={() => window.print()} className='min-h-11'>
-          <Printer className='me-2 h-4 w-4' />
-          {t('cashier.printReceipt')}
-        </Button>
+        <PrintButton
+          label={t('cashier.printReceipt')}
+          title={t('cashier.receipt')}
+          subtitle={receipt.receiptNumber}
+          overview={[
+            {
+              label: t('cashier.paidAmount'),
+              value: formatMoney(locale, receipt.amount, receipt.currency),
+            },
+            ...(receipt.invoiceBalanceAfter != null
+              ? [
+                  {
+                    label: t('cashier.balanceAfter'),
+                    value: formatMoney(locale, receipt.invoiceBalanceAfter, receipt.currency),
+                  },
+                ]
+              : []),
+          ]}
+          documentType='fee-receipt'
+          referenceId={receipt.paymentId}
+          sensitive
+          defaultPaper='A5'
+          content={
+            <div>
+              <PrintTable
+                headers={['', '']}
+                rows={rows.map(([label, value]) => [
+                  <span key='label' className='font-semibold text-gray-600'>
+                    {label}
+                  </span>,
+                  <span key='value' className='font-bold'>
+                    {value}
+                  </span>,
+                ])}
+              />
+              <div className='mt-10 flex justify-between gap-6 text-sm'>
+                <span>
+                  {t('cashier.cashier')}: ________________
+                </span>
+                <span>
+                  {t('cashier.signature')}: ________________
+                </span>
+              </div>
+            </div>
+          }
+        />
       </div>
       <div id='fee-receipt-print' dir={locale.startsWith('ar') ? 'rtl' : 'ltr'}>
         <div className='receipt-head'>
@@ -402,12 +445,6 @@ export function ReceiptCard({ receipt }: { receipt: FeeReceipt }) {
         #fee-receipt-print .receipt-table th, #fee-receipt-print .receipt-table td { border: 1px solid #ddd; padding: 7px 10px; text-align: start; }
         #fee-receipt-print .receipt-table th { width: 42%; background: #f6f6f6; font-weight: 600; }
         #fee-receipt-print .receipt-sign { display: flex; justify-content: space-between; gap: 16px; margin-top: 28px; font-size: 13px; }
-        @media print {
-          body * { visibility: hidden !important; }
-          #fee-receipt-print, #fee-receipt-print * { visibility: visible !important; }
-          #fee-receipt-print { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; border: none; border-radius: 0; margin: 0; }
-          @page { size: A5; margin: 12mm; }
-        }
       `}</style>
     </div>
   );

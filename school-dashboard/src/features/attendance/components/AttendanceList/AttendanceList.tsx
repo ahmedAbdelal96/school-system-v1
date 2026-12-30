@@ -248,6 +248,13 @@ export default function AttendanceList({ locale }: AttendanceListProps) {
 
       {/* Table */}
       <DataTable
+        printTitle={t('page.title')}
+        printContextLines={[
+          filters.dateFrom || filters.dateTo
+            ? `${filters.dateFrom ?? ''} — ${filters.dateTo ?? ''}`
+            : '',
+        ]}
+        printDocumentType="attendance-sheet"
         data={records}
         columns={columns}
         loading={isLoading}

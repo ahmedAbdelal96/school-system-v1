@@ -3,7 +3,8 @@
 /**
  * Shared pieces for the grid timetable editor, day-structure setup
  * and read-only views: prefilled year/term/section pickers, the
- * days × periods grid, print + Excel export, honest state panels.
+ * days × periods grid and honest state panels. Printing goes
+ * through the unified printing layer (@/features/printing).
  */
 
 import { useEffect, useRef, type ReactNode } from 'react';
@@ -378,87 +379,4 @@ export function EmptyPanel({
       {children}
     </div>
   );
-}
-
-// ---------------------------------------------------------------------------
-// Print + Excel (from the screen itself, no fake data)
-// ---------------------------------------------------------------------------
-
-/** Print only the marked area; everything else is hidden. */
-export function printScheduleArea() {
-  window.print();
-}
-
-export const printAreaClass = 'schedule-print-area';
-
-/** Global print rules, rendered once by screens that print. */
-export function SchedulePrintStyles() {
-  return (
-    <style>{`
-      @media print {
-        @page { size: A4 landscape; margin: 10mm; }
-        body * { visibility: hidden; }
-        .${printAreaClass}, .${printAreaClass} * { visibility: visible; }
-        .${printAreaClass} {
-          position: absolute; inset-inline-start: 0; top: 0; width: 100%;
-          color: #111827; -webkit-print-color-adjust: exact; print-color-adjust: exact;
-        }
-        .${printAreaClass} table {
-          min-width: 0 !important; width: 100%; font-size: 11px;
-          border: 1.5px solid #9ca3af; border-collapse: collapse;
-        }
-        .${printAreaClass} th, .${printAreaClass} td {
-          border: 1px solid #d1d5db !important; padding: 4px 6px !important;
-        }
-        .${printAreaClass} thead th { background: #eef2ff !important; }
-        .${printAreaClass} tbody th { background: #f9fafb !important; }
-      }
-    `}</style>
-  );
-}
-
-export async function exportScheduleToExcel(params: {
-  title: string;
-  dayStructure: DayStructure | null;
-  entries: EditorEntry[];
-  dayLabel: (day: DayOfWeekName) => string;
-  periodLabel: (order: number, label?: string | null, isBreak?: boolean) => string;
-  cellText: (entry: EditorEntry) => string;
-}) {
-  const XLSX = await import('xlsx');
-  const { dayStructure, entries } = params;
-  const days: DayOfWeekName[] = dayStructure?.workingDays.length
-    ? WEEK_DAYS.filter((d) => dayStructure.workingDays.includes(d))
-    : WEEK_DAYS.filter((d) => entries.some((e) => e.dayOfWeek === d));
-  const periods = dayStructure?.periods.length
-    ? dayStructure.periods
-    : [...new Set(entries.map((e) => e.periodOrder))]
-        .sort((a, b) => a - b)
-        .map((order) => ({ order, startTime: '', endTime: '', label: null, isBreak: false }));
-  const bySlot = entriesBySlot(entries);
-
-  const rows: string[][] = [
-    [params.title],
-    ['', ...days.map((d) => params.dayLabel(d))],
-    ...periods.map((period) => [
-      `${params.periodLabel(period.order, period.label, period.isBreak)}${
-        period.startTime ? ` (${period.startTime}–${period.endTime})` : ''
-      }`,
-      ...days.map((day) => {
-        if (period.isBreak) return params.periodLabel(period.order, period.label, true);
-        const entry = bySlot.get(entryKey(day, period.order));
-        return entry ? params.cellText(entry) : '';
-      }),
-    ]),
-  ];
-
-  const sheet = XLSX.utils.aoa_to_sheet(rows);
-  sheet['!cols'] = [{ wch: 22 }, ...days.map(() => ({ wch: 24 }))];
-  sheet['!merges'] = [
-    { s: { r: 0, c: 0 }, e: { r: 0, c: Math.max(0, days.length) } },
-  ];
-  const book = XLSX.utils.book_new();
-  book.Workbook = { Views: [{ RTL: true }] };
-  XLSX.utils.book_append_sheet(book, sheet, params.title.slice(0, 31) || 'timetable');
-  XLSX.writeFile(book, `${params.title.replace(/[\\/:*?"<>|]/g, '-')}.xlsx`);
 }

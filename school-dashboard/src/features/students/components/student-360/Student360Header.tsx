@@ -2,7 +2,7 @@
 
 import React, { useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Calendar, Edit3, Phone, Printer } from 'lucide-react';
+import { Calendar, Edit3, Phone } from 'lucide-react';
 import Button from '@/components/ui/button/Button';
 import NativeSelect from '@/components/ui/native-select';
 import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
@@ -26,7 +26,8 @@ interface Student360HeaderProps {
   /** Day-one profile facts (admission date, years, parent, section) */
   profile?: StudentProfile360;
   onSwitchStudent: (studentId: string) => void;
-  onPrint: () => void;
+  /** Unified print action (PrintButton) rendered in the header. */
+  printAction?: React.ReactNode;
 }
 
 export function Student360Header({
@@ -40,7 +41,7 @@ export function Student360Header({
   canEditProfile = true,
   profile,
   onSwitchStudent,
-  onPrint,
+  printAction,
 }: Student360HeaderProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -207,9 +208,7 @@ export function Student360Header({
             </NativeSelect>
           </div>
 
-          <Button variant="outline" size="sm" onClick={onPrint} startIcon={<Printer className="h-3.5 w-3.5" />}>
-            {t('printFile')}
-          </Button>
+          {printAction}
 
           {canEditProfile && onEditProfile && (
             <Button variant="outline" size="sm" onClick={onEditProfile} startIcon={<Edit3 className="h-3.5 w-3.5" />}>

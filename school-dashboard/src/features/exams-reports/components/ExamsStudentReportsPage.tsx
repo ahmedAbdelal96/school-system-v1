@@ -413,6 +413,7 @@ export default function ExamsStudentReportsPage() {
         ) : historyQuery.data?.rows.length ? (
           <div className='space-y-4'>
             <DataTable
+              printTitle={t('student.history.title')}
               data={historyQuery.data.rows}
               columns={[
                 {

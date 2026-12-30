@@ -80,6 +80,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     financeOperations,
     curriculum,
     assessment,
+    printing,
   ] = await Promise.all([
     import(`../../messages/${locale}/common.json`).then((m) => m.default).catch(() => ({})),
     import(`../../messages/${locale}/dashboard.json`).then((m) => m.default).catch(() => ({})),
@@ -147,6 +148,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     import(`../../messages/${locale}/financeOperations.json`).then((m) => m.default).catch(() => ({})),
     import(`../../messages/${locale}/curriculum.json`).then((m) => m.default).catch(() => ({})),
     import(`../../messages/${locale}/assessment.json`).then((m) => m.default).catch(() => ({})),
+    import(`../../messages/${locale}/printing.json`).then((m) => m.default).catch(() => ({})),
   ]);
 
   // Merge all messages
@@ -213,6 +215,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     financeOperations,
     curriculum,
     assessment,
+    printing,
   };
 
   return {

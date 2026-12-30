@@ -52,6 +52,7 @@ export default function GradeRecordsTable({
   onPageSizeChange,
 }: GradeRecordsTableProps) {
   const t = useTranslations('grades');
+  const tPrinting = useTranslations('printing');
 
   const columns: ColumnDef<GradeEntity>[] = [
     {
@@ -122,6 +123,8 @@ export default function GradeRecordsTable({
 
   return (
     <DataTable
+      printTitle={tPrinting('docs.gradeRecords')}
+      printDocumentType='grade-records'
       data={data}
       columns={columns}
       loading={loading}

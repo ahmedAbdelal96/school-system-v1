@@ -90,6 +90,7 @@ import { PartnerManagementModule } from './modules/engagement/partner-management
 import { OperationalRequestsModule } from './modules/operations/operational-requests/operational-requests.module';
 import { EmployeeCommandModule } from './modules/platform/employee-command/employee-command.module';
 import { OperationalGovernanceModule } from './modules/platform/operational-governance/operational-governance.module';
+import { PrintingModule } from './modules/platform/printing/printing.module';
 
 @Module({
   imports: [
@@ -228,6 +229,7 @@ import { OperationalGovernanceModule } from './modules/platform/operational-gove
     OperationalRequestsModule,
     EmployeeCommandModule,
     OperationalGovernanceModule,
+    PrintingModule,
 
     // 🗄️ Archive Module - SUPERADMIN ONLY - Separate database for archived schools
     //ArchiveModule,

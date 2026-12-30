@@ -12,6 +12,7 @@ import NativeSelect from '@/components/ui/native-select';
 import { Modal } from '@/components/ui/modal';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { financeOperationsApi } from '@/lib/api/finance-operations';
+import { ExcelButton, PrintButton, PrintTable } from '@/features/printing';
 import type { Expense } from '@/types/finance-operations';
 import {
   EmptyState,
@@ -115,9 +116,73 @@ export default function ExpensesPage() {
         title={t('title')}
         subtitle={t('subtitle')}
         action={
-          <Button onClick={() => setAddOpen(true)} startIcon={<Plus className="h-4 w-4" />}>
-            {t('addExpense')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <PrintButton
+              title={t('title')}
+              contextLines={[`${range.from} — ${range.to}`]}
+              overview={[
+                { label: t('periodTotal'), value: money(periodTotal) },
+                { label: t('approvedTotal'), value: money(approvedTotal) },
+                { label: t('pendingTotal'), value: money(pendingTotal) },
+                { label: t('count'), value: formatNumber(totals?.count ?? items.length) },
+              ]}
+              documentType="expenses-report"
+              disabled={items.length === 0}
+              content={
+                <PrintTable
+                  headers={[
+                    tc('date'),
+                    t('category'),
+                    tc('description'),
+                    tc('paymentMethod'),
+                    tc('amount'),
+                    tc('status'),
+                  ]}
+                  align={['start', 'start', 'start', 'start', 'end', 'center']}
+                  rows={items.map((expense) => [
+                    formatDate(expense.date),
+                    categoryLabel(expense),
+                    expense.description || '—',
+                    paymentLabel(expense.paymentMethod),
+                    money(expense.amount, expense.currency),
+                    statusLabel(expense.status),
+                  ])}
+                  footerRow={['', '', '', '', money(periodTotal), '']}
+                />
+              }
+            />
+            <ExcelButton
+              filename={`${t('title')}-${range.from}-${range.to}`}
+              disabled={items.length === 0}
+              sheets={() => [
+                {
+                  name: t('title'),
+                  title: t('title'),
+                  contextLines: [`${range.from} — ${range.to}`],
+                  headers: [
+                    tc('date'),
+                    t('category'),
+                    tc('description'),
+                    tc('paymentMethod'),
+                    tc('amount'),
+                    tc('status'),
+                  ],
+                  rows: items.map((expense) => [
+                    formatDate(expense.date),
+                    categoryLabel(expense),
+                    expense.description || '',
+                    paymentLabel(expense.paymentMethod),
+                    toNumber(expense.amount),
+                    statusLabel(expense.status),
+                  ]),
+                  footerRow: ['', '', '', '', toNumber(periodTotal), ''],
+                },
+              ]}
+            />
+            <Button onClick={() => setAddOpen(true)} startIcon={<Plus className="h-4 w-4" />}>
+              {t('addExpense')}
+            </Button>
+          </div>
         }
       />
 

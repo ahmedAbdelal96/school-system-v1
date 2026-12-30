@@ -154,6 +154,7 @@ function TimetableTable({
 
   return (
     <DataTable
+      printTitle={t('classSession.byTimetable.title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.timetableId}
@@ -216,6 +217,7 @@ function StudentTable({
 
   return (
     <DataTable
+      printTitle={t('classSession.students.title')}
       data={rows}
       columns={columns}
       getRowId={(row) => row.studentId}

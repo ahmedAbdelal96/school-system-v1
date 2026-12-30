@@ -271,6 +271,7 @@ export class ChildrenOverviewService {
         studentId,
         schoolId,
         isDeleted: false,
+        status: 'published',
       },
       select: { score: true },
     });

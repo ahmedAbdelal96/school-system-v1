@@ -9,12 +9,12 @@
     "reports": "تقارير الدرجات",
     "filters": "الفلاتر",
     "gradeDistribution": "توزيع الدرجات",
-    "classPerformance": "أداء الفصل"
+    "classPerformance": "أداء الشعبة"
   },
   "fields": {
     "student": "الطالب",
     "subject": "المادة",
-    "class": "الفصل",
+    "class": "الشعبة",
     "academicYear": "العام الدراسي",
     "gradeType": "نوع التقييم",
     "score": "الدرجة",
@@ -28,7 +28,7 @@
   },
   "types": {
     "exam": "اختبار نهائي",
-    "midterm": "منتصف الفصل",
+    "midterm": "منتصف الترم",
     "quiz": "اختبار قصير",
     "homework": "واجب منزلي",
     "project": "مشروع",
@@ -46,7 +46,7 @@
   "placeholders": {
     "selectStudent": "اختر الطالب",
     "selectSubject": "اختر المادة",
-    "selectClass": "اختر الفصل",
+    "selectClass": "اختر الشعبة",
     "selectType": "اختر النوع",
     "enterScore": "أدخل الدرجة",
     "enterRemarks": "أدخل الملاحظات",
@@ -94,7 +94,7 @@
     "confirmDelete": "هل أنت متأكد من حذف هذا السجل؟",
     "noGradesFound": "لا توجد درجات للمعايير المحددة.",
     "noScalesFound": "لا توجد سلالم تقدير. قم بإنشاء واحد للبدء.",
-    "selectClassAndSubject": "يرجى اختيار الفصل والمادة لعرض الدرجات.",
+    "selectClassAndSubject": "يرجى اختيار الشعبة والمادة لعرض الدرجات.",
     "selectFiltersToViewReports": "اختر الفلاتر لعرض التقارير التفصيلية.",
     "loadError": "تعذر تحميل بيانات الدرجات. يرجى المحاولة مرة أخرى."
   },
@@ -102,7 +102,7 @@
     "totalGrades": "إجمالي الدرجات",
     "averageScore": "متوسط الدرجات",
     "averageGPA": "متوسط المعدل",
-    "classAverage": "متوسط الفصل",
+    "classAverage": "متوسط الشعبة",
     "totalStudents": "إجمالي الطلاب",
     "highPerformers": "المتفوقون (معدل ≥ 3.5)",
     "lowPerformers": "المتعثرون (معدل < 2.0)"
@@ -121,7 +121,7 @@
     "gradebookDescription": "مساحة تشغيلية لإدخال الدرجات ومراجعتها وتصفيتها.",
     "recordsTitle": "سجلات الدرجات",
     "search": "البحث",
-    "searchPlaceholder": "ابحث باسم الطالب أو المادة أو الفصل أو نوع التقييم أو الملاحظات",
+    "searchPlaceholder": "ابحث باسم الطالب أو المادة أو الشعبة أو نوع التقييم أو الملاحظات",
     "statusLabel": "الحالة",
     "locked": "مقفل",
     "lockedOnly": "المقفلة فقط",
@@ -141,9 +141,11 @@
     "teacherContextMissing": "سياق المعلم غير متوفر. يرجى تسجيل الدخول مرة أخرى قبل الحفظ.",
     "emptyDescription": "لا توجد سجلات درجات تطابق الفلاتر الحالية.",
     "status": {
+      "draft": "مسودة",
       "pending_approval": "في انتظار الاعتماد",
-      "approved": "معتمد",
-      "rejected": "مرفوض"
+      "approved": "معتمدة",
+      "published": "منشورة",
+      "rejected": "مرفوضة"
     },
     "reset": "إعادة ضبط"
   },
@@ -164,7 +166,7 @@
     "studentRoster": "اسم الطالب",
     "invalidScore": "لا يمكن أن تتجاوز الدرجة {max}",
     "maxPoints": "الحد الأقصى: {max}",
-    "noStudentsFound": "لا يوجد طلاب في هذا الفصل.",
+    "noStudentsFound": "لا يوجد طلاب في هذه الشعبة.",
     "batchSaveFailed": "فشل حفظ بعض الدرجات. يرجى مراجعة الأخطاء."
   },
   "studentPortal": {
@@ -173,7 +175,7 @@
     "loading": "جارٍ تحميل درجاتك…",
     "loadError": "تعذر تحميل الدرجات. تحقق من الاتصال ثم حاول مرة أخرى.",
     "retry": "حاول مرة أخرى",
-    "empty": "لا توجد درجات مسجلة لك بعد. ستظهر هنا فور اعتمادها من المدرسة.",
+    "empty": "لا توجد درجات منشورة لك بعد. ستظهر هنا فور نشرها من المدرسة.",
     "summaryTitle": "ملخص الأداء",
     "overallAverage": "المعدل العام",
     "overallGpa": "المعدل التراكمي",

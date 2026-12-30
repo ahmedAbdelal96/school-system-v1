@@ -46,7 +46,11 @@ export function GradeEntryTable({
       const initial: Record<string, { score?: number; remarks?: string }> = {};
       existingGrades.forEach((grade) => {
         initial[grade.studentId] = {
-          score: Number(grade.score),
+          // A null score is "not entered", never a zero.
+          score:
+            grade.score === null || grade.score === undefined
+              ? undefined
+              : Number(grade.score),
           remarks: grade.remarks || undefined,
         };
       });
@@ -186,7 +190,7 @@ export function GradeEntryTable({
                         handleScoreChange(student.id, e.target.value)
                       }
                       className="w-24"
-                      placeholder="0"
+                      placeholder="—"
                     />
                   </td>
                   <td className="p-3">

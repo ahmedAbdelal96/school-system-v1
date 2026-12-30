@@ -777,6 +777,7 @@ model Schools {
   teacherEvaluations        TeacherEvaluations[]
   teachers                  Teachers[]
   timetables                Timetables[]
+  timetableSubstitutions    TimetableSubstitutions[]
   users                     Users[]
   walletTransactions        WalletTransactions[]
   absenceRequests           AbsenceRequests[]
@@ -1045,6 +1046,10 @@ model Users {
   uploadedFiles                                          Uploads[]                  @relation("UploadedFiles") // Files uploaded by this user
   deletedFiles                                           Uploads[]                  @relation("DeletedFiles") // Files deleted by this user
   teacherSubjects                                        TeacherSubjects[]
+  substitutionsAsOriginal                                TimetableSubstitutions[] @relation("SubstitutionOriginalTeacher")
+  substitutionsAsSubstitute                              TimetableSubstitutions[] @relation("SubstitutionSubstituteTeacher")
+  substitutionsCreated                                   TimetableSubstitutions[] @relation("SubstitutionCreator")
+  substitutionsCancelled                                 TimetableSubstitutions[] @relation("SubstitutionCanceller")
   userPersonas                                           UserPersonas[]
   attendanceRecorded                                     Attendance[]               @relation("AttendanceRecorder") // Attendance recorded by this user
   attendanceDeleted                                      Attendance[]               @relation("AttendanceDeletor") // Attendance deleted by this user
@@ -1566,6 +1571,7 @@ model Timetables {
   subjects          Subjects?         @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users             Users?            @relation(fields: [teacherId], references: [id], onUpdate: NoAction)
   academicTerms     AcademicTerms?    @relation(fields: [termId], references: [id], onUpdate: NoAction)
+  substitutions     TimetableSubstitutions[]
 
   @@index([classId, dayOfWeek], map: "idx_timetables_class_day")
   @@index([teacherId, dayOfWeek], map: "idx_timetables_teacher_day")
@@ -1573,6 +1579,42 @@ model Timetables {
   @@index([schoolId, termId], map: "idx_timetables_school_term")
   @@index([schoolId, status], map: "idx_timetables_school_status")
   @@map("timetables")
+}
+
+// Dated substitution layer OVER the weekly timetable: covering a teacher
+// absence for a day or a date range never mutates the weekly Timetables
+// row, so the original session stays visible to conflict checks and the
+// original teacher is preserved in originalTeacherId. status: 'active'
+// until cancelled (revert) or its endDate passes (expiry is derived).
+model TimetableSubstitutions {
+  id                  String    @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId            String    @db.Uuid
+  timetableId         String    @db.Uuid
+  originalTeacherId   String?   @db.Uuid
+  substituteTeacherId String    @db.Uuid
+  startDate           DateTime  @db.Date
+  endDate             DateTime  @db.Date
+  status              String    @default("active") @db.VarChar(20)
+  reason              String?   @db.VarChar(255)
+  createdBy           String?   @db.Uuid
+  cancelledBy         String?   @db.Uuid
+  cancelledAt         DateTime? @db.Timestamp(6)
+  cancelReason        String?   @db.VarChar(255)
+  createdAt           DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt           DateTime  @updatedAt @db.Timestamp(6)
+
+  schools           Schools    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  timetables        Timetables @relation(fields: [timetableId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  originalTeacher   Users?     @relation("SubstitutionOriginalTeacher", fields: [originalTeacherId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  substituteTeacher Users      @relation("SubstitutionSubstituteTeacher", fields: [substituteTeacherId], references: [id], onUpdate: NoAction)
+  creator           Users?     @relation("SubstitutionCreator", fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  canceller         Users?     @relation("SubstitutionCanceller", fields: [cancelledBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([schoolId, startDate, endDate], map: "idx_tt_subs_school_dates")
+  @@index([timetableId, startDate, endDate], map: "idx_tt_subs_timetable_dates")
+  @@index([schoolId, substituteTeacherId, startDate, endDate], map: "idx_tt_subs_substitute_dates")
+  @@index([schoolId, status], map: "idx_tt_subs_school_status")
+  @@map("timetableSubstitutions")
 }
 
 // ===============================================
@@ -2407,9 +2449,11 @@ model Grades {
   deletedAt       DateTime?      @db.Timestamp(6)
   deletedBy       String?        @db.Uuid
   // Approval Workflow
-  status          String         @default("approved") @db.VarChar(20) // draft, pending_approval, approved, rejected
+  status          String         @default("draft") @db.VarChar(20) // draft, pending_approval, approved, published, rejected
   approvedBy      String?        @db.Uuid
   approvedAt      DateTime?      @db.Timestamp(6)
+  publishedBy     String?        @db.Uuid
+  publishedAt     DateTime?      @db.Timestamp(6)
   rejectionReason String?
   // Grade Locking
   isLocked        Boolean        @default(false)

@@ -140,14 +140,15 @@ export class QueryGradesDto {
   @ApiPropertyOptional({
     description: 'Filter by grade approval status',
     example: 'approved',
-    enum: ['pending_approval', 'approved', 'rejected'],
+    enum: ['draft', 'pending_approval', 'approved', 'published', 'rejected'],
   })
   @IsOptional()
   @IsString({ message: 'Status must be a string' })
-  @IsIn(['pending_approval', 'approved', 'rejected'], {
-    message: "Status must be one of: 'pending_approval', 'approved', 'rejected'",
+  @IsIn(['draft', 'pending_approval', 'approved', 'published', 'rejected'], {
+    message:
+      "Status must be one of: 'draft', 'pending_approval', 'approved', 'published', 'rejected'",
   })
-  status?: 'pending_approval' | 'approved' | 'rejected';
+  status?: 'draft' | 'pending_approval' | 'approved' | 'published' | 'rejected';
 
   @ApiPropertyOptional({
     description: 'Filter locked/unlocked grades',

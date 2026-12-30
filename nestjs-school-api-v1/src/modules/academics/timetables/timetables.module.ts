@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { CacheModule } from '@nestjs/cache-manager';
 import { TimetablesController } from './timetables.controller';
 import { TimetableRepository } from './repositories/timetable.repository';
+import { TimetableSubstitutionRepository } from './repositories/timetable-substitution.repository';
 import { TimetableValidationService } from './services/timetable-validation.service';
 import { TimetableConflictService } from './services/timetable-conflict.service';
 import { TimetableService } from './services/timetable.service';
 import { TimetableQueryService } from './services/timetable-query.service';
 import { TimetableStatisticsService } from './services/timetable-statistics.service';
+import { TimetableSubstitutionService } from './services/timetable-substitution.service';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { CountersModule } from '../../platform/counters/counters.module';
 import { AcademicYearsModule } from '../academic-years/academic-years.module';
@@ -52,6 +54,7 @@ import { AcademicYearsModule } from '../academic-years/academic-years.module';
   providers: [
     // Repository Layer
     TimetableRepository,
+    TimetableSubstitutionRepository,
 
     // Validation Layer (other services depend on it)
     TimetableValidationService,
@@ -61,12 +64,14 @@ import { AcademicYearsModule } from '../academic-years/academic-years.module';
     TimetableService,
     TimetableQueryService,
     TimetableStatisticsService,
+    TimetableSubstitutionService,
   ],
 
   exports: [
     TimetableService,
     TimetableQueryService,
     TimetableStatisticsService,
+    TimetableSubstitutionService,
     TimetableRepository,
   ],
 })

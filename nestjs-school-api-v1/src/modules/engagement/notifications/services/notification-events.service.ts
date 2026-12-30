@@ -18,6 +18,7 @@ import {
 import {
   GradeCreatedParams,
   GradeApprovedParams,
+  GradePublishedParams,
   HomeworkAssignedParams,
   HomeworkGradedParams,
   HomeworkDeadlineParams,
@@ -111,6 +112,14 @@ export class NotificationEventsService {
    */
   async onGradeApproved(params: GradeApprovedParams): Promise<void> {
     return this.gradeHandler.onGradeApproved(params);
+  }
+
+  /**
+   * Notify when a grade is published (the only family-facing grade event)
+   * Recipients: Student + Parents
+   */
+  async onGradePublished(params: GradePublishedParams): Promise<void> {
+    return this.gradeHandler.onGradePublished(params);
   }
 
   // ===========================================================================

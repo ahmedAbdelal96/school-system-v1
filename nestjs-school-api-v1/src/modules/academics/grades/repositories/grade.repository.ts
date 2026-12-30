@@ -484,10 +484,25 @@ export class GradeRepository {
     if (status === 'approved') {
       updateData.approvedBy = userId;
       updateData.approvedAt = new Date();
+      updateData.rejectionReason = null;
+    }
+
+    if (status === 'published') {
+      updateData.publishedBy = userId;
+      updateData.publishedAt = new Date();
     }
 
     if (status === 'rejected' && rejectionReason) {
       updateData.rejectionReason = rejectionReason;
+    }
+
+    if (status === 'draft') {
+      // Back to draft (edit/re-record of an approved or published grade):
+      // approval and publish stamps no longer describe the current score.
+      updateData.approvedBy = null;
+      updateData.approvedAt = null;
+      updateData.publishedBy = null;
+      updateData.publishedAt = null;
     }
 
     return client.grades.update({
@@ -652,7 +667,7 @@ export class GradeRepository {
     const where: Prisma.GradesWhereInput = {
       studentId,
       ...this.baseWhere(),
-      status: 'approved', // Only count approved grades
+      status: { in: ['approved', 'published'] },
     };
 
     if (schoolId) {
@@ -696,7 +711,7 @@ export class GradeRepository {
     const where: Prisma.GradesWhereInput = {
       classId,
       ...this.baseWhere(),
-      status: 'approved',
+      status: { in: ['approved', 'published'] },
     };
 
     if (schoolId) {
@@ -727,7 +742,7 @@ export class GradeRepository {
     const where: Prisma.GradesWhereInput = {
       students: { is: { schoolId } },
       ...this.baseWhere(),
-      status: 'approved',
+      status: { in: ['approved', 'published'] },
     };
 
     if (academicYearId) {

@@ -35,6 +35,29 @@ export const gradesApi = {
 
   delete: (id: string) => httpClient.delete(`${BASE_URL}/${id}`),
 
+  // Approval workflow (management roles): approve/reject/publish/lock.
+  // Publishing is the family-visibility gate and sends the notification.
+  approve: (id: string) => httpClient.post<GradeResponse>(`${BASE_URL}/${id}/approve`, {}),
+
+  reject: (id: string, rejectionReason: string) =>
+    httpClient.post<GradeResponse>(`${BASE_URL}/${id}/reject`, { rejectionReason }),
+
+  publish: (id: string) => httpClient.post<GradeResponse>(`${BASE_URL}/${id}/publish`, {}),
+
+  submit: (id: string) => httpClient.post<GradeResponse>(`${BASE_URL}/${id}/submit`, {}),
+
+  lock: (id: string) => httpClient.post<GradeResponse>(`${BASE_URL}/${id}/lock`, {}),
+
+  unlock: (id: string) => httpClient.post<GradeResponse>(`${BASE_URL}/${id}/unlock`, {}),
+
+  bulkApprove: (gradeIds: string[]) =>
+    httpClient.post(`${BASE_URL}/bulk/approve`, { gradeIds }),
+
+  bulkPublish: (gradeIds: string[]) =>
+    httpClient.post(`${BASE_URL}/bulk/publish`, { gradeIds }),
+
+  bulkLock: (gradeIds: string[]) => httpClient.post(`${BASE_URL}/bulk/lock`, { gradeIds }),
+
   // Bulk Entry (Custom Endpoint)
   bulkCreate: (data: CreateGradeDto[]) =>
     httpClient.post<GradeEntity[]>(`${BASE_URL}/bulk`, { grades: data }),

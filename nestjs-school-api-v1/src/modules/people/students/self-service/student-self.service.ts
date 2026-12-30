@@ -415,7 +415,8 @@ export class StudentSelfService {
       studentId,
       schoolId,
       isDeleted: false,
-      status: 'approved',
+      // Students only ever see published grades.
+      status: 'published',
       ...(query.academicYearId ? { academicYearId: query.academicYearId } : {}),
       ...(query.subjectId ? { subjectId: query.subjectId } : {}),
     };
@@ -463,7 +464,8 @@ export class StudentSelfService {
       studentId,
       schoolId,
       isDeleted: false,
-      status: 'approved',
+      // Students only ever see published grades.
+      status: 'published',
       ...(query.academicYearId ? { academicYearId: query.academicYearId } : {}),
     };
     const rows = await this.prisma.grades.findMany({

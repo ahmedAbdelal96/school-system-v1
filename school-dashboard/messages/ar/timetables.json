@@ -1,9 +1,9 @@
 {
   "page": {
     "title": "الجداول الدراسية",
-    "description": "عرض وإدارة الجداول الدراسية للفصول والمعلمين",
+    "description": "عرض وإدارة الجداول الدراسية للشعب والمعلمين",
     "heading": "الجداول الدراسية",
-    "classTimetables": "جداول الفصول",
+    "classTimetables": "جداول الشعب",
     "teacherTimetables": "جداول المعلمين",
     "newTimetable": "إضافة جدول جديد"
   },
@@ -22,19 +22,19 @@
     "room": "القاعة",
     "teacher": "المعلم",
     "subject": "المادة",
-    "class": "الفصل"
+    "class": "الشعبة"
   },
   "form": {
     "title": "إضافة حصة جديدة",
     "editTitle": "تعديل حصة",
     "dayOfWeek": "اليوم",
     "academicYear": "العام الدراسي",
-    "term": "الفصل الدراسي",
+    "term": "الترم",
     "startTime": "وقت البدء",
     "endTime": "وقت الانتهاء",
     "subject": "المادة",
     "teacher": "المعلم",
-    "class": "الفصل",
+    "class": "الشعبة",
     "location": "الموقع/القاعة",
     "periodNumber": "رقم الحصة",
     "submit": "حفظ",
@@ -43,15 +43,15 @@
     "placeholders": {
       "selectDay": "اختر اليوم",
       "selectAcademicYear": "اختر العام الدراسي",
-      "selectTerm": "اختر الفصل الدراسي",
+      "selectTerm": "اختر الترم",
       "selectSubject": "اختر المادة",
       "selectTeacher": "اختر المعلم",
-      "selectClass": "اختر الفصل",
+      "selectClass": "اختر الشعبة",
       "enterLocation": "مثال: القاعة 101"
     },
     "validation": {
       "schoolRequired": "المدرسة مطلوبة",
-      "classRequired": "يرجى اختيار الفصل",
+      "classRequired": "يرجى اختيار الشعبة",
       "subjectRequired": "يرجى اختيار المادة",
       "dayRequired": "يرجى اختيار اليوم",
       "startTimeRequired": "وقت البدء مطلوب",
@@ -60,10 +60,10 @@
     }
   },
   "filters": {
-    "selectClass": "اختر الفصل لعرض الجدول",
+    "selectClass": "اختر الشعبة لعرض الجدول",
     "selectTeacher": "اختر المعلم لعرض الجدول",
     "academicYear": "العام الدراسي",
-    "term": "الفصل الدراسي"
+    "term": "الترم"
   },
   "messages": {
     "createSuccess": "تمت إضافة الحصة بنجاح",
@@ -96,8 +96,77 @@
     "noLessonsDay": "لا توجد حصص في هذا اليوم.",
     "period": "الحصة",
     "noSubject": "حصة بدون مادة محددة",
-    "classLabel": "الفصل",
+    "classLabel": "الشعبة",
     "academicYear": "العام الدراسي",
-    "term": "الفصل الدراسي"
+    "term": "الترم"
+  },
+  "actions": {
+    "lessonActions": "إجراءات الحصة",
+    "edit": "تعديل الحصة",
+    "copy": "نسخ الحصة",
+    "delete": "حذف الحصة",
+    "substitute": "بديل غياب",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "confirm": "تأكيد",
+    "close": "إغلاق",
+    "retry": "حاول مرة أخرى",
+    "deleteTitle": "حذف هذه الحصة؟",
+    "deleteDescription": "سيتم حذف حصة {subject} لشعبة {className} يوم {day} ({time}) من الجدول الأسبوعي نهائيًا. لن يتأثر حضور مسجل سابقًا.",
+    "deleteConfirm": "نعم، احذف الحصة",
+    "editTitle": "تعديل الحصة",
+    "copyTitle": "نسخ الحصة",
+    "copyDescription": "انسخ حصة {subject} ({time}) إلى أيام أو شعبة أخرى بنفس المعلم والقاعة.",
+    "copyDays": "انسخ إلى أيام",
+    "copyClass": "الشعبة المستهدفة",
+    "copySameClass": "نفس الشعبة ({className})",
+    "copySubmit": "نسخ الحصة",
+    "copySuccess": "تم نسخ الحصة إلى {count} موعد",
+    "copyPartial": "تم نسخ {created} من {total}؛ الباقي تعارض مع حصص موجودة: {details}",
+    "copyNoDay": "اختر يومًا واحدًا على الأقل للنسخ إليه",
+    "hint": "اضغط أي حصة لتعديلها أو حذفها أو نسخها أو تعيين بديل غياب لها."
+  },
+  "substitute": {
+    "title": "بديل غياب — {subject}",
+    "lessonLine": "{className} • {day} • {time} • المعلم الأساسي: {teacher}",
+    "dateLabel": "تاريخ الغياب",
+    "dateHint": "البديل ليوم واحد فقط؛ الحصة الأصلية تبقى في الجدول كما هي.",
+    "dateWeekdayMismatch": "هذا التاريخ يوم {actualDay}، والحصة أسبوعيًا يوم {lessonDay}. اختر تاريخًا يوافق يوم الحصة.",
+    "candidatesTitle": "المعلمون المتاحون في هذا الموعد (مرتبون بالأولوية)",
+    "loadingCandidates": "جارٍ البحث عن معلمين متاحين في هذا الموعد…",
+    "noCandidates": "لا يوجد معلم متاح في هذا الموعد. جرّب تاريخًا آخر أو رتّب التغطية يدويًا خارج الجدول.",
+    "candidatesError": "تعذر جلب قائمة البدائل المتاحين. تحقق من الاتصال ثم حاول مرة أخرى.",
+    "subjectMatch": "يدرّس نفس المادة",
+    "periodsThatDay": "{count} حصة في هذا اليوم",
+    "weeklyLoad": "{count} حصة أسبوعيًا",
+    "confirm": "تأكيد البديل",
+    "success": "تم تعيين {teacher} بديلًا عن {original} يوم {date}. الحصة الأصلية باقية في الجدول.",
+    "error": "تعذر تعيين البديل. قد يكون المعلم مشغولًا في هذا الموعد أو عُيّن بديل آخر لهذا اليوم.",
+    "badge": "بديل: {teacher} • {date}",
+    "existingTitle": "بديل معيّن لهذه الحصة",
+    "existingLine": "{teacher} يغطي حصة يوم {date} بدلًا من {original}.",
+    "cancelSubstitute": "إلغاء البديل",
+    "cancelTitle": "إلغاء بديل الغياب؟",
+    "cancelDescription": "سيُلغى بديل {teacher} ليوم {date}، ويعود المعلم الأساسي {original} مسؤولًا عن الحصة في ذلك اليوم.",
+    "cancelConfirm": "نعم، ألغِ البديل",
+    "cancelSuccess": "تم إلغاء البديل ليوم {date}.",
+    "cancelError": "تعذر إلغاء البديل. حاول مرة أخرى.",
+    "reasonLabel": "سبب الغياب (اختياري)",
+    "reasonPlaceholder": "مثال: إجازة مرضية"
+  },
+  "conflicts": {
+    "title": "تعارض في الجدول — لم يُحفظ شيء",
+    "class": "شعبة {className} عندها حصة {subject} مع {teacher} في نفس الموعد ({time}). غيّر اليوم أو الوقت أو الشعبة.",
+    "teacher": "المعلم {teacher} يدرّس {subject} لشعبة {className} في نفس الموعد ({time}). اختر معلمًا آخر أو موعدًا آخر.",
+    "room": "القاعة {location} محجوزة لحصة {subject} لشعبة {className} في نفس الموعد ({time}). غيّر القاعة أو الموعد.",
+    "generic": "يوجد تعارض مع حصة موجودة في نفس الموعد ({time}). راجع اليوم والوقت والمعلم والقاعة.",
+    "checkFailed": "تعذر فحص التعارض قبل الحفظ. تحقق من الاتصال ثم حاول مرة أخرى."
+  },
+  "board": {
+    "loadError": "تعذر تحميل الجدول. تحقق من الاتصال ثم حاول مرة أخرى.",
+    "emptyTitle": "لا توجد حصص في هذا الجدول بعد",
+    "emptyDescription": "أضف أول حصة من زر «إضافة حصة»، أو انسخ حصة موجودة من جدول شعبة أخرى.",
+    "selectClassFirst": "اختر شعبة لعرض جدولها الأسبوعي",
+    "selectTeacherFirst": "اختر معلمًا لعرض جدوله الأسبوعي"
   }
 }

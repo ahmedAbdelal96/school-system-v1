@@ -27,7 +27,7 @@ export default function TeacherGradebookPage() {
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState('');
   const [gradeType, setGradeType] = useState('Exam');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending_approval' | 'approved' | 'rejected'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'pending_approval' | 'approved' | 'published' | 'rejected'>('all');
   const [lockFilter, setLockFilter] = useState<'all' | 'locked' | 'unlocked'>('all');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<'createdAt' | 'score' | 'gradeType' | 'studentName'>('createdAt');
@@ -284,8 +284,10 @@ export default function TeacherGradebookPage() {
             }}
             options={[
               { value: 'all', label: t('workspace.all') },
+              { value: 'draft', label: t('workspace.status.draft') },
               { value: 'pending_approval', label: t('workspace.status.pending_approval') },
               { value: 'approved', label: t('workspace.status.approved') },
+              { value: 'published', label: t('workspace.status.published') },
               { value: 'rejected', label: t('workspace.status.rejected') },
             ]}
           />

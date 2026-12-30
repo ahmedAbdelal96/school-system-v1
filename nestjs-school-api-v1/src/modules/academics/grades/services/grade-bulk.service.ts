@@ -8,6 +8,7 @@ import { GradeEntity } from '../entities';
 import { Prisma, Grades } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { CountersService } from '../../../platform/counters/counters.service';
+import { NotificationEventsService } from '../../../engagement/notifications/services/notification-events.service';
 
 /**
  * ============================================================================
@@ -66,6 +67,7 @@ export class GradeBulkService {
     private readonly repository: GradeRepository,
     private readonly validationService: GradeValidationService,
     private readonly countersService: CountersService,
+    private readonly notificationEvents: NotificationEventsService,
     private readonly queryService?: GradeQueryService,
   ) {}
 
@@ -164,7 +166,9 @@ export class GradeBulkService {
           gpaValue: gpaValue ? new Decimal(gpaValue) : null,
           remarks: dto.remarks || null,
           remarksAr: dto.remarksAr || null,
-          status: 'approved', // Default to approved
+          // Born draft like every grade: no family visibility or
+          // notification until approved and published.
+          status: 'draft',
         });
       } catch (error: any) {
         errors.push({
@@ -199,7 +203,7 @@ export class GradeBulkService {
           await this.countersService.incrementCounters(
             schoolId,
             'grades',
-            { total: count, approved: count },
+            { total: count, draft: count },
             'list',
             tx as any,
           );
@@ -307,7 +311,7 @@ export class GradeBulkService {
           if (!grouped.has(grade.schoolId)) grouped.set(grade.schoolId, {});
           const bag = grouped.get(grade.schoolId)!;
           bag.deleted = (bag.deleted || 0) + 1;
-          const key = String(grade.status || 'approved').toLowerCase();
+          const key = String(grade.status || 'draft').toLowerCase();
           bag[key] = (bag[key] || 0) - 1;
         }
         for (const [schoolId, changes] of grouped.entries()) {
@@ -564,7 +568,7 @@ export class GradeBulkService {
         const gradesBeforeLock = await tx.grades.findMany({
           where: {
             id: { in: eligible },
-            status: 'approved',
+            status: 'published',
             isLocked: false,
           },
           select: { schoolId: true },
@@ -572,7 +576,7 @@ export class GradeBulkService {
         const result = await (tx as any).grades.updateMany({
           where: {
             id: { in: eligible },
-            status: 'approved',
+            status: 'published',
             isLocked: false,
           },
           data: {
@@ -614,6 +618,121 @@ export class GradeBulkService {
       this.logger.error(`Bulk lock failed: ${error.message}`, error.stack, 'bulkLock');
       throw new BadRequestException(`Bulk lock failed: ${error.message}`);
     }
+  }
+
+  // =========================================================================
+  // BULK PUBLISH OPERATIONS
+  // =========================================================================
+
+  /**
+   * Bulk publish approved grades.
+   *
+   * Publishing is the family-visibility gate: only approved grades can be
+   * published, and each published grade sends the single family
+   * notification (student + parents). Draft/pending/rejected grades are
+   * reported ineligible and stay invisible.
+   */
+  async bulkPublish(
+    gradeIds: string[],
+    publishedBy: string,
+  ): Promise<{
+    published: number;
+    failed: number;
+    ineligible: Array<{ id: string; reason: string }>;
+  }> {
+    this.logger.log(`Bulk publishing ${gradeIds.length} grades`, 'bulkPublish');
+
+    if (gradeIds.length === 0) {
+      throw new BadRequestException('No grades provided for bulk publish');
+    }
+
+    if (gradeIds.length > 1000) {
+      throw new BadRequestException('Maximum 1000 grades allowed per bulk operation');
+    }
+
+    const ineligible: Array<{ id: string; reason: string }> = [];
+    const eligible: string[] = [];
+
+    for (const id of gradeIds) {
+      try {
+        await this.validationService.validatePublish(id);
+        eligible.push(id);
+      } catch (error: any) {
+        ineligible.push({
+          id,
+          reason: error.message || 'Validation failed',
+        });
+      }
+    }
+
+    if (eligible.length === 0) {
+      return { published: 0, failed: ineligible.length, ineligible };
+    }
+
+    const publishedGrades = await this.prisma.$transaction(async (tx) => {
+      const grades = await tx.grades.findMany({
+        where: { id: { in: eligible }, status: 'approved' },
+        include: {
+          students: {
+            select: { id: true, users: { select: { id: true, fullName: true } } },
+          },
+          subjects: { select: { name: true } },
+        },
+      });
+      await (tx as any).grades.updateMany({
+        where: { id: { in: eligible }, status: 'approved' },
+        data: {
+          status: 'published',
+          publishedBy,
+          publishedAt: new Date(),
+        },
+      });
+      const bySchool = new Map<string, number>();
+      for (const grade of grades) {
+        if (!grade.schoolId) continue;
+        bySchool.set(grade.schoolId, (bySchool.get(grade.schoolId) || 0) + 1);
+      }
+      for (const [schoolId, count] of bySchool.entries()) {
+        await this.countersService.incrementCounters(
+          schoolId,
+          'grades',
+          { approved: -count, published: count },
+          'list',
+          tx as any,
+        );
+      }
+      return grades;
+    });
+
+    if (this.queryService?.clearListCache) {
+      await this.queryService.clearListCache();
+    }
+
+    // One family notification per published grade (non-blocking).
+    for (const grade of publishedGrades) {
+      if (!grade.students?.users) continue;
+      this.notificationEvents
+        .onGradePublished({
+          studentId: grade.students.id,
+          studentUserId: grade.students.users.id,
+          studentName: grade.students.users.fullName || 'Student',
+          subjectName: grade.subjects?.name || 'Subject',
+          gradeType: grade.gradeType || 'Assessment',
+          score: grade.score?.toNumber() || 0,
+          maxScore: grade.maxScore?.toNumber() || 100,
+          gradeLabel: grade.gradeLabel || undefined,
+          gradeId: grade.id,
+        })
+        .catch((error) =>
+          this.logger.warn(`Failed to send grade publish notification: ${error.message}`, 'bulkPublish'),
+        );
+    }
+
+    return {
+      published: publishedGrades.length,
+      failed: ineligible.length,
+      ineligible,
+    };
   }
 
   // =========================================================================

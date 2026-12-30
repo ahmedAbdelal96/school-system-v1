@@ -59,6 +59,8 @@ export const adminNavigation: NavigationConfig = {
       subItems: [
         { key: "allSubjects", path: "/academics/subjects" },
         { key: "addSubject", path: "/academics/subjects/new" },
+        { key: "classSubjects", path: "/academics/class-subjects" },
+        { key: "teacherSubjects", path: "/academics/teacher-subjects" },
       ],
     },
     {

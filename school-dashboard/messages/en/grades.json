@@ -123,8 +123,10 @@
     "teacherContextMissing": "Teacher context is missing. Please sign in again before saving grades.",
     "emptyDescription": "No grade records match the current filters.",
     "status": {
+      "draft": "Draft",
       "pending_approval": "Pending approval",
       "approved": "Approved",
+      "published": "Published",
       "rejected": "Rejected"
     }
   },

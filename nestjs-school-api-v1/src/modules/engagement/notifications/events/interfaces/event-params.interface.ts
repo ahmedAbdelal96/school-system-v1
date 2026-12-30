@@ -29,6 +29,9 @@ export interface GradeCreatedParams {
   gradeId: string;
 }
 
+/** Sent only when a grade is published — never on create or approve. */
+export type GradePublishedParams = GradeCreatedParams;
+
 export interface GradeApprovedParams {
   studentId: string;
   studentUserId: string;

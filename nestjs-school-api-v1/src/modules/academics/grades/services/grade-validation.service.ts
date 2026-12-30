@@ -668,10 +668,13 @@ export class GradeValidationService {
    */
   validateStatusTransition(currentStatus: string, newStatus: string): void {
     const validTransitions: Record<string, string[]> = {
-      draft: ['pending_approval', 'approved'],
-      pending_approval: ['approved', 'rejected'],
+      draft: ['pending_approval', 'approved', 'rejected'],
+      pending_approval: ['approved', 'rejected', 'draft'],
       rejected: ['pending_approval', 'draft'],
-      approved: [], // Cannot transition from approved
+      // Approved is not yet visible to families; only publish releases it.
+      // Editing an approved/published grade sends it back to draft.
+      approved: ['published', 'draft'],
+      published: ['draft'],
     };
 
     const allowedStatuses = validTransitions[currentStatus] || [];
@@ -951,7 +954,7 @@ export class GradeValidationService {
       throw new NotFoundException(`Grade with ID "${gradeId}" not found`);
     }
 
-    if (grade.status !== 'pending_approval') {
+    if (grade.status !== 'pending_approval' && grade.status !== 'draft') {
       throw new BadRequestException(`Cannot reject grade with status "${grade.status}"`);
     }
 
@@ -977,8 +980,8 @@ export class GradeValidationService {
       throw new BadRequestException('Grade is already locked');
     }
 
-    if (grade.status !== 'approved') {
-      throw new BadRequestException('Only approved grades can be locked');
+    if (grade.status !== 'published') {
+      throw new BadRequestException('Only published grades can be locked');
     }
   }
 
@@ -997,6 +1000,50 @@ export class GradeValidationService {
 
     if (!grade.isLocked) {
       throw new BadRequestException('Grade is not locked');
+    }
+  }
+
+  /**
+   * Validate grade publishing.
+   *
+   * **Business Rule**: Only an approved grade can be published; publishing is
+   * the moment the grade becomes visible to the parent/student and the only
+   * moment a family notification is sent.
+   */
+  async validatePublish(gradeId: string): Promise<void> {
+    const grade = await this.repository.findById(gradeId);
+
+    if (!grade) {
+      throw new NotFoundException(`Grade with ID "${gradeId}" not found`);
+    }
+
+    if (grade.status === 'published') {
+      throw new BadRequestException('Grade is already published');
+    }
+
+    if (grade.status !== 'approved') {
+      throw new BadRequestException(
+        `Cannot publish grade with status "${grade.status}"; approve it first`,
+      );
+    }
+  }
+
+  /**
+   * Validate submitting a grade for approval (draft/rejected → pending).
+   */
+  async validateSubmit(gradeId: string): Promise<void> {
+    const grade = await this.repository.findById(gradeId);
+
+    if (!grade) {
+      throw new NotFoundException(`Grade with ID "${gradeId}" not found`);
+    }
+
+    if (grade.isLocked) {
+      throw new BadRequestException('Cannot submit a locked grade');
+    }
+
+    if (grade.status !== 'draft' && grade.status !== 'rejected') {
+      throw new BadRequestException(`Cannot submit grade with status "${grade.status}"`);
     }
   }
 }

@@ -165,6 +165,8 @@
                     "remarks":  "Remarks",
                     "saveResult":  "Save Result",
                     "saveAll":  "Save All Results",
+                    "absent":  "Absent",
+                    "notEntered":  "Not entered",
                     "summary":  "Results Summary",
                     "submitted":  "Submitted",
                     "passed":  "Passed",

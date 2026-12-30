@@ -147,3 +147,72 @@ export interface FreeSlotResponse {
   startTime: string;
   endTime: string;
 }
+
+// ============================================================================
+// DATED SUBSTITUTION OVERLAY (wave 0)
+// A substitute covers ONE dated occurrence of a weekly lesson. The weekly
+// lesson itself is never modified: it stays visible in every timetable and
+// conflict check, with the substitute shown as a badge on top of it.
+//
+// Backend contract (verified in timetables.controller.ts / substitution DTOs):
+//   GET  /timetables/:id/substitution-candidates?date=YYYY-MM-DD
+//        -> { candidates: [{teacherId, fullName, nameAr, qualifiedForSubject,
+//           weeklyPeriods, substitutionsOnDate}] } ranked, free teachers only.
+//   POST /timetables/:id/substitutions
+//        { substituteTeacherId, startDate, endDate?, reason? } -> 201 cover;
+//        409 when the substitute is busy or a cover already overlaps.
+//   POST /timetables/substitutions/:substitutionId/cancel { reason? }
+//   GET  /timetables/substitutions?from&to&status=active
+//        -> { from, to, substitutions: [{id, timetableId, substituteTeacherId,
+//           substituteTeacherName, originalTeacherName, startDate, endDate,
+//           status, reason}] }
+// teacherId everywhere below is Users.id (same as TimetableEntity.teacherId).
+// ============================================================================
+
+export interface SubstituteCandidate {
+  teacherId: string;
+  teacherName: string;
+  /** Teaches the lesson's subject (teacher-subjects / assignment). */
+  subjectMatch?: boolean;
+  /** Lessons the candidate already teaches on the absence date. */
+  periodsThatDay?: number;
+  /** Total weekly lessons, when the backend provides it. */
+  weeklyLoad?: number;
+  /** Optional human-readable ranking reasons from the backend. */
+  reasons?: string[];
+}
+
+export interface DatedSubstitution {
+  id: string;
+  /** The weekly lesson this cover sits on top of. */
+  timetableId: string;
+  substituteTeacherId: string;
+  substituteTeacherName?: string;
+  originalTeacherId?: string | null;
+  originalTeacherName?: string;
+  /** YYYY-MM-DD of the covered occurrence. */
+  date: string;
+  reason?: string | null;
+  status?: string;
+  className?: string;
+  subjectName?: string;
+}
+
+export interface CreateSubstitutionDto {
+  substituteTeacherId: string;
+  date: string;
+  reason?: string;
+}
+
+export interface CloneTimetableDto {
+  schoolId: string;
+  sourceAcademicYearId: string;
+  targetAcademicYearId: string;
+}
+
+export interface CloneTimetableResponse {
+  message: string;
+  cloned: number;
+  sourceAcademicYearId: string;
+  targetAcademicYearId: string;
+}

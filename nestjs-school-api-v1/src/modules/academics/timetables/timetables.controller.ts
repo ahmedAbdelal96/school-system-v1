@@ -24,6 +24,7 @@ import { TimetableService } from './services/timetable.service';
 import { TimetableQueryService } from './services/timetable-query.service';
 import { TimetableConflictService } from './services/timetable-conflict.service';
 import { TimetableStatisticsService } from './services/timetable-statistics.service';
+import { TimetableSubstitutionService } from './services/timetable-substitution.service';
 import {
   CreateTimetableDto,
   UpdateTimetableDto,
@@ -32,6 +33,11 @@ import {
   BulkCreateTimetableDto,
   SubstituteTeacherDto,
   CloneTimetableDto,
+  CreateSubstitutionDto,
+  CancelSubstitutionDto,
+  RevertSubstitutionDto,
+  QuerySubstitutionsDto,
+  SubstitutionCandidatesQueryDto,
 } from './dto';
 import { Auth } from '../../platform/auth/decorators/auth.decorator';
 import { CurrentSchool } from '../../platform/auth/decorators/current-school.decorator';
@@ -47,6 +53,7 @@ export class TimetablesController {
     private readonly queryService: TimetableQueryService,
     private readonly conflictService: TimetableConflictService,
     private readonly statisticsService: TimetableStatisticsService,
+    private readonly substitutionService: TimetableSubstitutionService,
   ) {}
 
   private resolveSchoolScope(requestSchoolId?: string, payloadSchoolId?: string): string {
@@ -217,41 +224,124 @@ export class TimetablesController {
   }
 
   // =========================================================================
-  // SUBSTITUTION
+  // SUBSTITUTION (dated layer over the weekly timetable)
   // =========================================================================
+
+  @Get('substitutions')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
+  @ApiOperation({
+    summary: 'List dated substitutions overlapping a day/range (defaults to today)',
+  })
+  async getSubstitutions(
+    @CurrentSchool() schoolId: string,
+    @Query() query: QuerySubstitutionsDto,
+  ) {
+    return this.substitutionService.listSubstitutions(
+      this.resolveSchoolScope(schoolId),
+      query,
+    );
+  }
+
+  @Get(':id/substitution-candidates')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
+  @ApiOperation({
+    summary: 'Available substitute candidates for a session on a date, ranked',
+  })
+  @ApiParam({ name: 'id', type: 'string' })
+  @ApiQuery({ name: 'date', required: true, type: String, description: 'YYYY-MM-DD' })
+  async getSubstitutionCandidates(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentSchool() schoolId: string,
+    @Query() query: SubstitutionCandidatesQueryDto,
+  ) {
+    return this.substitutionService.getCandidates(
+      this.resolveSchoolScope(schoolId),
+      id,
+      query.date,
+    );
+  }
+
+  @Post(':id/substitutions')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
+  @ApiOperation({
+    summary: 'Create a dated substitution (day or range) without mutating the weekly entry',
+  })
+  @ApiParam({ name: 'id', type: 'string' })
+  @ApiResponse({ status: 201, description: 'Substitution created' })
+  @ApiResponse({ status: 409, description: 'Overlapping cover or substitute conflict' })
+  async createSubstitution(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateSubstitutionDto,
+    @CurrentSchool() schoolId: string,
+    @CurrentUser() user: AuthUserContext,
+  ) {
+    return this.substitutionService.createSubstitution(
+      this.resolveSchoolScope(schoolId),
+      id,
+      dto,
+      user?.sub,
+    );
+  }
+
+  @Post('substitutions/:substitutionId/cancel')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Cancel (revert) one dated substitution' })
+  @ApiParam({ name: 'substitutionId', type: 'string' })
+  async cancelSubstitution(
+    @Param('substitutionId', ParseUUIDPipe) substitutionId: string,
+    @Body() dto: CancelSubstitutionDto,
+    @CurrentSchool() schoolId: string,
+    @CurrentUser() user: AuthUserContext,
+  ) {
+    return this.substitutionService.cancelSubstitution(
+      this.resolveSchoolScope(schoolId),
+      substitutionId,
+      dto ?? {},
+      user?.sub,
+    );
+  }
 
   @Post(':id/substitute')
   @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Assign substitute teacher' })
+  @ApiOperation({
+    summary: 'Legacy alias: assign a substitute for a date/range (dated layer)',
+  })
   @ApiParam({ name: 'id', type: 'string' })
   async substituteTeacher(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SubstituteTeacherDto,
+    @CurrentSchool() schoolId: string,
+    @CurrentUser() user: AuthUserContext,
   ) {
-    return this.timetableService.substituteTeacher(id, dto);
+    return this.timetableService.substituteTeacher(
+      this.resolveSchoolScope(schoolId),
+      id,
+      dto,
+      user?.sub,
+    );
   }
 
   @Post(':id/revert-substitution')
   @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Revert substitution to original teacher' })
+  @ApiOperation({
+    summary: 'Legacy alias: cancel active dated covers of a weekly entry',
+  })
   @ApiParam({ name: 'id', type: 'string' })
-  async revertSubstitution(@Param('id', ParseUUIDPipe) id: string) {
-    return this.timetableService.revertSubstitution(id);
-  }
-
-  @Get('substitutions')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
-  @ApiOperation({ summary: 'Get all substitutions for a school' })
-  @ApiQuery({ name: 'from', required: false, type: String, description: 'YYYY-MM-DD' })
-  @ApiQuery({ name: 'to', required: false, type: String, description: 'YYYY-MM-DD' })
-  async getSubstitutions(
+  async revertSubstitution(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RevertSubstitutionDto,
     @CurrentSchool() schoolId: string,
-    @Query('from') from?: string,
-    @Query('to') to?: string,
+    @CurrentUser() user: AuthUserContext,
   ) {
-    return this.queryService.getSubstitutions(schoolId, from, to);
+    return this.timetableService.revertSubstitution(
+      this.resolveSchoolScope(schoolId),
+      id,
+      dto ?? {},
+      user?.sub,
+    );
   }
 
   // =========================================================================

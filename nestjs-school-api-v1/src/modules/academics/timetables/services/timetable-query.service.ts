@@ -226,18 +226,8 @@ export class TimetableQueryService {
     return entities;
   }
 
-  // =========================================================================
-  // SUBSTITUTIONS
-  // =========================================================================
-
-  async getSubstitutions(schoolId: string, from?: string, to?: string) {
-    const entries = await this.repository.findSubstitutions(schoolId, {
-      from: from ? new Date(from) : undefined,
-      to: to ? new Date(to) : undefined,
-    });
-
-    return entries.map((t) => this.mapToEntity(t));
-  }
+  // Substitutions live in the dated layer:
+  // TimetableSubstitutionService.listSubstitutions.
 
   // =========================================================================
   // CACHE MANAGEMENT

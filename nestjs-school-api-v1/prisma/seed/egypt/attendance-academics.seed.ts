@@ -234,7 +234,10 @@ export async function seedAcademicWork(
             gradeLabelAr: gradeLabel,
             gradeType: 'Exam',
             gradeTypeAr: 'اختبار',
-            status: rng.chance(0.04) ? 'pending_approval' : 'approved',
+            // Demo history is already published to families; a small
+            // slice stays pending approval to exercise the workflow.
+            status: rng.chance(0.04) ? 'pending_approval' : 'published',
+            publishedAt: new Date(),
             isDeleted: false,
             remarks: rawScore < passingMarks ? 'Needs follow-up support.' : 'Good performance.',
           });

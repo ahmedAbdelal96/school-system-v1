@@ -5,12 +5,17 @@ import { useTranslations, useLocale } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import Badge from '@/components/ui/badge/Badge';
 import { Clock, MapPin, User, BookOpen, Users } from 'lucide-react';
-import type { TimetableEntity, DayOfWeek } from '@/types/timetable';
+import type { TimetableEntity, DayOfWeek, DatedSubstitution } from '@/types/timetable';
+import { formatDateLong } from '../utils/lesson-actions';
 import { format } from 'date-fns';
 
 interface TimetableGridProps {
   data: TimetableEntity[];
   type: 'class' | 'teacher';
+  /** Upcoming dated cover per lesson id; shown as a badge, lesson stays. */
+  substitutionsByLessonId?: Record<string, DatedSubstitution>;
+  /** When set, lesson cells become buttons opening the lesson actions. */
+  onLessonClick?: (lesson: TimetableEntity) => void;
 }
 
 const DAYS: DayOfWeek[] = [
@@ -23,7 +28,7 @@ const DAYS: DayOfWeek[] = [
   'Saturday',
 ];
 
-export function TimetableGrid({ data, type }: TimetableGridProps) {
+export function TimetableGrid({ data, type, substitutionsByLessonId, onLessonClick }: TimetableGridProps) {
   const t = useTranslations('timetables');
   const locale = useLocale();
   const isRTL = locale === 'ar';
@@ -67,7 +72,24 @@ export function TimetableGrid({ data, type }: TimetableGridProps) {
           <div className="flex flex-col gap-3 min-h-[200px]">
             {groupedData[day] && groupedData[day].length > 0 ? (
               groupedData[day].map((period) => (
-                <Card key={period.id} className="border-l-4 border-l-primary hover:shadow-md transition-shadow">
+                <Card
+                  key={period.id}
+                  role={onLessonClick ? 'button' : undefined}
+                  tabIndex={onLessonClick ? 0 : undefined}
+                  aria-label={onLessonClick ? `${period.subjectName || ''} ${formatTime(period.startTime)}` : undefined}
+                  onClick={onLessonClick ? () => onLessonClick(period) : undefined}
+                  onKeyDown={
+                    onLessonClick
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onLessonClick(period);
+                          }
+                        }
+                      : undefined
+                  }
+                  className={`border-l-4 border-l-primary hover:shadow-md transition-shadow ${onLessonClick ? 'cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/40' : ''}`}
+                >
                   <CardContent className="p-3 space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1 text-xs font-semibold text-primary">
@@ -113,6 +135,19 @@ export function TimetableGrid({ data, type }: TimetableGridProps) {
                           <span className="text-xs text-text-muted">
                             {period.location}
                           </span>
+                        </div>
+                      )}
+
+                      {substitutionsByLessonId?.[period.id] && (
+                        <div className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                          {t('substitute.badge', {
+                            teacher:
+                              substitutionsByLessonId[period.id].substituteTeacherName || '—',
+                            date: formatDateLong(
+                              substitutionsByLessonId[period.id].date,
+                              locale,
+                            ),
+                          })}
                         </div>
                       )}
                     </div>

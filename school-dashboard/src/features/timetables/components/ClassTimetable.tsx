@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
-import { TimetableGrid } from './TimetableGrid';
+import { LessonBoard } from './LessonBoard';
+import Button from '@/components/ui/button/Button';
 import { useClassTimetable } from '@/lib/api/hooks/use-timetables';
 import { useClassList } from '@/lib/api/hooks/use-classes';
 import { useMe } from '@/lib/api/hooks/use-auth';
@@ -37,7 +38,7 @@ export function ClassTimetable() {
   const { data: termsData } = useAcademicTerms(selectedAcademicYearId);
 
   // Fetch timetable data
-  const { data: timetableData, isLoading: isLoadingTimetable } = useClassTimetable(
+  const { data: timetableData, isLoading: isLoadingTimetable, isError: isTimetableError, refetch: refetchTimetable } = useClassTimetable(
     selectedClassId,
     selectedAcademicYearId,
     selectedTermId
@@ -105,8 +106,15 @@ export function ClassTimetable() {
           <Loader2 className="w-10 h-10 animate-spin text-primary" />
           <p className="text-text-secondary">{t('form.loading')}</p>
         </div>
+      ) : isTimetableError ? (
+        <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-error-300 bg-error-50 p-16 text-center dark:border-error-700 dark:bg-error-950">
+          <p className="text-sm font-medium text-error-800 dark:text-error-100">{t('board.loadError')}</p>
+          <Button variant="outline" onClick={() => refetchTimetable()}>
+            {t('actions.retry')}
+          </Button>
+        </div>
       ) : selectedClassId ? (
-        <TimetableGrid data={timetableData || []} type="class" />
+        <LessonBoard data={timetableData || []} type="class" schoolId={me?.user?.schoolId} />
       ) : (
         <div className="flex flex-col items-center justify-center p-20 bg-surface-secondary rounded-xl border border-dashed border-border-light text-text-muted gap-4">
           <Calendar className="w-16 h-16 opacity-20" />

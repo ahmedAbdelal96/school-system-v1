@@ -1,6 +1,6 @@
 {
   "title": "Academic Years",
-  "terms": "Academic Terms",
+  "terms": "Terms",
   "new": "New Academic Year",
   "edit": "Edit Academic Year",
   "form": {
@@ -31,7 +31,7 @@
   "details": {
     "description": "View and manage academic year details and terms.",
     "basicInfo": "Basic Information",
-    "terms": "Academic Terms"
+    "terms": "Terms"
   },
   "placeholders": {
     "name": "e.g., Term 1",
@@ -66,5 +66,47 @@
     "endDateAfterStartDate": "End date must be after start date",
     "yearEndedEditLocked": "This academic year has ended and cannot be modified.",
     "yearStartedStartDateLocked": "Start date cannot be modified after the academic year has started."
+  },
+  "lifecycle": {
+    "activate": "Activate year",
+    "close": "Close year",
+    "copy": "Copy year",
+    "activateTitle": "Activate {name}?",
+    "activateDescription": "This becomes the current academic year: new timetables, attendance, and invoices will link to it. Only one year can be active at a time.",
+    "activateBlocked": "{activeName} is currently active. Close it first, then activate {name}.",
+    "activateConfirm": "Yes, activate year",
+    "activateSuccess": "{name} is now the current academic year.",
+    "activateError": "Could not activate the year. Make sure no other year is active and the dates are valid.",
+    "closeTitle": "Close {name}?",
+    "closeDescription": "Closing ends this academic year: it stops being the current year and new operations will not link to it. Data and reports stay saved, and the year can be re-activated later if needed.",
+    "closeConfirm": "Yes, close year",
+    "closeSuccess": "{name} has been closed.",
+    "closeError": "Could not close the year. Try again.",
+    "reopenHint": "Closed year — it can be re-activated with the activate action."
+  },
+  "copy": {
+    "title": "Copy {name} to a new year",
+    "description": "We will create a new draft year (not activated automatically) with the same structure so you can prepare it before term starts. Review the name and dates first.",
+    "nameLabel": "New year name",
+    "nameArLabel": "Arabic name",
+    "startLabel": "Start date",
+    "endLabel": "End date",
+    "copyTerms": "Copy terms in the same order (dates shifted by the same offset as the year)",
+    "copyTimetable": "Copy the full weekly timetable to the new year",
+    "timetableWarning": "Copied lessons need a review of teachers, rooms, and term links in the new year before activation.",
+    "confirm": "Create draft copy",
+    "working": "Creating the new year and copying its structure…",
+    "success": "{name} was created as a draft. Review it, then activate it when ready.",
+    "successWithTimetable": "{name} was created as a draft with {count} lessons copied. Review the timetable before activation.",
+    "partialTerms": "{name} was created but some terms could not be copied: {details}. Add them manually from the year page.",
+    "partialTimetable": "{name} was created but the timetable could not be copied: {details}. You can copy it later or rebuild it.",
+    "error": "Could not copy the year. The dates may overlap an existing year — change the dates and try again.",
+    "dateError": "The end date must be after the start date."
+  },
+  "board": {
+    "loadError": "Could not load academic years. Check the connection and try again.",
+    "retry": "Try again",
+    "emptyTitle": "No academic years yet",
+    "emptyDescription": "Create the first academic year to start setting up the school: terms, sections, and timetables link to it."
   }
 }

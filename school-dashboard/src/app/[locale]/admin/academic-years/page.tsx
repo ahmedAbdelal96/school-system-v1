@@ -8,6 +8,10 @@ import {
   useDeleteAcademicYear,
 } from "@/lib/api/hooks/use-academic-years";
 import { AcademicYearTable } from "@/features/academic-years/components/AcademicYearTable";
+import {
+  AcademicYearLifecycleDialogs,
+  type YearLifecycleAction,
+} from "@/features/academic-years/components/AcademicYearLifecycleDialogs";
 import PageHeader from "@/components/layout/PageHeader";
 import Button from "@/components/ui/button/Button";
 import { PlusIcon } from "lucide-react";
@@ -20,7 +24,8 @@ export default function AcademicYearsPage() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
-  const { data, isLoading } = useAcademicYearList({ page, limit });
+  const { data, isLoading, isError, refetch } = useAcademicYearList({ page, limit });
+  const [lifecycleAction, setLifecycleAction] = useState<YearLifecycleAction | null>(null);
   const deleteMutation = useDeleteAcademicYear();
 
   const handleDelete = async (id: string) => {
@@ -43,6 +48,16 @@ export default function AcademicYearsPage() {
         }
       />
 
+      {isError ? (
+        <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-error-300 bg-error-50 p-16 text-center dark:border-error-700 dark:bg-error-950">
+          <p className="text-sm font-medium text-error-800 dark:text-error-100">
+            {t("board.loadError")}
+          </p>
+          <Button variant="outline" onClick={() => refetch()}>
+            {t("board.retry")}
+          </Button>
+        </div>
+      ) : (
       <AcademicYearTable
         data={data?.data || []}
         loading={isLoading}
@@ -56,8 +71,20 @@ export default function AcademicYearsPage() {
           setPage(1);
         }}
         onDelete={handleDelete}
+        onActivate={(year) => setLifecycleAction({ type: "activate", year })}
+        onCloseYear={(year) => setLifecycleAction({ type: "close", year })}
+        onCopy={(year) => setLifecycleAction({ type: "copy", year })}
         basePath="/admin"
       />
+      )}
+
+      {lifecycleAction && (
+        <AcademicYearLifecycleDialogs
+          action={lifecycleAction}
+          years={data?.data || []}
+          onClose={() => setLifecycleAction(null)}
+        />
+      )}
     </div>
   );
 }

@@ -91,13 +91,15 @@ export default function GradeRecordsTable({
       id: 'status',
       header: t('fields.status'),
       cell: (row) => {
-        const status = row.status || 'approved';
+        const status = row.status || 'draft';
         const variant =
-          status === 'approved'
+          status === 'published'
             ? 'success'
-            : status === 'rejected'
-              ? 'destructive'
-              : 'warning';
+            : status === 'approved'
+              ? 'info'
+              : status === 'rejected'
+                ? 'destructive'
+                : 'warning';
         return <Badge variant={variant}>{t(`workspace.status.${status}`)}</Badge>;
       },
     },

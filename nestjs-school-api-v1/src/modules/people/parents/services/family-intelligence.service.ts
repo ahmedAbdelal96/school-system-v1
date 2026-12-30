@@ -136,6 +136,8 @@ export class FamilyIntelligenceService {
         ? this.prisma.grades.findMany({
             where: {
               studentId: { in: studentIds },
+              isDeleted: false,
+              status: 'published',
             },
             select: { studentId: true, score: true },
           })

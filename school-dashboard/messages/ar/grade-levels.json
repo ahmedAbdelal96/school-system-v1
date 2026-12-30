@@ -1,9 +1,9 @@
 {
   "page": {
-    "title": "المراحل الدراسية",
-    "description": "إدارة المراحل والصفوف الدراسية",
-    "createTitle": "إضافة مرحلة دراسية",
-    "editTitle": "تعديل مرحلة دراسية"
+    "title": "الصفوف الدراسية",
+    "description": "إدارة الصفوف الدراسية (الأول الابتدائي، الثاني الإعدادي…) وترتيبها",
+    "createTitle": "إضافة صف دراسي",
+    "editTitle": "تعديل صف دراسي"
   },
   "table": {
     "displayOrder": "الترتيب",
@@ -13,11 +13,11 @@
     "stage": "المرحلة التعليمية",
     "status": "الحالة",
     "actions": "الإجراءات",
-    "emptyTitle": "لا توجد مراحل دراسية",
-    "emptyDescription": "ابدأ بإضافة مرحلة دراسية جديدة للمدرسة."
+    "emptyTitle": "لا توجد صفوف دراسية",
+    "emptyDescription": "ابدأ بإضافة أول صف دراسي للمدرسة."
   },
   "form": {
-    "basicInfo": "المعلومات الأساسية",
+    "basicInfo": "بيانات الصف",
     "name": "الاسم (إنجليزي)",
     "namePlaceholder": "مثال: Grade 1",
     "nameAr": "الاسم (عربي)",
@@ -27,7 +27,7 @@
     "stage": "المرحلة التعليمية",
     "stagePlaceholder": "اختر المرحلة",
     "description": "الوصف",
-    "descriptionPlaceholder": "وصف اختياري للمرحلة الدراسية",
+    "descriptionPlaceholder": "وصف اختياري للصف الدراسي",
     "displayOrder": "ترتيب العرض",
     "displayOrderPlaceholder": "مثال: 1"
   },

@@ -22,10 +22,16 @@ const createBulkResultSchema = (maxMarks: number, t: any) =>
         studentCode: z.string().optional(),
         rollNo: z.string().optional(),
         isAbsent: z.boolean().default(false),
-        score: z.coerce.number(),
+        // Blank means "not entered yet" (null) — never a default zero.
+        // Only an explicit absent mark or a typed 0 produces a zero.
+        score: z.preprocess(
+          (value) =>
+            value === '' || value === null || value === undefined ? null : Number(value),
+          z.number().nullable(),
+        ),
         remarks: z.string().optional(),
       }).superRefine((data, ctx) => {
-        if (!data.isAbsent) {
+        if (!data.isAbsent && data.score !== null) {
             if (data.score < 0) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
@@ -89,7 +95,7 @@ export function MarkEntryTable({
           studentCode: student.studentCode || undefined,
           rollNo: student.rollNo,
           isAbsent: result?.isAbsent || false,
-          score: result ? result.score : 0,
+          score: result ? result.score : null,
           remarks: result ? result.remarks : '',
         };
       }),
@@ -121,12 +127,18 @@ export function MarkEntryTable({
   const handleExport = () => {
     const headers = [t('results.student'), 'ID', t('results.score'), t('results.status'), t('results.remarks')];
     const rows = fields.map(f => {
-        const isPassed = !f.isAbsent && (f.score >= passingMarks);
-        const status = f.isAbsent ? 'Absent' : (isPassed ? 'Pass' : 'Fail');
+        const isPassed = !f.isAbsent && f.score !== null && f.score >= passingMarks;
+        const status = f.isAbsent
+          ? t('results.absent')
+          : f.score === null
+            ? t('results.notEntered')
+            : isPassed
+              ? 'Pass'
+              : 'Fail';
         return [
             f.studentName,
             f.rollNo || '',
-            f.isAbsent ? 'Absent' : f.score,
+            f.isAbsent ? t('results.absent') : f.score === null ? '' : f.score,
             status,
             f.remarks || ''
         ];
@@ -230,23 +242,26 @@ interface MarkEntryRowProps {
 }
 
 function MarkEntryRow({ index, field, control, register, setValue, errors, passingMarks, maxMarks }: MarkEntryRowProps) {
+    const t = useTranslations('exams');
     // Watch both score and isAbsent
     const formValues = useWatch({
         control,
         name: `results.${index}` as any, 
         defaultValue: { score: field.score, isAbsent: field.isAbsent }
-    }) as { score: number; isAbsent: boolean };
+    }) as { score: number | null; isAbsent: boolean };
     
     const { score, isAbsent } = formValues || {};
 
-    // Auto-update score to 0 if absent is checked (optional strictly, but good UX)
+    // Absent clears the score back to blank; the explicit absent mark —
+    // not a typed zero — is what records the absence on save.
     useEffect(() => {
         if (isAbsent) {
-            setValue(`results.${index}.score`, 0);
+            setValue(`results.${index}.score`, null);
         }
     }, [isAbsent, index, setValue]);
 
-    const isPassed = !isAbsent && (score >= passingMarks);
+    const hasScore = typeof score === 'number' && !Number.isNaN(score);
+    const isPassed = !isAbsent && hasScore && score >= passingMarks;
     const error = errors.results?.[index]?.score;
 
     return (
@@ -281,6 +296,7 @@ function MarkEntryRow({ index, field, control, register, setValue, errors, passi
                             className={`w-24 transition-opacity ${error ? 'border-red-500 focus:ring-red-500' : ''}`}
                             min={0}
                             max={maxMarks}
+                            placeholder="—"
                             disabled={isAbsent}
                         />
                         <div className="flex items-center gap-1.5 cursor-pointer">
@@ -291,7 +307,7 @@ function MarkEntryRow({ index, field, control, register, setValue, errors, passi
                                 className="w-4 h-4 text-primary rounded border-gray-300 focus:ring-primary"
                             />
                             <label htmlFor={`absent-${index}`} className="text-xs text-gray-500 font-medium cursor-pointer select-none">
-                                Absent
+                                {t('results.absent')}
                             </label>
                         </div>
                     </div>
@@ -302,10 +318,12 @@ function MarkEntryRow({ index, field, control, register, setValue, errors, passi
             </td>
             <td className="px-6 py-4">
                 {isAbsent ? (
-                    <Badge variant="light" color="warning">Absent</Badge>
+                    <Badge variant="light" color="warning">{t('results.absent')}</Badge>
+                ) : !hasScore ? (
+                    <Badge variant="light" color="info">{t('results.notEntered')}</Badge>
                 ) : (
-                    <Badge 
-                        variant="light" 
+                    <Badge
+                        variant="light"
                         color={isPassed ? 'success' : 'error'}
                     >
                         {isPassed ? 'Pass' : 'Fail'}

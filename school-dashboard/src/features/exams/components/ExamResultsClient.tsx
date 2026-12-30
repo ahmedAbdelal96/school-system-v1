@@ -79,13 +79,18 @@ export function ExamResultsClient({ examId, scope = 'admin' }: ExamResultsClient
 
   const handleBulkSubmit = async (formData: any) => {
     // Transform formData back to API DTO
+    // Partial save: students left blank are not sent at all, so an
+    // unentered mark stays unentered instead of becoming a zero. Only an
+    // explicit absent mark records a zero.
     const payload = {
-        results: formData.results.map((r: any) => ({
-            studentId: r.studentId,
-            score: r.score,
-            isAbsent: r.isAbsent,
-            remarks: r.remarks || undefined,
-        }))
+        results: formData.results
+            .filter((r: any) => r.isAbsent || typeof r.score === 'number')
+            .map((r: any) => ({
+                studentId: r.studentId,
+                score: r.isAbsent ? 0 : r.score,
+                isAbsent: r.isAbsent,
+                remarks: r.remarks || undefined,
+            }))
     };
 
     await bulkRecordMutation.mutateAsync({

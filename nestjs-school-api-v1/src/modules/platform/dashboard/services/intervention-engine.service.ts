@@ -286,6 +286,8 @@ export class InterventionEngineService {
     const lowGrades = await this.prisma.grades.findMany({
       where: {
         schoolId,
+        isDeleted: false,
+        status: { in: ['approved', 'published'] },
         score: { lt: 60 },
       },
       include: {

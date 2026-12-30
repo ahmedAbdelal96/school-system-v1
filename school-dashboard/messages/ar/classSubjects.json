@@ -1,22 +1,22 @@
 {
   "page": {
-    "title": "مواد الفصول",
-    "description": "تقييم وتعيين المواد للفصول والمعلمين",
-    "createTitle": "تعيين مادة لفصل",
+    "title": "مواد الشعب",
+    "description": "تقييم وتعيين المواد للشعب والمعلمين",
+    "createTitle": "تعيين مادة لشعبة",
     "editTitle": "تعديل التعيين"
   },
   "table": {
-    "className": "الفصل",
+    "className": "الشعبة",
     "subjectName": "المادة",
     "teacherName": "المعلم",
     "actions": "الإجراءات",
     "emptyTitle": "لا توجد تعيينات",
-    "emptyDescription": "قم بتعيين المواد للفصول للبدء في إدارة المنهج."
+    "emptyDescription": "قم بتعيين المواد للشعب للبدء في إدارة المنهج."
   },
   "form": {
     "basicInfo": "تفاصيل التعيين",
-    "class": "الفصل",
-    "classPlaceholder": "اختر الفصل",
+    "class": "الشعبة",
+    "classPlaceholder": "اختر الشعبة",
     "subject": "المادة",
     "subjectPlaceholder": "اختر المادة",
     "teacher": "المعلم",
@@ -38,15 +38,15 @@
     "updateError": "فشل تحديث المعلم",
     "deleteSuccess": "تم إزالة التعيين بنجاح",
     "deleteError": "فشل إزالة التعيين",
-    "confirmDelete": "هل أنت متأكد من إزالة هذه المادة من الفصل؟"
+    "confirmDelete": "هل أنت متأكد من إزالة هذه المادة من الشعبة؟"
   },
   "validation": {
     "schoolIdRequired": "معرف المدرسة مطلوب",
-    "classRequired": "الفصل مطلوب",
+    "classRequired": "الشعبة مطلوب",
     "subjectRequired": "المادة مطلوبة",
     "teacherRequired": "المعلم مطلوب"
   },
   "errors": {
-    "assignmentExists": "هذه المادة معينة بالفعل لهذا الفصل"
+    "assignmentExists": "هذه المادة معينة بالفعل لهذا الشعبة"
   }
 }

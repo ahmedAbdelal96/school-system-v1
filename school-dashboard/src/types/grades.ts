@@ -58,7 +58,12 @@ export interface GradeEntity {
   classNameAr?: string;
   teacherName?: string;
   teacherNameAr?: string;
-  status?: 'pending_approval' | 'approved' | 'rejected';
+  status?: GradeStatus;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  publishedBy?: string | null;
+  publishedAt?: string | null;
+  rejectionReason?: string | null;
   isLocked?: boolean;
   students?: {
     id: string;
@@ -84,6 +89,18 @@ export interface GradeEntity {
     nameAr?: string;
   };
 }
+
+/**
+ * Grade lifecycle: born `draft` (invisible to parents/students, no
+ * notification) → `pending_approval` → `approved` → `published`
+ * (family-visible, notified) / `rejected`.
+ */
+export type GradeStatus =
+  | 'draft'
+  | 'pending_approval'
+  | 'approved'
+  | 'published'
+  | 'rejected';
 
 export interface CreateGradeDto {
   studentId: string;
@@ -125,7 +142,7 @@ export interface GradeQueryDto {
   academicYearId?: string;
   teacherId?: string;
   gradeType?: string;
-  status?: 'pending_approval' | 'approved' | 'rejected';
+  status?: GradeStatus;
   isLocked?: boolean;
   sortBy?: 'createdAt' | 'score' | 'gradeType' | 'studentName';
   sortOrder?: 'asc' | 'desc';

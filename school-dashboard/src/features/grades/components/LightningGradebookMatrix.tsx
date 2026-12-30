@@ -28,7 +28,7 @@ export interface AssessmentColumn {
 
 export const DEFAULT_ASSESSMENT_COLUMNS: AssessmentColumn[] = [
   { type: 'Exam', labelEn: 'Final Exam', labelAr: 'اختبار نهائي', maxScore: 100 },
-  { type: 'Midterm', labelEn: 'Midterm', labelAr: 'منتصف الفصل', maxScore: 100 },
+  { type: 'Midterm', labelEn: 'Midterm', labelAr: 'منتصف الترم', maxScore: 100 },
   { type: 'Quiz', labelEn: 'Quiz', labelAr: 'اختبار قصير', maxScore: 100 },
   { type: 'Homework', labelEn: 'Homework', labelAr: 'واجب منزلي', maxScore: 100 },
   { type: 'Project', labelEn: 'Project', labelAr: 'مشروع', maxScore: 100 },
@@ -109,7 +109,11 @@ export function LightningGradebookMatrix({
 
         if (colKey) {
           nextMatrix[grade.studentId][colKey] = {
-            score: typeof grade.score === 'number' ? grade.score : Number(grade.score),
+            // A null score is "not entered", never a zero.
+            score:
+              grade.score === null || grade.score === undefined
+                ? undefined
+                : Number(grade.score),
             remarks: grade.remarks || undefined,
             existingId: grade.id,
             isLocked: Boolean(grade.isLocked),

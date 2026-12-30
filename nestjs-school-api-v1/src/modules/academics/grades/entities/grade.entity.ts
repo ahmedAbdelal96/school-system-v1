@@ -105,9 +105,10 @@ export class GradeEntity {
   remarksAr?: string | null;
 
   @ApiPropertyOptional({
-    description: 'Grade status (pending, approved, rejected)',
-    example: 'approved',
-    enum: ['pending', 'approved', 'rejected'],
+    description:
+      'Grade status: draft (born, family-invisible) → pending_approval → approved → published (family-visible) / rejected',
+    example: 'draft',
+    enum: ['draft', 'pending_approval', 'approved', 'published', 'rejected'],
   })
   status?: string | null;
 
@@ -122,6 +123,17 @@ export class GradeEntity {
     example: '2024-01-05T10:30:00Z',
   })
   approvedAt?: Date | null;
+
+  @ApiPropertyOptional({
+    description: 'User ID of the person who published the grade (UUID v4)',
+  })
+  publishedBy?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Timestamp when the grade was published to the family',
+    example: '2024-01-06T10:30:00Z',
+  })
+  publishedAt?: Date | null;
 
   @ApiPropertyOptional({
     description: 'Reason for rejection if status is rejected',

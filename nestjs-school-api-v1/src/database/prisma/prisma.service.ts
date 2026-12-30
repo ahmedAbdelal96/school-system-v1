@@ -165,6 +165,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             {
               type: field.type,
               isList: field.isList,
+              isRequired: field.isRequired,
               relationFromFields: field.relationFromFields ?? [],
             },
           ]),
@@ -494,7 +495,16 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         continue;
       }
 
-      const condition = this.schoolConditionForRelation(relation.type, schoolId);
+      // Prisma rejects `where` on a required to-one include/select.
+      // The parent row is already school-scoped and writes enforce
+      // same-school FK targets, so only list and optional to-one
+      // relations get an explicit school condition here; nested
+      // include/select trees are still scoped below.
+      const isRequiredToOne =
+        !relation.isList && relation.isRequired && relation.relationFromFields.length > 0;
+      const condition = isRequiredToOne
+        ? null
+        : this.schoolConditionForRelation(relation.type, schoolId);
 
       if (value === true) {
         scoped[key] = condition ? { where: condition } : true;

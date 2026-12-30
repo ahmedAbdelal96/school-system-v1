@@ -285,6 +285,7 @@ export class StudentIntelligenceService {
         studentId,
         schoolId,
         isDeleted: false,
+        status: { in: ['approved', 'published'] },
         score: { not: null },
       },
       _count: { _all: true },
@@ -563,6 +564,7 @@ export class StudentIntelligenceService {
       where: {
         studentId,
         isDeleted: false,
+        status: { in: ['approved', 'published'] },
       },
       include: {
         subjects: true,

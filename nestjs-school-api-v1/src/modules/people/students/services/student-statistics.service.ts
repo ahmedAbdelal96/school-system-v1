@@ -373,6 +373,7 @@ export class StudentStatisticsService {
         where: {
           studentId,
           isDeleted: false,
+          status: { in: ['approved', 'published'] },
           score: { not: null },
         },
         _count: { _all: true },
@@ -390,6 +391,7 @@ export class StudentStatisticsService {
                  ON g."studentId" = s."_id"
                 AND g."schoolId" = $1::uuid
                 AND g."isDeleted" = false
+                AND g."status" IN ('approved', 'published')
                 AND g."score" IS NOT NULL
                WHERE s."schoolId" = $1::uuid
                  AND s."gradeLevelId" = $2::uuid
@@ -548,6 +550,7 @@ export class StudentStatisticsService {
       this.prisma.grades.aggregate({
         where: {
           isDeleted: false,
+          status: { in: ['approved', 'published'] },
           score: { not: null },
           ...(schoolId ? { schoolId } : {}),
         },
@@ -558,6 +561,7 @@ export class StudentStatisticsService {
            SELECT g."studentId", AVG(g."score") AS avg_score
            FROM "grades" g
            WHERE g."isDeleted" = false
+             AND g."status" IN ('approved', 'published')
              AND g."score" IS NOT NULL
              ${schoolId ? 'AND g."schoolId" = $1::uuid' : ''}
            GROUP BY g."studentId"

@@ -7,7 +7,11 @@ import {
   NotificationType,
   NotificationPriority,
 } from '../../../../../shared/constants/notification.enums';
-import { GradeCreatedParams, GradeApprovedParams } from '../interfaces/event-params.interface';
+import {
+  GradeCreatedParams,
+  GradeApprovedParams,
+  GradePublishedParams,
+} from '../interfaces/event-params.interface';
 
 /**
  * ============================================================================
@@ -74,6 +78,54 @@ export class GradeNotificationHandler extends BaseNotificationHandler {
       }
 
       this.logger.log(`Grade notification sent for student ${studentId}`, 'onGradeCreated');
+    });
+  }
+
+  /**
+   * Send notification when a grade is published.
+   * This is the ONLY grade notification families receive: creating or
+   * approving a grade must never notify the student or parents.
+   */
+  async onGradePublished(params: GradePublishedParams): Promise<void> {
+    await this.safeExecute('grade_published', async () => {
+      const {
+        studentId,
+        studentUserId,
+        studentName,
+        subjectName,
+        gradeType,
+        score,
+        maxScore,
+        gradeLabel,
+        gradeId,
+      } = params;
+
+      const parentUserIds = await this.getParentUserIds(studentId);
+
+      const title = 'Grade Published';
+      const titleAr = 'تم نشر الدرجة';
+      const scoreText = gradeLabel
+        ? `${score}/${maxScore} (${gradeLabel})`
+        : `${score}/${maxScore}`;
+      const body = `${studentName} received a new ${gradeType} grade in ${subjectName}: ${scoreText}`;
+
+      await this.sender.notifyUserAsync(studentUserId, NotificationType.Academic, title, body, {
+        titleAr,
+        priority: NotificationPriority.Medium,
+        data: { gradeId, type: 'grade_published' },
+        actionUrl: `/grades/${gradeId}`,
+      });
+
+      if (parentUserIds.length > 0) {
+        await this.sender.notifyUsersAsync(parentUserIds, NotificationType.Academic, title, body, {
+          titleAr,
+          priority: NotificationPriority.Medium,
+          data: { gradeId, studentId, type: 'grade_published' },
+          actionUrl: `/parent/children/${studentId}/grades`,
+        });
+      }
+
+      this.logger.log(`Grade publish notification sent for student ${studentId}`, 'onGradePublished');
     });
   }
 

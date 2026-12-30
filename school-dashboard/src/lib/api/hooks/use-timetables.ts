@@ -11,7 +11,11 @@ import type {
   CreateTimetableDto, 
   UpdateTimetableDto,
   ConflictCheckDto,
-  BulkCreateTimetableDto
+  BulkCreateTimetableDto,
+  TimetableEntity,
+  DatedSubstitution,
+  CreateSubstitutionDto,
+  CloneTimetableDto
 } from '@/types/timetable';
 
 // Query Keys
@@ -137,5 +141,61 @@ export function useBulkCreateTimetable() {
 export function useCheckConflicts() {
   return useMutation({
     mutationFn: timetablesApi.checkConflicts,
+  });
+}
+
+// =========================================================================
+// DATED SUBSTITUTION OVERLAY + CLONE (wave 0)
+// =========================================================================
+
+export function useSubstitutions(from: string, to: string) {
+  return useQuery({
+    queryKey: [...timetableKeys.all, 'substitutions', from, to] as const,
+    queryFn: () => timetablesApi.getSubstitutions(from, to),
+    enabled: !!from && !!to,
+  });
+}
+
+export function useSubstituteCandidates(
+  lesson: TimetableEntity | null,
+  date: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: [...timetableKeys.all, 'substitute-candidates', lesson?.id, date] as const,
+    queryFn: () => timetablesApi.getSubstituteCandidates(lesson as TimetableEntity, date),
+    enabled: enabled && !!lesson && !!date,
+  });
+}
+
+export function useCreateSubstitution() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ lessonId, data }: { lessonId: string; data: CreateSubstitutionDto }) =>
+      timetablesApi.createSubstitution(lessonId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: timetableKeys.all });
+    },
+  });
+}
+
+export function useCancelSubstitution() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (substitution: DatedSubstitution) =>
+      timetablesApi.cancelSubstitution(substitution),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: timetableKeys.all });
+    },
+  });
+}
+
+export function useCloneTimetable() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: CloneTimetableDto) => timetablesApi.clone(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: timetableKeys.all });
+    },
   });
 }

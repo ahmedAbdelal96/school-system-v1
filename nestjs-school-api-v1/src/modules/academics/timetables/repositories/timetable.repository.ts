@@ -100,8 +100,24 @@ export class TimetableRepository {
   // =========================================================================
 
   /**
-   * Find timetables that could conflict on a given day
-   * Returns minimal data needed for time-overlap checking
+   * Serialize schedule writes per school inside a transaction so two
+   * concurrent creates/substitutions cannot both pass the conflict check
+   * and double-book a class, teacher, or room.
+   */
+  async lockSchoolSchedule(schoolId: string, tx: PrismaTransaction): Promise<void> {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`timetable-schedule:${schoolId}`}))`;
+  }
+
+  /**
+   * Find timetables that could conflict on a given day.
+   * Returns minimal data needed for time-overlap checking.
+   *
+   * Term/year scoping is wildcard-based, never literal: an entry with no
+   * term applies to the whole year and conflicts with term-scoped entries
+   * (and vice versa); only two different non-null terms (or years) are
+   * disjoint. A candidate with no term/year conflicts against every
+   * term/year. This closes the silent double-booking where a cloned
+   * no-term entry never conflicted with a term entry.
    */
   async findPotentialConflicts(
     schoolId: string,
@@ -118,13 +134,24 @@ export class TimetableRepository {
   ) {
     const client = tx || this.prisma;
 
+    const scopeConditions: Prisma.TimetablesWhereInput[] = [
+      // Legacy rows may carry a null status; they are live sessions.
+      { OR: [{ status: 'active' }, { status: null }] },
+    ];
+    if (filters.academicYearId) {
+      scopeConditions.push({
+        OR: [{ academicYearId: filters.academicYearId }, { academicYearId: null }],
+      });
+    }
+    if (filters.termId) {
+      scopeConditions.push({ OR: [{ termId: filters.termId }, { termId: null }] });
+    }
+
     const baseWhere: Prisma.TimetablesWhereInput = {
       schoolId,
       dayOfWeek,
-      status: 'active',
+      AND: scopeConditions,
       ...(filters.excludeId && { NOT: { id: filters.excludeId } }),
-      ...(filters.academicYearId && { academicYearId: filters.academicYearId }),
-      ...(filters.termId && { termId: filters.termId }),
     };
 
     // Build OR conditions for class, teacher, and room conflicts in ONE query
@@ -384,22 +411,5 @@ export class TimetableRepository {
     });
 
     return results.map((r) => r.location).filter(Boolean) as string[];
-  }
-
-  async findSubstitutions(schoolId: string, options?: { from?: Date; to?: Date }) {
-    const where: Prisma.TimetablesWhereInput = {
-      schoolId,
-      status: 'substituted',
-      ...(options?.from &&
-        options?.to && {
-          substitutionDate: { gte: options.from, lte: options.to },
-        }),
-    };
-
-    return this.prisma.timetables.findMany({
-      where,
-      include: this.defaultIncludes(),
-      orderBy: { substitutionDate: 'desc' },
-    });
   }
 }

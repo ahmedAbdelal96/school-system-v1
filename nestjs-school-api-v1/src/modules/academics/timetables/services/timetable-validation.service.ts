@@ -81,23 +81,30 @@ export class TimetableValidationService {
     return classEntity;
   }
 
-  async validateSubjectExists(subjectId: string) {
+  async validateSubjectExists(subjectId: string, schoolId?: string) {
     const subject = await this.prisma.subjects.findUnique({
       where: { id: subjectId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, schoolId: true },
     });
-    if (!subject) {
+    if (!subject || (schoolId && subject.schoolId !== schoolId)) {
       throw new NotFoundException(`Subject with ID ${subjectId} not found`);
     }
     return subject;
   }
 
-  async validateTeacherExists(teacherId: string) {
+  async validateTeacherExists(teacherId: string, schoolId?: string) {
     const user = await this.prisma.users.findUnique({
       where: { id: teacherId },
-      select: { id: true, fullName: true, status: true, roles: { select: { name: true } } },
+      select: {
+        id: true,
+        fullName: true,
+        status: true,
+        schoolId: true,
+        isDeleted: true,
+        roles: { select: { name: true } },
+      },
     });
-    if (!user) {
+    if (!user || user.isDeleted || (schoolId && user.schoolId !== schoolId)) {
       throw new NotFoundException(`Teacher with ID ${teacherId} not found`);
     }
     if (user.roles?.name !== 'Teacher') {
@@ -263,28 +270,94 @@ export class TimetableValidationService {
     return;
   }
 
-  /**
-   * Validate substitution request
-   */
-  async validateSubstitution(timetableId: string, substituteTeacherId: string, date: Date) {
-    void date;
-    const timetable = await this.validateTimetableExists(timetableId);
+  // =========================================================================
+  // DATE HELPERS (substitution layer)
+  // =========================================================================
 
+  /** Parse a strict YYYY-MM-DD calendar date as UTC midnight. */
+  parseDateOnly(value: string, field = 'date'): Date {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new BadRequestException(`${field} must be in YYYY-MM-DD format`);
+    }
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || this.formatDateOnly(date) !== value) {
+      throw new BadRequestException(`${field} is not a valid calendar date`);
+    }
+    return date;
+  }
+
+  formatDateOnly(date: Date): string {
+    return date.toISOString().slice(0, 10);
+  }
+
+  /** English weekday name (matching Timetables.dayOfWeek) for a date. */
+  dayOfWeekForDate(date: Date): string {
+    return TimetableValidationService.VALID_DAYS[(date.getUTCDay() + 6) % 7];
+  }
+
+  /**
+   * Every date in [startDate, endDate] on which the weekly session
+   * actually occurs. Rejects inverted/oversized ranges and ranges that
+   * contain no occurrence of the session's weekday.
+   */
+  substitutionOccurrences(dayOfWeek: string, startDate: Date, endDate: Date): Date[] {
+    if (endDate < startDate) {
+      throw new BadRequestException('endDate must be on or after startDate');
+    }
+    const rangeDays = Math.round((endDate.getTime() - startDate.getTime()) / 86_400_000) + 1;
+    if (rangeDays > 366) {
+      throw new BadRequestException('Substitution range cannot exceed 366 days');
+    }
+    const occurrences: Date[] = [];
+    for (let offset = 0; offset < rangeDays; offset++) {
+      const date = new Date(startDate.getTime() + offset * 86_400_000);
+      if (this.dayOfWeekForDate(date) === dayOfWeek) {
+        occurrences.push(date);
+      }
+    }
+    if (occurrences.length === 0) {
+      throw new BadRequestException(
+        `No ${dayOfWeek} session occurs between ${this.formatDateOnly(startDate)} and ${this.formatDateOnly(endDate)}`,
+      );
+    }
+    return occurrences;
+  }
+
+  /**
+   * Validate substitution request against the dated layer: the weekly
+   * entry must belong to the school and be live, the substitute must be
+   * an active teacher of the same school, and the range must contain at
+   * least one real occurrence of the session.
+   */
+  async validateSubstitution(
+    schoolId: string,
+    timetableId: string,
+    substituteTeacherId: string,
+    startDate: Date,
+    endDate: Date,
+  ) {
+    const timetable = await this.validateTimetableExistsRaw(timetableId);
+    if (!timetable.schoolId || timetable.schoolId !== schoolId) {
+      throw new NotFoundException(`Timetable entry with ID ${timetableId} not found`);
+    }
     if (timetable.status === 'cancelled') {
       throw new BadRequestException('Cannot substitute a cancelled timetable entry');
     }
+    if (!timetable.dayOfWeek) {
+      throw new BadRequestException('Timetable entry has no day of week');
+    }
 
-    // Validate substitute teacher
-    const teacher = await this.validateTeacherExists(substituteTeacherId);
+    const teacher = await this.validateTeacherExists(substituteTeacherId, schoolId);
 
-    // Ensure substitute is different from original
     if (timetable.teacherId === substituteTeacherId) {
       throw new BadRequestException(
         'Substitute teacher must be different from the original teacher',
       );
     }
 
-    return { timetable, teacher };
+    const occurrences = this.substitutionOccurrences(timetable.dayOfWeek, startDate, endDate);
+
+    return { timetable, teacher, occurrences };
   }
 
   // =========================================================================
@@ -327,11 +400,11 @@ export class TimetableValidationService {
     const validations: Promise<any>[] = [
       this.validateSchoolExists(dto.schoolId),
       this.validateClassExists(dto.classId),
-      this.validateSubjectExists(dto.subjectId),
+      this.validateSubjectExists(dto.subjectId, dto.schoolId),
     ];
 
     if (dto.teacherId) {
-      validations.push(this.validateTeacherExists(dto.teacherId));
+      validations.push(this.validateTeacherExists(dto.teacherId, dto.schoolId));
     }
 
     await Promise.all(validations);

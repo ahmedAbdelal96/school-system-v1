@@ -1,8 +1,58 @@
 import { Injectable } from '@nestjs/common';
-import { TimetableRepository } from '../repositories/timetable.repository';
+import {
+  TimetableRepository,
+  PrismaTransaction,
+} from '../repositories/timetable.repository';
 import { TimetableValidationService } from './timetable-validation.service';
 import { CheckConflictsDto } from '../dto';
 import { ConflictCheckResponse } from '../entities/timetable.entity';
+
+/** One candidate slot for intra-batch conflict checking. */
+export interface BulkSlotCandidate {
+  index: number;
+  classId?: string | null;
+  teacherId?: string | null;
+  location?: string | null;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  academicYearId?: string | null;
+  termId?: string | null;
+}
+
+/**
+ * Two year/term scopes overlap unless both are set and different:
+ * a null term (whole-year entry) overlaps every term, and vice versa.
+ */
+export function scopesOverlap(
+  a?: string | null,
+  b?: string | null,
+): boolean {
+  return !a || !b || a === b;
+}
+
+export function slotsConflict(
+  a: BulkSlotCandidate,
+  b: BulkSlotCandidate,
+  timeRangesOverlap: (s1: string, e1: string, s2: string, e2: string) => boolean,
+): Array<'class' | 'teacher' | 'room'> {
+  if (a.dayOfWeek !== b.dayOfWeek) return [];
+  if (!scopesOverlap(a.academicYearId, b.academicYearId)) return [];
+  if (!scopesOverlap(a.termId, b.termId)) return [];
+  if (!timeRangesOverlap(a.startTime, a.endTime, b.startTime, b.endTime)) return [];
+
+  const types: Array<'class' | 'teacher' | 'room'> = [];
+  if (a.classId && a.classId === b.classId) types.push('class');
+  if (a.teacherId && a.teacherId === b.teacherId) types.push('teacher');
+  if (
+    a.location &&
+    b.location &&
+    a.location.trim().toLowerCase() === b.location.trim().toLowerCase()
+  ) {
+    types.push('room');
+  }
+  return types;
+}
 
 /**
  * Dedicated conflict detection service for timetables.
@@ -20,10 +70,15 @@ export class TimetableConflictService {
    * Check for timetable conflicts (class, teacher, room) in a single query.
    * Returns detailed conflict information for each type.
    */
-  async checkConflicts(dto: CheckConflictsDto): Promise<ConflictCheckResponse> {
+  async checkConflicts(
+    dto: CheckConflictsDto,
+    tx?: PrismaTransaction,
+  ): Promise<ConflictCheckResponse> {
     const conflicts: ConflictCheckResponse['conflicts'] = [];
 
-    // Single query to fetch all potential conflicts
+    // Single query to fetch all potential conflicts. Term/year matching is
+    // wildcard-based in the repository: no-term entries conflict with
+    // term entries and vice versa.
     const potentialConflicts = await this.repository.findPotentialConflicts(
       dto.schoolId,
       dto.dayOfWeek,
@@ -35,6 +90,7 @@ export class TimetableConflictService {
         academicYearId: dto.academicYearId,
         termId: dto.termId,
       },
+      tx,
     );
 
     // Check each potential conflict for actual time overlap
@@ -101,6 +157,39 @@ export class TimetableConflictService {
       hasConflict: conflicts.length > 0,
       conflicts,
     };
+  }
+
+  /**
+   * Check a bulk batch against itself: entries are accepted greedily in
+   * order, and any later entry conflicting with an already-accepted one
+   * (class/teacher/room, same day, overlapping time, overlapping
+   * year/term scope) is rejected. Returns index -> message for rejected
+   * entries; accepted entries are those not in the map.
+   */
+  checkInternalBulkConflicts(candidates: BulkSlotCandidate[]): Map<number, string> {
+    const rejected = new Map<number, string>();
+    const accepted: BulkSlotCandidate[] = [];
+
+    for (const candidate of candidates) {
+      const messages: string[] = [];
+      for (const other of accepted) {
+        const types = slotsConflict(candidate, other, (s1, e1, s2, e2) =>
+          this.validation.timeRangesOverlap(s1, e1, s2, e2),
+        );
+        for (const type of types) {
+          messages.push(
+            `${type} conflict within batch: entry ${candidate.index} overlaps entry ${other.index} on ${candidate.dayOfWeek} ${candidate.startTime}-${candidate.endTime}`,
+          );
+        }
+      }
+      if (messages.length > 0) {
+        rejected.set(candidate.index, messages.join('; '));
+      } else {
+        accepted.push(candidate);
+      }
+    }
+
+    return rejected;
   }
 
   /**

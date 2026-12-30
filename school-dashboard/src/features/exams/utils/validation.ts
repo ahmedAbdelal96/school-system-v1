@@ -133,7 +133,12 @@ export const bulkResultsSchema = (t: (key: string) => string, totalMarks: number
       .array(
         z.object({
           studentId: requiredUuid(t('validation.studentRequired')),
-          score: z.coerce.number().min(0).max(totalMarks),
+          // Blank = not entered (null), never a coerced zero.
+          score: z.preprocess(
+            (value) =>
+              value === '' || value === null || value === undefined ? null : Number(value),
+            z.number().min(0).max(totalMarks).nullable(),
+          ),
           remarks: optionalTrimmedString().refine((value) => !value || value.length <= 500, t('validation.remarksMax')),
           remarksAr: optionalTrimmedString().refine((value) => !value || value.length <= 500, t('validation.remarksMax')),
         })

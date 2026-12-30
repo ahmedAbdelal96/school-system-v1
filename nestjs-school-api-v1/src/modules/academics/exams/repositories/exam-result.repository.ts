@@ -20,6 +20,8 @@ export interface ExamResultCreateInput {
   examId: string;
   studentId: string;
   subjectId: string;
+  classId?: string;
+  maxScore?: number | Prisma.Decimal;
   academicYearId: string;
   teacherId?: string;
   gradeType?: string;
@@ -33,6 +35,13 @@ export interface ExamResultCreateInput {
 }
 
 export interface ExamResultUpdateInput {
+  status?: string;
+  approvedBy?: string | null;
+  approvedAt?: Date | null;
+  publishedBy?: string | null;
+  publishedAt?: Date | null;
+  rejectionReason?: string | null;
+  maxScore?: number | Prisma.Decimal;
   score?: number | Prisma.Decimal;
   gradeLabel?: string | null;
   gradeLabelAr?: string | null;
@@ -77,10 +86,15 @@ export class ExamResultRepository {
         examId: data.examId,
         studentId: data.studentId,
         subjectId: data.subjectId,
+        classId: data.classId,
         academicYearId: data.academicYearId,
         teacherId: data.teacherId,
         gradeType: data.gradeType,
+        // Exam results are born draft like every grade: invisible to the
+        // parent/student and no notification until approved + published.
+        status: 'draft',
         score: data.score,
+        maxScore: data.maxScore,
         gradeLabel: data.gradeLabel,
         gradeLabelAr: data.gradeLabelAr,
         gpaValue: data.gpaValue,
@@ -180,7 +194,22 @@ export class ExamResultRepository {
     const existing = await this.findByExamAndStudent(examId, studentId, client);
 
     if (existing) {
-      return this.update(existing.id, updateData, client);
+      // Re-recording a result invalidates any earlier approval/publish:
+      // it returns to draft and disappears from family views until it is
+      // approved and published again.
+      return this.update(
+        existing.id,
+        {
+          ...updateData,
+          status: 'draft',
+          approvedBy: null,
+          approvedAt: null,
+          publishedBy: null,
+          publishedAt: null,
+          rejectionReason: null,
+        } as ExamResultUpdateInput,
+        client,
+      );
     }
 
     return this.create(createData, client);

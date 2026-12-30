@@ -319,7 +319,7 @@ export class GradeStatisticsService {
     // Build where clause
     const where: any = {
       isDeleted: false,
-      status: 'approved', // Only count approved grades
+      status: { in: ['approved', 'published'] },
     };
 
     if (filters?.classId) {
@@ -485,7 +485,8 @@ export class GradeStatisticsService {
       where: {
         studentId,
         academicYearId,
-        status: 'approved',
+        // An official transcript contains published grades only.
+        status: 'published',
         isDeleted: false,
         ...(schoolId && { students: { is: { schoolId } } }),
       },
@@ -502,7 +503,7 @@ export class GradeStatisticsService {
     });
 
     if (!grades || grades.length === 0) {
-      throw new NotFoundException(`No approved grades found for student in academic year`);
+      throw new NotFoundException(`No published grades found for student in academic year`);
     }
 
     // Group grades by subject

@@ -64,6 +64,15 @@ export class ExamResultEntity {
 
   @Expose()
   @ApiPropertyOptional({
+    description:
+      'Grade lifecycle status: draft → pending_approval → approved → published / rejected. Only published reaches families.',
+    example: 'draft',
+    enum: ['draft', 'pending_approval', 'approved', 'published', 'rejected'],
+  })
+  status?: string;
+
+  @Expose()
+  @ApiPropertyOptional({
     description: 'Letter grade',
     example: 'A',
   })

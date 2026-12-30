@@ -1,9 +1,9 @@
 {
   "page": {
     "title": "Timetables",
-    "description": "View and manage timetables for classes and teachers",
+    "description": "View and manage timetables for sections and teachers",
     "heading": "Timetables",
-    "classTimetables": "Class Timetables",
+    "classTimetables": "Section Timetables",
     "teacherTimetables": "Teacher Timetables",
     "newTimetable": "Add New Timetable"
   },
@@ -22,7 +22,7 @@
     "room": "Room",
     "teacher": "Teacher",
     "subject": "Subject",
-    "class": "Class"
+    "class": "Section"
   },
   "form": {
     "title": "Add New Period",
@@ -34,7 +34,7 @@
     "endTime": "End Time",
     "subject": "Subject",
     "teacher": "Teacher",
-    "class": "Class",
+    "class": "Section",
     "location": "Location/Room",
     "periodNumber": "Period Number",
     "submit": "Save",
@@ -46,12 +46,12 @@
       "selectTerm": "Select Educational Term",
       "selectSubject": "Select Subject",
       "selectTeacher": "Select Teacher",
-      "selectClass": "Select Class",
+      "selectClass": "Select Section",
       "enterLocation": "e.g. Room 101"
     },
     "validation": {
       "schoolRequired": "School is required",
-      "classRequired": "Please select a class",
+      "classRequired": "Please select a section",
       "subjectRequired": "Please select a subject",
       "dayRequired": "Please select a day",
       "startTimeRequired": "Start time is required",
@@ -60,7 +60,7 @@
     }
   },
   "filters": {
-    "selectClass": "Select a class to view timetable",
+    "selectClass": "Select a section to view timetable",
     "selectTeacher": "Select a teacher to view timetable",
     "academicYear": "Academic Year",
     "term": "Educational Term"
@@ -96,8 +96,77 @@
     "noLessonsDay": "No lessons on this day.",
     "period": "Period",
     "noSubject": "Lesson with no subject set",
-    "classLabel": "Class",
+    "classLabel": "Section",
     "academicYear": "Academic year",
     "term": "Term"
+  },
+  "actions": {
+    "lessonActions": "Lesson actions",
+    "edit": "Edit lesson",
+    "copy": "Copy lesson",
+    "delete": "Delete lesson",
+    "substitute": "Absence substitute",
+    "cancel": "Cancel",
+    "save": "Save",
+    "confirm": "Confirm",
+    "close": "Close",
+    "retry": "Try again",
+    "deleteTitle": "Delete this lesson?",
+    "deleteDescription": "The {subject} lesson for section {sectionName} on {day} ({time}) will be permanently removed from the weekly timetable. Previously recorded attendance is not affected.",
+    "deleteConfirm": "Yes, delete lesson",
+    "editTitle": "Edit lesson",
+    "copyTitle": "Copy lesson",
+    "copyDescription": "Copy the {subject} lesson ({time}) to other days or another section with the same teacher and room.",
+    "copyDays": "Copy to days",
+    "copyClass": "Target section",
+    "copySameClass": "Same section ({sectionName})",
+    "copySubmit": "Copy lesson",
+    "copySuccess": "Lesson copied to {count} slot(s)",
+    "copyPartial": "Copied {created} of {total}; the rest conflict with existing lessons: {details}",
+    "copyNoDay": "Choose at least one day to copy to",
+    "hint": "Select any lesson to edit, delete, copy, or assign an absence substitute."
+  },
+  "substitute": {
+    "title": "Absence substitute — {subject}",
+    "lessonLine": "{sectionName} • {day} • {time} • Regular teacher: {teacher}",
+    "dateLabel": "Absence date",
+    "dateHint": "The substitute covers one day only; the original lesson stays in the timetable.",
+    "dateWeekdayMismatch": "That date is a {actualDay}, but this lesson runs weekly on {lessonDay}. Pick a date that matches the lesson day.",
+    "candidatesTitle": "Teachers free at this time (ranked)",
+    "loadingCandidates": "Finding teachers free at this time…",
+    "noCandidates": "No teacher is free at this time. Try another date or arrange cover manually.",
+    "candidatesError": "Could not load available substitutes. Check the connection and try again.",
+    "subjectMatch": "Teaches the same subject",
+    "periodsThatDay": "{count} lesson(s) that day",
+    "weeklyLoad": "{count} lesson(s) per week",
+    "confirm": "Confirm substitute",
+    "success": "{teacher} will cover for {original} on {date}. The original lesson stays in the timetable.",
+    "error": "Could not assign the substitute. The teacher may be busy at this time, or a substitute is already set for that day.",
+    "badge": "Substitute: {teacher} • {date}",
+    "existingTitle": "Substitute assigned to this lesson",
+    "existingLine": "{teacher} covers the lesson on {date} instead of {original}.",
+    "cancelSubstitute": "Cancel substitute",
+    "cancelTitle": "Cancel the absence substitute?",
+    "cancelDescription": "The cover by {teacher} on {date} will be cancelled and the regular teacher {original} is responsible again that day.",
+    "cancelConfirm": "Yes, cancel substitute",
+    "cancelSuccess": "Substitute for {date} cancelled.",
+    "cancelError": "Could not cancel the substitute. Try again.",
+    "reasonLabel": "Absence reason (optional)",
+    "reasonPlaceholder": "e.g. Sick leave"
+  },
+  "conflicts": {
+    "title": "Timetable conflict — nothing was saved",
+    "class": "Section {sectionName} already has {subject} with {teacher} at the same time ({time}). Change the day, time, or section.",
+    "teacher": "{teacher} already teaches {subject} to section {sectionName} at the same time ({time}). Choose another teacher or time.",
+    "room": "Room {location} is booked for {subject} (section {sectionName}) at the same time ({time}). Change the room or time.",
+    "generic": "This conflicts with an existing lesson at the same time ({time}). Check the day, time, teacher, and room.",
+    "checkFailed": "Could not check for conflicts before saving. Check the connection and try again."
+  },
+  "board": {
+    "loadError": "Could not load the timetable. Check the connection and try again.",
+    "emptyTitle": "No lessons in this timetable yet",
+    "emptyDescription": "Add the first lesson, or copy an existing lesson from another section's timetable.",
+    "selectClassFirst": "Choose a section to view its weekly timetable",
+    "selectTeacherFirst": "Choose a teacher to view their weekly timetable"
   }
 }

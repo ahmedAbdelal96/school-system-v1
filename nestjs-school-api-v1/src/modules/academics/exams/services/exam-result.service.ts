@@ -6,7 +6,6 @@ import {
   ExamResultWithRelations,
 } from '../repositories/exam-result.repository';
 import { ExamValidationService } from './exam-validation.service';
-import { NotificationEventsService } from '../../../engagement/notifications/services/notification-events.service';
 import { RecordSingleResultDto, RecordExamResultsDto } from '../dto';
 import { ExamResultEntity, BulkExamResultsEntity } from '../entities';
 
@@ -17,7 +16,6 @@ export class ExamResultService {
     private readonly logger: AppLoggerService,
     private readonly resultRepository: ExamResultRepository,
     private readonly validationService: ExamValidationService,
-    private readonly notificationEvents: NotificationEventsService,
   ) {
     this.logger.setContext(ExamResultService.name);
   }
@@ -78,9 +76,12 @@ export class ExamResultService {
           examId,
           studentId: dto.studentId,
           subjectId: exam.subjectId,
+          classId: exam.classId,
           academicYearId: exam.academicYearId,
           gradeType: exam.examType,
           score: dto.score,
+          // The exam's own total is the max score (not a default 100).
+          maxScore: exam.totalMarks,
           gradeLabel,
           gradeLabelAr,
           gpaValue,
@@ -91,6 +92,7 @@ export class ExamResultService {
         // Update data
         {
           score: dto.score,
+          maxScore: exam.totalMarks,
           gradeLabel,
           gradeLabelAr,
           gpaValue,
@@ -107,52 +109,10 @@ export class ExamResultService {
       'recordSingleResult',
     );
 
-    // Send exam results notification (async, non-blocking)
-    this.sendExamResultNotification(dto.studentId, exam, dto.score, exam.totalMarks, passed).catch(
-      (err) =>
-        this.logger.error(
-          `Failed to send exam result notification: ${err.message}`,
-          'recordSingleResult',
-        ),
-    );
+    // No notification on recording: the result is a draft. Families are
+    // notified only when the grade is approved and published.
 
     return this.mapToEntity(result, exam.totalMarks, exam.passingMarks);
-  }
-
-  /**
-   * Send notification when exam result is published
-   */
-  private async sendExamResultNotification(
-    studentId: string,
-    exam: { id: string; subjectId: string; examType: string },
-    score: number,
-    totalMarks: number,
-    passed: boolean,
-  ): Promise<void> {
-    const [student, subject] = await Promise.all([
-      this.prisma.students.findUnique({
-        where: { id: studentId },
-        select: { userId: true, users: { select: { fullName: true } } },
-      }),
-      this.prisma.subjects.findUnique({
-        where: { id: exam.subjectId },
-        select: { name: true },
-      }),
-    ]);
-
-    if (!student) return;
-
-    await this.notificationEvents.onExamResultsPublished({
-      studentId,
-      studentUserId: student.userId,
-      studentName: student.users?.fullName || 'Student',
-      subjectName: subject?.name || 'Subject',
-      examType: exam.examType || 'Exam',
-      score,
-      maxScore: totalMarks,
-      passed,
-      examId: exam.id,
-    });
   }
 
   /**
@@ -249,6 +209,7 @@ export class ExamResultService {
       gradeLabelAr: result.gradeLabelAr || undefined,
       gpaValue: result.gpaValue ? Number(result.gpaValue) : undefined,
       passed: score >= passingMarks,
+      status: result.status,
       remarks: result.remarks || undefined,
       remarksAr: result.remarksAr || undefined,
       createdAt: result.createdAt || new Date(),

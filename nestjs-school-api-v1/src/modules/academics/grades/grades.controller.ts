@@ -220,6 +220,53 @@ export class GradesController {
   }
 
   // =========================================================================
+  // BULK WORKFLOW OPERATIONS (declared before ':id/...' routes)
+  // Approve/publish/lock are management decisions: Superadmin/Admin/Manager.
+  // =========================================================================
+
+  @Post('bulk/approve')
+  @Auth({
+    roles: ['Superadmin', 'Admin', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  async bulkApprove(@Body('gradeIds') gradeIds: string[], @Request() req: any) {
+    const result = await this.bulkService.bulkApprove(gradeIds ?? [], req.user?.id);
+    return {
+      success: true,
+      data: result,
+      message: `${result.approved} grades approved successfully`,
+    };
+  }
+
+  @Post('bulk/publish')
+  @Auth({
+    roles: ['Superadmin', 'Admin', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  async bulkPublish(@Body('gradeIds') gradeIds: string[], @Request() req: any) {
+    const result = await this.bulkService.bulkPublish(gradeIds ?? [], req.user?.id);
+    return {
+      success: true,
+      data: result,
+      message: `${result.published} grades published successfully`,
+    };
+  }
+
+  @Post('bulk/lock')
+  @Auth({
+    roles: ['Superadmin', 'Admin', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  async bulkLock(@Body('gradeIds') gradeIds: string[], @Request() req: any) {
+    const result = await this.bulkService.bulkLock(gradeIds ?? [], req.user?.id);
+    return {
+      success: true,
+      data: result,
+      message: `${result.locked} grades locked successfully`,
+    };
+  }
+
+  // =========================================================================
   // APPROVAL OPERATIONS
   // =========================================================================
 
@@ -256,6 +303,56 @@ export class GradesController {
       success: true,
       data: gradeEntity,
       message: 'Grade rejected successfully',
+    };
+  }
+
+  /**
+   * Publish an approved grade. This is the family-visibility gate:
+   * before publish the parent/student see nothing and get no notification;
+   * on publish the grade appears and exactly one notification is sent.
+   */
+  @Post(':id/publish')
+  @Auth({
+    roles: ['Superadmin', 'Admin', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  async publish(@Param('id') id: string, @Request() req: any) {
+    const gradeEntity = await this.gradeService.publish(id, req.user?.id);
+    return {
+      success: true,
+      data: gradeEntity,
+      message: 'Grade published successfully',
+    };
+  }
+
+  /**
+   * Submit a draft/rejected grade for approval. Teachers may submit only
+   * their own grades; management roles may submit any grade in scope.
+   */
+  @Post(':id/submit')
+  @Auth({
+    roles: ['Superadmin', 'Admin', 'Manager', 'Teacher'],
+    requireSchoolAccess: true,
+  })
+  async submit(
+    @Param('id') id: string,
+    @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId?: string,
+    @Request() req?: any,
+  ) {
+    const roles: string[] = req?.user?.roles ?? (req?.user?.role ? [req.user.role] : []);
+    if (roles.includes('Teacher') && !roles.some((r) => ['Superadmin', 'Admin', 'Manager'].includes(r))) {
+      await this.validationService.validateTeacherGradeOwnership(
+        userId,
+        id,
+        schoolId || undefined,
+      );
+    }
+    const gradeEntity = await this.gradeService.submit(id, userId);
+    return {
+      success: true,
+      data: gradeEntity,
+      message: 'Grade submitted for approval successfully',
     };
   }
 

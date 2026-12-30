@@ -1,22 +1,22 @@
 {
   "page": {
-    "title": "Class Subjects",
-    "description": "Evaluate and assign subjects to classes and teachers",
-    "createTitle": "Assign Subject to Class",
+    "title": "Subject Assignments",
+    "description": "Evaluate and assign subjects to sections and teachers",
+    "createTitle": "Assign subject to section",
     "editTitle": "Edit Assignment"
   },
   "table": {
-    "className": "Class",
+    "className": "Section",
     "subjectName": "Subject",
     "teacherName": "Teacher",
     "actions": "Actions",
     "emptyTitle": "No assignments found",
-    "emptyDescription": "Assign subjects to classes to start managing the curriculum."
+    "emptyDescription": "Assign subjects to sections to start managing the curriculum."
   },
   "form": {
     "basicInfo": "Assignment Details",
-    "class": "Class",
-    "classPlaceholder": "Select a class",
+    "class": "Section",
+    "classPlaceholder": "Select a section",
     "subject": "Subject",
     "subjectPlaceholder": "Select a subject",
     "teacher": "Teacher",
@@ -38,15 +38,15 @@
     "updateError": "Failed to update teacher",
     "deleteSuccess": "Assignment removed successfully",
     "deleteError": "Failed to remove assignment",
-    "confirmDelete": "Are you sure you want to remove this subject from the class?"
+    "confirmDelete": "Are you sure you want to remove this subject from the section?"
   },
   "validation": {
     "schoolIdRequired": "School ID is required",
-    "classRequired": "Class is required",
+    "classRequired": "Section is required",
     "subjectRequired": "Subject is required",
     "teacherRequired": "Teacher is required"
   },
   "errors": {
-    "assignmentExists": "This subject is already assigned to this class"
+    "assignmentExists": "This subject is already assigned to this section"
   }
 }

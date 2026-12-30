@@ -127,7 +127,9 @@ export class GradeService {
           gpaValue: gpaValue ? new Decimal(gpaValue) : null,
           remarks: createDto.remarks,
           remarksAr: createDto.remarksAr,
-          status: 'approved', // Default to approved (can be draft if needed)
+          // Grades are born draft: invisible to parents/students and no
+          // notification until approved AND published.
+          status: 'draft',
         },
         tx as any,
       );
@@ -152,18 +154,17 @@ export class GradeService {
       await this.queryService.clearCache(result.id, result.studentId!);
     }
 
-    // Send notification (non-blocking)
-    this.sendGradeCreatedNotification(result).catch((error) => {
-      this.logger.warn(`Failed to send grade notification: ${error.message}`, 'create');
-    });
+    // No notification on creation: a draft grade must not reach the
+    // student or parents. Families are notified only on publish.
 
     return this.toEntity(result);
   }
 
   /**
-   * Send grade created notification to student and parents
+   * Send grade published notification to student and parents.
+   * Called only from publish() — never on create or approve.
    */
-  private async sendGradeCreatedNotification(grade: Grades): Promise<void> {
+  private async sendGradePublishedNotification(grade: Grades): Promise<void> {
     // Fetch student and subject info
     const [student, subject] = await Promise.all([
       this.prisma.students.findUnique({
@@ -177,7 +178,7 @@ export class GradeService {
     ]);
 
     if (student?.users && subject) {
-      await this.notificationEvents.onGradeCreated({
+      await this.notificationEvents.onGradePublished({
         studentId: student.id,
         studentUserId: student.users.id,
         studentName: student.users.fullName || 'Student',
@@ -292,6 +293,18 @@ export class GradeService {
       }
       if (updateDto.remarksAr !== undefined) {
         updateData.remarksAr = updateDto.remarksAr;
+      }
+
+      // Editing a grade that already passed approval (or was rejected)
+      // invalidates that decision: it returns to draft, unpublished and
+      // invisible to families, until it is approved and published again.
+      if (['approved', 'published', 'rejected'].includes(String(currentGrade.status))) {
+        updateData.status = 'draft';
+        updateData.approvedBy = null;
+        updateData.approvedAt = null;
+        updateData.publishedBy = null;
+        updateData.publishedAt = null;
+        updateData.rejectionReason = null;
       }
 
       // Update grade
@@ -465,38 +478,99 @@ export class GradeService {
       await this.queryService.clearCache(result.id, result.studentId!);
     }
 
-    // Send notification (non-blocking)
-    this.sendGradeApprovedNotification(result).catch((error) => {
-      this.logger.warn(`Failed to send grade approval notification: ${error.message}`, 'approve');
+    // No notification on approval either: approval is an internal step.
+    // Families are notified only when the grade is published.
+
+    return this.toEntity(result);
+  }
+
+  /**
+   * Publish an approved grade: the moment it becomes visible to the
+   * parent/student, and the only moment a family notification is sent.
+   *
+   * @param id - Grade UUID
+   * @param publishedBy - User ID publishing the grade
+   * @returns Updated grade entity
+   */
+  async publish(id: string, publishedBy: string): Promise<GradeEntity> {
+    this.logger.log(`Publishing grade ${id}`, 'publish');
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      await this.validationService.validatePublish(id);
+
+      const published = await this.repository.updateStatus(
+        id,
+        'published',
+        publishedBy,
+        undefined,
+        tx as any,
+      );
+      await this.countersService.transitionStatus(
+        published.schoolId!,
+        'grades',
+        'approved',
+        'published',
+        'list',
+        tx as any,
+      );
+
+      return published;
+    });
+
+    this.logger.log(`Grade published successfully: ${result.id}`, 'publish');
+
+    if (this.queryService?.clearCache) {
+      await this.queryService.clearCache(result.id, result.studentId!);
+    }
+
+    // The single family-facing grade notification (non-blocking).
+    this.sendGradePublishedNotification(result).catch((error) => {
+      this.logger.warn(`Failed to send grade publish notification: ${error.message}`, 'publish');
     });
 
     return this.toEntity(result);
   }
 
   /**
-   * Send grade approved notification to student and parents
+   * Submit a draft/rejected grade for approval.
+   *
+   * @param id - Grade UUID
+   * @returns Updated grade entity
    */
-  private async sendGradeApprovedNotification(grade: Grades): Promise<void> {
-    const [student, subject] = await Promise.all([
-      this.prisma.students.findUnique({
-        where: { id: grade.studentId! },
-        include: { users: { select: { id: true, fullName: true } } },
-      }),
-      this.prisma.subjects.findUnique({
-        where: { id: grade.subjectId! },
-        select: { name: true },
-      }),
-    ]);
+  async submit(id: string, submittedBy: string): Promise<GradeEntity> {
+    this.logger.log(`Submitting grade ${id} for approval`, 'submit');
 
-    if (student?.users && subject) {
-      await this.notificationEvents.onGradeApproved({
-        studentId: student.id,
-        studentUserId: student.users.id,
-        studentName: student.users.fullName || 'Student',
-        subjectName: subject.name || 'Subject',
-        gradeId: grade.id,
+    const result = await this.prisma.$transaction(async (tx) => {
+      await this.validationService.validateSubmit(id);
+      const currentGrade = await tx.grades.findUnique({
+        where: { id },
+        select: { status: true },
       });
+
+      const submitted = await this.repository.updateStatus(
+        id,
+        'pending_approval',
+        submittedBy,
+        undefined,
+        tx as any,
+      );
+      await this.countersService.transitionStatus(
+        submitted.schoolId!,
+        'grades',
+        String(currentGrade?.status || 'draft'),
+        'pending_approval',
+        'list',
+        tx as any,
+      );
+
+      return submitted;
+    });
+
+    if (this.queryService?.clearCache) {
+      await this.queryService.clearCache(result.id, result.studentId!);
     }
+
+    return this.toEntity(result);
   }
 
   /**
@@ -697,6 +771,8 @@ export class GradeService {
       status: grade.status,
       approvedBy: grade.approvedBy,
       approvedAt: grade.approvedAt,
+      publishedBy: grade.publishedBy,
+      publishedAt: grade.publishedAt,
       rejectionReason: grade.rejectionReason,
       isLocked: grade.isLocked,
       lockedAt: grade.lockedAt,

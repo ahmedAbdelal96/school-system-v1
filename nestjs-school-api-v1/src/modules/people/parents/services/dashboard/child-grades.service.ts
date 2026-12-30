@@ -99,6 +99,9 @@ export class ChildGradesService {
       studentId,
       schoolId,
       isDeleted: false,
+      // Parents only ever see published grades — never draft, pending,
+      // approved-but-unpublished, or rejected ones.
+      status: 'published',
     };
 
     if (subjectId) where.subjectId = subjectId;
@@ -166,7 +169,7 @@ export class ChildGradesService {
         gpa: g.gpaValue ? toNumber(g.gpaValue) : null,
         teacherName: g.users?.fullName || null,
         date: g.createdAt?.toISOString().split('T')[0] || '',
-        status: g.status || 'approved',
+        status: g.status || 'published',
         remarks: g.remarks || null,
       };
     });
@@ -223,6 +226,7 @@ export class ChildGradesService {
       studentId,
       schoolId,
       isDeleted: false,
+      status: 'published',
     };
     if (academicYearId) where.academicYearId = academicYearId;
     const termRange = await this.resolveTermRange(schoolId, academicYearId, termId);
@@ -337,7 +341,7 @@ export class ChildGradesService {
           gpa: g.gpaValue ? toNumber(g.gpaValue) : null,
           teacherName: null,
           date: g.createdAt?.toISOString().split('T')[0] || '',
-          status: g.status || 'approved',
+          status: g.status || 'published',
           remarks: g.remarks || null,
         };
       }),
@@ -386,7 +390,7 @@ export class ChildGradesService {
       };
     }
 
-    const where: any = { isDeleted: false };
+    const where: any = { isDeleted: false, status: 'published' };
     where.schoolId = schoolId;
     if (academicYearId) where.academicYearId = academicYearId;
     const termRange = await this.resolveTermRange(schoolId, academicYearId, termId);

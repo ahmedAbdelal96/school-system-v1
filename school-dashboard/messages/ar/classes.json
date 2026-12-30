@@ -1,23 +1,23 @@
 {
   "page": {
-    "title": "إدارة الفصول",
-    "description": "عرض وإدارة جميع الفصول الدراسية في المدرسة",
-    "detailsTitle": "تفاصيل الفصل"
+    "title": "إدارة الشعب",
+    "description": "عرض وإدارة جميع الشعب في المدرسة",
+    "detailsTitle": "تفاصيل الشعبة"
   },
   "table": {
-    "name": "اسم الفصل",
+    "name": "اسم الشعبة",
     "nameAr": "الاسم بالعربية",
-    "gradeLevel": "المستوى الدراسي",
+    "gradeLevel": "الصف الدراسي",
     "students": "عدد الطلاب",
     "capacity": "السعة",
     "status": "الحالة",
-    "filterByGrade": "تصفية حسب المستوى",
-    "allGradeLevels": "جميع المستويات",
-    "emptyTitle": "لا توجد فصول",
-    "emptyDescription": "ابدأ بإضافة فصل جديد إلى النظام."
+    "filterByGrade": "تصفية حسب الصف",
+    "allGradeLevels": "جميع الصفوف",
+    "emptyTitle": "لا توجد شعب",
+    "emptyDescription": "ابدأ بإضافة شعبة جديدة إلى النظام."
   },
   "actions": {
-    "addNew": "إضافة فصل جديد",
+    "addNew": "إضافة شعبة جديدة",
     "edit": "تعديل",
     "view": "عرض التفاصيل",
     "delete": "حذف",
@@ -27,17 +27,17 @@
     "saving": "جاري الحفظ..."
   },
   "form": {
-    "createTitle": "إضافة فصل جديد",
-    "editTitle": "تعديل الفصل",
+    "createTitle": "إضافة شعبة جديدة",
+    "editTitle": "تعديل الشعبة",
     "basicInfo": "المعلومات الأساسية",
-    "createDescription": "إضافة فصل دراسي جديد للمدرسة.",
-    "editDescription": "تحديث بيانات الفصل الدراسي.",
-    "name": "اسم الفصل (إنجليزي)",
+    "createDescription": "إضافة شعبة جديدةة للمدرسة.",
+    "editDescription": "تحديث بيانات الشعبة.",
+    "name": "اسم الشعبة (إنجليزي)",
     "namePlaceholder": "مثال: Class 1-A",
-    "nameAr": "اسم الفصل (عربي)",
+    "nameAr": "اسم الشعبة (عربي)",
     "nameArPlaceholder": "مثال: الصف 1-أ",
-    "gradeLevel": "المستوى الدراسي",
-    "gradeLevelPlaceholder": "اختر المستوى الدراسي",
+    "gradeLevel": "الصف الدراسي",
+    "gradeLevelPlaceholder": "اختر الصف الدراسي",
     "capacitySettings": "إعدادات السعة",
     "maxStudents": "الحد الأقصى للطلاب",
     "maxStudentsPlaceholder": "35",
@@ -51,27 +51,27 @@
     "capacity": "السعة",
     "currentStudents": "الطلاب الحاليون",
     "availableSlots": "المقاعد المتاحة",
-    "isFull": "الفصل ممتلئ",
+    "isFull": "الشعبة ممتلئة",
     "meetsMinimum": "يحقق الحد الأدنى",
     "yes": "نعم",
     "no": "لا"
   },
   "messages": {
-    "createSuccess": "تم إنشاء الفصل بنجاح",
-    "createError": "فشل إنشاء الفصل",
-    "updateSuccess": "تم تحديث الفصل بنجاح",
-    "updateError": "فشل تحديث الفصل",
-    "deleteSuccess": "تم حذف الفصل بنجاح",
-    "deleteError": "فشل حذف الفصل",
-    "restoreSuccess": "تم استعادة الفصل بنجاح",
-    "restoreError": "فشل استعادة الفصل",
-    "confirmDelete": "هل أنت متأكد من حذف هذا الفصل؟ لا يمكن التراجع عن هذا الإجراء."
+    "createSuccess": "تم إنشاء الشعبة بنجاح",
+    "createError": "فشل إنشاء الشعبة",
+    "updateSuccess": "تم تحديث الشعبة بنجاح",
+    "updateError": "فشل تحديث الشعبة",
+    "deleteSuccess": "تم حذف الشعبة بنجاح",
+    "deleteError": "فشل حذف الشعبة",
+    "restoreSuccess": "تمت استعادة الشعبة بنجاح",
+    "restoreError": "فشل استُعيدت الشعبة",
+    "confirmDelete": "هل أنت متأكد من حذف هذه الشعبة؟ لا يمكن التراجع عن هذا الإجراء."
   },
   "validation": {
-    "nameMin": "اسم الفصل يجب أن يكون حرفين على الأقل",
-    "nameMax": "اسم الفصل طويل جداً (الحد الأقصى 100 حرف)",
+    "nameMin": "اسم الشعبة يجب أن يكون حرفين على الأقل",
+    "nameMax": "اسم الشعبة طويل جداً (الحد الأقصى 100 حرف)",
     "schoolIdInvalid": "معرف المدرسة غير صحيح",
-    "gradeLevelIdInvalid": "يجب اختيار المستوى الدراسي",
+    "gradeLevelIdInvalid": "يجب اختيار الصف الدراسي",
     "maxStudentsInt": "الحد الأقصى للطلاب يجب أن يكون رقماً صحيحاً",
     "maxStudentsMin": "الحد الأقصى للطلاب يجب أن يكون 1 على الأقل",
     "minStudentsInt": "الحد الأدنى للطلاب يجب أن يكون رقماً صحيحاً",
@@ -79,9 +79,9 @@
     "minMaxStudentsInvalid": "الحد الأدنى للطلاب يجب أن يكون أقل من أو يساوي الحد الأقصى"
   },
   "errors": {
-    "nameExists": "اسم الفصل مستخدم بالفعل في هذه المدرسة",
-    "gradeLevelNotFound": "المستوى الدراسي غير موجود",
-    "capacityExceeded": "تم تجاوز السعة القصوى للفصل"
+    "nameExists": "اسم الشعبة مستخدم بالفعل في هذه المدرسة",
+    "gradeLevelNotFound": "الصف الدراسي غير موجود",
+    "capacityExceeded": "تم تجاوز السعة القصوى للشعبة"
   },
   "status": {
     "active": "نشط",

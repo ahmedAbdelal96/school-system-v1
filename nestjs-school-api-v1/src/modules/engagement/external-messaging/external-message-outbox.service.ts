@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { TenantContextService } from '../../../common/tenant/tenant-context.service';
+import { SubscriptionService } from '../../platform/platform-ops/subscription.service';
 import {
   MessageSenderService,
   MessageStatus,
@@ -70,6 +71,7 @@ export class ExternalMessageOutboxService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly messageSender: MessageSenderService,
+    @Optional() private readonly subscriptions?: SubscriptionService,
   ) {}
 
   async enqueue(
@@ -87,6 +89,16 @@ export class ExternalMessageOutboxService {
       if (existing) {
         return { id: existing.id, created: false, state: stateFromStatus(existing.status) };
       }
+      // Plan message limit: over-limit messages are recorded as
+      // Suppressed with the Arabic reason — visible, never silently
+      // dropped and never claimed sent.
+      let suppressedReason: string | null = null;
+      try {
+        await this.subscriptions?.assertCanAdd(input.schoolId, 'messages', 1);
+      } catch (error: any) {
+        suppressedReason =
+          error?.response?.message || error?.message || 'تم تجاوز حد رسائل الباقة هذا الشهر';
+      }
       try {
         const created = await this.prisma.outboxEvents.create({
           data: {
@@ -97,6 +109,8 @@ export class ExternalMessageOutboxService {
             idempotencyScope: 'external-message',
             idempotencyKey: input.dedupeKey,
             maxRetries: input.maxRetries ?? MAX_ATTEMPTS_DEFAULT,
+            status: suppressedReason ? 'Suppressed' : 'Pending',
+            lastError: suppressedReason,
             payload: {
               kind: input.kind,
               channel: input.channel,
@@ -111,7 +125,11 @@ export class ExternalMessageOutboxService {
           },
           select: { id: true },
         });
-        return { id: created.id, created: true, state: 'pending' as const };
+        return {
+          id: created.id,
+          created: true,
+          state: suppressedReason ? ('suppressed' as const) : ('pending' as const),
+        };
       } catch (error: any) {
         // Concurrent enqueue of the same event: the unique index decides.
         if (error?.code === 'P2002') {

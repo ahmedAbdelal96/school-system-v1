@@ -36,6 +36,7 @@ import {
   securityNavigation,
   staffNavigation,
 } from "./navigation/staff-roles";
+import { guestNavigation, partnerNavigation } from "./navigation/partner-guest";
 
 // Re-export types
 export type { NavItem, NavigationConfig };
@@ -119,6 +120,12 @@ export function getNavigationByRole(role: UserRole): NavigationConfig {
 
     case "Auditor":
       return auditorNavigation;
+
+    case "Partner":
+      return partnerNavigation;
+
+    case "Guest":
+      return guestNavigation;
 
     // Generic staff and any unmapped role land on the staff home.
     case "Staff":

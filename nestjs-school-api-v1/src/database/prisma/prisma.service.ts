@@ -23,12 +23,15 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private slowQueryThreshold = 100; // ms
   private queryCache = new Map<string, number>();
   private queryCacheClearTimer: NodeJS.Timeout | null = null;
-  // Only the tenant root itself and the pre-auth rate-limit ledger are
-  // excluded from central enforcement. Users/Messages/Uploads/SchoolModule
+  // Only the tenant root itself, the pre-auth rate-limit ledger, and the
+  // audit ledger are excluded from central enforcement. Audit rows carry
+  // a schoolId stamp, but platform/pre-auth writes have no school context
+  // and cross-school platform reads are legitimate for the owner;
+  // AuditLogsService scopes every school-level read explicitly instead. Users/Messages/Uploads/SchoolModule
   // carry schoolId and MUST be scoped whenever a school context exists;
   // pre-auth lookups (login, verified device/webhook) run without a school
   // context or under an explicit system bypass instead.
-  private readonly tenantExcludedModels = new Set<string>(['Schools', 'RateLimits']);
+  private readonly tenantExcludedModels = new Set<string>(['Schools', 'RateLimits', 'AuditLogs']);
   private readonly tenantScopedModels = new Set(
     Prisma.dmmf.datamodel.models
       .filter(
@@ -208,6 +211,30 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
           $allOperations: async ({ model, operation, args, query }) => {
             let mutableArgs = args as any;
             const schoolId = this.tenantContext.getSchoolId();
+
+            // Audit rows are stamped with the acting school at write time
+            // wherever they are created (service or direct tx create), so
+            // the school-level audit trail never depends on the actor's
+            // later school. An explicit schoolId (platform acting on a
+            // school) always wins.
+            if (
+              model === 'AuditLogs' &&
+              schoolId &&
+              (operation === 'create' || operation === 'createMany') &&
+              mutableArgs?.data
+            ) {
+              const stamp = (row: any) =>
+                row && typeof row === 'object' && !row.schoolId
+                  ? { ...row, schoolId }
+                  : row;
+              mutableArgs = {
+                ...mutableArgs,
+                data: Array.isArray(mutableArgs.data)
+                  ? mutableArgs.data.map(stamp)
+                  : stamp(mutableArgs.data),
+              };
+              return query(mutableArgs);
+            }
 
             if (!model || !this.tenantScopedModels.has(model)) {
               return query(mutableArgs);

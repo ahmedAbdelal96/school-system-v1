@@ -82,6 +82,7 @@ export const auditorNavigation: NavigationConfig = {
         { key: "libraryReports", path: "/admin/reports/library" },
         { key: "medicalReports", path: "/admin/reports/medical" },
         { key: "securityComplianceReports", path: "/admin/reports/security-compliance" },
+        { key: "auditLogs", path: "/admin/audit-logs" },
       ],
     },
   ],

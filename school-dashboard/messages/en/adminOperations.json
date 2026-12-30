@@ -1,0 +1,163 @@
+{
+  "title": "Daily admin operations",
+  "subtitle": "Activities, clinic & library, transport, HR, online admission and gate QR",
+  "tabs": {
+    "activities": "Activities & trips",
+    "clinicLibrary": "Clinic & library",
+    "transport": "Transport",
+    "hr": "Staff & leave",
+    "admissions": "Online admission",
+    "gate": "Gate QR"
+  },
+  "common": {
+    "loading": "جارٍ التحميل…",
+    "empty": "لا يوجد شيء بعد",
+    "search": "ابحث…",
+    "pickClass": "اختر الفصل بالبحث",
+    "pickStudent": "اختر الطالب بالبحث",
+    "student": "الطالب",
+    "code": "الكود",
+    "class": "الفصل",
+    "status": "الحالة",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "add": "إضافة"
+  },
+  "totals": {
+    "activities": "كل الأنشطة",
+    "upcoming": "قادمة",
+    "full": "ممتلئة",
+    "waitlisted": "في الانتظار"
+  },
+  "activities": {
+    "create": "نشاط / لعبة / رحلة / إيفنت جديد",
+    "name": "الاسم",
+    "capacity": "السعة",
+    "fee": "الرسوم (0 = مجاني)",
+    "consent": "يلزم موافقة ولي الأمر",
+    "template": "حفظ كقالب",
+    "createBtn": "إنشاء",
+    "fromTemplate": "نسخ من قالب",
+    "upcoming": "القادمة والممتلئة",
+    "register": "تسجيل جماعي والمشاركون",
+    "registerBtn": "تسجيل الفصل/الطالب",
+    "attendanceAllPresent": "حضور النشاط: الكل حاضر",
+    "participants": "قائمة المشاركين",
+    "waitlisted": "انتظار",
+    "registered": "مسجل",
+    "full": "ممتلئ",
+    "consentPending": "بانتظار موافقة ولي الأمر",
+    "invoiced": "صدرت فاتورة",
+    "approveConsent": "اعتماد الموافقة",
+    "kind": {
+      "activity": "نشاط",
+      "game": "لعبة",
+      "trip": "رحلة",
+      "event": "إيفنت"
+    }
+  },
+  "clinic": {
+    "followUps": "متابعات العيادة المفتوحة",
+    "reason": "سبب المتابعة",
+    "add": "إضافة متابعة",
+    "close": "إغلاق",
+    "overdue": "متأخرة",
+    "today": "اليوم"
+  },
+  "library": {
+    "borrow": "إعارة بمسح الباركود",
+    "bookCode": "باركود/ISBN الكتاب",
+    "borrowBtn": "إعارة",
+    "overdue": "كتب متأخرة",
+    "remind": "تذكير أولياء الأمور",
+    "daysLate": "يوم تأخير",
+    "stocktake": "جرد سريع",
+    "startStocktake": "بدء الجرد",
+    "count": "عدّ",
+    "closeStocktake": "إغلاق وحساب الفروق",
+    "counted": "تم عدّه",
+    "missing": "مفقود",
+    "unexpected": "غير متوقع"
+  },
+  "transport": {
+    "title": "إسناد الطلاب لمسار ومحطة",
+    "noGps": "قائمة ركاب من بيانات الإسناد فقط — لا يوجد تتبع GPS حي هنا",
+    "pickRoute": "اختر المسار بالبحث",
+    "stopName": "اسم المحطة",
+    "addStop": "إضافة محطة",
+    "assign": "إسناد",
+    "manifest": "قائمة الركاب",
+    "stop": "المحطة",
+    "time": "الوقت"
+  },
+  "hr": {
+    "attendance": "حضور الموظفين اليومي",
+    "allPresentHint": "الكل حاضر افتراضيًا — غيّر الاستثناءات فقط ثم احفظ مرة واحدة. الإجازة المعتمدة تُحسب إجازة تلقائيًا",
+    "saveDay": "حفظ حضور اليوم",
+    "policy": "سياسة الإجازة وخصم الغياب",
+    "workDays": "أيام العمل بالشهر",
+    "absenceRate": "معدل خصم يوم الغياب",
+    "lateRate": "معدل خصم التأخير",
+    "policyHint": "يُخصم الغياب تلقائيًا في مسير الرواتب: الأساسي ÷ أيام العمل × أيام الغياب × المعدل",
+    "vacancies": "الوظائف والتوظيف",
+    "vacancyTitle": "المسمى الوظيفي",
+    "department": "القسم",
+    "applicantName": "اسم المتقدم",
+    "status": {
+      "present": "حاضر",
+      "absent": "غائب",
+      "late": "متأخر",
+      "permission": "إذن",
+      "leave": "إجازة"
+    },
+    "jobStatus": {
+      "new": "جديد",
+      "screening": "فرز",
+      "interview": "مقابلة",
+      "accepted": "مقبول",
+      "rejected": "مرفوض"
+    }
+  },
+  "admissions": {
+    "link": "رابط القبول لولي الأمر (بدون حساب)",
+    "copy": "نسخ الرابط",
+    "copied": "تم نسخ الرابط",
+    "requests": "طلبات القبول",
+    "accept": "قبول مبدئي",
+    "convert": "تحويل لطالب بضغطة",
+    "reject": "رفض",
+    "status": {
+      "submitted": "جديد",
+      "under_review": "قيد المراجعة",
+      "accepted": "مقبول",
+      "rejected": "مرفوض",
+      "converted": "حُوّل لطالب"
+    }
+  },
+  "gate": {
+    "scan": "مسح بطاقة الطالب عند البوابة",
+    "token": "رمز البطاقة (الماسح يكتبه هنا)",
+    "lateAfter": "التأخير بعد",
+    "record": "تسجيل وصول",
+    "already": "مسجل من قبل",
+    "issue": "إصدار بطاقة QR لطالب",
+    "issueBtn": "إصدار",
+    "issueHint": "يظهر الرمز مرة واحدة لطباعته على البطاقة، وإعادة الإصدار تُلغي القديم"
+  },
+  "public": {
+    "title": "طلب قبول",
+    "subtitle": "املأ البيانات وسيصلك رقم متابعة",
+    "parentName": "اسم ولي الأمر",
+    "parentPhone": "رقم الهاتف",
+    "parentEmail": "البريد الإلكتروني (اختياري)",
+    "studentName": "اسم الطالب",
+    "birthDate": "تاريخ الميلاد",
+    "grade": "الصف المطلوب",
+    "submit": "إرسال الطلب",
+    "tracking": "رقم المتابعة",
+    "checkStatus": "متابعة حالة الطلب",
+    "statusBtn": "عرض الحالة",
+    "thanks": "تم استلام طلبك",
+    "invalid": "رابط القبول غير صالح"
+  }
+}

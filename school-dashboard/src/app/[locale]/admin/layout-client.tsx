@@ -2,6 +2,7 @@
 
 import DashboardLayout from "@/layout/DashboardLayout";
 import { adminNavigation } from "@/config/navigation-items";
+import SubscriptionBanner from "@/features/platform-ops/components/SubscriptionBanner";
 
 export default function AdminLayout({
   children,
@@ -13,6 +14,7 @@ export default function AdminLayout({
       navigation={adminNavigation}
       basePathPrefix="/admin"
     >
+      <SubscriptionBanner />
       {children}
     </DashboardLayout>
   );

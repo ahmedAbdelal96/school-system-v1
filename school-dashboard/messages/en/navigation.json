@@ -52,7 +52,10 @@
     "allBorrowings": "Borrowings & Circulation",
     "medicalRecords": "Medical Records",
     "allMedicalRecords": "All Records",
-    "addMedicalRecord": "Add Record"
+    "addMedicalRecord": "Add Record",
+    "platformOps": "Selling & Operations",
+    "notifications": "Notifications",
+    "profile": "My profile"
   },
   "academic": {
     "title": "Academics",
@@ -230,7 +233,8 @@
     "attendanceRecords": "Attendance Records",
     "finance": "Fees & Wallet",
     "wallet": "Student Wallets",
-    "walletReview": "Wallet Top-up Review"
+    "walletReview": "Wallet Top-up Review",
+    "adminOperations": "Daily admin operations"
   },
   "reports": {
     "title": "Reports",
@@ -323,7 +327,9 @@
       "Auditor": "Auditor",
       "Staff": "Staff",
       "Other": "Staff",
-      "Student": "Student"
+      "Student": "Student",
+      "Partner": "Partner",
+      "Guest": "Guest"
     },
     "actions": {
       "collectFees": "Collect fees and track payments",
@@ -352,7 +358,10 @@
       "grades": "My grades",
       "timetable": "My timetable",
       "announcements": "School announcements",
-      "complaints": "Student & parent complaints"
+      "complaints": "Student & parent complaints",
+      "partnerHome": "Partner home",
+      "guestHome": "My home",
+      "auditLogs": "Audit trail — who did what, when"
     }
   }
 }

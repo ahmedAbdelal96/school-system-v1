@@ -91,6 +91,10 @@ import { OperationalRequestsModule } from './modules/operations/operational-requ
 import { EmployeeCommandModule } from './modules/platform/employee-command/employee-command.module';
 import { OperationalGovernanceModule } from './modules/platform/operational-governance/operational-governance.module';
 import { PrintingModule } from './modules/platform/printing/printing.module';
+import { AdminOperationsModule } from './modules/operations/admin-operations/admin-operations.module';
+import { PlatformOpsModule } from './modules/platform/platform-ops/platform-ops.module';
+import { SubscriptionWriteGateInterceptor } from './modules/platform/platform-ops/subscription-write-gate.interceptor';
+import { SensitiveAuditInterceptor } from './modules/platform/platform-ops/sensitive-audit.interceptor';
 
 @Module({
   imports: [
@@ -230,6 +234,8 @@ import { PrintingModule } from './modules/platform/printing/printing.module';
     EmployeeCommandModule,
     OperationalGovernanceModule,
     PrintingModule,
+    AdminOperationsModule,
+    PlatformOpsModule,
 
     // 🗄️ Archive Module - SUPERADMIN ONLY - Separate database for archived schools
     //ArchiveModule,
@@ -259,6 +265,17 @@ import { PrintingModule } from './modules/platform/printing/printing.module';
     {
       provide: APP_INTERCEPTOR,
       useClass: TenantContextInterceptor,
+    },
+    // Subscription expiry gate: reads/exports always work; writes pause
+    // only after the grace period, with a clear Arabic message.
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: SubscriptionWriteGateInterceptor,
+    },
+    // School-level audit trail for sensitive operations.
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: SensitiveAuditInterceptor,
     },
     // Global Performance Interceptor
     {

@@ -37,8 +37,13 @@ describe('FeesFinanceService invoice ledger write-through', () => {
             (account) =>
               account.schoolId === where.schoolId &&
               requestedCodes.includes(account.code) &&
-              account.isActive === true,
+              (where.isActive === undefined || account.isActive === where.isActive),
           );
+        }),
+        create: jest.fn(async ({ data }: any) => {
+          const created = { id: `account-${data.code}`, isActive: true, ...data };
+          accounts.push(created);
+          return created;
         }),
         findFirst: jest.fn(async ({ where }: any) => {
           if (where?.id) {
@@ -201,8 +206,8 @@ describe('FeesFinanceService invoice ledger write-through', () => {
     );
   });
 
-  it('skips invoice ledger creation when required accounts are missing', async () => {
-    const { service, ledgerService, loggerMock } = createService();
+  it('auto-creates missing default accounts and posts instead of silently skipping', async () => {
+    const { service, ledgerService } = createService();
     const txMock = createTxMock([createAccount('1400')]);
     const createJournalSpy = jest.spyOn(ledgerService, 'createJournal');
 
@@ -222,8 +227,10 @@ describe('FeesFinanceService invoice ledger write-through', () => {
       schoolId: 'school-1',
     });
 
-    expect(createJournalSpy).not.toHaveBeenCalled();
-    expect(loggerMock.warn).toHaveBeenCalled();
+    expect(txMock.ledgerAccount.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ code: '3100' }) }),
+    );
+    expect(createJournalSpy).toHaveBeenCalledTimes(1);
   });
 
   it('blocks invoice creation in FullAccounting mode when accounts are missing', async () => {

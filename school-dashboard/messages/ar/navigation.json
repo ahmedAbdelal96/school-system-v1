@@ -52,7 +52,10 @@
     "allBorrowings": "الاستعارات والتداول",
     "medicalRecords": "السجلات الطبية",
     "allMedicalRecords": "جميع السجلات",
-    "addMedicalRecord": "إضافة سجل"
+    "addMedicalRecord": "إضافة سجل",
+    "platformOps": "منصة البيع والتشغيل",
+    "notifications": "الإشعارات",
+    "profile": "ملفي الشخصي"
   },
   "academic": {
     "title": "الشؤون الأكاديمية",
@@ -230,7 +233,8 @@
     "attendanceRecords": "سجلات الحضور",
     "finance": "الرسوم والمحفظة",
     "wallet": "محافظ الطلاب",
-    "walletReview": "مراجعة شحن المحافظ"
+    "walletReview": "مراجعة شحن المحافظ",
+    "adminOperations": "تشغيل الإدارة اليومي"
   },
   "reports": {
     "title": "التقارير",
@@ -323,7 +327,9 @@
       "Auditor": "المراجع",
       "Staff": "موظف",
       "Other": "موظف",
-      "Student": "الطالب"
+      "Student": "الطالب",
+      "Partner": "شريك",
+      "Guest": "ضيف"
     },
     "actions": {
       "collectFees": "تحصيل الرسوم ومتابعة المدفوعات",
@@ -352,7 +358,10 @@
       "grades": "درجاتي",
       "timetable": "جدولي الدراسي",
       "announcements": "إعلانات المدرسة",
-      "complaints": "شكاوى الطلاب وأولياء الأمور"
+      "complaints": "شكاوى الطلاب وأولياء الأمور",
+      "partnerHome": "بيت الشريك",
+      "guestHome": "صفحتي",
+      "auditLogs": "سجل التدقيق — من فعل ماذا متى"
     }
   }
 }

@@ -40,6 +40,7 @@ const PUBLIC_ROUTES = [
   "/forgot-password",
   "/verify-email",
   "/service-unavailable",
+  "/admission",
 ];
 
 /**
@@ -99,9 +100,10 @@ const ROLE_ROUTE_ACCESS: Record<string, string[]> = {
   Staff: ["/staff", "/notifications", "/profile"],
   HR: ["/staff", "/notifications", "/profile", "/admin/teachers"],
   ITSchool: ["/dashboard", "/settings", "/users", "/admin", "/profile", "/notifications"],
-  Auditor: ["/staff", "/notifications", "/profile", "/admin/reports"],
+  Auditor: ["/staff", "/notifications", "/profile", "/admin/reports", "/admin/audit-logs"],
   Developer: ["*"],
-  Guest: [],
+  Partner: ["/partner", "/notifications", "/profile"],
+  Guest: ["/guest", "/notifications", "/profile"],
   Other: ["/dashboard", "/profile"],
 };
 
@@ -200,6 +202,10 @@ function getRedirectByRole(role: string, locale: string): string {
       return `/${locale}/parent`;
     case "BusDriver":
       return `/${locale}/driver`;
+    case "Partner":
+      return `/${locale}/partner`;
+    case "Guest":
+      return `/${locale}/guest`;
     case "Accountant":
     case "HR":
     case "Librarian":

@@ -60,7 +60,18 @@ export const ROLE_HOME_ACTIONS: Record<string, RoleHomeAction[]> = {
     { key: "notifications", path: "/notifications" },
   ],
   Auditor: [
-    { key: "reports", path: "/admin/reports/finance", primary: true },
+    { key: "auditLogs", path: "/admin/audit-logs", primary: true },
+    { key: "reports", path: "/admin/reports/finance" },
+    { key: "notifications", path: "/notifications" },
+    { key: "profile", path: "/profile" },
+  ],
+  Partner: [
+    { key: "partnerHome", path: "/partner", primary: true },
+    { key: "notifications", path: "/notifications" },
+    { key: "profile", path: "/profile" },
+  ],
+  Guest: [
+    { key: "guestHome", path: "/guest", primary: true },
     { key: "notifications", path: "/notifications" },
     { key: "profile", path: "/profile" },
   ],

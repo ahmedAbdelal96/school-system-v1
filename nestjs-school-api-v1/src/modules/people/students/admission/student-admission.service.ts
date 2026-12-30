@@ -4,10 +4,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { WalletService } from '../../../operations/wallet/wallet.service';
 import { CountersService } from '../../../platform/counters/counters.service';
+import { SubscriptionService } from '../../../platform/platform-ops/subscription.service';
 import { isCurrentAcademicYear } from '../student-academic-policy';
 import { randomUUID } from 'crypto';
 import * as bcrypt from 'bcrypt';
@@ -32,6 +34,7 @@ export class StudentAdmissionService {
     private readonly prisma: PrismaService,
     private readonly walletService: WalletService,
     private readonly countersService: CountersService,
+    @Optional() private readonly subscriptions?: SubscriptionService,
   ) {}
 
   async checkDuplicates(schoolId: string, dto: CheckStudentAdmissionDuplicatesDto, tx?: Prisma.TransactionClient) {
@@ -71,6 +74,8 @@ export class StudentAdmissionService {
       admissionNumber: dto.admissionNumber?.trim() || undefined,
     };
     if (!dto.fullName) throw new BadRequestException('Student name is required');
+    // Plan limit: refuse in Arabic before creating anything.
+    await this.subscriptions?.assertCanAdd(schoolId, 'students', 1);
     if (dto.admissionKey) {
       const existing = await this.prisma.students.findUnique({
         where: { admissionKey: dto.admissionKey },
@@ -270,8 +275,8 @@ export class StudentAdmissionService {
           where: { userId: parentUserId, schoolId, isDeleted: false },
         });
         if (!parent) throw new ForbiddenException('Guardian does not belong to this school');
-        const existingLink = await tx.parentStudents.findUnique({
-          where: { parentId_studentId: { parentId: parentUserId, studentId: student.id } },
+        const existingLink = await tx.parentStudents.findFirst({
+          where: { parentId: parentUserId, studentId: student.id, schoolId },
         });
         if (existingLink) throw new ConflictException('Guardian is already linked to this student');
         await tx.parentStudents.create({

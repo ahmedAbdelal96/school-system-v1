@@ -5,6 +5,7 @@ import {
   BadRequestException,
   NotFoundException,
   UnauthorizedException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -13,6 +14,7 @@ import { UserValidationService } from './user-validation.service';
 import { UserQueryService } from './user-query.service';
 import { UserStatus } from '@prisma/client';
 import { CountersService } from '../../counters/counters.service';
+import { SubscriptionService } from '../../platform-ops/subscription.service';
 import { AuthUserContext } from '../../auth/interface/auth-user-context.interface';
 import {
   ManagedUserTarget,
@@ -78,6 +80,7 @@ export class UserService {
     private readonly logger: AppLoggerService,
     private readonly countersService: CountersService,
     private readonly authorizationService: UserManagementAuthorizationService,
+    @Optional() private readonly subscriptions?: SubscriptionService,
   ) {
     this.logger.setContext(UserService.name);
   }
@@ -115,6 +118,11 @@ export class UserService {
         ? await this.prisma.roles.findUnique({ where: { id: data.roleId }, select: { name: true } })
         : undefined;
       this.authorizationService.assertCanCreate(actor, data.schoolId, requestedRole?.name);
+    }
+
+    // Plan limit for school users (platform users have no school).
+    if (data.schoolId) {
+      await this.subscriptions?.assertCanAdd(data.schoolId, 'users', 1);
     }
 
     // Validate all requirements

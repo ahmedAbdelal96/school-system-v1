@@ -1497,6 +1497,7 @@ export class FeesFinanceService {
       `Tuition revenue mapping is missing for fee invoice ${context.invoice.invoiceNumber}`,
     );
     const requiredCodes = [receivableCode, revenueCode];
+    await this.ensureLedgerAccounts(tx, context.schoolId, requiredCodes);
     const accounts = await tx.ledgerAccount.findMany({
       where: {
         schoolId: context.schoolId,
@@ -1513,7 +1514,7 @@ export class FeesFinanceService {
       await this.handleLedgerUnavailable(
         tx,
         context.schoolId,
-        `Missing required ledger accounts ${missingCodes.join(', ')} for fee invoice ${context.invoice.invoiceNumber}`,
+        `حسابات أستاذ مطلوبة غير موجودة (${missingCodes.join('، ')}) لفاتورة الرسوم ${context.invoice.invoiceNumber}`,
       );
       return;
     }
@@ -1560,7 +1561,7 @@ export class FeesFinanceService {
       await this.handleLedgerFailure(
         tx,
         context.schoolId,
-        `Failed to write ledger journal for generated fee invoice ${context.invoice.invoiceNumber}`,
+        `فشل ترحيل قيد فاتورة الرسوم ${context.invoice.invoiceNumber}`,
         error,
       );
     }
@@ -1592,7 +1593,7 @@ export class FeesFinanceService {
       await this.handleLedgerUnavailable(
         tx,
         context.schoolId,
-        `Unsupported payment method "${context.payment.method}" for fee payment ${context.payment.id}`,
+        `طريقة دفع غير مدعومة محاسبيًا «${context.payment.method}» — استخدم نقدي أو تحويل بنكي أو بطاقة`,
       );
       return;
     }
@@ -1617,6 +1618,7 @@ export class FeesFinanceService {
       `Student receivable mapping is missing for fee payment ${context.payment.id}`,
     );
     const requiredCodes = [mappedDebitCode, receivableCode];
+    await this.ensureLedgerAccounts(tx, context.schoolId, requiredCodes);
     const accounts = await tx.ledgerAccount.findMany({
       where: {
         schoolId: context.schoolId,
@@ -1633,7 +1635,7 @@ export class FeesFinanceService {
       await this.handleLedgerUnavailable(
         tx,
         context.schoolId,
-        `Missing required ledger accounts ${missingCodes.join(', ')} for fee payment ${context.payment.id}`,
+        `حسابات أستاذ مطلوبة غير موجودة (${missingCodes.join('، ')}) لدفعة الرسوم`,
       );
       return;
     }
@@ -1689,7 +1691,7 @@ export class FeesFinanceService {
       await this.handleLedgerFailure(
         tx,
         context.schoolId,
-        `Failed to write ledger journal for fee payment ${context.payment.id}`,
+        `فشل ترحيل قيد دفعة الرسوم`,
         error,
       );
     }
@@ -1747,6 +1749,7 @@ export class FeesFinanceService {
           `Tuition revenue mapping is missing for fee adjustment ${context.adjustment.id}`,
         );
     const requiredCodes = isCredit ? [offsetCode, receivableCode] : [receivableCode, offsetCode];
+    await this.ensureLedgerAccounts(tx, context.schoolId, requiredCodes);
     const accounts = await tx.ledgerAccount.findMany({
       where: {
         schoolId: context.schoolId,
@@ -1763,7 +1766,7 @@ export class FeesFinanceService {
       await this.handleLedgerUnavailable(
         tx,
         context.schoolId,
-        `Missing required ledger accounts ${missingCodes.join(', ')} for fee adjustment ${context.adjustment.id}`,
+        `حسابات أستاذ مطلوبة غير موجودة (${missingCodes.join('، ')}) لتسوية الرسوم`,
       );
       return;
     }
@@ -1844,7 +1847,7 @@ export class FeesFinanceService {
       await this.handleLedgerFailure(
         tx,
         context.schoolId,
-        `Failed to write ledger journal for fee adjustment ${context.adjustment.id}`,
+        `فشل ترحيل قيد تسوية الرسوم`,
         error,
       );
     }
@@ -1872,7 +1875,7 @@ export class FeesFinanceService {
         select: { id: true, status: true, reversalOfJournalId: true },
       });
       if (!journal) {
-        await this.handleLedgerUnavailable(tx, context.schoolId, `Original ${source.sourceType} journal not found for ${source.sourceId}`);
+        await this.handleLedgerUnavailable(tx, context.schoolId, `القيد الأصلي غير موجود لهذه العملية، شغّل ترحيل القيود القديمة من المحاسبة أولًا ثم أعد المحاولة`);
         continue;
       }
       const visited = new Set<string>();
@@ -1894,7 +1897,7 @@ export class FeesFinanceService {
           description: `${context.sourceEventType}: ${context.invoice.invoiceNumber || context.invoice.id}`,
         });
       } catch (error) {
-        await this.handleLedgerFailure(tx, context.schoolId, `Failed to reverse ${source.sourceType} journal for ${source.sourceId}`, error);
+        await this.handleLedgerFailure(tx, context.schoolId, `فشل عكس القيد المحاسبي الأصلي`, error);
       }
     }
   }
@@ -1947,7 +1950,7 @@ export class FeesFinanceService {
         await this.handleLedgerFailure(
           tx,
           context.schoolId,
-          `Failed to reverse payment ledger journal for ${context.payment.id}`,
+          `فشل عكس قيد دفعة الرسوم`,
           error,
         );
         return;
@@ -1955,7 +1958,7 @@ export class FeesFinanceService {
     }
 
     await this.handleLedgerUnavailable(
-      tx, context.schoolId, `Original payment journal not found for ${context.payment.id}`,
+      tx, context.schoolId, `قيد الدفعة الأصلي غير موجود، شغّل ترحيل القيود القديمة من المحاسبة أولًا ثم أعد المحاولة`,
     );
   }
   async reversePayment(paymentId, dto, user, schoolId) {
@@ -4647,31 +4650,98 @@ export class FeesFinanceService {
     }
     return billingOnlyFallback;
   }
-  private async handleLedgerUnavailable(
+  /**
+   * Create the default ledger accounts this school is missing, inside the
+   * same transaction, so a fee operation posts its journal instead of
+   * silently skipping it (the old BillingOnly behavior). An existing
+   * account that is inactive or of the wrong type stops the operation
+   * with a clear Arabic message — never a silent skip.
+   */
+  private async ensureLedgerAccounts(
     tx: Prisma.TransactionClient,
     schoolId: string,
+    codes: string[],
+  ): Promise<void> {
+    const blueprints = new Map(
+      this.ledgerService.getDefaultAccountBlueprints().map((b) => [b.code, b]),
+    );
+    const ordered: string[] = [];
+    const visit = (code: string) => {
+      const blueprint = blueprints.get(code);
+      if (!blueprint || ordered.includes(code)) return;
+      if (blueprint.parentCode) visit(blueprint.parentCode);
+      ordered.push(code);
+    };
+    codes.forEach(visit);
+    if (!ordered.length) return;
+
+    const existing = await tx.ledgerAccount.findMany({
+      where: { schoolId, code: { in: ordered } },
+      select: { id: true, code: true, type: true, isActive: true },
+    });
+    const byCode = new Map(existing.map((a) => [a.code, a]));
+    const idByCode = new Map(existing.map((a) => [a.code, a.id]));
+
+    for (const code of ordered) {
+      const blueprint = blueprints.get(code)!;
+      const account = byCode.get(code);
+      if (account) {
+        if (account.type !== blueprint.type) {
+          throw new ConflictException(
+            `حساب الأستاذ ${code} (${blueprint.nameAr ?? blueprint.name}) موجود بنوع مختلف (${account.type})، صحّحه من شجرة الحسابات قبل تسجيل العملية المالية`,
+          );
+        }
+        if (!account.isActive) {
+          throw new ConflictException(
+            `حساب الأستاذ ${code} (${blueprint.nameAr ?? blueprint.name}) موقوف، فعّله من شجرة الحسابات قبل تسجيل العملية المالية`,
+          );
+        }
+        continue;
+      }
+      const created = await tx.ledgerAccount.create({
+        data: {
+          schoolId,
+          code: blueprint.code,
+          name: blueprint.name,
+          nameAr: blueprint.nameAr ?? null,
+          type: blueprint.type,
+          normalBalance: blueprint.normalBalance,
+          parentAccountId: blueprint.parentCode
+            ? (idByCode.get(blueprint.parentCode) ?? null)
+            : null,
+          isActive: true,
+        },
+        select: { id: true, code: true },
+      });
+      idByCode.set(created.code, created.id);
+    }
+  }
+
+  /**
+   * No silent skip in any finance mode: if the journal cannot be posted,
+   * the whole fee operation stops atomically and says why, in Arabic.
+   */
+  private async handleLedgerUnavailable(
+    _tx: Prisma.TransactionClient,
+    _schoolId: string,
     reason: string,
   ): Promise<void> {
-    if (await this.isFullAccounting(tx, schoolId)) {
-      throw new ConflictException(
-        `Financial operation blocked: ${reason}. Configure the school's ledger before continuing.`,
-      );
-    }
-    this.logger.warn(`Ledger posting skipped for school ${schoolId}: ${reason}`);
+    throw new ConflictException(
+      `توقفت العملية المالية ولم تُحفظ، لأن القيد المحاسبي لا يمكن ترحيله: ${reason}. راجع إعدادات الحسابات وربطها ثم أعد المحاولة.`,
+    );
   }
+
   private async handleLedgerFailure(
-    tx: Prisma.TransactionClient,
-    schoolId: string,
+    _tx: Prisma.TransactionClient,
+    _schoolId: string,
     reason: string,
     error: unknown,
   ): Promise<void> {
-    if (await this.isFullAccounting(tx, schoolId)) {
-      throw new ConflictException(
-        `Financial operation blocked: ${reason}. The accounting journal could not be posted.`,
-      );
-    }
-    this.logger.warn(
-      `${reason} in school ${schoolId}: ${error instanceof Error ? error.message : String(error)}`,
+    this.logger.error(
+      `${reason}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    throw new ConflictException(
+      `توقفت العملية المالية ولم تُحفظ، لأن القيد المحاسبي فشل ترحيله: ${reason}. راجع إعدادات الحسابات ثم أعد المحاولة.`,
     );
   }
   async generateReceiptNumber(tx, schoolId) {

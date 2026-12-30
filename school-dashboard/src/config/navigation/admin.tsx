@@ -115,6 +115,11 @@ export const adminNavigation: NavigationConfig = {
 
   management: [
     {
+      key: "adminOperations",
+      icon: <Icons.Dashboard />,
+      path: "/admin-operations",
+    },
+    {
       key: "nfc",
       icon: <Icons.CreditCard />,
       subItems: [

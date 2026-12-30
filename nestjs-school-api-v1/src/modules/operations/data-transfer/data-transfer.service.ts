@@ -2,10 +2,12 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Optional,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { SubscriptionService } from '../../platform/platform-ops/subscription.service';
 import {
   DuplicateStrategy,
   ImportType,
@@ -60,7 +62,10 @@ function str(row: ValidatedRow, field: string): string | undefined {
  */
 @Injectable()
 export class DataTransferService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly subscriptions?: SubscriptionService,
+  ) {}
 
   private requireSchool(schoolId?: string | null): string {
     if (!schoolId) throw new ForbiddenException('لا توجد مدرسة مرتبطة بحسابك');
@@ -112,6 +117,14 @@ export class DataTransferService {
     }
 
     const accepted = validated.filter((_, i) => issues[i].status === 'valid');
+    // Plan limits apply to bulk import exactly like manual addition.
+    if (accepted.length > 0 && type === 'students') {
+      await this.subscriptions?.assertCanAdd(school, 'students', accepted.length);
+      await this.subscriptions?.assertCanAdd(school, 'users', accepted.length);
+    }
+    if (accepted.length > 0 && type === 'teachers') {
+      await this.subscriptions?.assertCanAdd(school, 'users', accepted.length);
+    }
     let created = 0;
     if (accepted.length > 0) {
       created = await this.prisma.$transaction(async (tx) => {

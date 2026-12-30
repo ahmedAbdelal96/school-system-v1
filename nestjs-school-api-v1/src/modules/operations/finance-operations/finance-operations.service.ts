@@ -11,6 +11,7 @@ import {
   resolveSchoolCurrency,
 } from '../../../common/finance/school-currency';
 import { LedgerService } from '../ledger/ledger.service';
+import { computeAbsenceDeduction } from '../admin-operations/admin-operations.calc';
 import {
   EXPENSE_CATEGORIES,
   expenseCategoryLabelAr,
@@ -57,11 +58,8 @@ import {
  * Payroll journals post at payment time (not approval): approval is an
  * HR/management decision, money leaves cash/bank only when paid.
  *
- * Absence deduction is always 0 for now, documented: the only attendance
- * table in the platform (Attendance) records students, not employees,
- * and leave requests carry no paid/unpaid policy, so there is no
- * trustworthy employee-absence source to deduct from. HR can still add a
- * manual deduction line per employee per month via the item patch.
+ * Absence deduction is computed from employeeAttendance + leavePolicies
+ * (see generatePayrollRun); absent/late only, never approved leave.
  */
 
 const NON_EMPLOYEE_ROLES = ['Student', 'Parent', 'Guest', 'Partner', 'Superadmin', 'ITSupport'];
@@ -736,12 +734,38 @@ export class FinanceOperationsService {
         );
       }
 
+      // Absence deduction from recorded employee attendance for this
+      // month + the school leave policy (defaults: /30, full day rate).
+      // Only absent/late days count; approved leave & permission never deduct.
+      const policy = await tx.leavePolicies.findFirst({ where: { schoolId } });
+      const monthStart = new Date(Date.UTC(dto.year, dto.month - 1, 1));
+      const monthEnd = new Date(Date.UTC(dto.year, dto.month, 1));
+      const attendanceRows = await tx.employeeAttendance.findMany({
+        where: {
+          schoolId, date: { gte: monthStart, lt: monthEnd },
+          status: { in: ['absent', 'late'] },
+          employeeUserId: { in: structures.map((st) => st.employeeUserId) },
+        },
+        select: { employeeUserId: true, status: true },
+      });
+      const absenceByEmployee = new Map<string, { absent: number; late: number }>();
+      for (const row of attendanceRows) {
+        const c = absenceByEmployee.get(row.employeeUserId) ?? { absent: 0, late: 0 };
+        if (row.status === 'absent') c.absent++; else c.late++;
+        absenceByEmployee.set(row.employeeUserId, c);
+      }
       const itemData = structures.map((structure) => {
         const allowances = normalizeMoneyLines(structure.allowances, 'البدلات');
         const deductions = normalizeMoneyLines(structure.deductions, 'الخصومات');
-        // Absence deduction: 0, documented in the class header — there is
-        // no trustworthy employee-attendance source in the platform yet.
-        const absenceDeduction = new Prisma.Decimal(0);
+        const counts = absenceByEmployee.get(structure.employeeUserId) ?? { absent: 0, late: 0 };
+        const absenceDeduction = computeAbsenceDeduction({
+          baseSalary: structure.baseSalary,
+          absentDays: counts.absent,
+          lateDays: counts.late,
+          workDaysPerMonth: policy?.workDaysPerMonth ?? 30,
+          absenceRate: policy?.absenceDeductionRate ?? 1,
+          lateRate: policy?.lateDeductionRate ?? 0,
+        });
         return {
           schoolId,
           employeeUserId: structure.employeeUserId,

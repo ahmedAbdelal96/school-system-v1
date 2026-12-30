@@ -13,6 +13,11 @@ export const superAdminNavigation: NavigationConfig = {
       path: "/dashboard",
     },
     {
+      key: "platformOps",
+      icon: <Icons.Dashboard />,
+      path: "/platform",
+    },
+    {
       key: "schools",
       icon: <Icons.Schools />,
       subItems: [

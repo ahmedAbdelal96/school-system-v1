@@ -19,8 +19,7 @@ export class AuditLogsController {
    */
   @Get()
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
-    //permissions: ['audit:read'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -46,8 +45,7 @@ export class AuditLogsController {
 
   @Get(':id')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
-    permissions: ['audit:read'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -68,7 +66,7 @@ export class AuditLogsController {
 
   @Get('stats/overview')
   @Auth({
-    permissions: ['audit:stats:read'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -86,8 +84,7 @@ export class AuditLogsController {
 
   @Get('export/data')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
-    //permissions: ['audit:export'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({

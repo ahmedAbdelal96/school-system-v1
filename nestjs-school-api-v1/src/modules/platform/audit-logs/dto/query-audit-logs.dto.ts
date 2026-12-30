@@ -67,8 +67,8 @@ export class QueryAuditLogsDto extends PaginationQueryDto {
     example: 'UPDATE',
   })
   @IsOptional()
-  @IsEnum(AuditAction)
-  action?: AuditAction;
+  @IsString()
+  action?: string;
 
   @ApiPropertyOptional({
     description: 'Entity',
@@ -76,15 +76,15 @@ export class QueryAuditLogsDto extends PaginationQueryDto {
     example: 'STUDENT',
   })
   @IsOptional()
-  @IsEnum(AuditEntity)
-  entity?: AuditEntity;
+  @IsString()
+  entity?: string;
 
   @ApiPropertyOptional({
     description: 'Entity ID',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
   @IsOptional()
-  @IsUUID()
+  @IsString()
   entityId?: string;
 
   @ApiPropertyOptional({

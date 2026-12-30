@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../common/tenant/tenant-context.service';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../logger/logger.service';
 import { QueryAuditLogsDto, CreateAuditLogDto, AuditAction, AuditEntity } from './dto';
@@ -10,7 +11,23 @@ export class AuditLogsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly logger: AppLoggerService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+
+  /**
+   * School scope for audit reads: rows stamped with this school, plus
+   * legacy rows written before the stamp existed whose actor belonged to
+   * this school. A platform actor's rows about this school are included
+   * through the stamp; another school's rows never match either branch.
+   */
+  private schoolScope(schoolId: string): Prisma.AuditLogsWhereInput {
+    return {
+      OR: [
+        { schoolId },
+        { schoolId: null, users: { is: { schoolId } } },
+      ],
+    };
+  }
 
   /**
    * @desc Create
@@ -21,6 +38,9 @@ export class AuditLogsService {
     try {
       await this.prisma.auditLogs.create({
         data: {
+          // Stamp the school at write time: explicit DTO value wins, then
+          // the request's tenant context. Null = platform-level action.
+          schoolId: createDto.schoolId ?? this.tenantContext?.getSchoolId() ?? null,
           userId: createDto.userId,
           action: createDto.action || 'UNKNOWN',
           category: createDto.entity || 'GENERAL',
@@ -77,11 +97,7 @@ export class AuditLogsService {
     const andFilters: Prisma.AuditLogsWhereInput[] = [];
 
     if (schoolId) {
-      where.users = {
-        is: {
-          schoolId,
-        },
-      };
+      andFilters.push(this.schoolScope(schoolId));
     }
 
     if (userId) {
@@ -183,15 +199,7 @@ export class AuditLogsService {
     const auditLog = await this.prisma.auditLogs.findFirst({
       where: {
         id: parseInt(logId),
-        ...(schoolId
-          ? {
-              users: {
-                is: {
-                  schoolId,
-                },
-              },
-            }
-          : {}),
+        ...(schoolId ? this.schoolScope(schoolId) : {}),
       },
       include: {
         users: {
@@ -228,15 +236,7 @@ export class AuditLogsService {
     const last24Hours = new Date(now.getTime() - 24 * 60 * 60 * 1000);
     const last7Days = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const schoolScopeWhere = schoolId
-      ? ({
-          users: {
-            is: {
-              schoolId,
-            },
-          },
-        } satisfies Prisma.AuditLogsWhereInput)
-      : undefined;
+    const schoolScopeWhere = schoolId ? this.schoolScope(schoolId) : undefined;
 
     const [
       totalLogs,
@@ -491,6 +491,7 @@ export class AuditLogsService {
       id: log.id.toString(),
       userId: log.userId,
       action: log.action,
+      schoolId: log.schoolId ?? undefined,
       entity: log.resourceType || log.category,
       entityId: log.resourceId,
       oldValues: includeChanges && details?.oldValues ? details.oldValues : undefined,

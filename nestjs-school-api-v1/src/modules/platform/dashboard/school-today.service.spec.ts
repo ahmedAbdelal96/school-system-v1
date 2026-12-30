@@ -108,6 +108,7 @@ describe('SchoolTodayService.getToday', () => {
       groupBy: jest.fn().mockResolvedValue([]),
     },
     medicalRecords: { count: jest.fn().mockResolvedValue(4) },
+    medicalFollowUps: { findMany: jest.fn().mockResolvedValue([{ studentId: 's1', reason: 'مراجعة', dueDate: new Date('2026-12-30T00:00:00Z') }]) },
     complaints: {
       count: jest.fn().mockResolvedValue(0),
       findMany: jest.fn().mockResolvedValue([]),
@@ -117,6 +118,7 @@ describe('SchoolTodayService.getToday', () => {
       findMany: jest.fn().mockResolvedValue([]),
     },
     users: { findMany: jest.fn().mockResolvedValue([]) },
+    students: { findMany: jest.fn().mockResolvedValue([{ id: 's1', users: { fullName: 'Student One', nameAr: 'طالب واحد' } }]) },
     activities: { findMany: jest.fn().mockResolvedValue([]) },
     events: { findMany: jest.fn().mockResolvedValue([]) },
     exams: { findMany: jest.fn().mockResolvedValue([]) },
@@ -139,7 +141,7 @@ describe('SchoolTodayService.getToday', () => {
       { schoolId: 'school-1', roles: ['Nurse'], permissions: [] } as any,
       new Date('2026-12-30T12:00:00.000Z'),
     );
-    expect(res.clinic).toEqual({ todayVisits: 4, openFollowUps: [] });
+    expect(res.clinic?.todayVisits).toBe(4); expect(res.clinic?.openFollowUps).toHaveLength(1);
     expect(res.attendance).toBeNull();
     expect(res.finance).toBeNull();
     expect(res.library).toBeNull();

@@ -58,6 +58,7 @@ export type UserRole =
   | "Security"
   | "Auditor"
   | "Developer"
+  | "Partner"
   | "Other";
 
 /**
@@ -665,6 +666,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, string[]> = {
   Security: ["dashboard", "visitors", "attendance"],
   Auditor: ["dashboard", "audit-logs", "reports"],
   Developer: ["*"],
+  Partner: ["dashboard", "notifications"],
   Other: ["dashboard"],
 };
 

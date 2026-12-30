@@ -15,7 +15,7 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
     code,
     name: code,
     nameAr: null,
-    type: code === '1400' ? 'RECEIVABLE' : 'ASSET',
+    type: ({ '1400': 'RECEIVABLE', '3100': 'REVENUE', '4100': 'EXPENSE', '1300': 'CLEARING' } as Record<string, string>)[code] ?? 'ASSET',
     normalBalance: code === '1400' ? 'DEBIT' : 'DEBIT',
     parentAccountId: null,
     isActive: true,
@@ -24,15 +24,21 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
   const createTxMock = (accounts = [createAccount('1400'), createAccount('3100')]) => {
     const journalStore: any[] = [];
     const txMock: any = {
+      schoolSettings: { findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
       ledgerAccount: {
         findMany: jest.fn(async ({ where }: any) =>
           accounts.filter(
             (account) =>
               account.schoolId === where.schoolId &&
               where.code.in.includes(account.code) &&
-              account.isActive === true,
+              (where.isActive === undefined || account.isActive === where.isActive),
           ),
         ),
+        create: jest.fn(async ({ data }: any) => {
+          const created = { id: `account-${data.code}`, isActive: true, ...data };
+          accounts.push(created);
+          return created;
+        }),
         findFirst: jest.fn(async ({ where }: any) => {
           if (where?.schoolId && where?.code) {
             return (
@@ -76,6 +82,8 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
           const created = {
             id: `journal-${journalStore.length + 1}`,
             ...data,
+            createdAt: new Date(),
+            updatedAt: new Date(),
             _count: { postings: data?.postings?.length ?? 2 },
           };
           journalStore.push(created);
@@ -215,8 +223,8 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
     );
   });
 
-  it('skips adjustment journal creation when required accounts are missing', async () => {
-    const { service, ledgerService, loggerMock } = createService();
+  it('auto-creates missing default accounts and posts instead of silently skipping', async () => {
+    const { service, ledgerService } = createService();
     const txMock = createTxMock([createAccount('1400')]);
     const journalSpy = jest.spyOn(ledgerService, 'createJournal');
 
@@ -239,8 +247,10 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
       schoolId: 'school-1',
     });
 
-    expect(journalSpy).not.toHaveBeenCalled();
-    expect(loggerMock.warn).toHaveBeenCalled();
+    expect(txMock.ledgerAccount.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ code: '4100' }) }),
+    );
+    expect(journalSpy).toHaveBeenCalledTimes(1);
   });
 
   it('posts the exact partial reversal against the original payment journal', async () => {
@@ -288,12 +298,12 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
     }), txMock);
   });
 
-  it('does not create an orphan reversal journal when the original is missing', async () => {
-    const { service, ledgerService, loggerMock } = createService();
+  it('fails loudly in Arabic instead of silently skipping a reversal with no original journal', async () => {
+    const { service, ledgerService } = createService();
     const txMock = createTxMock([createAccount('1100'), createAccount('1400')]);
     const createSpy = jest.spyOn(ledgerService, 'createJournal').mockResolvedValue({ id: 'jr-1' } as any);
 
-    await (service as any).tryCreatePaymentReversalLedgerJournal(txMock, {
+    await expect((service as any).tryCreatePaymentReversalLedgerJournal(txMock, {
       payment: {
         id: 'payment-2',
         invoiceId: 'invoice-1',
@@ -314,15 +324,9 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
       },
       user: { id: 'user-1' },
       schoolId: 'school-1',
-    });
+    })).rejects.toThrow('قيد الدفعة الأصلي غير موجود');
 
     expect(createSpy).not.toHaveBeenCalled();
-    expect(loggerMock.warn).toHaveBeenCalledWith(expect.stringContaining('Original payment journal not found'));
-    txMock.schoolSettings = { findUnique: jest.fn().mockResolvedValue({ financeMode: 'FullAccounting' }) };
-    await expect((service as any).tryCreatePaymentReversalLedgerJournal(txMock, {
-      payment: { id: 'payment-2' }, reversal: { id: 'rev-2' }, invoice: { id: 'invoice-1' },
-      user: { id: 'user-1' }, schoolId: 'school-1',
-    })).rejects.toThrow('Original payment journal not found');
   });
 
   it('reverses invoice cancellation and restore journals correctly', async () => {

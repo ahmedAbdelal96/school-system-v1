@@ -18,6 +18,7 @@ const NAV_CONFIGS = [
   { file: "src/config/navigation/nurse.tsx", basePrefix: "" },
   { file: "src/config/navigation/bus-driver.tsx", basePrefix: "" },
   { file: "src/config/navigation/staff-roles.tsx", basePrefix: "" },
+  { file: "src/config/navigation/partner-guest.tsx", basePrefix: "" },
   { file: "src/features/role-home/role-home-actions.ts", basePrefix: "" },
 ];
 

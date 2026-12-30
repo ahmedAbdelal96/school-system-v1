@@ -25,6 +25,6 @@ import { WhatsAppProvider } from './providers/whatsapp.provider';
 @Module({
   imports: [ConfigModule],
   providers: [MessageSenderService, SmsProvider, EmailProvider, WhatsAppProvider],
-  exports: [MessageSenderService],
+  exports: [MessageSenderService, SmsProvider, EmailProvider, WhatsAppProvider],
 })
 export class MessageSenderModule {}

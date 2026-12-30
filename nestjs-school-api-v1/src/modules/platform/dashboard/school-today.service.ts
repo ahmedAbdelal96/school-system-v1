@@ -867,16 +867,33 @@ export class SchoolTodayService {
 
   // =========================================================================
   // CLINIC — today's visits. MedicalRecords has no follow-up field, so
-  // openFollowUps is honestly empty until the schema can express it.
+  // openFollowUps: open clinic follow-ups due today or overdue.
   // =========================================================================
   private async clinicSection(
     schoolId: string,
     win: DayWindow,
   ): Promise<NonNullable<SchoolTodayResponse['clinic']>> {
-    const todayVisits = await this.prisma.medicalRecords.count({
-      where: { schoolId, date: win.dateOnly },
-    });
-    return { todayVisits, openFollowUps: [] };
+    const [todayVisits, followUps] = await Promise.all([
+      this.prisma.medicalRecords.count({ where: { schoolId, date: win.dateOnly } }),
+      this.prisma.medicalFollowUps.findMany({
+        where: { schoolId, status: 'open', dueDate: { lte: win.dateOnly } },
+        orderBy: { dueDate: 'asc' }, take: 20,
+      }),
+    ]);
+    const students = followUps.length
+      ? await this.prisma.students.findMany({
+          where: { schoolId, id: { in: followUps.map((f) => f.studentId) } },
+          include: { users: { select: { fullName: true, nameAr: true } } },
+        })
+      : [];
+    const nameBy = new Map(students.map((st) => [st.id, st.users?.nameAr || st.users?.fullName || '']));
+    return {
+      todayVisits,
+      openFollowUps: followUps.map((f) => ({
+        studentId: f.studentId, name: nameBy.get(f.studentId) ?? '',
+        reason: f.reason, date: f.dueDate.toISOString().slice(0, 10),
+      })),
+    };
   }
 
   // =========================================================================

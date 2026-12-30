@@ -609,6 +609,7 @@ enum OutboxStatus {
   Failed
   DeadLetter
   Suppressed
+  NotConfigured
 }
 
 // Announcements & Events Enums
@@ -828,6 +829,9 @@ model Schools {
   govExportColumnSettings   GovExportColumnSettings[]
   yearCloseRecords          AcademicYearCloseRecords[]
   taxSettings               SchoolTaxSettings?
+  subscription              SchoolSubscriptions?
+  paymentSettings           SchoolPaymentSettings?
+  reminderSettings          SchoolReminderSettings?
   mediaFiles                MediaFiles[]
   notificationTemplates     NotificationTemplates[]
   uploads                   Uploads[] // Files uploaded within this school context
@@ -871,6 +875,12 @@ model ModuleCounters {
 
 model AuditLogs {
   id           Int       @id @default(autoincrement())
+  // School the action belongs to, stamped when the row is written (not
+  // derived from the actor's current school, which changes over time).
+  // Null = platform-level action. Scoping is enforced explicitly in
+  // AuditLogsService; the model is excluded from central tenant
+  // enforcement because platform/pre-auth audit writes have no school.
+  schoolId     String?   @db.Uuid
   userId       String?   @db.Uuid
   action       String    @db.VarChar(100)
   category     String    @db.VarChar(50)
@@ -887,6 +897,8 @@ model AuditLogs {
   @@index([category, createdAt(sort: Desc)], map: "idx_audit_category_date")
   @@index([severity, createdAt(sort: Desc)], map: "idx_audit_severity")
   @@index([userId, createdAt(sort: Desc)], map: "idx_audit_user_date")
+  @@index([schoolId, createdAt(sort: Desc)], map: "idx_audit_school_date")
+  @@index([schoolId, category, createdAt(sort: Desc)], map: "idx_audit_school_category_date")
   @@map("auditLogs")
 }
 
@@ -1179,6 +1191,7 @@ model ParentStudents {
   @@index([schoolId, studentId], map: "idx_parent_students_school_student")
   @@index([parentId], map: "idx_parent_students_parent")
   @@index([studentId], map: "idx_parent_students_student")
+  @@index([studentId, isPrimary], map: "idx_parent_students_student_primary")
   @@map("parentStudents")
 }
 
@@ -3526,6 +3539,7 @@ model FeePayments {
   @@index([schoolId, studentId, paymentDate(sort: Desc)], map: "idx_fee_payments_student_date")
   @@index([schoolId, invoiceId], map: "idx_fee_payments_invoice")
   @@index([schoolId, receiptNumber], map: "idx_fee_payments_receipt_lookup")
+  @@index([schoolId, channel, paymentDate(sort: Desc)], map: "idx_fee_payments_school_channel_date")
   @@map("fee_payments")
 }
 
@@ -4435,6 +4449,11 @@ model Activities {
   maxParticipants       Int?                    @default(30)
   currentParticipants   Int                     @default(0)
   status                ActivityStatus          @default(Active)
+  kind                  String                  @default("activity") @db.VarChar(30)
+  feeAmount             Decimal                 @default(0) @db.Decimal(10, 2)
+  requiresParentConsent Boolean                 @default(false)
+  isTemplate            Boolean                 @default(false)
+  sourceActivityId      String?                 @db.Uuid
   createdAt             DateTime                @default(now()) @db.Timestamp(6)
   updatedAt             DateTime                @updatedAt @db.Timestamp(6)
   schools               Schools                 @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -4493,6 +4512,8 @@ model ActivityRegistrations {
   studentId    String?     @db.Uuid
   registeredAt DateTime?   @default(now()) @db.Timestamp(6)
   status       String?     @default("registered") @db.VarChar(20)
+  consentStatus String     @default("not_required") @db.VarChar(20)
+  feeInvoiceId String?     @db.Uuid
   createdAt    DateTime?   @default(now()) @db.Timestamp(6)
   updatedAt    DateTime?   @default(now()) @db.Timestamp(6)
   activities   Activities? @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -5443,4 +5464,283 @@ model SchoolTaxSettings {
   schools Schools @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("schoolTaxSettings")
+}
+
+// ===============================================
+// Admin operations completion (activities/clinic/library/transport/HR/admissions/gate)
+// Plain schoolId columns (no relation) like PayrollRun: central tenant
+// enforcement scopes every model carrying schoolId. History is never
+// hard-deleted by these flows; statuses close/cancel instead.
+// ===============================================
+model MedicalFollowUps {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  studentId String @db.Uuid
+  medicalRecordId String? @db.Uuid
+  reason String @db.VarChar(500)
+  dueDate DateTime @db.Date
+  status String @default("open") @db.VarChar(20)
+  closedAt DateTime? @db.Timestamp(6)
+  closedBy String? @db.Uuid
+  closeNote String?
+  createdBy String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  @@index([schoolId, status, dueDate], map: "idx_medical_followups_open")
+  @@index([schoolId, studentId], map: "idx_medical_followups_student")
+  @@map("medicalFollowUps")
+}
+model LibraryStocktakes {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  status String @default("open") @db.VarChar(20)
+  note String?
+  startedBy String? @db.Uuid
+  closedBy String? @db.Uuid
+  closedAt DateTime? @db.Timestamp(6)
+  summary Json?
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  counts LibraryStocktakeCounts[]
+  @@index([schoolId, status], map: "idx_library_stocktakes_school_status")
+  @@map("libraryStocktakes")
+}
+model LibraryStocktakeCounts {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  stocktakeId String @db.Uuid
+  bookId String @db.Uuid
+  scannedCode String? @db.VarChar(100)
+  countedAt DateTime @default(now()) @db.Timestamp(6)
+  stocktake LibraryStocktakes @relation(fields: [stocktakeId], references: [id], onDelete: Cascade)
+  @@unique([stocktakeId, bookId], map: "uniq_stocktake_book")
+  @@index([schoolId, stocktakeId], map: "idx_stocktake_counts_school")
+  @@map("libraryStocktakeCounts")
+}
+model BusRouteStops {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  routeId String @db.Uuid
+  name String @db.VarChar(200)
+  sequence Int @default(1)
+  pickupTime String? @db.VarChar(10)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  @@index([schoolId, routeId, sequence], map: "idx_bus_route_stops")
+  @@map("busRouteStops")
+}
+model EmployeeAttendance {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  employeeUserId String @db.Uuid
+  date DateTime @db.Date
+  status String @db.VarChar(20)
+  note String?
+  recordedBy String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  @@unique([schoolId, employeeUserId, date], map: "uniq_employee_attendance_day")
+  @@index([schoolId, date, status], map: "idx_employee_attendance_day")
+  @@map("employeeAttendance")
+}
+model LeavePolicies {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @unique @db.Uuid
+  workDaysPerMonth Int @default(30)
+  absenceDeductionRate Decimal @default(1) @db.Decimal(5, 2)
+  lateDeductionRate Decimal @default(0) @db.Decimal(5, 2)
+  leaveTypes Json @default("[]")
+  updatedBy String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  @@map("leavePolicies")
+}
+model AdmissionLinks {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @unique @db.Uuid
+  code String @unique @db.VarChar(64)
+  isActive Boolean @default(true)
+  createdBy String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  @@map("admissionLinks")
+}
+model AdmissionApplications {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  trackingCode String @unique @db.VarChar(32)
+  parentName String @db.VarChar(255)
+  parentPhone String @db.VarChar(30)
+  parentEmail String? @db.VarChar(150)
+  studentName String @db.VarChar(255)
+  birthDate DateTime? @db.Date
+  gender String? @db.VarChar(20)
+  gradeLevelId String? @db.Uuid
+  classId String? @db.Uuid
+  academicYearId String? @db.Uuid
+  notes String?
+  status String @default("submitted") @db.VarChar(30)
+  studentId String? @db.Uuid
+  reviewedBy String? @db.Uuid
+  reviewNotes String?
+  submittedIpHash String? @db.VarChar(64)
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  @@index([schoolId, status, createdAt], map: "idx_admission_applications_queue")
+  @@index([schoolId, parentPhone], map: "idx_admission_applications_phone")
+  @@map("admissionApplications")
+}
+model StudentGatePasses {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  studentId String @db.Uuid
+  tokenHash String @unique @db.VarChar(64)
+  isActive Boolean @default(true)
+  issuedBy String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  @@unique([schoolId, studentId], map: "uniq_gate_pass_student")
+  @@map("studentGatePasses")
+}
+model JobVacancies {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  title String @db.VarChar(255)
+  department String? @db.VarChar(100)
+  description String?
+  status String @default("open") @db.VarChar(20)
+  createdBy String? @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  applications JobApplications[]
+  @@index([schoolId, status], map: "idx_job_vacancies_school_status")
+  @@map("jobVacancies")
+}
+model JobApplications {
+  id String @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId String @db.Uuid
+  vacancyId String @db.Uuid
+  applicantName String @db.VarChar(255)
+  phone String? @db.VarChar(30)
+  email String? @db.VarChar(150)
+  notes String?
+  status String @default("new") @db.VarChar(30)
+  createdAt DateTime @default(now()) @db.Timestamp(6)
+  updatedAt DateTime @updatedAt @db.Timestamp(6)
+  vacancy JobVacancies @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  @@index([schoolId, vacancyId, status], map: "idx_job_applications_queue")
+  @@map("jobApplications")
+}
+
+// ===============================================
+// Platform selling & operations (subscriptions) + raw-SQL settings tables
+// now declared so schema and migrations cannot drift apart silently.
+// ===============================================
+
+enum SubscriptionStatus {
+  Trial
+  Active
+  Cancelled
+}
+
+/// A sellable plan. Limits are configuration, not code: null = unlimited.
+/// Prices are nullable on purpose — the platform owner sets them; nothing
+/// here is a published offer until he does.
+model SubscriptionPlans {
+  id                 String   @id @default(uuid()) @map("_id") @db.Uuid
+  code               String   @unique @db.VarChar(50)
+  nameAr             String   @db.VarChar(120)
+  nameEn             String?  @db.VarChar(120)
+  descriptionAr      String?
+  maxStudents        Int?
+  maxUsers           Int?
+  maxMessagesMonthly Int?
+  /// Module keys included in the plan (synced to SchoolModule on assign).
+  modules            String[] @default([])
+  priceMonthly       Decimal? @db.Decimal(12, 2)
+  priceYearly        Decimal? @db.Decimal(12, 2)
+  currency           String   @default("EGP") @db.VarChar(3)
+  isActive           Boolean  @default(true)
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now()) @db.Timestamp(6)
+  updatedAt          DateTime @updatedAt @db.Timestamp(6)
+
+  subscriptions SchoolSubscriptions[]
+
+  @@map("subscription_plans")
+}
+
+/// One current subscription per school. Effective state (trial / active /
+/// grace / expired) is derived from status + dates in subscription.calc;
+/// expiry never deletes or locks data — reads and exports stay available,
+/// writes pause only after the grace period.
+model SchoolSubscriptions {
+  id                 String             @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId           String             @unique @db.Uuid
+  planId             String             @db.Uuid
+  status             SubscriptionStatus @default(Trial)
+  trialEndsAt        DateTime?          @db.Timestamp(6)
+  currentPeriodStart DateTime           @default(now()) @db.Timestamp(6)
+  currentPeriodEnd   DateTime           @db.Timestamp(6)
+  graceDays          Int                @default(14)
+  notes              String?
+  createdBy          String?            @db.Uuid
+  createdAt          DateTime           @default(now()) @db.Timestamp(6)
+  updatedAt          DateTime           @updatedAt @db.Timestamp(6)
+
+  school Schools           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  plan   SubscriptionPlans @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([status, currentPeriodEnd], map: "idx_school_subscriptions_status_end")
+  @@map("school_subscriptions")
+}
+
+/// Append-only history of subscription changes (who did what, when).
+model SubscriptionEvents {
+  id             String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId       String   @db.Uuid
+  subscriptionId String?  @db.Uuid
+  action         String   @db.VarChar(60)
+  details        Json?
+  actorUserId    String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([schoolId, createdAt(sort: Desc)], map: "idx_subscription_events_school_date")
+  @@map("subscription_events")
+}
+
+/// Per-school enabled online-payment channels. Created by migration
+/// 20261230080000 and accessed with raw SQL (payment-channels.service);
+/// declared here so migrate diff sees the real table instead of
+/// proposing to drop it.
+model SchoolPaymentSettings {
+  schoolId        String   @id @map("school_id") @db.Uuid
+  enabledChannels String[] @default([]) @map("enabled_channels")
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamp(6)
+
+  school Schools @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("school_payment_settings")
+}
+
+/// Per-school parent-reminder policy. Created by migration
+/// 20261230020000 and accessed with raw SQL (reminder-settings.service);
+/// declared here for the same drift reason as SchoolPaymentSettings.
+model SchoolReminderSettings {
+  schoolId       String   @id @map("school_id") @db.Uuid
+  absenceEnabled Boolean  @default(true) @map("absence_enabled")
+  feeEnabled     Boolean  @default(true) @map("fee_enabled")
+  resultEnabled  Boolean  @default(true) @map("result_enabled")
+  absenceTime    String   @default("08:30") @map("absence_time") @db.VarChar(5)
+  feeTime        String   @default("09:00") @map("fee_time") @db.VarChar(5)
+  feeDaysBefore  Int      @default(3) @map("fee_days_before")
+  feeDaysAfter   Int      @default(1) @map("fee_days_after")
+  channels       String[] @default(["whatsapp", "sms", "email"])
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamp(6)
+
+  school Schools @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("school_reminder_settings")
 }

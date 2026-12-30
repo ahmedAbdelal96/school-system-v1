@@ -119,6 +119,12 @@ export function useLogin() {
         case 'BusDriver':
           router.push('/driver');
           break;
+        case 'Partner':
+          router.push('/partner');
+          break;
+        case 'Guest':
+          router.push('/guest');
+          break;
         default:
           router.push('/dashboard');
       }

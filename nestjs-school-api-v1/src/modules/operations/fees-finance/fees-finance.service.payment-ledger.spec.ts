@@ -15,7 +15,7 @@ describe('FeesFinanceService payment ledger write-through', () => {
     code,
     name: code,
     nameAr: null,
-    type: code === '1400' ? 'RECEIVABLE' : 'ASSET',
+    type: ({ '1400': 'RECEIVABLE', '3100': 'REVENUE', '4100': 'EXPENSE', '1300': 'CLEARING' } as Record<string, string>)[code] ?? 'ASSET',
     normalBalance: code === '1400' ? 'DEBIT' : 'DEBIT',
     parentAccountId: null,
     isActive: true,
@@ -34,9 +34,14 @@ describe('FeesFinanceService payment ledger write-through', () => {
             (account) =>
               account.schoolId === where.schoolId &&
               where.code.in.includes(account.code) &&
-              account.isActive === true,
+              (where.isActive === undefined || account.isActive === where.isActive),
           ),
         ),
+        create: jest.fn(async ({ data }: any) => {
+          const created = { id: `account-${data.code}`, isActive: true, ...data };
+          accounts.push(created);
+          return created;
+        }),
         findFirst: jest.fn(async ({ where }: any) => {
           if (where?.schoolId && where?.code) {
             return (
@@ -62,6 +67,13 @@ describe('FeesFinanceService payment ledger write-through', () => {
       },
       ledgerJournal: {
         findFirst: jest.fn(async ({ where }: any) => {
+          if (where?.id) {
+            return (
+              journalStore.find(
+                (journal) => journal.id === where.id && journal.schoolId === where.schoolId,
+              ) ?? null
+            );
+          }
           if (where?.sourceType) {
             return (
               journalStore.find(
@@ -204,8 +216,8 @@ describe('FeesFinanceService payment ledger write-through', () => {
     );
   });
 
-  it('skips payment journal creation when required accounts are missing', async () => {
-    const { service, loggerMock } = createService();
+  it('auto-creates missing default accounts and posts instead of silently skipping', async () => {
+    const { service } = createService();
     const txMock = createTxMock([createAccount('1400')]);
 
     await (service as any).tryCreatePaymentLedgerJournal(txMock, {
@@ -228,8 +240,10 @@ describe('FeesFinanceService payment ledger write-through', () => {
       sourceEventType: 'RECEIVED',
     });
 
-    expect(txMock.ledgerJournal.create).not.toHaveBeenCalled();
-    expect(loggerMock.warn).toHaveBeenCalled();
+    expect(txMock.ledgerAccount.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ code: '1100' }) }),
+    );
+    expect(txMock.ledgerJournal.create).toHaveBeenCalledTimes(1);
   });
 
   it('does not duplicate payment journals for the same payment event', async () => {

@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { PageBreadCrumb } from '@/components/common/PageBreadCrumb';
 import FeesFinancePage from '@/features/fees-finance/components/FeesFinancePage';
+import DataTransferBar from '@/features/data-transfer/DataTransferBar';
 import { Link } from '@/i18n/navigation';
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
@@ -29,6 +30,7 @@ export default async function AdminFeesFinancePage({ params }: { params: Promise
       <Link href='/admin/fees-finance/wallet' className='ms-3 inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-primary px-4 text-sm font-medium text-text-primary hover:bg-surface-tertiary'>
         {wallet('operations.title')}
       </Link>
+      <DataTransferBar importType='opening-balances' exportType='fees' printTitle={t('title')} />
       <FeesFinancePage initialTab='overview' />
     </div>
   );

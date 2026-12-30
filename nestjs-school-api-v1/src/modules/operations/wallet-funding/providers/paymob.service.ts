@@ -10,6 +10,8 @@ export interface PaymobCreateCheckoutInput {
   parentUserId: string;
   studentId: string;
   billing: { fullName: string; email: string; phone: string };
+  itemName?: string;
+  domain?: string;
 }
 
 export interface PaymobCreateCheckoutResult {
@@ -65,7 +67,7 @@ export class PaymobService {
       currency: input.currency,
       payment_methods: [config.integrationId],
       special_reference: input.intentId,
-      items: [{ name: 'Student wallet top-up', amount: amountInMinorUnits, description: 'Student wallet top-up', quantity: 1 }],
+      items: [{ name: input.itemName || 'Student wallet top-up', amount: amountInMinorUnits, description: input.itemName || 'Student wallet top-up', quantity: 1 }],
       billing_data: {
         first_name: input.billing.fullName.split(' ')[0], last_name: input.billing.fullName.split(' ').slice(1).join(' ') || input.billing.fullName,
         email: input.billing.email, phone_number: input.billing.phone,
@@ -77,7 +79,7 @@ export class PaymobService {
         parentUserId: input.parentUserId,
         studentId: input.studentId,
         intentId: input.intentId,
-        domain: 'wallet-top-up',
+        domain: input.domain || 'wallet-top-up',
       },
     };
 

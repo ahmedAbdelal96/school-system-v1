@@ -1,4 +1,6 @@
-import { Injectable, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, Inject, NotFoundException, BadRequestException, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
@@ -48,7 +50,13 @@ export class BusAttendanceService {
     private readonly notificationEvents: NotificationEventsService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly attendanceConcurrency: AttendanceConcurrencyService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   /**
    * تسجيل ركوب طالب للباص (Check-In)
@@ -70,7 +78,7 @@ export class BusAttendanceService {
     );
 
     const attendance = await this.prisma.$transaction(async (tx) => {
-      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [studentId]);
+      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [studentId], schoolId);
       await this.validation.validateStudentExists(studentId, schoolId);
       await this.validation.validateBusExists(busId, schoolId);
       const activeSession = await this.findOpenBusSession(studentId, busId, schoolId, tx);
@@ -138,7 +146,7 @@ export class BusAttendanceService {
     );
 
     const attendance = await this.prisma.$transaction(async (tx) => {
-      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [studentId]);
+      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [studentId], schoolId);
       await this.validation.validateStudentExists(studentId, schoolId);
       await this.validation.validateBusExists(busId, schoolId);
 
@@ -217,7 +225,7 @@ export class BusAttendanceService {
    * جلب الطلاب المتواجدين حالياً في الباص
    */
   async getStudentsOnBus(busId: string, schoolId: string): Promise<BusAttendanceRecord[]> {
-    const cacheKey = `bus:attendance:onbus:${busId}`;
+    const cacheKey = `bus:attendance:onbus:${schoolId}:${busId}`;
     const cached = await this.cacheManager.get<BusAttendanceRecord[]>(cacheKey);
     if (cached) return cached;
 
@@ -258,7 +266,7 @@ export class BusAttendanceService {
    * جلب إحصائيات الحضور للباص
    */
   async getBusAttendanceStats(busId: string, schoolId: string): Promise<BusAttendanceStats> {
-    const cacheKey = `bus:attendance:stats:${busId}`;
+    const cacheKey = `bus:attendance:stats:${schoolId}:${busId}`;
     const cached = await this.cacheManager.get<BusAttendanceStats>(cacheKey);
     if (cached) return cached;
 
@@ -457,8 +465,8 @@ export class BusAttendanceService {
   }
 
   private async invalidateBusAttendanceCache(busId: string): Promise<void> {
-    await this.cacheManager.del(`bus:attendance:onbus:${busId}`);
-    await this.cacheManager.del(`bus:attendance:stats:${busId}`);
+    await this.cacheManager.del(`bus:attendance:onbus:${this.cacheScope()}:${busId}`);
+    await this.cacheManager.del(`bus:attendance:stats:${this.cacheScope()}:${busId}`);
   }
 
   private mapToAttendanceRecord(

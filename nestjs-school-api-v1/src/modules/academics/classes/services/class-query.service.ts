@@ -1,4 +1,6 @@
-import { Injectable, Logger, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, Inject, NotFoundException, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { ClassRepository } from '../repositories/class.repository';
@@ -81,7 +83,13 @@ export class ClassQueryService {
     @Inject(CACHE_MANAGER)
     private readonly cacheManager: Cache,
     private readonly repository: ClassRepository,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // FIND OPERATIONS (WITH CACHING)
@@ -100,7 +108,7 @@ export class ClassQueryService {
    * @returns Class entity or null
    */
   async findOne(id: string, includeRelations = false): Promise<ClassWithRelationsEntity | null> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${id}:${includeRelations}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${this.cacheScope()}:${id}:${includeRelations}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<ClassWithRelationsEntity>(cacheKey);
@@ -157,7 +165,7 @@ export class ClassQueryService {
     } = query;
 
     // Build cache key
-    const cacheKey = `${this.CACHE_PREFIX.LIST}:${schoolId || 'all'}:${gradeLevelId || 'all'}:${page}:${limit}:${search || 'none'}:${sortBy}:${sortOrder}:${includeDeleted}`;
+    const cacheKey = `${this.CACHE_PREFIX.LIST}:${this.cacheScope(schoolId)}:${gradeLevelId || 'all'}:${page}:${limit}:${search || 'none'}:${sortBy}:${sortOrder}:${includeDeleted}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<PaginatedClassesResponse>(cacheKey);
@@ -262,7 +270,7 @@ export class ClassQueryService {
    * @returns Array of classes
    */
   async findByGradeLevel(gradeLevelId: string): Promise<ClassEntity[]> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE_LEVEL}:${gradeLevelId}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE_LEVEL}:${this.cacheScope()}:${gradeLevelId}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<ClassEntity[]>(cacheKey);
@@ -340,7 +348,7 @@ export class ClassQueryService {
    * @returns Capacity check result
    */
   async checkCapacity(id: string): Promise<ClassCapacityCheckEntity> {
-    const cacheKey = `${this.CACHE_PREFIX.CAPACITY}:${id}`;
+    const cacheKey = `${this.CACHE_PREFIX.CAPACITY}:${this.cacheScope()}:${id}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<ClassCapacityCheckEntity>(cacheKey);
@@ -420,10 +428,11 @@ export class ClassQueryService {
   async clearCache(classId: string, schoolId?: string): Promise<void> {
     this.logger.debug(`Clearing cache for class: ${classId}`);
 
+    const scope = this.cacheScope(schoolId);
     const keysToDelete: string[] = [
-      `${this.CACHE_PREFIX.FIND_BY_ID}:${classId}:false`,
-      `${this.CACHE_PREFIX.FIND_BY_ID}:${classId}:true`,
-      `${this.CACHE_PREFIX.CAPACITY}:${classId}`,
+      `${this.CACHE_PREFIX.FIND_BY_ID}:${scope}:${classId}:false`,
+      `${this.CACHE_PREFIX.FIND_BY_ID}:${scope}:${classId}:true`,
+      `${this.CACHE_PREFIX.CAPACITY}:${scope}:${classId}`,
     ];
 
     if (schoolId) {

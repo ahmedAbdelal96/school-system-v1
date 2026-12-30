@@ -1,4 +1,6 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -52,9 +54,15 @@ export class GradeLevelsQueryService {
     private readonly validationService: GradeLevelsValidationService,
     private readonly logger: AppLoggerService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.logger.setContext(GradeLevelsQueryService.name);
   }
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // ENTITY MAPPING
@@ -89,7 +97,7 @@ export class GradeLevelsQueryService {
 
   async invalidateCache(schoolId?: string, gradeLevelId?: string): Promise<void> {
     if (gradeLevelId) {
-      await this.cacheManager.del(this.getCacheKey('single', gradeLevelId));
+      await this.cacheManager.del(this.getCacheKey('single', this.cacheScope(schoolId), gradeLevelId));
     }
     if (schoolId) {
       await this.cacheManager.del(this.getCacheKey('school', schoolId));
@@ -164,7 +172,7 @@ export class GradeLevelsQueryService {
 
     // Check cache first (only for non-deleted)
     if (!includeDeleted) {
-      const cacheKey = this.getCacheKey('single', id);
+      const cacheKey = this.getCacheKey('single', this.cacheScope(), id);
       const cached = await this.cacheManager.get<GradeLevelEntity>(cacheKey);
       if (cached) {
         this.logger.debug(`Cache hit for grade level: ${id}`);
@@ -180,7 +188,7 @@ export class GradeLevelsQueryService {
 
     // Cache the result (only for non-deleted)
     if (!includeDeleted && !entity.isDeleted) {
-      const cacheKey = this.getCacheKey('single', id);
+      const cacheKey = this.getCacheKey('single', this.cacheScope(), id);
       await this.cacheManager.set(cacheKey, entity, this.CACHE_TTL.SINGLE);
     }
 

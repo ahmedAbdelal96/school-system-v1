@@ -31,7 +31,7 @@ import { CafeteriaService } from './cafeteria.service';
 @ApiTags('Cafeteria')
 @ApiBearerAuth()
 @Controller('cafeteria')
-@Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'], requireSchoolAccess: true })
+@Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'CafeteriaStaff'], requireSchoolAccess: true })
 export class CafeteriaController {
   constructor(private readonly cafeteriaService: CafeteriaService) {}
 

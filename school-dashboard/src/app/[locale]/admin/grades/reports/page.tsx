@@ -9,6 +9,7 @@ import { useSubjectList } from '@/lib/api/hooks/use-subjects';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, TrendingUp, TrendingDown, Users, Award } from 'lucide-react';
 import Select from '@/components/form/Select';
+import DataTransferBar from '@/features/data-transfer/DataTransferBar';
 
 /**
  * Grade Reports Page (Admin)
@@ -44,6 +45,7 @@ export default function GradeReportsPage() {
         <h1 className="text-3xl font-bold text-text-primary">
           {t('titles.reports')}
         </h1>
+        <DataTransferBar exportType="grades" exportParams={{ classId: selectedClassId || undefined }} />
       </div>
 
       {/* Filters */}

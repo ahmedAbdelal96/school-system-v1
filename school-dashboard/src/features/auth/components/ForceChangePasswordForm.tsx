@@ -32,13 +32,16 @@ function resolvePostChangeRoute(): string {
     case 'Developer':
       return '/admin/dashboard';
     case 'Teacher':
-      return '/teacher/homework';
+      return '/teacher/dashboard';
     case 'Student':
-      return '/student/homework';
+      return '/student';
     case 'Parent':
       return '/parent';
+    case 'BusDriver':
+      return '/driver';
     default:
-      return '/dashboard';
+      // Specialized staff land on their role home.
+      return '/staff';
   }
 }
 

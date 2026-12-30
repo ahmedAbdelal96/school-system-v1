@@ -29,10 +29,7 @@ run('Tenant isolation between two schools', () => {
 
   beforeAll(async () => {
     const url = new URL(process.env.DATABASE_URL || '');
-    if (
-      !['localhost', '127.0.0.1'].includes(url.hostname) ||
-      !url.pathname.includes('test')
-    ) {
+    if (!['localhost', '127.0.0.1'].includes(url.hostname) || !url.pathname.includes('test')) {
       throw new Error('Tenant isolation test requires a local test database');
     }
 
@@ -47,10 +44,10 @@ run('Tenant isolation between two schools', () => {
     schoolB = b.id;
 
     const ua = await raw.users.create({
-      data: { schoolId: schoolA, fullName: 'Student A', email: `iso-a-${suffix}@test.local` },
+      data: { schoolId: schoolA, fullName: 'Student A', email: `iso-a-${suffix}@test.local`, passwordHash: 'test-only-not-a-real-hash' },
     });
     const ub = await raw.users.create({
-      data: { schoolId: schoolB, fullName: 'Student B', email: `iso-b-${suffix}@test.local` },
+      data: { schoolId: schoolB, fullName: 'Student B', email: `iso-b-${suffix}@test.local`, passwordHash: 'test-only-not-a-real-hash' },
     });
     userA = ua.id;
     userB = ub.id;
@@ -85,12 +82,8 @@ run('Tenant isolation between two schools', () => {
 
   it('returns null (no leak) for another school record by id', async () => {
     await tenantContext.run(schoolA, async () => {
-      await expect(
-        prisma.students.findUnique({ where: { id: studentB } }),
-      ).resolves.toBeNull();
-      await expect(
-        prisma.users.findUnique({ where: { id: userB } }),
-      ).resolves.toBeNull();
+      await expect(prisma.students.findUnique({ where: { id: studentB } })).resolves.toBeNull();
+      await expect(prisma.users.findUnique({ where: { id: userB } })).resolves.toBeNull();
     });
   });
 
@@ -103,9 +96,9 @@ run('Tenant isolation between two schools', () => {
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
 
-      await expect(
-        prisma.students.delete({ where: { id: studentB } }),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(prisma.students.delete({ where: { id: studentB } })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
 
       const updated = await prisma.students.updateMany({
         where: { id: studentB },

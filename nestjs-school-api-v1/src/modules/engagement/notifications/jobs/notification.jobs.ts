@@ -38,7 +38,8 @@ export interface SendSingleNotificationJob {
   sendPushEnabled?: boolean;
   sendEmailEnabled?: boolean;
   sendSmsEnabled?: boolean;
-  schoolId?: string;
+  /** Mandatory tenant scope: jobs without it are rejected by the processor. */
+  schoolId: string;
 }
 
 export interface SendBulkNotificationJob {
@@ -56,11 +57,12 @@ export interface SendBulkNotificationJob {
   sendPushEnabled?: boolean;
   sendEmailEnabled?: boolean;
   sendSmsEnabled?: boolean;
-  schoolId?: string;
+  /** Mandatory tenant scope: jobs without it are rejected by the processor. */
+  schoolId: string;
 }
 
 export interface DeliverPushJob {
-  schoolId?: string | null;
+  schoolId: string;
   outboxEventId?: string;
   notificationId: string;
   userId: string;
@@ -73,10 +75,11 @@ export interface DeliverPushJob {
 }
 
 export interface DeliverEmailJob {
-  schoolId?: string | null;
+  schoolId: string;
   outboxEventId?: string;
   notificationId: string;
   userId: string;
+  /** @deprecated Ignored at delivery: recipient address is resolved from the DB user in schoolId scope. */
   userEmail?: string;
   title: string;
   body: string;
@@ -84,16 +87,18 @@ export interface DeliverEmailJob {
 }
 
 export interface DeliverSmsJob {
-  schoolId?: string | null;
+  schoolId: string;
   outboxEventId?: string;
   notificationId: string;
   userId: string;
+  /** @deprecated Ignored at delivery: recipient address is resolved from the DB user in schoolId scope. */
   userPhone?: string;
   title: string;
   body: string;
 }
 
 export interface DeadLetterJob {
+  schoolId?: string;
   outboxEventId?: string;
   sourceJobId?: string | number;
   sourceJobName?: string;

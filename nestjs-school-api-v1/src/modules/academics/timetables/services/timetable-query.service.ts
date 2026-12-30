@@ -1,4 +1,6 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { TimetableRepository } from '../repositories/timetable.repository';
@@ -26,14 +28,20 @@ export class TimetableQueryService {
     private readonly validation: TimetableValidationService,
     @Inject(CACHE_MANAGER)
     private readonly cacheManager: Cache,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // FIND ONE
   // =========================================================================
 
   async findOne(id: string): Promise<TimetableEntity> {
-    const cacheKey = `timetable:${id}`;
+    const cacheKey = `timetable:${this.cacheScope()}:${id}`;
     const cached = await this.cacheManager.get<TimetableEntity>(cacheKey);
     if (cached) return cached;
 
@@ -51,7 +59,7 @@ export class TimetableQueryService {
   async findAll(query: QueryTimetablesDto): Promise<PaginatedTimetablesResponse> {
     const { page = 1, limit = 10, sortBy = 'dayOfWeek', sortOrder = 'asc', ...filters } = query;
 
-    const cacheKey = `timetable:list:${JSON.stringify(query)}`;
+    const cacheKey = `timetable:list:${this.cacheScope(query.schoolId)}:${JSON.stringify(query)}`;
     const cached = await this.cacheManager.get<PaginatedTimetablesResponse>(cacheKey);
     if (cached) return cached;
 
@@ -104,7 +112,7 @@ export class TimetableQueryService {
     academicYearId?: string,
     termId?: string,
   ): Promise<TimetableEntity[]> {
-    const cacheKey = `timetable:class-week:${classId}:${academicYearId || 'current'}:${termId || 'current'}`;
+    const cacheKey = `timetable:class-week:${this.cacheScope()}:${classId}:${academicYearId || 'current'}:${termId || 'current'}`;
     const cached = await this.cacheManager.get<TimetableEntity[]>(cacheKey);
     if (cached) return cached;
 
@@ -120,7 +128,7 @@ export class TimetableQueryService {
     academicYearId?: string,
     termId?: string,
   ): Promise<TimetableEntity[]> {
-    const cacheKey = `timetable:teacher-week:${teacherId}:${academicYearId || 'current'}:${termId || 'current'}`;
+    const cacheKey = `timetable:teacher-week:${this.cacheScope()}:${teacherId}:${academicYearId || 'current'}:${termId || 'current'}`;
     const cached = await this.cacheManager.get<TimetableEntity[]>(cacheKey);
     if (cached) return cached;
 

@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import TeacherList from '@/features/teachers/components/TeacherList';
+import DataTransferBar from '@/features/data-transfer/DataTransferBar';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('teachers');
@@ -11,5 +12,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function TeacherListPage() {
-  return <TeacherList basePath="/admin" />;
+  return (
+    <div className='space-y-4'>
+      <DataTransferBar importType='teachers' exportType='teachers' />
+      <TeacherList basePath="/admin" />
+    </div>
+  );
 }

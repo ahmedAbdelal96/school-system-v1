@@ -1,22 +1,26 @@
 import {
   BadRequestException,
-  ForbiddenException,
   Injectable,
-  InternalServerErrorException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
-import { assertCurrencyMatches, resolveSchoolCurrency } from '../../../../common/finance/school-currency';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import {
+  assertCurrencyMatches,
+  resolveSchoolCurrency,
+} from '../../../../common/finance/school-currency';
 import { FeesFinanceService } from '../fees-finance.service';
+import { PaymobService } from '../../wallet-funding/providers/paymob.service';
 import {
   CreateDigitalCheckoutSessionDto,
   DigitalCheckoutSessionResponseDto,
   DigitalTuitionWebhookDto,
-  ConfirmAudiencePaymentIntentDto,
 } from '../dto/fees-finance.dto';
 import {
   FeePaymentIntentStatus,
@@ -25,6 +29,23 @@ import {
   PaymentMethod,
 } from '@prisma/client';
 
+export const ONLINE_PAYMENT_DISABLED_MESSAGE =
+  'الدفع الإلكتروني غير مفعّل حاليًا في المدرسة. يمكنك سداد الرسوم لدى إدارة المدرسة أو الكاشير، وسيظهر السداد في حسابك فور تسجيله.';
+
+/**
+ * Electronic tuition payment.
+ *
+ * Fail-closed by construction:
+ * - No complete gateway configuration => no checkout session is created and
+ *   the parent gets a clear Arabic message; manual/cashier payment is the
+ *   working path. We never fabricate a checkout URL or a success.
+ * - A session is only created after a real gateway order exists; the
+ *   provider order id is stored on the intent.
+ * - Settlement happens only from a webhook whose HMAC verifies against a
+ *   configured secret, whose amount/currency match the intent and school,
+ *   and whose gateway order id matches the order we created. Replays are
+ *   idempotent. Parents/students cannot confirm their own intent.
+ */
 @Injectable()
 export class DigitalTuitionCheckoutService {
   private readonly logger = new Logger(DigitalTuitionCheckoutService.name);
@@ -33,27 +54,37 @@ export class DigitalTuitionCheckoutService {
     private readonly prisma: PrismaService,
     private readonly feesFinanceService: FeesFinanceService,
     private readonly configService: ConfigService,
+    private readonly paymobService: PaymobService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
 
-  /**
-   * Creates a 1-click digital checkout session for a parent settling student tuition invoices
-   */
+  private gatewayConfigured(): boolean {
+    return [
+      'PAYMOB_SECRET_KEY',
+      'PAYMOB_PUBLIC_KEY',
+      'PAYMOB_INTEGRATION_ID',
+      'PAYMOB_BASE_URL',
+      'PAYMOB_HMAC_SECRET',
+    ].every((key) => Boolean(this.configService.get<string>(key)?.trim()));
+  }
+
   async createCheckoutSession(
     parentUserId: string,
     schoolId: string,
     dto: CreateDigitalCheckoutSessionDto,
   ): Promise<DigitalCheckoutSessionResponseDto> {
+    if (!this.gatewayConfigured()) {
+      throw new ServiceUnavailableException(ONLINE_PAYMENT_DISABLED_MESSAGE);
+    }
     if (!dto.studentId) {
-      throw new BadRequestException('studentId is required for digital checkout');
+      throw new BadRequestException('اختر الطالب أولًا لإتمام الدفع');
     }
     if (!dto.invoiceIds || !dto.invoiceIds.length) {
-      throw new BadRequestException('At least one invoice ID must be selected for payment');
+      throw new BadRequestException('اختر فاتورة واحدة على الأقل للسداد');
     }
 
-    // 1. Verify parent-child linkage
     await this.feesFinanceService.assertParentChildLink(parentUserId, dto.studentId, schoolId);
 
-    // 2. Fetch and validate invoices
     const invoices = await this.prisma.feeInvoices.findMany({
       where: {
         schoolId,
@@ -64,39 +95,36 @@ export class DigitalTuitionCheckoutService {
     });
 
     if (invoices.length !== dto.invoiceIds.length) {
-      throw new BadRequestException('One or more selected invoices are invalid or no longer available');
+      throw new BadRequestException('إحدى الفواتير المختارة غير متاحة للسداد الآن');
     }
 
     let payableTotal = 0;
     for (const inv of invoices) {
       if (inv.isLocked) {
-        throw new BadRequestException(`Invoice ${inv.invoiceNumber} is locked and cannot be paid`);
+        throw new BadRequestException(
+          `الفاتورة ${inv.invoiceNumber} مقفلة ولا يمكن سدادها إلكترونيًا`,
+        );
       }
       const balance = Number(inv.balanceAmount);
       if (balance <= 0 || inv.status === 'Paid') {
-        throw new BadRequestException(`Invoice ${inv.invoiceNumber} is already fully paid`);
+        throw new BadRequestException(`الفاتورة ${inv.invoiceNumber} مسددة بالفعل`);
       }
       payableTotal += balance;
     }
 
-    // Verify requested amount matches payable balance (or is a valid partial payment)
     const requestedAmount = Number(dto.amount);
     if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
-      throw new BadRequestException('Payment amount must be a positive number');
+      throw new BadRequestException('مبلغ السداد يجب أن يكون أكبر من صفر');
     }
-
     if (requestedAmount > payableTotal) {
-      throw new BadRequestException(
-        `Requested amount (${requestedAmount}) exceeds total outstanding balance (${payableTotal})`,
-      );
+      throw new BadRequestException('مبلغ السداد أكبر من إجمالي المستحق على الفواتير المختارة');
     }
 
     const currency = await resolveSchoolCurrency(this.prisma, schoolId);
     assertCurrencyMatches(currency, dto.currency);
-    // 3. Create or resolve payment intent via FeesFinanceService
+
     const idempotencyKey =
-      dto.idempotencyKey?.trim() ||
-      `chk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      dto.idempotencyKey?.trim() || `chk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
     const intent = await this.feesFinanceService.createAudiencePaymentIntent(
       dto.studentId,
@@ -110,41 +138,80 @@ export class DigitalTuitionCheckoutService {
       },
     );
 
-    // 4. Generate checkout URL
-    const checkoutUrl = await this.buildCheckoutUrl({
-      schoolId,
-      parentUserId,
-      studentId: dto.studentId,
-      intentId: intent.id,
-      amount: requestedAmount,
-      currency,
-      returnUrl: dto.returnUrl,
+    // Reuse the real gateway order if this intent already has one (retry of
+    // the same idempotency key must not create a second chargeable order).
+    const existing = await this.prisma.feePaymentIntents.findFirst({
+      where: { id: intent.id, schoolId },
+      select: { providerReference: true, status: true },
+    });
+    if (existing?.providerReference && existing.status === FeePaymentIntentStatus.PENDING) {
+      throw new BadRequestException(
+        'توجد عملية دفع إلكتروني جارية لهذه الفواتير. أكملها من رابط الدفع أو انتظر انتهاءها ثم حاول مرة أخرى.',
+      );
+    }
+
+    const parent = await this.prisma.users.findUnique({
+      where: { id: parentUserId },
+      select: { fullName: true, email: true, phone: true },
+    });
+
+    let checkout;
+    try {
+      checkout = await this.paymobService.createCheckoutIntent({
+        schoolId,
+        intentId: intent.id,
+        amount: requestedAmount,
+        currency,
+        parentUserId,
+        studentId: dto.studentId,
+        itemName: 'سداد رسوم دراسية',
+        domain: 'tuition-fees',
+        billing: {
+          fullName: parent?.fullName || 'ولي أمر',
+          email: parent?.email || 'parent@school.local',
+          phone: parent?.phone || '01000000000',
+        },
+      });
+    } catch (error) {
+      await this.prisma.feePaymentIntents.updateMany({
+        where: { id: intent.id, schoolId, status: FeePaymentIntentStatus.PENDING },
+        data: {
+          status: FeePaymentIntentStatus.FAILED,
+          failedReason: 'Gateway order creation failed',
+        },
+      });
+      this.logger.error(`Gateway order creation failed for intent ${intent.id}`);
+      throw new ServiceUnavailableException(
+        'تعذّر بدء الدفع الإلكتروني الآن. لم يتم خصم أي مبلغ؛ حاول مرة أخرى أو سدّد لدى إدارة المدرسة.',
+      );
+    }
+
+    await this.prisma.feePaymentIntents.update({
+      where: { id: intent.id },
+      data: { providerReference: checkout.providerOrderId },
     });
 
     return {
       intentId: intent.id,
-      checkoutUrl,
+      checkoutUrl: checkout.checkoutUrl,
       amount: requestedAmount,
       currency,
       status: intent.status,
-      expiresAt: intent.expiresAt ? new Date(intent.expiresAt) : new Date(Date.now() + 15 * 60 * 1000),
-      providerReference: intent.id,
+      expiresAt: intent.expiresAt
+        ? new Date(intent.expiresAt)
+        : new Date(Date.now() + 15 * 60 * 1000),
+      providerReference: checkout.providerOrderId,
     };
   }
 
-  /**
-   * Retrieves checkout session details and receipt information if confirmed
-   */
   async getCheckoutSession(intentId: string, schoolId: string, parentUserId?: string) {
     const intent = await this.prisma.feePaymentIntents.findFirst({
       where: { id: intentId, schoolId },
-      include: {
-        confirmedPayment: true,
-      },
+      include: { confirmedPayment: true },
     });
 
     if (!intent) {
-      throw new NotFoundException('Checkout session not found');
+      throw new NotFoundException('عملية الدفع غير موجودة');
     }
 
     if (parentUserId) {
@@ -157,7 +224,8 @@ export class DigitalTuitionCheckoutService {
         receiptNumber: intent.confirmedPayment.receiptNumber,
         paymentDate: intent.confirmedPayment.paymentDate,
         amount: Number(intent.confirmedPayment.amount),
-        currency: intent.confirmedPayment.currency || await resolveSchoolCurrency(this.prisma, schoolId),
+        currency:
+          intent.confirmedPayment.currency || (await resolveSchoolCurrency(this.prisma, schoolId)),
         method: intent.confirmedPayment.method,
       };
     }
@@ -174,13 +242,21 @@ export class DigitalTuitionCheckoutService {
   }
 
   /**
-   * Processes server-to-server gateway webhooks with cryptographic HMAC signature validation
+   * Server-to-server gateway webhook. Every check must pass before any
+   * invoice is settled; anything else is rejected and logged.
    */
   async processGatewayWebhook(
     headers: Record<string, any>,
     payload: DigitalTuitionWebhookDto | any,
     rawSignature?: string,
   ) {
+    const secret = this.configService.get<string>('PAYMOB_HMAC_SECRET')?.trim();
+    if (!secret) {
+      // Fail closed: without a configured secret nothing can be trusted.
+      this.logger.error('Tuition webhook received but PAYMOB_HMAC_SECRET is not configured');
+      throw new UnauthorizedException('بوابة الدفع غير مهيأة لاستقبال تأكيدات السداد');
+    }
+
     const signature =
       rawSignature ||
       headers['x-gateway-signature'] ||
@@ -188,79 +264,149 @@ export class DigitalTuitionCheckoutService {
       headers['hmac'] ||
       '';
 
-    const intentId =
-      payload?.intentId ||
-      payload?.obj?.order?.merchant_order_id ||
-      payload?.obj?.merchant_order_id ||
-      payload?.merchant_order_id ||
-      payload?.data?.intentId;
-
-    if (!intentId) {
-      throw new BadRequestException('Webhook payload does not contain a recognizable intent identifier');
+    if (!signature || !this.verifyHmacSignature(signature, payload)) {
+      throw new UnauthorizedException('توقيع بوابة الدفع غير صحيح');
     }
 
-    const intent = await this.prisma.feePaymentIntents.findUnique({
-      where: { id: intentId },
-    });
+    const obj = payload?.obj;
+    const intentId = obj?.order?.merchant_order_id || obj?.merchant_order_id;
+    if (!obj || !intentId) {
+      throw new BadRequestException('بيانات تأكيد الدفع غير مكتملة');
+    }
 
+    // HMAC already verified above. Resolve the intent under a narrow
+    // system scope, then process everything scoped to its school.
+    const findIntent = () =>
+      this.prisma.feePaymentIntents.findUnique({
+        where: { id: String(intentId) },
+      });
+    const intent = this.tenantContext
+      ? await this.tenantContext.runAsSystem(
+          findIntent,
+          'tuition webhook intent lookup after HMAC verification',
+        )
+      : await findIntent();
     if (!intent) {
-      this.logger.warn(`Received webhook for non-existent intent: ${intentId}`);
-      throw new NotFoundException(`Intent ${intentId} not found`);
+      this.logger.warn(`Tuition webhook for unknown intent: ${intentId}`);
+      throw new NotFoundException('عملية الدفع غير موجودة');
     }
 
-    // Verify HMAC signature
-    const isSignatureValid = this.verifyHmacSignature(signature, payload);
+    if (this.tenantContext && intent.schoolId) {
+      return this.tenantContext.run(intent.schoolId, () =>
+        this.processVerifiedWebhookInternal(payload, obj, intent),
+      );
+    }
+    return this.processVerifiedWebhookInternal(payload, obj, intent);
+  }
 
-    // Audit log webhook transaction
-    await this.prisma.gatewayWebhookLogs.create({
+  private async processVerifiedWebhookInternal(payload: any, obj: any, intent: any) {
+    const externalEventId = String(obj.id ?? '');
+    const log = await this.prisma.gatewayWebhookLogs.create({
       data: {
         schoolId: intent.schoolId,
         provider: GatewayProvider.Paymob,
         eventType: payload?.type || 'PAYMENT_TRANSACTION',
-        externalEventId: String(payload?.obj?.id || payload?.transactionId || Date.now()),
-        headers: headers as any,
+        externalEventId: externalEventId || null,
+        headers: { 'x-gateway-signature': 'present' } as any,
         payload: payload as any,
-        signatureValid: isSignatureValid,
-        status: isSignatureValid ? GatewayWebhookStatus.Processed : GatewayWebhookStatus.Failed,
-        errorReason: isSignatureValid ? null : 'Invalid HMAC signature',
+        signatureValid: true,
+        status: GatewayWebhookStatus.Received,
       },
     });
 
-    if (!isSignatureValid) {
-      throw new UnauthorizedException('Invalid gateway webhook signature');
+    const reject = async (reason: string, message: string) => {
+      await this.prisma.gatewayWebhookLogs.update({
+        where: { id: log.id },
+        data: { status: GatewayWebhookStatus.Failed, errorReason: reason, processedAt: new Date() },
+      });
+      throw new BadRequestException(message);
+    };
+
+    // The webhook must reference the exact gateway order we created for
+    // this intent; an intent without a real order can never be settled here.
+    if (!intent.providerReference || String(obj.order?.id ?? '') !== intent.providerReference) {
+      await reject('Gateway order mismatch', 'تأكيد الدفع لا يطابق عملية الدفع المطلوبة');
     }
 
-    // Check payment success status
-    const isSuccessful =
-      payload?.success === true ||
-      payload?.obj?.success === true ||
-      payload?.obj?.data?.message === 'Approved' ||
-      payload?.data?.status === 'SUCCESS';
+    const isTrue = (value: unknown) => value === true || value === 'true';
+    const successful =
+      isTrue(obj.success) &&
+      !isTrue(obj.pending) &&
+      !isTrue(obj.is_auth) &&
+      !isTrue(obj.is_refunded) &&
+      !isTrue(obj.is_voided) &&
+      !isTrue(obj.error_occured);
 
-    if (!isSuccessful) {
-      await this.prisma.feePaymentIntents.update({
-        where: { id: intent.id },
-        data: {
-          status: FeePaymentIntentStatus.FAILED,
-          failedReason: payload?.obj?.data?.message || payload?.errorReason || 'Gateway payment declined',
-        },
+    if (!successful) {
+      if (intent.status === FeePaymentIntentStatus.PENDING) {
+        await this.prisma.feePaymentIntents.update({
+          where: { id: intent.id },
+          data: {
+            status: FeePaymentIntentStatus.FAILED,
+            failedReason: obj.data?.message || 'Gateway payment declined',
+          },
+        });
+      }
+      await this.prisma.gatewayWebhookLogs.update({
+        where: { id: log.id },
+        data: { status: GatewayWebhookStatus.Processed, processedAt: new Date() },
       });
       return { received: true, status: 'FAILED' };
     }
 
-    // Confirm intent and create double-entry General Ledger journal
-    const confirmKey = `wh_${intent.id}_${payload?.obj?.id || Date.now()}`;
+    // Amount and currency must match the intent exactly.
+    const expectedCents = Math.round(Number(intent.amount) * 100);
+    const paidCents = Number(obj.amount_cents);
+    const schoolCurrency = await resolveSchoolCurrency(this.prisma, intent.schoolId);
+    if (
+      !Number.isFinite(paidCents) ||
+      paidCents !== expectedCents ||
+      String(obj.currency || '').toUpperCase() !== schoolCurrency
+    ) {
+      await reject('Amount or currency mismatch', 'مبلغ أو عملة تأكيد الدفع لا تطابق المستحق');
+    }
+
+    // Replay of an already-settled intent: acknowledge, never settle twice.
+    if (intent.status === FeePaymentIntentStatus.CONFIRMED) {
+      await this.prisma.gatewayWebhookLogs.update({
+        where: { id: log.id },
+        data: {
+          status: GatewayWebhookStatus.Processed,
+          errorReason: 'Duplicate webhook for confirmed intent',
+          processedAt: new Date(),
+        },
+      });
+      return {
+        received: true,
+        status: 'CONFIRMED',
+        intentId: intent.id,
+        confirmedPaymentId: intent.confirmedPaymentId,
+        duplicate: true,
+      };
+    }
+    if (intent.status !== FeePaymentIntentStatus.PENDING) {
+      await reject(`Intent not pending: ${intent.status}`, 'عملية الدفع لم تعد قابلة للتأكيد');
+    }
+
     const confirmed = await this.feesFinanceService.confirmAudiencePaymentIntent(
       intent.id,
       intent.schoolId,
       intent.studentId,
       intent.requestedByUserId || 'system-webhook',
       {
-        idempotencyKey: confirmKey,
-        providerReference: String(payload?.obj?.id || payload?.transactionId || intent.id),
-        note: 'Settled via 1-Click Digital Checkout Webhook',
+        idempotencyKey: `wh_${intent.id}_${externalEventId}`,
+        // Keep the gateway ORDER id as the intent reference so webhook
+        // replays still match; the transaction id lives in the webhook log
+        // and the confirm idempotency key.
+        providerReference: intent.providerReference ?? undefined,
+        note: `Settled via verified gateway webhook (transaction ${externalEventId})`,
       },
     );
+
+    await this.prisma.gatewayWebhookLogs.update({
+      where: { id: log.id },
+      data: { status: GatewayWebhookStatus.Processed, processedAt: new Date() },
+    });
 
     return {
       received: true,
@@ -270,53 +416,40 @@ export class DigitalTuitionCheckoutService {
     };
   }
 
-  /**
-   * Helper: validates HMAC signature using SHA-512
-   */
+  /** Paymob HMAC-SHA512 over the documented concatenated fields. */
   public verifyHmacSignature(signature: string, payload: any): boolean {
     const secret = this.configService.get<string>('PAYMOB_HMAC_SECRET')?.trim();
-    // In local sandbox / testing without configured secret, allow simulation signatures
-    if (!secret) {
-      return true;
-    }
-
-    if (!signature) {
+    if (!secret || !signature || !payload?.obj) {
       return false;
     }
-
     try {
-      // Standard Paymob HMAC calculation concatenates sorted key values
-      let concatenated = '';
-      if (payload?.obj) {
-        const obj = payload.obj;
-        concatenated = [
-          obj.amount_cents,
-          obj.created_at,
-          obj.currency,
-          obj.error_occured,
-          obj.has_parent_transaction,
-          obj.id,
-          obj.integration_id,
-          obj.is_3d_secure,
-          obj.is_auth,
-          obj.is_capture,
-          obj.is_refunded,
-          obj.is_standalone_payment,
-          obj.is_voided,
-          obj.order?.id,
-          obj.owner,
-          obj.pending,
-          obj.source_data?.pan,
-          obj.source_data?.sub_type,
-          obj.source_data?.type,
-          obj.success,
-        ].join('');
-      } else {
-        concatenated = JSON.stringify(payload);
-      }
-
+      const obj = payload.obj;
+      const concatenated = [
+        obj.amount_cents,
+        obj.created_at,
+        obj.currency,
+        obj.error_occured,
+        obj.has_parent_transaction,
+        obj.id,
+        obj.integration_id,
+        obj.is_3d_secure,
+        obj.is_auth,
+        obj.is_capture,
+        obj.is_refunded,
+        obj.is_standalone_payment,
+        obj.is_voided,
+        obj.order?.id,
+        obj.owner,
+        obj.pending,
+        obj.source_data?.pan,
+        obj.source_data?.sub_type,
+        obj.source_data?.type,
+        obj.success,
+      ].join('');
       const calculated = createHmac('sha512', secret).update(concatenated).digest('hex');
-      return calculated.toLowerCase() === signature.toLowerCase();
+      const a = Buffer.from(calculated.toLowerCase());
+      const b = Buffer.from(String(signature).toLowerCase());
+      return a.length === b.length && timingSafeEqual(a, b);
     } catch {
       return false;
     }
@@ -327,31 +460,5 @@ export class DigitalTuitionCheckoutService {
     if (upper === 'CARD') return PaymentMethod.Card;
     if (upper === 'BANKTRANSFER' || upper === 'BANK_TRANSFER') return PaymentMethod.BankTransfer;
     return PaymentMethod.Online;
-  }
-
-  private async buildCheckoutUrl(params: {
-    schoolId: string;
-    parentUserId: string;
-    studentId: string;
-    intentId: string;
-    amount: number;
-    currency: string;
-    returnUrl?: string;
-  }): Promise<string> {
-    const baseUrl = this.configService.get<string>('PAYMOB_BASE_URL')?.trim();
-    const iframeId = this.configService.get<string>('PAYMOB_IFRAME_ID')?.trim();
-
-    if (baseUrl && iframeId) {
-      return `${baseUrl.replace(/\/$/, '')}/api/acceptance/iframes/${iframeId}?intentId=${params.intentId}&amount=${params.amount}`;
-    }
-
-    // Default compliant digital checkout redirect bridge URL
-    const frontendBase =
-      this.configService.get<string>('APP_URL') ||
-      this.configService.get<string>('FRONTEND_URL') ||
-      'http://localhost:3000';
-
-    const customReturn = params.returnUrl ? `&returnUrl=${encodeURIComponent(params.returnUrl)}` : '';
-    return `${frontendBase}/parent/finance/checkout?intentId=${params.intentId}&studentId=${params.studentId}&amount=${params.amount}&currency=${params.currency}${customReturn}`;
   }
 }

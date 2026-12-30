@@ -4,9 +4,21 @@ import path from "node:path";
 const PROJECT_ROOT = process.cwd();
 const APP_LOCALE_ROOT = path.join(PROJECT_ROOT, "src", "app", "[locale]");
 
+// Every role menu must point at a real route. Relative-path menus declare
+// the base prefix their layout renders them with; absolute-path menus use "".
 const NAV_CONFIGS = [
   { file: "src/config/navigation/admin.tsx", basePrefix: "/admin" },
   { file: "src/config/navigation/super-admin.tsx", basePrefix: "/super-admin" },
+  { file: "src/config/navigation/teacher.tsx", basePrefix: "/teacher" },
+  { file: "src/config/navigation/parent.tsx", basePrefix: "/parent" },
+  { file: "src/config/navigation/student.tsx", basePrefix: "" },
+  { file: "src/config/navigation/accountant.tsx", basePrefix: "" },
+  { file: "src/config/navigation/hr.tsx", basePrefix: "" },
+  { file: "src/config/navigation/librarian.tsx", basePrefix: "" },
+  { file: "src/config/navigation/nurse.tsx", basePrefix: "" },
+  { file: "src/config/navigation/bus-driver.tsx", basePrefix: "" },
+  { file: "src/config/navigation/staff-roles.tsx", basePrefix: "" },
+  { file: "src/features/role-home/role-home-actions.ts", basePrefix: "" },
 ];
 
 function normalizePathSegment(input) {
@@ -61,7 +73,11 @@ function pageFileToRoute(pageFilePath) {
   if (!withoutPage) {
     return "/";
   }
-  return `/${withoutPage.replace(/\\/g, "/")}`;
+  const segments = withoutPage
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((segment) => !(segment.startsWith("(") && segment.endsWith(")")));
+  return `/${segments.join("/")}`;
 }
 
 function routePatternFromAppRoute(appRoute) {
@@ -93,6 +109,7 @@ const appRoutePatterns = appRoutes.map((route) => ({
 }));
 
 const missingPaths = [];
+let checkedPaths = 0;
 
 for (const config of NAV_CONFIGS) {
   const rawPaths = extractNavPaths(config.file);
@@ -101,7 +118,8 @@ for (const config of NAV_CONFIGS) {
       continue;
     }
 
-    const resolved = resolveNavPath(rawPath, config.basePrefix);
+    checkedPaths += 1;
+    const resolved = resolveNavPath(rawPath.split("?")[0], config.basePrefix);
     const exists = appRoutePatterns.some(({ pattern }) => pattern.test(resolved));
     if (!exists) {
       missingPaths.push({
@@ -123,4 +141,4 @@ if (missingPaths.length > 0) {
   process.exit(1);
 }
 
-console.log("Navigation validation passed. All configured links map to app routes.");
+console.log(`Navigation validation passed. ${checkedPaths} configured links map to app routes, 0 dead.`);

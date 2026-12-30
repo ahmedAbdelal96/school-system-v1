@@ -1,41 +1,41 @@
-
 import { Icons } from "@/config/navigation";
 import { NavigationConfig } from "./types";
 import React from "react";
 
-// Accountant Navigation
+// Accountant navigation — absolute paths to real, API-backed screens only.
 export const accountantNavigation: NavigationConfig = {
   main: [
-    { key: "dashboard", icon: <Icons.Dashboard />, path: "/dashboard" },
+    { key: "dashboard", icon: <Icons.Dashboard />, path: "/staff" },
     {
-      key: "fees",
+      key: "feesFinance",
       icon: <Icons.Fees />,
       subItems: [
-        { key: "feeStructure", path: "/fees/structure" },
-        { key: "feeCollection", path: "/fees/collection" },
-        { key: "pendingFees", path: "/fees/pending" },
-        { key: "scholarships", path: "/fees/scholarships" },
+        { key: "feesFinanceOverview", path: "/admin/fees-finance" },
+        { key: "feesFinancePayments", path: "/admin/fees-finance/payments" },
+        { key: "feesFinancePaymentPlans", path: "/admin/fees-finance/payment-plans" },
+        { key: "feesFinanceAdjustments", path: "/admin/fees-finance/adjustments" },
+        { key: "feesFinanceDayClose", path: "/admin/fees-finance/day-close" },
       ],
     },
   ],
   academic: [],
   management: [
     {
-      key: "payments",
+      key: "wallet",
       icon: <Icons.Payments />,
       subItems: [
-        { key: "receivePayment", path: "/payments/receive" },
-        { key: "paymentHistory", path: "/payments/history" },
-        { key: "refunds", path: "/payments/refunds" },
+        { key: "wallet", path: "/admin/fees-finance/wallet" },
+        { key: "walletReview", path: "/admin/fees-finance/wallet-review" },
       ],
     },
     {
-      key: "expenses",
-      icon: <Icons.Expenses />,
+      key: "feesFinanceAccounting",
+      icon: <Icons.Reports />,
       subItems: [
-        { key: "allExpenses", path: "/expenses" },
-        { key: "addExpense", path: "/expenses/new" },
-        { key: "categories", path: "/expenses/categories" },
+        { key: "feesFinanceLedger", path: "/admin/fees-finance/ledger" },
+        { key: "feesFinanceAccounting", path: "/admin/fees-finance/accounting" },
+        { key: "feesFinanceProfitAndLoss", path: "/admin/fees-finance/accounting/profit-and-loss" },
+        { key: "feesFinanceBalanceSheet", path: "/admin/fees-finance/accounting/balance-sheet" },
       ],
     },
   ],
@@ -43,16 +43,11 @@ export const accountantNavigation: NavigationConfig = {
     {
       key: "financialReports",
       icon: <Icons.Reports />,
-      subItems: [
-        { key: "incomeReport", path: "/reports/income" },
-        { key: "expenseReport", path: "/reports/expenses" },
-        { key: "balanceSheet", path: "/reports/balance" },
-        { key: "dailyCollection", path: "/reports/daily" },
-      ],
+      subItems: [{ key: "financialReports", path: "/admin/reports/finance" }],
     },
   ],
   settings: [
-    { key: "profile", icon: <Icons.Profile />, path: "/profile" },
     { key: "notifications", icon: <Icons.Notifications />, path: "/notifications" },
+    { key: "profile", icon: <Icons.Profile />, path: "/profile" },
   ],
 };

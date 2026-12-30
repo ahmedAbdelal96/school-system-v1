@@ -125,7 +125,7 @@ export class ActivityAttendanceQueryService {
   // =========================================================================
 
   async findOne(id: string, currentUser: { schoolId: string }): Promise<ActivityAttendanceEntity> {
-    const cacheKey = `activity-attendance:${id}`;
+    const cacheKey = `activity-attendance:${currentUser.schoolId}:${id}`;
     const cached = await this.cacheManager.get<ActivityAttendanceEntity>(cacheKey);
     if (cached) {
       this.logger.debug(`Cache hit: ${cacheKey}`, 'findOne');
@@ -170,7 +170,7 @@ export class ActivityAttendanceQueryService {
     activityId: string,
     currentUser: { schoolId: string },
   ): Promise<ActivityAttendanceStatsEntity> {
-    const cacheKey = `activity-attendance:stats:${activityId}`;
+    const cacheKey = `activity-attendance:stats:${currentUser.schoolId}:${activityId}`;
     const cached = await this.cacheManager.get<ActivityAttendanceStatsEntity>(cacheKey);
     if (cached) {
       this.logger.debug(`Cache hit: ${cacheKey}`, 'getActivityStats');
@@ -224,7 +224,7 @@ export class ActivityAttendanceQueryService {
     dateFrom?: Date,
     dateTo?: Date,
   ): Promise<StudentActivitySummaryEntity> {
-    const cacheKey = `activity-attendance:student-summary:${studentId}:${dateFrom?.toISOString() || 'null'}:${dateTo?.toISOString() || 'null'}`;
+    const cacheKey = `activity-attendance:student-summary:${currentUser.schoolId}:${studentId}:${dateFrom?.toISOString() || 'null'}:${dateTo?.toISOString() || 'null'}`;
     const cached = await this.cacheManager.get<StudentActivitySummaryEntity>(cacheKey);
     if (cached) {
       this.logger.debug(`Cache hit: ${cacheKey}`, 'getStudentActivitySummary');

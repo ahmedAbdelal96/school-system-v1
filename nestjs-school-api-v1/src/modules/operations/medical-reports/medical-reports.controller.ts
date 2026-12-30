@@ -25,7 +25,7 @@ export class MedicalReportsController {
   ) {}
 
   @Get('overview')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get medical operations overview summary' })
   @ApiResponse({ status: 200, type: MedicalOverviewResponseEntity })
   getOverview(
@@ -37,7 +37,7 @@ export class MedicalReportsController {
   }
 
   @Get('overview/trend')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get medical operations trend' })
   @ApiResponse({ status: 200, type: MedicalOverviewTrendResponseEntity })
   getOverviewTrend(
@@ -49,7 +49,7 @@ export class MedicalReportsController {
   }
 
   @Get('overview/breakdown')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get medical operations breakdown by grade/class/condition type' })
   @ApiResponse({ status: 200, type: MedicalOverviewBreakdownResponseEntity })
   getOverviewBreakdown(
@@ -61,7 +61,7 @@ export class MedicalReportsController {
   }
 
   @Get('overview/details')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get active alerts and recent incident detail rows' })
   @ApiResponse({ status: 200, type: MedicalOverviewDetailsResponseEntity })
   getOverviewDetails(
@@ -73,7 +73,7 @@ export class MedicalReportsController {
   }
 
   @Get('operational/action-queue')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get medical action queue' })
   @ApiResponse({ status: 200, type: MedicalActionQueueResponseEntity })
   getActionQueue(
@@ -85,7 +85,7 @@ export class MedicalReportsController {
   }
 
   @Get('operational/high-risk-students')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get high-risk medical student monitoring view' })
   @ApiResponse({ status: 200, type: MedicalHighRiskStudentsResponseEntity })
   getHighRiskStudents(
@@ -97,7 +97,7 @@ export class MedicalReportsController {
   }
 
   @Get('operational/follow-up/medication-chronic')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get medication/chronic follow-up operational list' })
   @ApiResponse({ status: 200, type: MedicalConditionFollowUpResponseEntity })
   getConditionFollowUp(
@@ -109,7 +109,7 @@ export class MedicalReportsController {
   }
 
   @Get('operational/follow-up/recurring-incidents')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get recurring incident follow-up operational list' })
   @ApiResponse({ status: 200, type: MedicalRecurringIncidentResponseEntity })
   getRecurringIncidentFollowUp(
@@ -121,7 +121,7 @@ export class MedicalReportsController {
   }
 
   @Get('operational/severity-trend')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get medical alert severity trend' })
   @ApiResponse({ status: 200, type: MedicalSeverityTrendResponseEntity })
   getSeverityTrend(
@@ -133,7 +133,7 @@ export class MedicalReportsController {
   }
 
   @Get('operational/students/:studentId')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Nurse', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get role-scoped operational student medical detail' })
   @ApiResponse({ status: 200, type: MedicalOperationalStudentDetailResponseEntity })
   getOperationalStudentDetail(

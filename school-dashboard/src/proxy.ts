@@ -88,18 +88,18 @@ const ROLE_ROUTE_ACCESS: Record<string, string[]> = {
     "/announcements", "/messages", "/notifications", "/profile",
     "/parent",
   ],
-  Librarian: ["/dashboard", "/library", "/notifications", "/profile"],
-  Accountant: ["/dashboard", "/fees", "/payments", "/reports", "/notifications", "/profile", "/admin/fees-finance/wallet", "/admin/fees-finance/wallet-review"],
-  Nurse: ["/dashboard", "/medical-records", "/students", "/notifications", "/profile"],
-  BusDriver: ["/dashboard", "/transport", "/attendance", "/notifications", "/profile", "/driver"],
-  CafeteriaStaff: ["/dashboard", "/cafeteria", "/notifications", "/profile"],
-  Counselor: ["/dashboard", "/students", "/counseling", "/notifications", "/profile"],
-  Receptionist: ["/dashboard", "/visitors", "/announcements", "/notifications", "/profile"],
-  Security: ["/dashboard", "/visitors", "/attendance", "/notifications", "/profile"],
-  Staff: ["/dashboard", "/staff", "/notifications", "/profile"],
-  HR: ["/dashboard", "/teachers", "/staff", "/attendance", "/reports", "/profile"],
-  ITSchool: ["/dashboard", "/settings", "/users", "/admin", "/profile"],
-  Auditor: ["/dashboard", "/audit-logs", "/reports", "/profile"],
+  Librarian: ["/staff", "/notifications", "/profile", "/admin/library", "/admin/reports/library"],
+  Accountant: ["/staff", "/notifications", "/profile", "/admin/fees-finance", "/admin/reports/finance"],
+  Nurse: ["/staff", "/notifications", "/profile", "/admin/medical-records", "/admin/students", "/admin/reports/medical"],
+  BusDriver: ["/driver", "/staff/requests", "/notifications", "/profile"],
+  CafeteriaStaff: ["/staff", "/notifications", "/profile", "/admin/cafeteria"],
+  Counselor: ["/staff", "/notifications", "/profile", "/admin/students"],
+  Receptionist: ["/staff", "/notifications", "/profile", "/admin/students", "/admin/attendance/check-in"],
+  Security: ["/staff", "/notifications", "/profile", "/admin/students", "/admin/attendance/check-in"],
+  Staff: ["/staff", "/notifications", "/profile"],
+  HR: ["/staff", "/notifications", "/profile", "/admin/teachers"],
+  ITSchool: ["/dashboard", "/settings", "/users", "/admin", "/profile", "/notifications"],
+  Auditor: ["/staff", "/notifications", "/profile", "/admin/reports"],
   Developer: ["*"],
   Guest: [],
   Other: ["/dashboard", "/profile"],
@@ -193,15 +193,14 @@ function getRedirectByRole(role: string, locale: string): string {
     case "Developer":
       return `/${locale}/admin/dashboard`;
     case "Teacher":
-      return `/${locale}/teacher/homework`;
+      return `/${locale}/teacher/dashboard`;
     case "Student":
-      return `/${locale}/student/homework`;
+      return `/${locale}/student`;
     case "Parent":
       return `/${locale}/parent`;
     case "BusDriver":
       return `/${locale}/driver`;
     case "Accountant":
-      return `/${locale}/admin/fees-finance/wallet`;
     case "HR":
     case "Librarian":
     case "Nurse":
@@ -212,9 +211,8 @@ function getRedirectByRole(role: string, locale: string): string {
     case "Staff":
     case "Auditor":
     case "Other":
-      // These roles do not have a dedicated dashboard route; profile is an
-      // existing route they can access without redirecting back to /dashboard.
-      return `/${locale}/profile`;
+      // Role home: daily tasks and one-click quick actions per role.
+      return `/${locale}/staff`;
     default:
       return `/${locale}/admin/dashboard`;
   }
@@ -364,16 +362,32 @@ export default async function middleware(
     }
     const { roles, schoolId } = session.user;
     const platformUser = schoolId === null && roles.some((role) => role === 'Superadmin' || role === 'ITSupport');
-    const accountantPath = getPathWithoutLocale(pathname);
-    const accountantWallet = !platformRoute && schoolId !== null && roles.includes('Accountant') &&
-      (['/admin/fees-finance/wallet', '/admin/fees-finance/wallet-review'].includes(accountantPath) || /^\/admin\/fees-finance\/wallet\/receipt\/[0-9a-f-]+$/i.test(accountantPath));
-    const access = accountantWallet ? 'allow' : portalAccess(session.user, platformRoute ? 'platform' : 'school');
+    const scopedPath = getPathWithoutLocale(pathname);
+    // Specialized staff may open only their own slice of the admin screens;
+    // the API still enforces role permissions per endpoint.
+    const ROLE_ADMIN_PREFIXES: Record<string, string[]> = {
+      Accountant: ['/admin/fees-finance', '/admin/reports/finance'],
+      Librarian: ['/admin/library', '/admin/reports/library'],
+      Nurse: ['/admin/medical-records', '/admin/students', '/admin/reports/medical'],
+      CafeteriaStaff: ['/admin/cafeteria'],
+      Counselor: ['/admin/students'],
+      Receptionist: ['/admin/students', '/admin/attendance/check-in'],
+      Security: ['/admin/students', '/admin/attendance/check-in'],
+      HR: ['/admin/teachers'],
+      Auditor: ['/admin/reports'],
+    };
+    const scopedRoleAccess = !platformRoute && schoolId !== null && roles.some((role) =>
+      (ROLE_ADMIN_PREFIXES[role] ?? []).some(
+        (prefix) => scopedPath === prefix || scopedPath.startsWith(`${prefix}/`),
+      ),
+    );
+    const access = scopedRoleAccess ? 'allow' : portalAccess(session.user, platformRoute ? 'platform' : 'school');
     if (access === 'school') return NextResponse.redirect(new URL(`/${locale}/admin/dashboard`, request.url));
     if (access === 'platform') return NextResponse.redirect(new URL(`/${locale}/super-admin/dashboard`, request.url));
     if (access === 'forbidden') {
       return new NextResponse(locale === 'ar' ? 'ليس لديك صلاحية لدخول هذه الصفحة.' : 'You do not have permission to access this page.', { status: 403 });
     }
-    user = { role: platformUser ? roles.find((role) => role === 'Superadmin' || role === 'ITSupport')! : roles.find((role) => ['Admin', 'Manager', 'ITSchool', 'Developer'].includes(role)) || (accountantWallet ? 'Accountant' : ''), roles };
+    user = { role: platformUser ? roles.find((role) => role === 'Superadmin' || role === 'ITSupport')! : roles.find((role) => ['Admin', 'Manager', 'ITSchool', 'Developer'].includes(role)) || (scopedRoleAccess ? roles.find((role) => ROLE_ADMIN_PREFIXES[role]) ?? '' : ''), roles };
   }
   const isAuthenticated = !!user;
   const isPublic = isPublicRoute(pathname);

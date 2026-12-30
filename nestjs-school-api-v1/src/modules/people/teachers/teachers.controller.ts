@@ -154,7 +154,7 @@ Creates a teacher profile AND a user account in one transaction.
 
   @Get()
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'HR'],
   })
   @ApiGetTeachers()
   async findAll(@Query() query: QueryTeachersDto, @CurrentUser() currentUser: UserEntity) {
@@ -172,7 +172,7 @@ Creates a teacher profile AND a user account in one transaction.
 
   @Get(':id')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'HR'],
     requireSchoolAccess: true,
   })
   @ApiGetTeacher()
@@ -227,7 +227,7 @@ Creates a teacher profile AND a user account in one transaction.
 
   @Get('school/current')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'HR'],
     requireSchoolAccess: true,
   })
   @ApiGetTeachersBySchool()
@@ -362,7 +362,7 @@ Creates a teacher profile AND a user account in one transaction.
 
   @Get('user/:userId')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'HR'],
     requireSchoolAccess: true,
   })
   @ApiGetTeachersByUser()
@@ -377,7 +377,7 @@ Creates a teacher profile AND a user account in one transaction.
 
   @Get('user/:userId/is-teacher')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'HR'],
     requireSchoolAccess: true,
   })
   @ApiCheckIsTeacher()
@@ -392,7 +392,7 @@ Creates a teacher profile AND a user account in one transaction.
 
   @Get('user/:userId/school/current')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'HR'],
     requireSchoolAccess: true,
   })
   @ApiGetTeacherByUserAndSchool()
@@ -414,7 +414,7 @@ Creates a teacher profile AND a user account in one transaction.
 
   @Get(':id/check-access')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'HR'],
     requireSchoolAccess: true,
   })
   @ApiCheckTeacherAccess()

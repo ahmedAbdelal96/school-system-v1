@@ -13,6 +13,7 @@ import { StorageModule } from '../storage/storage.module';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { CountersModule } from '../../platform/counters/counters.module';
 import { UploadsAccessPolicyService } from './uploads-access-policy.service';
+import { DataTransferModule } from '../data-transfer/data-transfer.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { UploadsAccessPolicyService } from './uploads-access-policy.service';
     StorageModule, // For file storage operations
     PrismaModule, // For Prisma database access
     CountersModule,
+    DataTransferModule, // Spreadsheet import/export (school-scoped)
   ],
   controllers: [UploadsController],
   providers: [UploadsService, UploadsAccessPolicyService],

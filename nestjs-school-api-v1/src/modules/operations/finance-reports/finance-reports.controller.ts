@@ -26,7 +26,7 @@ export class FinanceReportsController {
 
   @Get('overview')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get finance overview KPIs' })
@@ -41,7 +41,7 @@ export class FinanceReportsController {
 
   @Get('overview/trend')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get collections trend (gross/net)' })
@@ -56,7 +56,7 @@ export class FinanceReportsController {
 
   @Get('overview/breakdown')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get payment method breakdown' })
@@ -71,7 +71,7 @@ export class FinanceReportsController {
 
   @Get('overview/overdue')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get overdue snapshot rows' })
@@ -86,7 +86,7 @@ export class FinanceReportsController {
 
   @Get('receivables/aging')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get AR aging buckets' })
@@ -101,7 +101,7 @@ export class FinanceReportsController {
 
   @Get('receivables/aging-trend')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get AR aging trend' })
@@ -116,7 +116,7 @@ export class FinanceReportsController {
 
   @Get('receivables/follow-up')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get overdue follow-up queue by severity/age bucket' })
@@ -131,7 +131,7 @@ export class FinanceReportsController {
 
   @Get('lifecycle/trend')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get invoice lifecycle movement trend' })
@@ -146,7 +146,7 @@ export class FinanceReportsController {
 
   @Get('impact/summary')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get reversal/adjustment/waiver impact summary' })
@@ -161,7 +161,7 @@ export class FinanceReportsController {
 
   @Get('operations/performance')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get finance operations performance (day-close/cashier/method)' })

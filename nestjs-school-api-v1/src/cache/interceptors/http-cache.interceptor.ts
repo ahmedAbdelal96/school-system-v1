@@ -107,8 +107,12 @@ export class HttpCacheInterceptor implements NestInterceptor {
     // Check for custom cache key from metadata
     const customKey = this.reflector.get<string>(CACHE_KEY_METADATA, context.getHandler());
 
+    const schoolId = request.effectiveSchoolId ?? request.user?.schoolId ?? 'no-school';
+    const scopedUserId = request.user?.id || 'anonymous';
+
     if (customKey) {
-      return customKey;
+      // Custom keys must never be shared across schools or users.
+      return `${customKey}:school:${schoolId}:user:${scopedUserId}`;
     }
 
     // Generate key from URL and query params
@@ -122,7 +126,7 @@ export class HttpCacheInterceptor implements NestInterceptor {
       .map((key) => `${key}=${queryParams[key]}`)
       .join('&');
 
-    const keyParts = ['http', url];
+    const keyParts = ['http', `school:${schoolId}`, `user:${scopedUserId}`, url];
 
     if (sortedQuery) {
       keyParts.push(sortedQuery);

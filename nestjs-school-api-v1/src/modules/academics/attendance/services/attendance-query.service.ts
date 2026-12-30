@@ -1,4 +1,6 @@
-import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
@@ -27,7 +29,13 @@ export class AttendanceQueryService {
     private readonly prisma: PrismaService,
     private readonly repository: AttendanceRepository,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   private getCacheKey(type: string, params: Record<string, any>): string {
     const sortedParams = Object.keys(params)
@@ -208,6 +216,7 @@ export class AttendanceQueryService {
 
     const cacheKey = this.getCacheKey('list-student-identity-v3', {
       ...filters,
+      tenantSchoolId: this.cacheScope(filters.schoolId),
       ...this.serializeStudentFilter(accessibleStudentFilter),
       page,
       limit,
@@ -291,7 +300,7 @@ export class AttendanceQueryService {
     const cacheKey = this.getCacheKey('one-student-identity-v3', {
       id,
       includeDeleted,
-      schoolId: schoolId || 'all',
+      schoolId: this.cacheScope(schoolId),
       viewer: user?.sub || 'anonymous',
       viewerRoles: user?.roles?.slice().sort().join(',') || 'none',
     });

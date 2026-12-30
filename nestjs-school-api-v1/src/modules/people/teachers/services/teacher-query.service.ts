@@ -1,4 +1,6 @@
-import { Injectable, Logger, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, Inject, NotFoundException, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { TeacherRepository } from '../repositories/teacher.repository';
@@ -73,7 +75,13 @@ export class TeacherQueryService {
     @Inject(CACHE_MANAGER)
     private readonly cacheManager: Cache,
     private readonly repository: TeacherRepository,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // FIND OPERATIONS (WITH CACHING)
@@ -91,7 +99,7 @@ export class TeacherQueryService {
    * @returns Teacher entity or null
    */
   async findOne(id: string): Promise<TeacherEntity | null> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${id}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${this.cacheScope()}:${id}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<TeacherEntity>(cacheKey);
@@ -265,7 +273,7 @@ export class TeacherQueryService {
    * @returns Array of teachers
    */
   async findByUserId(userId: string): Promise<TeacherEntity[]> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_USER}:${userId}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_USER}:${this.cacheScope()}:${userId}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<TeacherEntity[]>(cacheKey);
@@ -393,7 +401,7 @@ export class TeacherQueryService {
   async clearCache(teacherId: string, schoolId?: string): Promise<void> {
     this.logger.debug(`Clearing cache for teacher: ${teacherId}`);
 
-    const keysToDelete: string[] = [`${this.CACHE_PREFIX.FIND_BY_ID}:${teacherId}`];
+    const keysToDelete: string[] = [`${this.CACHE_PREFIX.FIND_BY_ID}:${this.cacheScope(schoolId)}:${teacherId}`];
 
     if (schoolId) {
       keysToDelete.push(`${this.CACHE_PREFIX.FIND_BY_SCHOOL}:${schoolId}`);

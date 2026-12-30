@@ -1,4 +1,6 @@
-import { Injectable, ForbiddenException, Inject } from '@nestjs/common';
+import { Injectable, ForbiddenException, Inject, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -47,9 +49,15 @@ export class AcademicYearQueryService {
     private readonly logger: AppLoggerService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly academicContext: AcademicContextService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.logger.setContext(AcademicYearQueryService.name);
   }
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   /**
    * Find all academic years with filtering and pagination
@@ -129,7 +137,7 @@ export class AcademicYearQueryService {
     this.logger.log(`Fetching academic year with ID: ${id}`);
 
     // Try cache first
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${id}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${this.cacheScope((user as any)?.schoolId)}:${id}`;
     const cached = await this.cacheManager.get<AcademicYearEntity>(cacheKey);
 
     if (cached) {
@@ -196,7 +204,7 @@ export class AcademicYearQueryService {
     this.logger.log(`Clearing cache for academic year: ${academicYearId}`);
 
     // Clear individual record cache
-    const recordCacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${academicYearId}`;
+    const recordCacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${this.cacheScope(schoolId)}:${academicYearId}`;
     await this.cacheManager.del(recordCacheKey);
 
     await this.academicContext.invalidate(schoolId);

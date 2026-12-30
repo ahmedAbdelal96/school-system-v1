@@ -211,7 +211,7 @@ export class DashboardService {
                 AVG(100 * g."score" / NULLIF(g."maxScore", 0))::numeric(8,2) AS avg_score,
                 COUNT(DISTINCT s."_id")::bigint AS student_count
          FROM "gradeLevels" gl
-         LEFT JOIN "students" s ON s."gradeLevelId" = gl."_id" AND s."isDeleted" = false
+         LEFT JOIN "students" s ON s."gradeLevelId" = gl."_id" AND s."schoolId" = $1::uuid AND s."isDeleted" = false
          LEFT JOIN "grades" g ON g."studentId" = s."_id" AND g."schoolId" = $1::uuid AND g."isDeleted" = false AND g."score" IS NOT NULL AND g."maxScore" > 0
          WHERE gl."schoolId" = $1::uuid
          GROUP BY gl."_id", gl."name"

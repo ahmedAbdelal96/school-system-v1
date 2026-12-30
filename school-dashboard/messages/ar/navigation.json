@@ -37,7 +37,22 @@
     "allUsers": "كل المستخدمين",
     "admins": "المشرفين",
     "addUser": "إضافة مستخدم",
-    "createUser": "إضافة مستخدم"
+    "createUser": "إضافة مستخدم",
+    "checkIn": "تسجيل الدخول والخروج",
+    "cafeteriaPos": "نقطة بيع الكافتيريا",
+    "feesFinance": "الرسوم والمالية",
+    "feesFinanceOverview": "نظرة عامة",
+    "feesFinancePayments": "المدفوعات",
+    "feesFinancePaymentPlans": "إعدادات خطط السداد",
+    "feesFinanceAdjustments": "التسويات",
+    "feesFinanceDayClose": "إقفال اليوم",
+    "library": "المكتبة",
+    "allBooks": "جميع الكتب",
+    "addBook": "إضافة ْتاب",
+    "allBorrowings": "الاستعارات والتداول",
+    "medicalRecords": "السجلات الطبية",
+    "allMedicalRecords": "جميع السجلات",
+    "addMedicalRecord": "إضافة سجل"
   },
   "academic": {
     "title": "الشؤون الأكاديمية",
@@ -153,7 +168,6 @@
     "inventory": "المخزون",
     "stockReport": "تقرير المخزون",
     "lostDamaged": "مفقود وتالف",
-    "cafeteria": "المقصف",
     "menu": "القائمة",
     "orders": "الطلبات",
     "medical": "العيادة المدرسية",
@@ -199,7 +213,10 @@
     "manageComplaints": "إدارة الشكاوى",
     "partnerManagement": "إدارة الشركاء والرعاة",
     "operationalRequests": "الطلبات والموافقات",
-    "attendanceRecords": "سجلات الحضور"
+    "attendanceRecords": "سجلات الحضور",
+    "finance": "الرسوم والمحفظة",
+    "wallet": "محافظ الطلاب",
+    "walletReview": "مراجعة شحن المحافظ"
   },
   "reports": {
     "title": "التقارير",
@@ -268,5 +285,53 @@
     "emailTemplates": "قوالب البريد",
     "systemHealth": "حالة النظام",
     "announcements": "الإعلانات"
+  },
+  "roleHome": {
+    "greeting": "أهلًا {name}",
+    "subtitle": "مهامك اليومية وإجراءاتك السريعة في مكان واحد",
+    "quickActions": "إجراءات سريعة",
+    "loading": "جارٍ تحميل صفحتك…",
+    "noRoleTitle": "حسابك بلا دور مفعّل",
+    "noRoleBody": "تواصل مع إدارة المدرسة لتفعيل دورك، وبعدها ستظهر مهامك هنا.",
+    "open": "افتح",
+    "roles": {
+      "Accountant": "المحاسب",
+      "HR": "الموارد البشرية",
+      "Librarian": "أمين المكتبة",
+      "Nurse": "الممرضة",
+      "CafeteriaStaff": "كاشير الكافتيريا",
+      "Counselor": "المرشد الطلابي",
+      "Receptionist": "الاستقبال",
+      "Security": "الأمن",
+      "Auditor": "المراجع",
+      "Staff": "موظف",
+      "Other": "موظف",
+      "Student": "الطالب"
+    },
+    "actions": {
+      "collectFees": "تحصيل الرسوم ومتابعة المدفوعات",
+      "wallet": "شحن محافظ الطلاب ومراجعتها",
+      "dayClose": "إقفال اليومية",
+      "financeReports": "تقارير مالية",
+      "employees": "المعلمون والموظفون",
+      "requests": "طلباتي والموافقات",
+      "notifications": "إشعاراتي",
+      "books": "كتب المكتبة",
+      "borrowings": "الاستعارات والإرجاع",
+      "addBook": "إضافة كتاب",
+      "medicalRecords": "الملفات الطبية",
+      "addMedicalRecord": "تسجيل حالة طبية",
+      "students": "بحث عن طالب",
+      "pos": "فتح نقطة البيع",
+      "checkIn": "تسجيل دخول وخروج الطلاب",
+      "reports": "تقارير للمراجعة",
+      "profile": "ملفي الشخصي",
+      "homework": "واجباتي",
+      "exams": "اختباراتي",
+      "materials": "المواد التعليمية",
+      "attendance": "حضوري",
+      "library": "المكتبة",
+      "finance": "رسومي ومحفظتي"
+    }
   }
 }

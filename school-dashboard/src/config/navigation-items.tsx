@@ -13,7 +13,6 @@
  * @version 2.0.0 - Refactored for School Management System
  */
 
-import { Icons } from "@/config/navigation";
 import React from "react";
 import { UserRole } from "@/types/school";
 import { NavItem, NavigationConfig } from "./navigation/types";
@@ -29,6 +28,14 @@ import { accountantNavigation } from "./navigation/accountant";
 import { nurseNavigation } from "./navigation/nurse";
 import { busDriverNavigation } from "./navigation/bus-driver";
 import { hrNavigation } from "./navigation/hr";
+import {
+  auditorNavigation,
+  cafeteriaNavigation,
+  counselorNavigation,
+  receptionistNavigation,
+  securityNavigation,
+  staffNavigation,
+} from "./navigation/staff-roles";
 
 // Re-export types
 export type { NavItem, NavigationConfig };
@@ -45,6 +52,12 @@ export {
   nurseNavigation,
   busDriverNavigation,
   hrNavigation,
+  auditorNavigation,
+  cafeteriaNavigation,
+  counselorNavigation,
+  receptionistNavigation,
+  securityNavigation,
+  staffNavigation,
 };
 
 // ============================================
@@ -92,28 +105,26 @@ export function getNavigationByRole(role: UserRole): NavigationConfig {
     case "HR":
       return hrNavigation;
 
-    // Other Staff - basic navigation
-    case "Counselor":
-    case "Receptionist":
-    case "Security":
     case "CafeteriaStaff":
-    case "Staff":
+      return cafeteriaNavigation;
+
+    case "Counselor":
+      return counselorNavigation;
+
+    case "Receptionist":
+      return receptionistNavigation;
+
+    case "Security":
+      return securityNavigation;
+
     case "Auditor":
+      return auditorNavigation;
+
+    // Generic staff and any unmapped role land on the staff home.
+    case "Staff":
     case "Other":
     default:
-      return {
-        main: [
-          { key: "dashboard", icon: <Icons.Dashboard />, path: "/dashboard" },
-          { key: "operationalRequests", icon: <Icons.Calendar />, path: "/requests" },
-        ],
-        academic: [],
-        management: [],
-        reports: [],
-        settings: [
-          { key: "profile", icon: <Icons.Profile />, path: "/profile" },
-          { key: "notifications", icon: <Icons.Notifications />, path: "/notifications" },
-        ],
-      };
+      return staffNavigation;
   }
 }
 

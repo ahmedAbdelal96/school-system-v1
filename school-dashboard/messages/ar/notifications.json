@@ -108,10 +108,22 @@
     "retry": "حاول مرة أخرى",
     "saved": "تم حفظ إعدادات الإرسال.",
     "saveError": "تعذر حفظ الإعدادات. حاول مرة أخرى.",
-    "notificationInAppEnabled": { "title": "داخل المنصة", "description": "إظهار الإشعارات الجديدة في حساب المستلم." },
-    "notificationEmailEnabled": { "title": "البريد الإلكتروني", "description": "إرسال الإشعارات إلى البريد الإلكتروني للمستلم." },
-    "notificationSmsEnabled": { "title": "الرسائل النصية", "description": "إرسال الإشعارات إلى رقم هاتف المستلم." },
-    "notificationPushEnabled": { "title": "إشعارات الجهاز", "description": "إرسال تنبيه إلى جهاز المستلم عند إتاحة الخدمة." }
+    "notificationInAppEnabled": {
+      "title": "داخل المنصة",
+      "description": "إظهار الإشعارات الجديدة في حساب المستلم."
+    },
+    "notificationEmailEnabled": {
+      "title": "البريد الإلكتروني",
+      "description": "إرسال الإشعارات إلى البريد الإلكتروني للمستلم."
+    },
+    "notificationSmsEnabled": {
+      "title": "الرسائل النصية",
+      "description": "إرسال الإشعارات إلى رقم هاتف المستلم."
+    },
+    "notificationPushEnabled": {
+      "title": "إشعارات الجهاز",
+      "description": "إرسال تنبيه إلى جهاز المستلم عند إتاحة الخدمة."
+    }
   },
   "recipientWorkspace": {
     "title": "استهداف المستلمين",
@@ -164,5 +176,6 @@
       "Locked": "مقفل",
       "Deleted": "محذوف"
     }
-  }
+  },
+  "retry": "حاول مرة أخرى"
 }

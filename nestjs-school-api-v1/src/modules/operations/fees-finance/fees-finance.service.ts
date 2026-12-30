@@ -2918,14 +2918,15 @@ export class FeesFinanceService {
     intentId: string,
     dto: ConfirmAudiencePaymentIntentDto,
   ) {
-    const intent = await this.getAudiencePaymentIntent(intentId, schoolId);
-    await this.assertParentChildLink(parentUserId, intent.studentId, schoolId);
-    return this.confirmAudiencePaymentIntent(
-      intentId,
-      schoolId,
-      intent.studentId,
-      parentUserId,
-      dto,
+    void parentUserId;
+    void schoolId;
+    void intentId;
+    void dto;
+    // Settlement is never self-service: only a verified gateway webhook
+    // (DigitalTuitionCheckoutService.processGatewayWebhook) or a cashier
+    // recording a manual payment may settle an invoice.
+    throw new ForbiddenException(
+      'تأكيد السداد الإلكتروني يتم تلقائيًا من بوابة الدفع بعد نجاح العملية، ولا يحتاج أي خطوة منك. إن خصم المبلغ ولم يظهر السداد، تواصل مع إدارة المدرسة.',
     );
   }
   async createStudentPaymentIntent(
@@ -2950,12 +2951,13 @@ export class FeesFinanceService {
     intentId: string,
     dto: ConfirmAudiencePaymentIntentDto,
   ) {
-    const studentId = await this.resolveStudentIdFromUser(studentUserId, schoolId);
-    const intent = await this.getAudiencePaymentIntent(intentId, schoolId);
-    if (intent.studentId !== studentId) {
-      throw new ForbiddenException('You are not allowed to confirm this payment intent');
-    }
-    return this.confirmAudiencePaymentIntent(intentId, schoolId, studentId, studentUserId, dto);
+    void studentUserId;
+    void schoolId;
+    void intentId;
+    void dto;
+    throw new ForbiddenException(
+      'تأكيد السداد الإلكتروني يتم تلقائيًا من بوابة الدفع بعد نجاح العملية، ولا يحتاج أي خطوة منك. إن خصم المبلغ ولم يظهر السداد، تواصل مع إدارة المدرسة.',
+    );
   }
   async resolveStudentIdFromUser(userId: string, schoolId: string) {
     const student = await this.prisma.students.findFirst({
@@ -4361,13 +4363,26 @@ export class FeesFinanceService {
 
   async generateInvoiceNumber(tx, schoolId) {
     const prefix = `INV-${this.formatDateCompact(new Date())}`;
-    const countToday = await tx.feeInvoices.count({
+    // Serialize number allocation per school for the rest of this
+    // transaction, so concurrent generations cannot pick the same number.
+    // Uniqueness is (schoolId, invoiceNumber): two schools may legitimately
+    // hold the same daily number without colliding.
+    if (typeof tx.$executeRaw === 'function') {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fee-invoice-number:${schoolId}:${prefix}`}, 0))`;
+    }
+    const existing = await tx.feeInvoices.findMany({
       where: {
         schoolId,
         invoiceNumber: { startsWith: `${prefix}-` },
       },
+      select: { invoiceNumber: true },
     });
-    return `${prefix}-${String(countToday + 1).padStart(6, '0')}`;
+    let maxSuffix = 0;
+    for (const row of existing) {
+      const suffix = Number(String(row.invoiceNumber).slice(prefix.length + 1));
+      if (Number.isFinite(suffix) && suffix > maxSuffix) maxSuffix = suffix;
+    }
+    return `${prefix}-${String(maxSuffix + 1).padStart(6, '0')}`;
   }
   private async isFullAccounting(tx: Prisma.TransactionClient, schoolId: string): Promise<boolean> {
     const settingsDelegate = (tx as any).schoolSettings;

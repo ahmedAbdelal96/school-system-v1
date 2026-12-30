@@ -1,4 +1,6 @@
-﻿import { ForbiddenException, Injectable, Inject } from '@nestjs/common';
+﻿import { ForbiddenException, Injectable, Inject, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { SubjectMaterialRepository } from '../repositories/subject-material.repository';
@@ -31,7 +33,13 @@ export class SubjectMaterialQueryService {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly materialRepo: SubjectMaterialRepository,
     private readonly validation: SubjectMaterialValidationService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // SINGLE MATERIAL
@@ -41,7 +49,7 @@ export class SubjectMaterialQueryService {
    * Find material by ID (with caching + view count increment)
    */
   async findById(id: string, schoolId: string, incrementView = true) {
-    const cacheKey = `material:${id}`;
+    const cacheKey = `material:${schoolId}:${id}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<any>(cacheKey);
@@ -197,7 +205,7 @@ export class SubjectMaterialQueryService {
     const skip = (page - 1) * limit;
 
     // Build cache key
-    const cacheKey = `materials:teacher:${teacher.id}:list:${JSON.stringify(query)}`;
+    const cacheKey = `materials:teacher:${schoolId}:${teacher.id}:list:${JSON.stringify(query)}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<SubjectMaterialsListResponse>(cacheKey);
@@ -268,7 +276,7 @@ export class SubjectMaterialQueryService {
     const skip = (page - 1) * limit;
 
     // Build cache key
-    const cacheKey = `materials:class:${classId}:page:${page}:limit:${limit}`;
+    const cacheKey = `materials:class:${schoolId}:${classId}:page:${page}:limit:${limit}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<SubjectMaterialsListResponse>(cacheKey);
@@ -368,7 +376,7 @@ export class SubjectMaterialQueryService {
     await this.materialRepo.incrementDownloadCount(id);
 
     // Invalidate single material cache
-    const cacheKey = `material:${id}`;
+    const cacheKey = `material:${this.cacheScope()}:${id}`;
     await this.cacheManager.del(cacheKey);
   }
 

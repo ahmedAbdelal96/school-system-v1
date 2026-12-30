@@ -1,10 +1,22 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SendSmsDto, MessageResult, MessageStatus, MessageChannel } from '../message-sender.types';
+import { SendSmsDto, MessageResult, MessageChannel } from '../message-sender.types';
+import {
+  httpErrorSummary,
+  notConfigured,
+  parseEnvBoolean,
+  providerFailed,
+  providerFetch,
+  providerSucceeded,
+} from './provider-http.util';
 
 /**
- * SMS Provider Service
- * Handles sending SMS messages via configured provider (Twilio, AWS SNS, etc.)
+ * Real SMS delivery, fail-closed. Supported: Twilio REST API
+ * (POST /2010-04-01/Accounts/{sid}/Messages.json, HTTP Basic auth) or a
+ * generic HTTPS JSON gateway (SMS_HTTP_URL + SMS_HTTP_TOKEN) for regional
+ * providers: POST { to, from, message } with Bearer token, expecting 2xx
+ * and optionally { id | messageId }.
+ * Disabled/incomplete configuration returns NOT_CONFIGURED; no mock success.
  */
 @Injectable()
 export class SmsProvider {
@@ -13,123 +25,86 @@ export class SmsProvider {
   private readonly enabled: boolean;
 
   constructor(private readonly configService: ConfigService) {
-    this.provider = this.configService.get<string>('SMS_PROVIDER', 'mock');
-    this.enabled = this.configService.get<boolean>('SMS_ENABLED', false);
+    this.provider = (this.configService.get<string>('SMS_PROVIDER') || '').trim().toLowerCase();
+    this.enabled = parseEnvBoolean(this.configService.get('SMS_ENABLED'));
   }
 
-  /**
-   * Check if SMS provider is enabled
-   */
   isEnabled(): boolean {
-    return this.enabled;
+    return this.enabled && this.configurationError() === null;
   }
 
-  /**
-   * Send SMS message
-   */
+  configurationError(): string | null {
+    if (!this.enabled) return 'SMS provider is not enabled (SMS_ENABLED)';
+    if (this.provider === 'twilio') {
+      const missing = ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER'].filter(
+        (key) => !this.configService.get<string>(key),
+      );
+      return missing.length ? `${missing.join(', ')} not configured` : null;
+    }
+    if (this.provider === 'http') {
+      const missing = ['SMS_HTTP_URL', 'SMS_HTTP_TOKEN', 'SMS_FROM'].filter(
+        (key) => !this.configService.get<string>(key),
+      );
+      if (missing.length) return `${missing.join(', ')} not configured`;
+      const url = this.configService.get<string>('SMS_HTTP_URL')!;
+      return url.startsWith('https://') ? null : 'SMS_HTTP_URL must be https';
+    }
+    return `SMS_PROVIDER "${this.provider || '(empty)'}" is not a configured provider (twilio|http)`;
+  }
+
   async send(dto: SendSmsDto): Promise<MessageResult> {
-    if (!this.enabled) {
-      return {
-        status: MessageStatus.FAILED,
-        channel: MessageChannel.SMS,
-        error: 'SMS provider is not enabled',
-        timestamp: new Date(),
-      };
-    }
-
+    const configError = this.configurationError();
+    if (configError) return notConfigured(MessageChannel.SMS, configError);
     try {
-      switch (this.provider) {
-        case 'twilio':
-          return await this.sendViaTwilio(dto);
-        case 'aws-sns':
-          return await this.sendViaAwsSns(dto);
-        case 'mock':
-        default:
-          return await this.sendViaMock(dto);
-      }
+      return this.provider === 'twilio'
+        ? await this.sendViaTwilio(dto)
+        : await this.sendViaHttpGateway(dto);
     } catch (error) {
-      this.logger.error(`Failed to send SMS: ${error.message}`, error.stack);
-      return {
-        status: MessageStatus.FAILED,
-        channel: MessageChannel.SMS,
-        error: error.message,
-        timestamp: new Date(),
-      };
+      this.logger.error(`SMS send failed via ${this.provider}: ${error.message}`);
+      return providerFailed(MessageChannel.SMS, this.provider, error.message);
     }
   }
 
-  /**
-   * Send via Twilio
-   * TODO: Implement Twilio SDK integration
-   */
   private async sendViaTwilio(dto: SendSmsDto): Promise<MessageResult> {
-    const accountSid = this.configService.get<string>('TWILIO_ACCOUNT_SID');
-    const authToken = this.configService.get<string>('TWILIO_AUTH_TOKEN');
-    const fromNumber = this.configService.get<string>('TWILIO_FROM_NUMBER');
-
-    if (!accountSid || !authToken || !fromNumber) {
-      throw new InternalServerErrorException('Twilio credentials not configured');
+    const accountSid = this.configService.get<string>('TWILIO_ACCOUNT_SID')!;
+    const authToken = this.configService.get<string>('TWILIO_AUTH_TOKEN')!;
+    const response = await providerFetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/Messages.json`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          To: dto.recipient,
+          From: this.configService.get<string>('TWILIO_FROM_NUMBER')!,
+          Body: dto.message,
+        }).toString(),
+      },
+    );
+    if (!response.ok) {
+      return providerFailed(MessageChannel.SMS, 'twilio', httpErrorSummary('Twilio SMS', response));
     }
-
-    // TODO: Add Twilio SDK and implement actual sending
-    // const client = require('twilio')(accountSid, authToken);
-    // const message = await client.messages.create({
-    //   body: dto.message,
-    //   from: fromNumber,
-    //   to: dto.recipient,
-    // });
-
-    this.logger.log(
-      `[TWILIO] Would send SMS to ${dto.recipient}: ${dto.message.substring(0, 50)}...`,
-    );
-
-    return {
-      status: MessageStatus.SUCCESS,
-      channel: MessageChannel.SMS,
-      messageId: `twilio-${Date.now()}`,
-      timestamp: new Date(),
-      providerData: { provider: 'twilio' },
-    };
+    return providerSucceeded(MessageChannel.SMS, 'twilio', response.json?.sid);
   }
 
-  /**
-   * Send via AWS SNS
-   * TODO: Implement AWS SDK integration
-   */
-  private async sendViaAwsSns(dto: SendSmsDto): Promise<MessageResult> {
-    // TODO: Add AWS SDK and implement actual sending
-    // const sns = new AWS.SNS();
-    // const result = await sns.publish({
-    //   Message: dto.message,
-    //   PhoneNumber: dto.recipient,
-    // }).promise();
-
-    this.logger.log(
-      `[AWS-SNS] Would send SMS to ${dto.recipient}: ${dto.message.substring(0, 50)}...`,
-    );
-
-    return {
-      status: MessageStatus.SUCCESS,
-      channel: MessageChannel.SMS,
-      messageId: `aws-sns-${Date.now()}`,
-      timestamp: new Date(),
-      providerData: { provider: 'aws-sns' },
-    };
-  }
-
-  /**
-   * Mock send for development/testing
-   */
-  private async sendViaMock(dto: SendSmsDto): Promise<MessageResult> {
-    this.logger.log(`[MOCK SMS] To: ${dto.recipient}`);
-    this.logger.log(`[MOCK SMS] Message: ${dto.message}`);
-
-    return {
-      status: MessageStatus.SUCCESS,
-      channel: MessageChannel.SMS,
-      messageId: `mock-sms-${Date.now()}`,
-      timestamp: new Date(),
-      providerData: { provider: 'mock', message: dto.message },
-    };
+  private async sendViaHttpGateway(dto: SendSmsDto): Promise<MessageResult> {
+    const response = await providerFetch(this.configService.get<string>('SMS_HTTP_URL')!, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.configService.get<string>('SMS_HTTP_TOKEN')}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        to: dto.recipient,
+        from: this.configService.get<string>('SMS_FROM'),
+        message: dto.message,
+      }),
+    });
+    if (!response.ok) {
+      return providerFailed(MessageChannel.SMS, 'http', httpErrorSummary('SMS gateway', response));
+    }
+    return providerSucceeded(MessageChannel.SMS, 'http', response.json?.id || response.json?.messageId);
   }
 }

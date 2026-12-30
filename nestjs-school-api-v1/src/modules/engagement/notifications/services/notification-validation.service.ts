@@ -42,9 +42,9 @@ export class NotificationValidationService {
     return user;
   }
 
-  async validateUsersExist(userIds: string[]): Promise<string[]> {
+  async validateUsersExist(userIds: string[], schoolId?: string): Promise<string[]> {
     const users = await this.prisma.users.findMany({
-      where: { id: { in: userIds } },
+      where: { id: { in: userIds }, ...(schoolId ? { schoolId } : {}) },
       select: { id: true },
     });
 

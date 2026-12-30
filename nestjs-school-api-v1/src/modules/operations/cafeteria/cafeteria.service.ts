@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   AttendanceLocationType,
@@ -13,6 +14,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { TenantContextService } from '../../../common/tenant/tenant-context.service';
 import { assertCurrencyMatches, resolveSchoolCurrency } from '../../../common/finance/school-currency';
 import { DevicesService } from '../devices/devices.service';
 import { NfcService } from '../nfc/nfc.service';
@@ -87,6 +89,7 @@ export class CafeteriaService {
     private readonly walletService: WalletService,
     private readonly devicesService: DevicesService,
     private readonly nfcService: NfcService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
 
   async listItems(schoolId: string, query: QueryCafeteriaItemsDto): Promise<CafeteriaItemEntity[]> {
@@ -408,21 +411,47 @@ export class CafeteriaService {
     dto: { eventId: string; items: CreateCafeteriaOrderDto['items']; idempotencyKey?: string | null },
     userId?: string,
   ): Promise<CafeteriaOrderEntity> {
-    const deviceRecord = await this.prisma.devices.findUnique({
-      where: { deviceUid: deviceUid.trim() },
-      select: { schoolId: true },
-    });
+    // Public device endpoint: resolve + authenticate the device under a
+    // narrow system scope (unique deviceUid, secret verified inside),
+    // then run the whole checkout scoped to the device's school.
+    const authenticate = async () => {
+      const deviceRecord = await this.prisma.devices.findUnique({
+        where: { deviceUid: deviceUid.trim() },
+        select: { schoolId: true },
+      });
 
-    if (!deviceRecord?.schoolId) {
-      throw new ForbiddenException('Device does not belong to a school');
+      if (!deviceRecord?.schoolId) {
+        throw new ForbiddenException('Device does not belong to a school');
+      }
+
+      return this.devicesService.authenticateDeviceForSchool(
+        deviceRecord.schoolId,
+        deviceUid,
+        secret,
+        'CAFETERIA_POS',
+      );
+    };
+    const device = this.tenantContext
+      ? await this.tenantContext.runAsSystem(
+          authenticate,
+          'cafeteria POS device authentication by unique deviceUid',
+        )
+      : await authenticate();
+    const schoolId = device.schoolId as string;
+
+    if (this.tenantContext) {
+      return this.tenantContext.run(schoolId, () =>
+        this.createNfcCheckoutInternal(device, dto, userId),
+      );
     }
+    return this.createNfcCheckoutInternal(device, dto, userId);
+  }
 
-    const device = await this.devicesService.authenticateDeviceForSchool(
-      deviceRecord.schoolId,
-      deviceUid,
-      secret,
-      'CAFETERIA_POS',
-    );
+  private async createNfcCheckoutInternal(
+    device: { id: string; schoolId: string | null; deviceUid: string },
+    dto: { eventId: string; items: CreateCafeteriaOrderDto['items']; idempotencyKey?: string | null },
+    userId?: string,
+  ): Promise<CafeteriaOrderEntity> {
     const schoolId = device.schoolId as string;
 
     const resolution = await this.nfcService.resolveNfcScanEvent(schoolId, dto.eventId, {

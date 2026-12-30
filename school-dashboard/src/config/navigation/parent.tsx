@@ -46,11 +46,6 @@ export const parentNavigation: NavigationConfig = {
 
   management: [
     {
-      key: "myComplaints",
-      icon: <Icons.Announcements />,
-      path: "/complaints",
-    },
-    {
       key: "operationalRequests",
       icon: <Icons.Calendar />,
       path: "/requests",

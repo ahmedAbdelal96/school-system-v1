@@ -4,7 +4,10 @@ import {
   InternalServerErrorException,
   ForbiddenException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -50,9 +53,15 @@ export class GradingScalesQueryService {
     private readonly validationService: GradingScalesValidationService,
     private readonly logger: AppLoggerService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.logger.setContext(GradingScalesQueryService.name);
   }
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // ENTITY MAPPING
@@ -115,7 +124,7 @@ export class GradingScalesQueryService {
 
   async invalidateCache(schoolId?: string, scaleId?: string): Promise<void> {
     if (scaleId) {
-      await this.cacheManager.del(this.getCacheKey('single', scaleId));
+      await this.cacheManager.del(this.getCacheKey('single', this.cacheScope(schoolId), scaleId));
     }
     if (schoolId) {
       await this.cacheManager.del(this.getCacheKey('default', schoolId));
@@ -177,7 +186,7 @@ export class GradingScalesQueryService {
     await this.ensureScaleScope(id, currentSchoolId);
 
     // Check cache first
-    const cacheKey = this.getCacheKey('single', id);
+    const cacheKey = this.getCacheKey('single', this.cacheScope(currentSchoolId), id);
     const cached = await this.cacheManager.get<GradingScaleEntity>(cacheKey);
     if (cached) {
       this.logger.debug(`Cache hit for grading scale: ${id}`);

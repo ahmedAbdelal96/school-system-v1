@@ -25,7 +25,7 @@ export class SecurityComplianceReportsController {
   ) {}
 
   @Get('overview')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get security/compliance overview summary' })
   @ApiResponse({ status: 200, type: SecurityComplianceOverviewResponseEntity })
   getOverview(
@@ -37,7 +37,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('overview/trend')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get security/compliance trend' })
   @ApiResponse({ status: 200, type: SecurityComplianceTrendResponseEntity })
   getOverviewTrend(
@@ -49,7 +49,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('overview/breakdown')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get security/compliance breakdown by action/entity/severity' })
   @ApiResponse({ status: 200, type: SecurityComplianceBreakdownResponseEntity })
   getOverviewBreakdown(
@@ -61,7 +61,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('overview/details')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get security/compliance actionable details' })
   @ApiResponse({ status: 200, type: SecurityComplianceDetailsResponseEntity })
   getOverviewDetails(
@@ -73,7 +73,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('operational/action-queue')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get alert triage/action queue' })
   @ApiResponse({ status: 200, type: SecurityComplianceActionQueueResponseEntity })
   getActionQueue(
@@ -85,7 +85,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('operational/investigations/actors')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get actor investigation drilldowns' })
   @ApiResponse({ status: 200, type: SecurityComplianceActorDrilldownResponseEntity })
   getActorInvestigations(
@@ -97,7 +97,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('operational/investigations/ips')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get IP investigation drilldowns' })
   @ApiResponse({ status: 200, type: SecurityComplianceIpDrilldownResponseEntity })
   getIpInvestigations(
@@ -109,7 +109,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('operational/policy-recurrence')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get policy violation recurrence rows' })
   @ApiResponse({ status: 200, type: SecurityComplianceRecurrenceResponseEntity })
   getPolicyRecurrence(
@@ -121,7 +121,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('operational/follow-up/suspicious-actors')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get suspicious actor follow-up list' })
   @ApiResponse({ status: 200, type: SecurityComplianceFollowUpResponseEntity })
   getSuspiciousActorsFollowUp(
@@ -133,7 +133,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('operational/follow-up/suspicious-ips')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get suspicious IP follow-up list' })
   @ApiResponse({ status: 200, type: SecurityComplianceFollowUpResponseEntity })
   getSuspiciousIpsFollowUp(
@@ -145,7 +145,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('operational/actors/:actorId')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get compliance operational actor detail' })
   @ApiResponse({ status: 200, type: SecurityComplianceOperationalDetailResponseEntity })
   getActorDetail(
@@ -158,7 +158,7 @@ export class SecurityComplianceReportsController {
   }
 
   @Get('operational/ips/:sourceIp')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get compliance operational IP detail' })
   @ApiResponse({ status: 200, type: SecurityComplianceOperationalDetailResponseEntity })
   getIpDetail(

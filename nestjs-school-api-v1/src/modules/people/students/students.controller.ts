@@ -101,7 +101,7 @@ export class StudentsController {
    */
   @Get()
   @Auth({
-    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin', 'Nurse', 'Counselor', 'Receptionist', 'Security'],
     permissions: ['VIEW_STUDENTS'],
     schoolScoped: true,
   })
@@ -121,7 +121,7 @@ export class StudentsController {
 
   @Get(':id')
   @Auth({
-    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin', 'Nurse', 'Counselor', 'Receptionist', 'Security'],
     permissions: ['VIEW_STUDENTS'],
     schoolScoped: true,
   })

@@ -345,7 +345,7 @@ export default function NotificationDropdown() {
             <div className="h-px bg-border-light mx-2" />
             <div className="p-3">
               <Link
-                href="/admin/notifications"
+                href="/notifications"
                 onClick={handleClose}
                 className="flex w-full items-center justify-center rounded-xl border border-border-light bg-surface-secondary py-2.5 text-sm font-medium text-text-secondary transition-all hover:bg-surface-tertiary hover:text-text-primary"
               >

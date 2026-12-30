@@ -6,10 +6,12 @@ import {
   NotFoundException,
   UnauthorizedException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { Prisma, DeviceEvents, Devices } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { TenantContextService } from '../../../common/tenant/tenant-context.service';
 import {
   CreateDeviceDto,
   DEVICE_STATUSES,
@@ -51,7 +53,18 @@ type DeviceEventWithRelations = DeviceEvents & {
 export class DevicesService {
   private readonly logger = new Logger(DevicesService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly tenantContext?: TenantContextService,
+  ) {}
+
+  private runSystem<T>(callback: () => Promise<T>, reason: string): Promise<T> {
+    return this.tenantContext ? this.tenantContext.runAsSystem(callback, reason) : callback();
+  }
+
+  private runSchool<T>(schoolId: string, callback: () => Promise<T>): Promise<T> {
+    return this.tenantContext ? this.tenantContext.run(schoolId, callback) : callback();
+  }
 
   async listDevices(schoolId: string, query: QueryDevicesDto): Promise<DeviceEntity[]> {
     const where: Prisma.DevicesWhereInput = {
@@ -215,7 +228,12 @@ export class DevicesService {
     payload: { deviceUid: string; secret: string },
   ): Promise<DeviceHeartbeatResponseEntity> {
     const device = await this.authenticateDevice(payload.deviceUid, payload.secret);
+    return this.runSchool(device.schoolId!, () => this.heartbeatInternal(device));
+  }
 
+  private async heartbeatInternal(
+    device: DeviceWithTimestamps & { secretHash: string },
+  ): Promise<DeviceHeartbeatResponseEntity> {
     const now = new Date();
     const updated = await this.prisma.devices.update({
       where: { id: device.id },
@@ -306,6 +324,13 @@ export class DevicesService {
 
   async ingestEvent(dto: IngestDeviceEventDto): Promise<DeviceEventEntity> {
     const device = await this.authenticateDevice(dto.deviceUid, dto.secret);
+    return this.runSchool(device.schoolId!, () => this.ingestEventInternal(device, dto));
+  }
+
+  private async ingestEventInternal(
+    device: DeviceWithTimestamps & { secretHash: string },
+    dto: IngestDeviceEventDto,
+  ): Promise<DeviceEventEntity> {
     const eventType = this.normalizeEventType(dto.eventType);
     const occurredAt = new Date(dto.occurredAt);
     if (Number.isNaN(occurredAt.getTime())) {
@@ -414,9 +439,13 @@ export class DevicesService {
   }
 
   private async authenticateDevice(deviceUid: string, secret: string): Promise<DeviceWithTimestamps & { secretHash: string }> {
-    const device = (await this.prisma.devices.findUnique({
-      where: { deviceUid: deviceUid.trim() },
-    })) as (DeviceWithTimestamps & { secretHash?: string | null }) | null;
+    const device = (await this.runSystem(
+      () =>
+        this.prisma.devices.findUnique({
+          where: { deviceUid: deviceUid.trim() },
+        }),
+      'device authentication lookup by unique deviceUid before secret verification',
+    )) as (DeviceWithTimestamps & { secretHash?: string | null }) | null;
 
     if (!device || !device.schoolId || !device.secretHash) {
       throw new UnauthorizedException('Invalid device credentials');

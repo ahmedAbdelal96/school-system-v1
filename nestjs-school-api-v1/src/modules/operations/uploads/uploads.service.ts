@@ -4,9 +4,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { TenantContextService } from '../../../common/tenant/tenant-context.service';
 import { StorageService } from '../storage/storage.service';
 import { UploadFileDto, FileCategory, FileAccessLevel } from './dto/upload-file.dto';
 import { QueryUploadsDto } from './dto/query-uploads.dto';
@@ -78,6 +80,7 @@ export class UploadsService {
     private readonly configService: ConfigService,
     private readonly countersService: CountersService,
     private readonly accessPolicy: UploadsAccessPolicyService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.maxFileSize = this.configService.get<number>('MAX_FILE_SIZE', 5242880);
     this.maxAvatarSize = this.configService.get<number>('MAX_AVATAR_SIZE', 2097152);
@@ -274,11 +277,23 @@ export class UploadsService {
     id: string,
     thumbnail = false,
   ): Promise<StorageReadResult & UploadDeliveryPolicy & { mimeType: string; fileName: string }> {
-    const upload = await this.prisma.uploads.findFirst({
-      where: { id, isDeleted: false, accessLevel: FileAccessLevel.Public },
-    });
-    if (!upload) throw new NotFoundException('Upload not found');
-    await this.accessPolicy.assertPublicDelivery(upload);
+    // Public branding delivery: narrowed by id + Public access level +
+    // assertPublicDelivery policy check, under a narrow system scope
+    // (system uploads may have no school).
+    const loadPublic = async () => {
+      const found = await this.prisma.uploads.findFirst({
+        where: { id, isDeleted: false, accessLevel: FileAccessLevel.Public },
+      });
+      if (!found) throw new NotFoundException('Upload not found');
+      await this.accessPolicy.assertPublicDelivery(found);
+      return found;
+    };
+    const upload = this.tenantContext
+      ? await this.tenantContext.runAsSystem(
+          loadPublic,
+          'public upload delivery by id with Public access level',
+        )
+      : await loadPublic();
     const filePath = thumbnail ? upload.thumbnailPath : upload.path;
     if (!filePath) throw new NotFoundException('Upload content not found');
     const stored = await this.storageService.read(filePath);

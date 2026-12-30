@@ -855,7 +855,7 @@ export class NfcService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [pendingResolution.student.id]);
+      await this.attendanceConcurrency.lockStudentsForUpdate(tx, [pendingResolution.student.id], schoolId);
 
       const txEvent = await this.ensureSchoolDeviceEvent(eventId, schoolId, tx);
       if (this.normalizeEventType(txEvent.eventType) !== 'NFC_SCAN') {

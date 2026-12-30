@@ -4,6 +4,7 @@ import {
   BadRequestException,
   ForbiddenException,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -14,6 +15,7 @@ import { AppLoggerService } from '../../../logger/logger.service';
 import { LoginDto } from './dto';
 import { AuthUserContext } from './interface/auth-user-context.interface';
 import { UserQueryService } from '../users/services/user-query.service';
+import { TenantContextService } from '../../../common/tenant/tenant-context.service';
 
 @Injectable()
 export class AuthService {
@@ -28,6 +30,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly logger: AppLoggerService,
     private readonly userQueryService: UserQueryService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.logger.setContext('AuthService');
   }
@@ -65,6 +68,18 @@ export class AuthService {
    * @throws UnauthorizedException for various auth failures
    */
   async login(loginDto: LoginDto) {
+    // Pre-auth: the user's school is unknown until the unique-email
+    // lookup, and company operators have no school at all. The whole
+    // credential flow is one explicit, reasoned system scope; lookups
+    // stay narrowed by unique email/id and password verification.
+    if (!this.tenantContext) return this.loginInternal(loginDto);
+    return this.tenantContext.runAsSystem(
+      () => this.loginInternal(loginDto),
+      'pre-auth login credential verification',
+    );
+  }
+
+  private async loginInternal(loginDto: LoginDto) {
     const { email, password, ipAddress, deviceInfo } = loginDto;
 
     // ============================================

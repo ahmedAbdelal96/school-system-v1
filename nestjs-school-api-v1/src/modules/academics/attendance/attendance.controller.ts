@@ -47,7 +47,7 @@ export class AttendanceController {
 
   @Post('check-in')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Staff'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Staff', 'Security', 'Receptionist'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -81,7 +81,7 @@ export class AttendanceController {
 
   @Post('check-out')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Staff'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Staff', 'Security', 'Receptionist'],
     requireSchoolAccess: true,
   })
   @ApiOperation({

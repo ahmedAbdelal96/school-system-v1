@@ -1,4 +1,6 @@
 import { Injectable, Inject, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -85,9 +87,15 @@ export class StudentQueryService {
     @Inject(CACHE_MANAGER)
     private readonly cacheManager: Cache,
     @Optional() private readonly currentPlacement?: StudentCurrentPlacementService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.logger.setContext(StudentQueryService.name);
   }
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // FIND ONE (Single Student)
@@ -117,7 +125,7 @@ export class StudentQueryService {
     // Try cache first
     const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
     const cacheVersion = await this.getCacheVersion(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${cacheVersion}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${id}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${cacheVersion}:${this.cacheScope(schoolId)}:${currentAcademicYearId || 'no-current-year'}:${id}`;
     const cached = await this.cacheManager.get<StudentEntity | null>(cacheKey);
 
     if (cached !== undefined) {
@@ -211,7 +219,7 @@ export class StudentQueryService {
       currentAcademicYearId,
     };
     const cacheVersion = await this.getCacheVersion(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.LIST}:${cacheVersion}:${JSON.stringify(normalizedQuery)}`;
+    const cacheKey = `${this.CACHE_PREFIX.LIST}:${this.cacheScope(schoolId)}:${cacheVersion}:${JSON.stringify(normalizedQuery)}`;
     const cached = await this.cacheManager.get<any>(cacheKey);
 
     if (cached !== undefined) {
@@ -394,7 +402,7 @@ export class StudentQueryService {
   async findByClass(classId: string, schoolId?: string): Promise<StudentEntity[]> {
     const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
     const cacheVersion = await this.getCacheVersion(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${cacheVersion}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${classId}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${cacheVersion}:${this.cacheScope(schoolId)}:${currentAcademicYearId || 'no-current-year'}:${classId}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {
@@ -436,7 +444,7 @@ export class StudentQueryService {
   async findByGradeLevel(gradeLevelId: string, schoolId?: string): Promise<StudentEntity[]> {
     const currentAcademicYearId = await this.getOperationalAcademicYearId(schoolId);
     const cacheVersion = await this.getCacheVersion(schoolId);
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE}:${cacheVersion}:${schoolId || 'unscoped'}:${currentAcademicYearId || 'no-current-year'}:${gradeLevelId}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_GRADE}:${cacheVersion}:${this.cacheScope(schoolId)}:${currentAcademicYearId || 'no-current-year'}:${gradeLevelId}`;
     const cached = await this.cacheManager.get<StudentEntity[]>(cacheKey);
 
     if (cached !== undefined) {

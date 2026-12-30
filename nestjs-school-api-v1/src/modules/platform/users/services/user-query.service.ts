@@ -1,4 +1,6 @@
 import { Injectable, Inject, NotFoundException, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
@@ -60,8 +62,13 @@ export class UserQueryService {
     private readonly logger: AppLoggerService,
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     @Optional() private readonly uploadsService?: UploadsService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.logger.setContext(UserQueryService.name);
+  }
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
   }
 
   // =========================================================================
@@ -72,7 +79,7 @@ export class UserQueryService {
    * Find user by ID
    */
   async findOne(id: string, includePermissions = false): Promise<UserWithRelations> {
-    const cacheKey = `${CACHE_PREFIX.USER}:${id}:${includePermissions}`;
+    const cacheKey = `${CACHE_PREFIX.USER}:${this.cacheScope()}:${id}:${includePermissions}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<UserWithRelations>(cacheKey);
@@ -134,7 +141,7 @@ export class UserQueryService {
     const safeLimit = this.normalizeLimit(limit, 10);
 
     // Build cache key
-    const cacheKey = `${CACHE_PREFIX.LIST}:${schoolId || 'all'}:${roleId || 'all'}:${status || 'all'}:${search || ''}:${safePage}:${safeLimit}:${sortBy}:${sortOrder}`;
+    const cacheKey = `${CACHE_PREFIX.LIST}:${this.cacheScope(schoolId)}:${roleId || 'all'}:${status || 'all'}:${search || ''}:${safePage}:${safeLimit}:${sortBy}:${sortOrder}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<any>(cacheKey);
@@ -212,7 +219,7 @@ export class UserQueryService {
    * Find users by role
    */
   async findByRole(roleId: string, schoolId?: string) {
-    const cacheKey = `${CACHE_PREFIX.LIST}:role:${roleId}:${schoolId || 'all'}`;
+    const cacheKey = `${CACHE_PREFIX.LIST}:role:${roleId}:${this.cacheScope(schoolId)}`;
 
     const cached = await this.cacheManager.get<UserWithRelations[]>(cacheKey);
     if (cached) return Promise.all(cached.map((u) => this.toSafeUserWithSafeAvatar(u)));
@@ -238,7 +245,7 @@ export class UserQueryService {
   async search(searchTerm: string, schoolId?: string, limit = 20): Promise<UserWithRelations[]> {
     const safeLimit = this.normalizeLimit(limit, 20);
     const sanitizedTerm = this.sanitizeSearch(searchTerm);
-    const cacheKey = `${CACHE_PREFIX.SEARCH}:${schoolId || 'all'}:${sanitizedTerm}:${safeLimit}`;
+    const cacheKey = `${CACHE_PREFIX.SEARCH}:${this.cacheScope(schoolId)}:${sanitizedTerm}:${safeLimit}`;
 
     const cached = await this.cacheManager.get<UserWithRelations[]>(cacheKey);
     if (cached) {
@@ -277,7 +284,7 @@ export class UserQueryService {
     byRole: Record<string, number>;
     recentlyCreated: number;
   }> {
-    const cacheKey = `${CACHE_PREFIX.STATS}:${schoolId || 'all'}`;
+    const cacheKey = `${CACHE_PREFIX.STATS}:${this.cacheScope(schoolId)}`;
 
     const cached = await this.cacheManager.get<any>(cacheKey);
     if (cached) return cached;
@@ -350,6 +357,17 @@ export class UserQueryService {
    * Returns AuthUserContext format for JWT token generation
    */
   async getAuthSnapshot(userId: string): Promise<AuthUserContext | null> {
+    // Called from guards/strategies before any tenant context exists
+    // (JWT signature already verified by the caller, or login/refresh
+    // credential flow). Narrowed by unique user id; explicit bypass.
+    if (!this.tenantContext) return this.getAuthSnapshotInternal(userId);
+    return this.tenantContext.runAsSystem(
+      () => this.getAuthSnapshotInternal(userId),
+      'auth snapshot by verified token subject',
+    );
+  }
+
+  private async getAuthSnapshotInternal(userId: string): Promise<AuthUserContext | null> {
     const user = await this.repository.findForAuth(userId);
     if (!user || user.isDeleted || user.status !== UserStatus.Active) return null;
 
@@ -409,14 +427,14 @@ export class UserQueryService {
     const keys: string[] = [];
 
     if (userId) {
-      keys.push(`${CACHE_PREFIX.USER}:${userId}:true`);
-      keys.push(`${CACHE_PREFIX.USER}:${userId}:false`);
+      keys.push(`${CACHE_PREFIX.USER}:${this.cacheScope(schoolId)}:${userId}:true`);
+      keys.push(`${CACHE_PREFIX.USER}:${this.cacheScope(schoolId)}:${userId}:false`);
     }
 
     // Clear list caches
     keys.push(`${CACHE_PREFIX.LIST}:*`);
     keys.push(`${CACHE_PREFIX.SEARCH}:*`);
-    keys.push(`${CACHE_PREFIX.STATS}:${schoolId || 'all'}`);
+    keys.push(`${CACHE_PREFIX.STATS}:${this.cacheScope(schoolId)}`);
     keys.push(`${CACHE_PREFIX.STATS}:all`);
 
     for (const key of keys) {

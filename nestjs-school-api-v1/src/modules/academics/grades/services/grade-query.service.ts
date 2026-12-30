@@ -1,4 +1,6 @@
-import { Injectable, Logger, Inject, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, Inject, NotFoundException, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { GradeRepository } from '../repositories/grade.repository';
@@ -102,7 +104,13 @@ export class GradeQueryService {
     private readonly prisma: PrismaService,
     private readonly repository: GradeRepository,
     private readonly validationService: GradeValidationService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // FIND OPERATIONS (WITH CACHING)
@@ -126,7 +134,7 @@ export class GradeQueryService {
    * @throws NotFoundException if grade not found
    */
   async findOne(id: string, schoolId?: string): Promise<GradeEntity | null> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${schoolId || 'all'}:${id}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_ID}:${this.cacheScope(schoolId)}:${id}`;
 
     // Try cache first (fast path)
     const cached = await this.cacheManager.get<GradeEntity>(cacheKey);
@@ -202,7 +210,7 @@ export class GradeQueryService {
     } = query;
 
     // Build comprehensive cache key
-    const cacheKey = `${this.CACHE_PREFIX.LIST}:${schoolId || 'all'}:${studentId || 'all'}:${subjectId || 'all'}:${classId || 'all'}:${examId || 'all'}:${academicYearId || 'all'}:${teacherId || 'all'}:${gradeType || 'all'}:${status || 'all'}:${typeof isLocked === 'boolean' ? String(isLocked) : 'all'}:${page}:${limit}:${search || 'none'}:${sortBy}:${sortOrder}`;
+    const cacheKey = `${this.CACHE_PREFIX.LIST}:${this.cacheScope(schoolId)}:${studentId || 'all'}:${subjectId || 'all'}:${classId || 'all'}:${examId || 'all'}:${academicYearId || 'all'}:${teacherId || 'all'}:${gradeType || 'all'}:${status || 'all'}:${typeof isLocked === 'boolean' ? String(isLocked) : 'all'}:${page}:${limit}:${search || 'none'}:${sortBy}:${sortOrder}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<any>(cacheKey);
@@ -507,7 +515,7 @@ export class GradeQueryService {
   ): Promise<GradeEntity[]> {
     await this.assertStudentAccess(studentId, schoolId);
 
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_STUDENT}:${schoolId || 'all'}:${studentId}:${academicYearId || 'all'}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_STUDENT}:${this.cacheScope(schoolId)}:${studentId}:${academicYearId || 'all'}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<GradeEntity[]>(cacheKey);
@@ -561,7 +569,7 @@ export class GradeQueryService {
   ): Promise<GradeEntity[]> {
     await this.assertClassAccess(classId, schoolId);
 
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${schoolId || 'all'}:${classId}:${subjectId || 'all'}:${academicYearId || 'all'}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_CLASS}:${this.cacheScope(schoolId)}:${classId}:${subjectId || 'all'}:${academicYearId || 'all'}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<GradeEntity[]>(cacheKey);
@@ -615,7 +623,7 @@ export class GradeQueryService {
     classId?: string,
     academicYearId?: string,
   ): Promise<GradeEntity[]> {
-    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_SUBJECT}:${subjectId}:${classId || 'all'}:${academicYearId || 'all'}`;
+    const cacheKey = `${this.CACHE_PREFIX.FIND_BY_SUBJECT}:${this.cacheScope()}:${subjectId}:${classId || 'all'}:${academicYearId || 'all'}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<GradeEntity[]>(cacheKey);
@@ -684,13 +692,13 @@ export class GradeQueryService {
   async clearCache(gradeId: string, studentId?: string): Promise<void> {
     this.logger.debug(`Clearing cache for grade: ${gradeId}`);
 
-    const keysToDelete: string[] = [`${this.CACHE_PREFIX.FIND_BY_ID}:${gradeId}`];
+    const keysToDelete: string[] = [`${this.CACHE_PREFIX.FIND_BY_ID}:${this.cacheScope()}:${gradeId}`];
 
     // Clear student-specific cache
     if (studentId) {
       // Note: cache-manager doesn't support wildcard deletion
       // In production with Redis, use pattern: grade:student:{studentId}:*
-      keysToDelete.push(`${this.CACHE_PREFIX.FIND_BY_STUDENT}:${studentId}:all`);
+      keysToDelete.push(`${this.CACHE_PREFIX.FIND_BY_STUDENT}:${this.cacheScope()}:${studentId}:all`);
     }
 
     // Clear all matching keys

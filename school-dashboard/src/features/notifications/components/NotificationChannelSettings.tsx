@@ -8,6 +8,7 @@ import { notificationsApi, type NotificationChannelSettings as Settings } from "
 import { useAuth } from "@/lib/auth/context";
 import Cookies from "js-cookie";
 import { TOKEN_CONFIG } from "@/lib/api/config";
+import { ExternalDeliveryPanel } from "./ExternalDeliveryPanel";
 
 const channels = ["notificationInAppEnabled", "notificationEmailEnabled", "notificationSmsEnabled", "notificationPushEnabled"] as const;
 
@@ -38,6 +39,7 @@ export function NotificationChannelSettings() {
           <input type="checkbox" className="h-5 w-5 shrink-0 accent-primary" checked={query.data[channel]} disabled={save.isPending} onChange={(event) => save.mutate({ [channel]: event.target.checked })} />
         </label>)}
       </div>
+      <ExternalDeliveryPanel tenantId={tenantId} />
     </section>
   );
 }

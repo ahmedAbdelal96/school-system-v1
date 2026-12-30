@@ -131,11 +131,11 @@ export class MessagingQueryService {
   }
 
   async getChatMembers(chatId: string, userId: string) {
+    await this.validation.validateMembership(chatId, userId);
+
     const cacheKey = `chat:members:${chatId}`;
     const cached = await this.cacheManager.get(cacheKey);
     if (cached) return cached;
-
-    await this.validation.validateMembership(chatId, userId);
 
     const members = await this.chatRepo.findChatMembers(chatId, true);
     const result = members.map((m) => this.mapMemberToEntity(m));

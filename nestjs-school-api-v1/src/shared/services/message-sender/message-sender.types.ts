@@ -20,6 +20,8 @@ export enum MessageStatus {
   FAILED = 'failed',
   PENDING = 'pending',
   QUEUED = 'queued',
+  /** Provider disabled or incompletely configured. Never a delivery claim. */
+  NOT_CONFIGURED = 'not-configured',
 }
 
 /**

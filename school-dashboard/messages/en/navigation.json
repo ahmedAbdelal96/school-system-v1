@@ -37,7 +37,22 @@
     "allUsers": "All Users",
     "admins": "Admins",
     "addUser": "Add User",
-    "createUser": "Add User"
+    "createUser": "Add User",
+    "checkIn": "Check-in / Check-out",
+    "cafeteriaPos": "Cafeteria POS",
+    "feesFinance": "Fees & Finance",
+    "feesFinanceOverview": "Overview",
+    "feesFinancePayments": "Payments",
+    "feesFinancePaymentPlans": "Payment configuration",
+    "feesFinanceAdjustments": "Adjustments",
+    "feesFinanceDayClose": "Day Close",
+    "library": "Library",
+    "allBooks": "All Books",
+    "addBook": "Add Book",
+    "allBorrowings": "Borrowings & Circulation",
+    "medicalRecords": "Medical Records",
+    "allMedicalRecords": "All Records",
+    "addMedicalRecord": "Add Record"
   },
   "academic": {
     "title": "Academics",
@@ -153,7 +168,6 @@
     "inventory": "Inventory",
     "stockReport": "Stock Report",
     "lostDamaged": "Lost & Damaged",
-    "cafeteria": "Cafeteria",
     "menu": "Menu",
     "orders": "Orders",
     "medical": "Medical",
@@ -199,7 +213,10 @@
     "manageComplaints": "Complaints Management",
     "partnerManagement": "Partner Management",
     "operationalRequests": "Requests & Approvals",
-    "attendanceRecords": "Attendance Records"
+    "attendanceRecords": "Attendance Records",
+    "finance": "Fees & Wallet",
+    "wallet": "Student Wallets",
+    "walletReview": "Wallet Top-up Review"
   },
   "reports": {
     "title": "Reports",
@@ -268,5 +285,53 @@
     "emailTemplates": "Email Templates",
     "systemHealth": "System Health",
     "announcements": "Announcements"
+  },
+  "roleHome": {
+    "greeting": "Hello {name}",
+    "subtitle": "Your daily tasks and quick actions in one place",
+    "quickActions": "Quick actions",
+    "loading": "Loading your home…",
+    "noRoleTitle": "Your account has no active role",
+    "noRoleBody": "Ask the school administration to activate your role; your tasks will appear here.",
+    "open": "Open",
+    "roles": {
+      "Accountant": "Accountant",
+      "HR": "Human Resources",
+      "Librarian": "Librarian",
+      "Nurse": "Nurse",
+      "CafeteriaStaff": "Cafeteria Cashier",
+      "Counselor": "Student Counselor",
+      "Receptionist": "Reception",
+      "Security": "Security",
+      "Auditor": "Auditor",
+      "Staff": "Staff",
+      "Other": "Staff",
+      "Student": "Student"
+    },
+    "actions": {
+      "collectFees": "Collect fees and track payments",
+      "wallet": "Top up and review student wallets",
+      "dayClose": "Day close",
+      "financeReports": "Finance reports",
+      "employees": "Teachers and staff",
+      "requests": "My requests and approvals",
+      "notifications": "My notifications",
+      "books": "Library books",
+      "borrowings": "Borrowings and returns",
+      "addBook": "Add a book",
+      "medicalRecords": "Medical records",
+      "addMedicalRecord": "Record a medical case",
+      "students": "Find a student",
+      "pos": "Open point of sale",
+      "checkIn": "Student check-in and check-out",
+      "reports": "Reports to review",
+      "profile": "My profile",
+      "homework": "My homework",
+      "exams": "My exams",
+      "materials": "Learning materials",
+      "attendance": "My attendance",
+      "library": "Library",
+      "finance": "My fees and wallet"
+    }
   }
 }

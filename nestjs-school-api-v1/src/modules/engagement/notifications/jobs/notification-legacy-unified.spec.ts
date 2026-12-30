@@ -2,7 +2,7 @@ import { NotificationProcessor } from './notification.processor';
 
 describe('legacy queued notification jobs', () => {
   it('use the common notification service and invalidate the recipient cache', async () => {
-    const prisma = { users: { findUnique: jest.fn().mockResolvedValue({ id: 'user', schoolId: 'school', status: 'Active', isDeleted: false }) } };
+    const prisma = { users: { findFirst: jest.fn().mockResolvedValue({ id: 'user', schoolId: 'school', status: 'Active', isDeleted: false }) } };
     const create = jest.fn().mockResolvedValue({ id: 'notification' });
     const invalidateUnreadCountCache = jest.fn();
     const worker = new NotificationProcessor({} as never, prisma as never, {} as never, {} as never, {} as never, {} as never,

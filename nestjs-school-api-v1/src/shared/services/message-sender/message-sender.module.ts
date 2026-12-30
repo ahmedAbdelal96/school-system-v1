@@ -7,21 +7,19 @@ import { WhatsAppProvider } from './providers/whatsapp.provider';
 
 /**
  * Message Sender Module
- * Global module providing SMS, Email, and WhatsApp messaging capabilities
+ * Global module providing SMS, Email, and WhatsApp messaging capabilities.
+ * Fail-closed: a channel sends only when explicitly enabled AND fully
+ * configured; otherwise results are NOT_CONFIGURED, never fake success.
  *
- * Environment variables required:
- * - SMS_ENABLED: boolean (default: false)
- * - SMS_PROVIDER: 'twilio' | 'aws-sns' | 'vonage' | 'mock' (default: 'mock')
- * - EMAIL_ENABLED: boolean (default: false)
- * - EMAIL_PROVIDER: 'sendgrid' | 'aws-ses' | 'smtp' | 'mock' (default: 'mock')
- * - WHATSAPP_ENABLED: boolean (default: false)
- * - WHATSAPP_PROVIDER: 'twilio' | 'meta' | 'mock' (default: 'mock')
- *
- * Provider-specific variables (when enabled):
- * - TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER, TWILIO_WHATSAPP_NUMBER
- * - SENDGRID_API_KEY
- * - EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME
- * - META_WHATSAPP_TOKEN, META_WHATSAPP_PHONE_ID
+ * - SMS_ENABLED=true, SMS_PROVIDER=twilio (TWILIO_ACCOUNT_SID,
+ *   TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER) or http (SMS_HTTP_URL https,
+ *   SMS_HTTP_TOKEN, SMS_FROM) for a regional JSON gateway.
+ * - EMAIL_ENABLED=true, EMAIL_PROVIDER=sendgrid (SENDGRID_API_KEY) or smtp
+ *   (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_SECURE);
+ *   EMAIL_FROM_ADDRESS required, EMAIL_FROM_NAME optional.
+ * - WHATSAPP_ENABLED=true, WHATSAPP_PROVIDER=meta (META_WHATSAPP_TOKEN,
+ *   META_WHATSAPP_PHONE_ID; optional META_WHATSAPP_API_VERSION,
+ *   META_WHATSAPP_TEMPLATE_LANG) or twilio (TWILIO_WHATSAPP_NUMBER).
  */
 @Global()
 @Module({

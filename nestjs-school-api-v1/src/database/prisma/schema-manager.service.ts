@@ -235,6 +235,12 @@ export class SchemaManagerService {
    * تحويل schoolId إلى schema name
    */
   private getSchemaName(schoolId: string): string {
+    // The schema name is interpolated into DDL (CREATE/DROP SCHEMA), which
+    // cannot bind parameters. Only a canonical UUID may ever reach that
+    // interpolation; anything else is rejected before it can break quoting.
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(schoolId)) {
+      throw new InternalServerErrorException('Invalid school id for schema operation');
+    }
     return `school_${schoolId}`;
   }
 

@@ -1,0 +1,291 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../../../database/prisma/prisma.service';
+import { TenantContextService } from '../../../common/tenant/tenant-context.service';
+import { NotificationPolicyService } from '../notifications/services/notification-policy.service';
+import {
+  ExternalChannel,
+  ExternalMessageOutboxService,
+} from './external-message-outbox.service';
+import { ReminderSettings, ReminderSettingsService } from './reminder-settings.service';
+
+export interface ReminderRunSummary {
+  enqueued: number;
+  duplicates: number;
+  skippedNoRecipient: number;
+  skippedNoChannel: number;
+}
+
+const emptySummary = (): ReminderRunSummary => ({
+  enqueued: 0,
+  duplicates: 0,
+  skippedNoRecipient: 0,
+  skippedNoChannel: 0,
+});
+
+const addDays = (dateStr: string, days: number): string => {
+  const date = new Date(`${dateStr}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+const dbDate = (dateStr: string) => new Date(`${dateStr}T00:00:00.000Z`);
+
+/** Local date/time parts for a school timezone. */
+export function localParts(now: Date, timeZone: string): { date: string; time: string; weekday: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    weekday: 'long',
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return {
+    date: `${get('year')}-${get('month')}-${get('day')}`,
+    time: `${get('hour')}:${get('minute')}`,
+    weekday: get('weekday'),
+  };
+}
+
+/**
+ * Scheduled parent communication. A one-minute repeatable job calls tick();
+ * each school's timezone, working days, reminder timing and channel order
+ * decide what runs. Enqueueing is idempotent per business event, so tick
+ * may run repeatedly (or on several instances) without duplicate messages.
+ * Existing per-school notification policy still gates sms/email channels.
+ */
+@Injectable()
+export class ScheduledRemindersService {
+  private readonly logger = new Logger(ScheduledRemindersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly outbox: ExternalMessageOutboxService,
+    private readonly reminderSettings: ReminderSettingsService,
+    private readonly policy: NotificationPolicyService,
+  ) {}
+
+  async tick(now = new Date()): Promise<{ schools: number; absence: number; fees: number }> {
+    return this.tenantContext.runAsSystem(async () => {
+      const schools = await this.prisma.schoolSettings.findMany({
+        select: { schoolId: true, timezone: true, workingDays: true },
+      });
+      let absence = 0;
+      let fees = 0;
+      for (const school of schools) {
+        try {
+          const settings = await this.reminderSettings.get(school.schoolId);
+          const local = localParts(now, school.timezone || 'Asia/Riyadh');
+          const isWorkingDay =
+            !school.workingDays?.length || school.workingDays.includes(local.weekday);
+          if (settings.absenceEnabled && isWorkingDay && local.time >= settings.absenceTime) {
+            absence += (await this.runAbsenceAlerts(school.schoolId, local.date, settings)).enqueued;
+          }
+          if (settings.feeEnabled && local.time >= settings.feeTime) {
+            fees += (await this.runFeeReminders(school.schoolId, local.date, settings)).enqueued;
+          }
+        } catch (error: any) {
+          this.logger.warn(`Reminder tick failed for school ${school.schoolId}: ${error.message}`);
+        }
+      }
+      // Deliver whatever is due (including retries) in the same tick.
+      await this.outbox.processDue();
+      return { schools: schools.length, absence, fees };
+    });
+  }
+
+  async runAbsenceAlerts(
+    schoolId: string,
+    dateStr: string,
+    settings?: ReminderSettings,
+  ): Promise<ReminderRunSummary> {
+    const summary = emptySummary();
+    return this.tenantContext.runAsSystem(async () => {
+      const effective = settings ?? (await this.reminderSettings.get(schoolId));
+      if (!effective.absenceEnabled) return summary;
+      const absences = await this.prisma.attendance.findMany({
+        where: {
+          schoolId,
+          status: 'Absent',
+          isDeleted: false,
+          OR: [
+            { attendanceDate: dbDate(dateStr) },
+            {
+              attendanceDate: null,
+              timestamp: { gte: dbDate(dateStr), lt: dbDate(addDays(dateStr, 1)) },
+            },
+          ],
+        },
+        select: { id: true, studentId: true },
+        take: 2000,
+      });
+      if (!absences.length) return summary;
+      const [school, parentsByStudent, studentNames] = await Promise.all([
+        this.prisma.schools.findUnique({ where: { id: schoolId }, select: { nameAr: true, name: true } }),
+        this.parentsForStudents(schoolId, [...new Set(absences.map((a) => a.studentId))]),
+        this.studentNames(schoolId, [...new Set(absences.map((a) => a.studentId))]),
+      ]);
+      const schoolName = school?.nameAr || school?.name || 'المدرسة';
+      for (const absence of absences) {
+        const parents = parentsByStudent.get(absence.studentId) ?? [];
+        if (!parents.length) {
+          summary.skippedNoRecipient++;
+          continue;
+        }
+        for (const parent of parents) {
+          const picked = await this.pickChannel(schoolId, effective, parent);
+          if (!picked) {
+            summary.skippedNoChannel++;
+            continue;
+          }
+          const result = await this.outbox.enqueue({
+            schoolId,
+            channel: picked.channel,
+            recipient: picked.recipient,
+            recipientUserId: parent.id,
+            kind: 'absence-alert',
+            subject: `تنبيه غياب - ${schoolName}`,
+            body:
+              `السلام عليكم، نود إعلامكم بغياب الطالب/ة ${studentNames.get(absence.studentId) ?? ''} ` +
+              `عن ${schoolName} اليوم ${dateStr}. إذا كان الغياب بعذر، فضلًا تواصلوا مع إدارة المدرسة.`,
+            dedupeKey: `absence:${absence.id}:${parent.id}:${picked.channel}`,
+          });
+          if (result.created) summary.enqueued++;
+          else summary.duplicates++;
+        }
+      }
+      return summary;
+    });
+  }
+
+  async runFeeReminders(
+    schoolId: string,
+    dateStr: string,
+    settings?: ReminderSettings,
+  ): Promise<ReminderRunSummary> {
+    const summary = emptySummary();
+    return this.tenantContext.runAsSystem(async () => {
+      const effective = settings ?? (await this.reminderSettings.get(schoolId));
+      if (!effective.feeEnabled) return summary;
+      const stages = [
+        { stage: 'before', dueDate: addDays(dateStr, effective.feeDaysBefore) },
+        { stage: 'after', dueDate: addDays(dateStr, -effective.feeDaysAfter) },
+      ];
+      const invoices = await this.prisma.feeInvoices.findMany({
+        where: {
+          schoolId,
+          isVoided: false,
+          isClosed: false,
+          balanceAmount: { gt: 0 },
+          status: { in: ['Open', 'Partial', 'Overdue'] },
+          dueDate: { in: stages.map((s) => dbDate(s.dueDate)) },
+        },
+        select: {
+          id: true,
+          studentId: true,
+          invoiceNumber: true,
+          balanceAmount: true,
+          currency: true,
+          dueDate: true,
+        },
+        take: 2000,
+      });
+      if (!invoices.length) return summary;
+      const [school, parentsByStudent, studentNames] = await Promise.all([
+        this.prisma.schools.findUnique({ where: { id: schoolId }, select: { nameAr: true, name: true } }),
+        this.parentsForStudents(schoolId, [...new Set(invoices.map((i) => i.studentId))]),
+        this.studentNames(schoolId, [...new Set(invoices.map((i) => i.studentId))]),
+      ]);
+      const schoolName = school?.nameAr || school?.name || 'المدرسة';
+      for (const invoice of invoices) {
+        const dueDateStr = invoice.dueDate.toISOString().slice(0, 10);
+        const stage = stages.find((s) => s.dueDate === dueDateStr)?.stage ?? 'due';
+        const parents = parentsByStudent.get(invoice.studentId) ?? [];
+        if (!parents.length) {
+          summary.skippedNoRecipient++;
+          continue;
+        }
+        for (const parent of parents) {
+          const picked = await this.pickChannel(schoolId, effective, parent);
+          if (!picked) {
+            summary.skippedNoChannel++;
+            continue;
+          }
+          const amount = Number(invoice.balanceAmount).toFixed(2);
+          const result = await this.outbox.enqueue({
+            schoolId,
+            channel: picked.channel,
+            recipient: picked.recipient,
+            recipientUserId: parent.id,
+            kind: 'fee-reminder',
+            subject: `تذكير رسوم - ${schoolName}`,
+            body:
+              `السلام عليكم، تذكير من ${schoolName} بالمبلغ المتبقي ${amount} ${invoice.currency ?? ''} ` +
+              `للطالب/ة ${studentNames.get(invoice.studentId) ?? ''} (فاتورة ${invoice.invoiceNumber}) ` +
+              `واستحقاقه بتاريخ ${dueDateStr}. شكرًا لتعاونكم.`,
+            dedupeKey: `fee:${invoice.id}:${stage}:${dueDateStr}:${parent.id}:${picked.channel}`,
+          });
+          if (result.created) summary.enqueued++;
+          else summary.duplicates++;
+        }
+      }
+      return summary;
+    });
+  }
+
+  /** First usable channel in the school's preferred order, policy-gated. */
+  private async pickChannel(
+    schoolId: string,
+    settings: ReminderSettings,
+    parent: { phone: string | null; email: string | null },
+  ): Promise<{ channel: ExternalChannel; recipient: string } | null> {
+    const policy = await this.policy.get(schoolId).catch(() => null);
+    for (const channel of settings.channels) {
+      if (channel === 'sms' && policy && !policy.notificationSmsEnabled) continue;
+      if (channel === 'email' && policy && !policy.notificationEmailEnabled) continue;
+      // WhatsApp has no legacy policy toggle; including it in the school's
+      // reminder channels is the school's explicit opt-in.
+      const recipient = channel === 'email' ? parent.email : parent.phone;
+      if (recipient) return { channel, recipient };
+    }
+    return null;
+  }
+
+  private async parentsForStudents(schoolId: string, studentIds: string[]) {
+    const links = await this.prisma.parentStudents.findMany({
+      where: { schoolId, studentId: { in: studentIds }, parentId: { not: null } },
+      select: { studentId: true, parentId: true },
+    });
+    const parentIds = [...new Set(links.map((l) => l.parentId!))];
+    const users = parentIds.length
+      ? await this.prisma.users.findMany({
+          where: { id: { in: parentIds }, schoolId, status: 'Active', isDeleted: false },
+          select: { id: true, phone: true, email: true },
+        })
+      : [];
+    const byId = new Map(users.map((u) => [u.id, u]));
+    const result = new Map<string, { id: string; phone: string | null; email: string | null }[]>();
+    for (const link of links) {
+      const user = byId.get(link.parentId!);
+      if (!user || !link.studentId) continue;
+      const list = result.get(link.studentId) ?? [];
+      if (!list.some((p) => p.id === user.id)) list.push(user);
+      result.set(link.studentId, list);
+    }
+    return result;
+  }
+
+  private async studentNames(schoolId: string, studentIds: string[]) {
+    const students = await this.prisma.students.findMany({
+      where: { id: { in: studentIds }, schoolId },
+      select: { id: true, users: { select: { fullName: true, nameAr: true } } },
+    });
+    return new Map(
+      students.map((s) => [s.id, s.users?.nameAr || s.users?.fullName || '']),
+    );
+  }
+}

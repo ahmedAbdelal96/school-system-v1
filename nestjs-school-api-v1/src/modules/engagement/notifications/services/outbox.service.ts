@@ -61,6 +61,18 @@ export class OutboxService {
     );
   }
 
+  /** Provider disabled/incomplete: explicit terminal state, no retry storm. */
+  async markNotConfigured(id: string, errorMessage: string): Promise<void> {
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE outbox_events
+       SET status = 'NotConfigured'::"OutboxStatus", last_error = $2,
+           next_retry_at = NULL, updated_at = NOW()
+       WHERE _id = $1::uuid`,
+      id,
+      errorMessage.slice(0, 1000),
+    );
+  }
+
   async markSuppressed(id: string): Promise<void> {
     await this.prisma.$executeRawUnsafe(
       `UPDATE outbox_events SET status = 'Suppressed'::"OutboxStatus", last_error = 'Channel disabled by school', updated_at = NOW() WHERE _id = $1::uuid`,

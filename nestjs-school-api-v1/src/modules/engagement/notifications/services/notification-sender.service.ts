@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { NotificationPolicyService } from './notification-policy.service';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { AppLoggerService } from '../../../../logger/logger.service';
@@ -27,6 +28,8 @@ import {
 
 @Injectable()
 export class NotificationSenderService {
+  private readonly tenantContext: TenantContextService;
+
   constructor(
     @InjectQueue(NOTIFICATION_QUEUE) private readonly notificationQueue: Queue,
     private readonly repository: NotificationRepository,
@@ -38,8 +41,34 @@ export class NotificationSenderService {
     private readonly outboxService: OutboxService,
     private readonly logger: AppLoggerService,
     @Optional() private readonly policy?: NotificationPolicyService,
+    @Optional() tenantContext?: TenantContextService,
   ) {
+    this.tenantContext = tenantContext ?? new TenantContextService();
     this.logger.setContext(NotificationSenderService.name);
+  }
+
+  /**
+   * Producer school scope: explicit caller school wins, otherwise the
+   * request tenant context (internal event handlers run inside it). A
+   * conflict between the two is rejected instead of silently picking one.
+   */
+  private producerSchoolId(currentUser?: { schoolId?: string }): string | undefined {
+    const contextSchoolId = this.tenantContext.getSchoolId() ?? undefined;
+    if (currentUser?.schoolId && contextSchoolId && currentUser.schoolId !== contextSchoolId) {
+      throw new Error('Notification producer school scope mismatch');
+    }
+    return currentUser?.schoolId ?? contextSchoolId;
+  }
+
+  /** Queue jobs must carry a schoolId; refuse to enqueue without one. */
+  private requireProducerSchoolId(currentUser?: { schoolId?: string }): string {
+    const schoolId = this.producerSchoolId(currentUser);
+    if (!schoolId) {
+      throw new Error(
+        'Notification job rejected: schoolId is required (no producer school context)',
+      );
+    }
+    return schoolId;
   }
 
   // =========================================================================
@@ -52,13 +81,17 @@ export class NotificationSenderService {
   ): Promise<NotificationEntity> {
     this.logger.log(`Queueing notification for user: ${dto.userId}`, 'send');
 
+    const schoolId = this.producerSchoolId(currentUser);
     const { result } = await this.idempotencyService.execute<NotificationEntity>({
       key: dto.idempotencyKey,
-      scope: this.buildIdempotencyScope('single', currentUser?.schoolId, dto.userId),
+      scope: this.buildIdempotencyScope('single', schoolId, dto.userId),
       requestPayload: dto,
       handler: async () => {
         // For immediate response, create notification directly
-        const notification = await this.notificationService.create(dto, currentUser);
+        const notification = await this.notificationService.create(
+          dto,
+          schoolId ? { schoolId } : currentUser,
+        );
 
         // Invalidate cache
         await this.queryService.invalidateUnreadCountCache(dto.userId);
@@ -95,7 +128,7 @@ export class NotificationSenderService {
       sendPushEnabled: dto.sendPushEnabled,
       sendEmailEnabled: dto.sendEmailEnabled,
       sendSmsEnabled: dto.sendSmsEnabled,
-      schoolId: currentUser?.schoolId,
+      schoolId: this.requireProducerSchoolId(currentUser),
     };
 
     const job = await this.notificationQueue.add(
@@ -120,12 +153,13 @@ export class NotificationSenderService {
     // Validate bulk limit
     this.validationService.validateBulkLimit(dto.userIds.length);
 
-    // Validate users exist
-    const existingUserIds = await this.validationService.validateUsersExist(dto.userIds);
+    const schoolId = this.producerSchoolId(currentUser);
+    // Validate users exist (inside the producer school when known)
+    const existingUserIds = await this.validationService.validateUsersExist(dto.userIds, schoolId);
 
     const { result: notifications } = await this.idempotencyService.execute<NotificationEntity[]>({
       key: dto.idempotencyKey,
-      scope: this.buildIdempotencyScope('bulk', currentUser?.schoolId, null),
+      scope: this.buildIdempotencyScope('bulk', schoolId, null),
       requestPayload: { ...dto, userIds: [...existingUserIds].sort() },
       handler: async () => {
         const createdNotifications: NotificationEntity[] = [];
@@ -150,7 +184,7 @@ export class NotificationSenderService {
                 sendEmailEnabled: dto.sendEmailEnabled,
                 sendSmsEnabled: dto.sendSmsEnabled,
               },
-              currentUser,
+              schoolId ? { schoolId } : currentUser,
             );
 
             createdNotifications.push(notification);
@@ -201,7 +235,7 @@ export class NotificationSenderService {
       sendPushEnabled: dto.sendPushEnabled,
       sendEmailEnabled: dto.sendEmailEnabled,
       sendSmsEnabled: dto.sendSmsEnabled,
-      schoolId: currentUser?.schoolId,
+      schoolId: this.requireProducerSchoolId(currentUser),
     };
 
     const job = await this.notificationQueue.add(
@@ -291,19 +325,32 @@ export class NotificationSenderService {
   async processScheduledNotifications(): Promise<number> {
     this.logger.log('Processing scheduled notifications', 'processScheduled');
 
-    const scheduledNotifications = await this.repository.findScheduledNotifications();
+    // Cross-school system scan; each notification is then handled inside
+    // its own school scope.
+    const scheduledNotifications = await this.tenantContext.runAsSystem(() =>
+      this.repository.findScheduledNotifications(),
+    );
 
     let processed = 0;
 
     for (const notification of scheduledNotifications) {
+      if (!notification.schoolId) {
+        this.logger.warn(
+          `Scheduled notification ${notification.id} skipped: missing schoolId`,
+          'processScheduled',
+        );
+        continue;
+      }
       try {
-        await this.queueDelivery(notification as any, {
-          sendPushEnabled: notification.sendPushEnabled,
-          sendEmailEnabled: notification.sendEmailEnabled,
-          sendSmsEnabled: notification.sendSmsEnabled,
-        });
+        await this.tenantContext.run(notification.schoolId, async () => {
+          await this.queueDelivery(notification as any, {
+            sendPushEnabled: notification.sendPushEnabled,
+            sendEmailEnabled: notification.sendEmailEnabled,
+            sendSmsEnabled: notification.sendSmsEnabled,
+          });
 
-        await this.notificationService.markAsSent(notification.id);
+          await this.notificationService.markAsSent(notification.id);
+        });
         processed++;
       } catch (error: any) {
         this.logger.error(
@@ -356,6 +403,8 @@ export class NotificationSenderService {
     title: string,
     body: string,
     options: {
+      /** Producer school; defaults to the request tenant context. Required for async jobs. */
+      schoolId?: string;
       priority?: NotificationPriority | string;
       titleAr?: string;
       data?: Record<string, any>;
@@ -363,17 +412,20 @@ export class NotificationSenderService {
       imageUrl?: string;
     } = {},
   ): Promise<NotificationEntity> {
-    return this.send({
-      userId,
-      type: type as NotificationType,
-      title,
-      body,
-      priority: (options.priority as NotificationPriority) || NotificationPriority.Medium,
-      titleAr: options.titleAr,
-      data: options.data,
-      actionUrl: options.actionUrl,
-      imageUrl: options.imageUrl,
-    });
+    return this.send(
+      {
+        userId,
+        type: type as NotificationType,
+        title,
+        body,
+        priority: (options.priority as NotificationPriority) || NotificationPriority.Medium,
+        titleAr: options.titleAr,
+        data: options.data,
+        actionUrl: options.actionUrl,
+        imageUrl: options.imageUrl,
+      },
+      { schoolId: options.schoolId },
+    );
   }
 
   async notifyUsers(
@@ -382,6 +434,8 @@ export class NotificationSenderService {
     title: string,
     body: string,
     options: {
+      /** Producer school; defaults to the request tenant context. Required for async jobs. */
+      schoolId?: string;
       priority?: NotificationPriority | string;
       titleAr?: string;
       data?: Record<string, any>;
@@ -389,17 +443,20 @@ export class NotificationSenderService {
       imageUrl?: string;
     } = {},
   ): Promise<NotificationEntity[]> {
-    return this.bulkSend({
-      userIds,
-      type: type as NotificationType,
-      title,
-      body,
-      priority: (options.priority as NotificationPriority) || NotificationPriority.Medium,
-      titleAr: options.titleAr,
-      data: options.data,
-      actionUrl: options.actionUrl,
-      imageUrl: options.imageUrl,
-    });
+    return this.bulkSend(
+      {
+        userIds,
+        type: type as NotificationType,
+        title,
+        body,
+        priority: (options.priority as NotificationPriority) || NotificationPriority.Medium,
+        titleAr: options.titleAr,
+        data: options.data,
+        actionUrl: options.actionUrl,
+        imageUrl: options.imageUrl,
+      },
+      { schoolId: options.schoolId },
+    );
   }
 
   // =========================================================================
@@ -412,6 +469,8 @@ export class NotificationSenderService {
     title: string,
     body: string,
     options: {
+      /** Producer school; defaults to the request tenant context. Required for async jobs. */
+      schoolId?: string;
       priority?: NotificationPriority | string;
       titleAr?: string;
       data?: Record<string, any>;
@@ -419,17 +478,20 @@ export class NotificationSenderService {
       imageUrl?: string;
     } = {},
   ): Promise<{ jobId: string | number }> {
-    return this.sendAsync({
-      userId,
-      type: type as NotificationType,
-      title,
-      body,
-      priority: (options.priority as NotificationPriority) || NotificationPriority.Medium,
-      titleAr: options.titleAr,
-      data: options.data,
-      actionUrl: options.actionUrl,
-      imageUrl: options.imageUrl,
-    });
+    return this.sendAsync(
+      {
+        userId,
+        type: type as NotificationType,
+        title,
+        body,
+        priority: (options.priority as NotificationPriority) || NotificationPriority.Medium,
+        titleAr: options.titleAr,
+        data: options.data,
+        actionUrl: options.actionUrl,
+        imageUrl: options.imageUrl,
+      },
+      { schoolId: options.schoolId },
+    );
   }
 
   async notifyUsersAsync(
@@ -438,6 +500,8 @@ export class NotificationSenderService {
     title: string,
     body: string,
     options: {
+      /** Producer school; defaults to the request tenant context. Required for async jobs. */
+      schoolId?: string;
       priority?: NotificationPriority | string;
       titleAr?: string;
       data?: Record<string, any>;
@@ -445,17 +509,20 @@ export class NotificationSenderService {
       imageUrl?: string;
     } = {},
   ): Promise<{ jobId: string | number }> {
-    return this.bulkSendAsync({
-      userIds,
-      type: type as NotificationType,
-      title,
-      body,
-      priority: (options.priority as NotificationPriority) || NotificationPriority.Medium,
-      titleAr: options.titleAr,
-      data: options.data,
-      actionUrl: options.actionUrl,
-      imageUrl: options.imageUrl,
-    });
+    return this.bulkSendAsync(
+      {
+        userIds,
+        type: type as NotificationType,
+        title,
+        body,
+        priority: (options.priority as NotificationPriority) || NotificationPriority.Medium,
+        titleAr: options.titleAr,
+        data: options.data,
+        actionUrl: options.actionUrl,
+        imageUrl: options.imageUrl,
+      },
+      { schoolId: options.schoolId },
+    );
   }
 
   // =========================================================================
@@ -475,6 +542,22 @@ export class NotificationSenderService {
     },
   ): Promise<void> {
     try {
+      if (!notification.schoolId) {
+        this.logger.error(
+          `Delivery for notification ${notification.id} rejected: missing schoolId`,
+          undefined,
+          'queueDelivery',
+        );
+        return;
+      }
+      if (context?.schoolId && context.schoolId !== notification.schoolId) {
+        this.logger.error(
+          `Delivery for notification ${notification.id} rejected: school scope mismatch`,
+          undefined,
+          'queueDelivery',
+        );
+        return;
+      }
       if (this.policy) {
         const policy = await this.policy.get(notification.schoolId);
         options = {
@@ -500,6 +583,7 @@ export class NotificationSenderService {
       const shouldResolveContacts =
         Boolean(options.sendEmailEnabled) || Boolean(options.sendSmsEnabled);
       let recipientUser: {
+        schoolId?: string | null;
         email?: string | null;
         phone?: string | null;
       } | null = null;
@@ -507,6 +591,13 @@ export class NotificationSenderService {
       if (shouldResolveContacts) {
         try {
           recipientUser = await this.validationService.validateUserExists(notification.userId);
+          if (recipientUser.schoolId !== notification.schoolId) {
+            this.logger.warn(
+              `Recipient ${notification.userId} is outside notification school scope; contacts not used`,
+              'queueDelivery',
+            );
+            recipientUser = null;
+          }
         } catch (error: any) {
           // Contact resolution must not block other channels (e.g., push).
           this.logger.warn(

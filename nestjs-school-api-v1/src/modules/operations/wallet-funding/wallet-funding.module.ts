@@ -11,6 +11,6 @@ import { PaymobService } from './providers';
   imports: [PrismaModule, WalletModule],
   controllers: [WalletFundingController, WalletFundingAdminController, WalletFundingWebhooksController],
   providers: [WalletFundingService, PaymobService],
-  exports: [WalletFundingService],
+  exports: [WalletFundingService, PaymobService],
 })
 export class WalletFundingModule {}

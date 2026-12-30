@@ -108,10 +108,22 @@
     "retry": "Try again",
     "saved": "Delivery settings saved.",
     "saveError": "Could not save settings. Try again.",
-    "notificationInAppEnabled": { "title": "In the platform", "description": "Show new notifications in the recipient's account." },
-    "notificationEmailEnabled": { "title": "Email", "description": "Send notifications to the recipient's email address." },
-    "notificationSmsEnabled": { "title": "Text messages", "description": "Send notifications to the recipient's phone." },
-    "notificationPushEnabled": { "title": "Device notifications", "description": "Send an alert to the recipient's device when the service is available." }
+    "notificationInAppEnabled": {
+      "title": "In the platform",
+      "description": "Show new notifications in the recipient's account."
+    },
+    "notificationEmailEnabled": {
+      "title": "Email",
+      "description": "Send notifications to the recipient's email address."
+    },
+    "notificationSmsEnabled": {
+      "title": "Text messages",
+      "description": "Send notifications to the recipient's phone."
+    },
+    "notificationPushEnabled": {
+      "title": "Device notifications",
+      "description": "Send an alert to the recipient's device when the service is available."
+    }
   },
   "recipientWorkspace": {
     "title": "Recipient Targeting",
@@ -164,5 +176,6 @@
       "Locked": "Locked",
       "Deleted": "Deleted"
     }
-  }
+  },
+  "retry": "Try again"
 }

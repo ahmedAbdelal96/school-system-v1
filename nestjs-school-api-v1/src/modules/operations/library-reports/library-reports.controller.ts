@@ -19,7 +19,7 @@ export class LibraryReportsController {
   ) {}
 
   @Get('overview')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get library operations overview summary' })
   @ApiResponse({ status: 200, type: LibraryOverviewResponseEntity })
   getOverview(
@@ -31,7 +31,7 @@ export class LibraryReportsController {
   }
 
   @Get('overview/trend')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get library operations trend' })
   @ApiResponse({ status: 200, type: LibraryOverviewTrendResponseEntity })
   getOverviewTrend(
@@ -43,7 +43,7 @@ export class LibraryReportsController {
   }
 
   @Get('overview/breakdown')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get library operations breakdown by category/class/borrower type' })
   @ApiResponse({ status: 200, type: LibraryOverviewBreakdownResponseEntity })
   getOverviewBreakdown(
@@ -55,7 +55,7 @@ export class LibraryReportsController {
   }
 
   @Get('overview/details')
-  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'], requireSchoolAccess: true })
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian', 'Auditor'], requireSchoolAccess: true })
   @ApiOperation({ summary: 'Get actionable overdue/active borrowing detail rows' })
   @ApiResponse({ status: 200, type: LibraryOverviewDetailsResponseEntity })
   getOverviewDetails(

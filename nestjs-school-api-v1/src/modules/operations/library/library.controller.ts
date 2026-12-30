@@ -66,7 +66,7 @@ export class LibraryController {
 
   @Post('books')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -83,7 +83,7 @@ export class LibraryController {
 
   @Post('books/bulk')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -135,7 +135,7 @@ export class LibraryController {
 
   @Put('books/:id')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -154,7 +154,7 @@ export class LibraryController {
 
   @Put('books/:id/status')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -173,7 +173,7 @@ export class LibraryController {
 
   @Delete('books/:id')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -196,7 +196,7 @@ export class LibraryController {
 
   @Post('borrow')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -223,7 +223,7 @@ export class LibraryController {
 
   @Put('return/:recordId')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -242,7 +242,7 @@ export class LibraryController {
 
   @Put('renew/:recordId')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -261,7 +261,7 @@ export class LibraryController {
 
   @Get('borrowings')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -328,7 +328,7 @@ export class LibraryController {
 
   @Get('stats')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -342,7 +342,7 @@ export class LibraryController {
 
   @Get('overdue')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -356,7 +356,7 @@ export class LibraryController {
 
   @Get('top-books')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -378,7 +378,7 @@ export class LibraryController {
 
   @Get('monthly-trend')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({
@@ -400,7 +400,7 @@ export class LibraryController {
 
   @Post('sync-overdue')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Librarian'],
     requireSchoolAccess: true,
   })
   @ApiOperation({

@@ -3089,7 +3089,7 @@ model FeeInvoices {
   paymentPolicyId String?          @db.Uuid
   paymentOptionId String?          @db.Uuid
   paymentScheduleSnapshot Json?
-  invoiceNumber  String           @unique @db.VarChar(100)
+  invoiceNumber  String           @db.VarChar(100)
   generationKey  String?          @db.VarChar(120)
   financialIdentitySnapshot Json?
   currency       String?          @db.VarChar(3)
@@ -3129,6 +3129,7 @@ model FeeInvoices {
   @@index([schoolId, termId], map: "idx_fee_invoices_term")
   @@index([schoolId, isVoided, isLocked], map: "idx_fee_invoices_lifecycle")
   @@unique([schoolId, generationKey], map: "uniq_fee_invoice_generation_key")
+  @@unique([schoolId, invoiceNumber], map: "uniq_fee_invoices_school_number")
   @@map("fee_invoices")
 }
 

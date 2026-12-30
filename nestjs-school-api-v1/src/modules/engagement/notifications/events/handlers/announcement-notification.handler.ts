@@ -60,6 +60,7 @@ export class AnnouncementNotificationHandler extends BaseNotificationHandler {
       const notificationPriority = this.mapPriority(priority);
 
       await this.sender.notifyUsersAsync(userIds, NotificationType.Announcement, title, body, {
+        schoolId,
         titleAr,
         priority: notificationPriority,
         data: { announcementId, type: 'announcement_posted' },
@@ -93,6 +94,7 @@ export class AnnouncementNotificationHandler extends BaseNotificationHandler {
       const body = `${eventTitle} - ${formattedDate}`;
 
       await this.sender.notifyUsersAsync(userIds, NotificationType.Announcement, title, body, {
+        schoolId,
         titleAr,
         priority: NotificationPriority.Medium,
         data: { eventId, type: 'event_created' },

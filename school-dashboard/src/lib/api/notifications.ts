@@ -31,10 +31,47 @@ export interface NotificationChannelSettings {
   notificationSmsEnabled: boolean;
 }
 
+export type ExternalMessageState =
+  | 'pending' | 'sent' | 'failed' | 'not-configured' | 'suppressed';
+
+export interface ExternalMessage {
+  id: string;
+  kind: string | null;
+  channel: string;
+  state: ExternalMessageState;
+  recipient: string;
+  subject: string | null;
+  body: string | null;
+  attempts: number;
+  maxAttempts: number;
+  lastError: string | null;
+  provider: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface ReminderSettings {
+  absenceEnabled: boolean;
+  feeEnabled: boolean;
+  absenceTime: string;
+  feeTime: string;
+  feeDaysBefore: number;
+  feeDaysAfter: number;
+  channels: Array<'whatsapp' | 'sms' | 'email'>;
+}
+
 export const notificationsApi = {
   getChannelSettings: () => httpClient.get<NotificationChannelSettings>(`${BASE_URL}/channel-settings`),
   updateChannelSettings: (data: Partial<NotificationChannelSettings>) =>
     httpClient.patch<NotificationChannelSettings>(`${BASE_URL}/channel-settings`, data),
+  getExternalOutbox: () =>
+    httpClient.get<ExternalMessage[]>(`${BASE_URL}/external/outbox`),
+  retryExternalMessage: (id: string) =>
+    httpClient.post(`${BASE_URL}/external/outbox/${id}/retry`),
+  getReminderSettings: () =>
+    httpClient.get<ReminderSettings>(`${BASE_URL}/external/reminder-settings`),
+  updateReminderSettings: (data: Partial<ReminderSettings>) =>
+    httpClient.patch<ReminderSettings>(`${BASE_URL}/external/reminder-settings`, data),
   // ─── User Notification APIs (all authenticated roles) ───────────────────────
 
   /** GET /notifications — current user's notifications (paginated) */

@@ -193,7 +193,7 @@ export class CacheWarmingService implements OnModuleInit {
       {
         key: 'grade-levels:all',
         ttl: 24 * 60 * 60, // 24 hours
-        enabled: true,
+        enabled: false, // disabled: school-owned data must not be cached under a school-less key
         fetchFn: async () => {
           return this.prisma.gradeLevels.findMany({
             orderBy: { createdAt: 'asc' },
@@ -205,7 +205,7 @@ export class CacheWarmingService implements OnModuleInit {
       {
         key: 'subjects:all',
         ttl: 24 * 60 * 60, // 24 hours
-        enabled: true,
+        enabled: false, // disabled: school-owned data must not be cached under a school-less key
         fetchFn: async () => {
           return this.prisma.subjects.findMany({
             orderBy: { name: 'asc' },
@@ -217,7 +217,7 @@ export class CacheWarmingService implements OnModuleInit {
       {
         key: 'academic-years:all',
         ttl: 1 * 60 * 60, // 1 hour
-        enabled: true,
+        enabled: false, // disabled: school-owned data must not be cached under a school-less key
         fetchFn: async () => {
           return this.prisma.academicYears.findMany({
             orderBy: { startDate: 'desc' },
@@ -229,7 +229,7 @@ export class CacheWarmingService implements OnModuleInit {
       {
         key: 'grading-scales:all',
         ttl: 24 * 60 * 60, // 24 hours
-        enabled: true,
+        enabled: false, // disabled: school-owned data must not be cached under a school-less key
         fetchFn: async () => {
           return this.prisma.gradingScales.findMany({
             include: {
@@ -245,7 +245,7 @@ export class CacheWarmingService implements OnModuleInit {
       {
         key: 'schools:active',
         ttl: 1 * 60 * 60, // 1 hour
-        enabled: true,
+        enabled: false, // disabled: school-owned data must not be cached under a school-less key
         fetchFn: async () => {
           return this.prisma.schools.findMany({
             where: {

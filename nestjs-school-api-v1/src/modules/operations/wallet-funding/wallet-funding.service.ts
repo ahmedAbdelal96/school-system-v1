@@ -5,6 +5,7 @@ import {
   BadRequestException,
   ConflictException,
   UnauthorizedException,
+  Optional,
 } from '@nestjs/common';
 import {
   GatewayProvider,
@@ -20,6 +21,7 @@ import {
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { TenantContextService } from '../../../common/tenant/tenant-context.service';
 import {
   assertCurrencyMatches,
   resolveSchoolCurrency,
@@ -54,7 +56,12 @@ export class WalletFundingService {
     private readonly paymobService: PaymobService,
     private readonly walletService: WalletService,
     private readonly configService: ConfigService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+
+  private runSystem<T>(callback: () => Promise<T>, reason: string): Promise<T> {
+    return this.tenantContext ? this.tenantContext.runAsSystem(callback, reason) : callback();
+  }
 
   async getParentWalletSummary(
     schoolId: string,
@@ -711,34 +718,48 @@ export class WalletFundingService {
 
     const signature = this.extractWebhookSignature(headers, query, body);
     const signatureValid = signature ? this.verifyPaymobSignature(body, signature, hmacSecret) : false;
-    const webhookLog = await this.prisma.gatewayWebhookLogs.create({
-      data: {
-        schoolId: this.resolveSchoolIdFromWebhook(body) ?? undefined,
-        provider,
-        eventType: String(this.extractWebhookEventType(body)),
-        externalEventId: this.extractWebhookExternalEventId(body),
-        headers: { 'x-paymob-hmac': signature ?? null } as Prisma.InputJsonValue,
-        payload: body as Prisma.InputJsonValue,
-        signatureValid,
-        status: signatureValid ? GatewayWebhookStatus.Received : GatewayWebhookStatus.Failed,
-        errorReason: signatureValid ? null : 'Invalid Paymob HMAC/signature',
-      },
-    });
+    // Never trust a schoolId from the unverified webhook body: the log
+    // starts unscoped under a narrow system scope and is stamped with
+    // the matched intent's school below.
+    const webhookLog = await this.runSystem(
+      () =>
+        this.prisma.gatewayWebhookLogs.create({
+          data: {
+            schoolId: undefined,
+            provider,
+            eventType: String(this.extractWebhookEventType(body)),
+            externalEventId: this.extractWebhookExternalEventId(body),
+            headers: { 'x-paymob-hmac': signature ?? null } as Prisma.InputJsonValue,
+            payload: body as Prisma.InputJsonValue,
+            signatureValid,
+            status: signatureValid ? GatewayWebhookStatus.Received : GatewayWebhookStatus.Failed,
+            errorReason: signatureValid ? null : 'Invalid Paymob HMAC/signature',
+          },
+        }),
+      'wallet webhook log creation before intent resolution',
+    );
 
     if (!signatureValid) {
       throw new UnauthorizedException('Invalid Paymob HMAC/signature');
     }
 
-    const intentMatch = await this.findMatchingTopUpIntent(body);
+    const intentMatch = await this.runSystem(
+      () => this.findMatchingTopUpIntent(body),
+      'wallet webhook intent lookup after HMAC verification',
+    );
     if (!intentMatch) {
-      await this.prisma.gatewayWebhookLogs.update({
-        where: { id: webhookLog.id },
-        data: {
-          status: GatewayWebhookStatus.Ignored,
-          processedAt: new Date(),
-          errorReason: 'No matching wallet top-up intent found',
-        },
-      });
+      await this.runSystem(
+        () =>
+          this.prisma.gatewayWebhookLogs.update({
+            where: { id: webhookLog.id },
+            data: {
+              status: GatewayWebhookStatus.Ignored,
+              processedAt: new Date(),
+              errorReason: 'No matching wallet top-up intent found',
+            },
+          }),
+        'wallet webhook log update for unmatched intent',
+      );
 
       return {
         intentId: '',
@@ -749,6 +770,21 @@ export class WalletFundingService {
       };
     }
 
+    const { intent, schoolId, providerTransactionId, providerOrderId, providerReference } = intentMatch;
+    if (this.tenantContext && schoolId) {
+      return this.tenantContext.run(schoolId, () =>
+        this.processMatchedWalletWebhookInternal(body, webhookLog, intentMatch),
+      );
+    }
+    return this.processMatchedWalletWebhookInternal(body, webhookLog, intentMatch);
+  }
+
+  private async processMatchedWalletWebhookInternal(
+    body: Record<string, any>,
+    webhookLog: GatewayWebhookLogs,
+    intentMatch: NonNullable<Awaited<ReturnType<WalletFundingService['findMatchingTopUpIntent']>>>,
+  ): Promise<WalletTopUpWebhookResponseEntity> {
+    const provider = GatewayProvider.Paymob;
     const { intent, schoolId, providerTransactionId, providerOrderId, providerReference } = intentMatch;
     await this.prisma.gatewayWebhookLogs.update({ where: { id: webhookLog.id }, data: { schoolId, walletTopUpIntentId: intent.id } });
     const event = body.obj && typeof body.obj === 'object' ? body.obj : body;
@@ -1370,13 +1406,6 @@ export class WalletFundingService {
       current = current[part];
     }
     return current;
-  }
-
-  private resolveSchoolIdFromWebhook(body: Record<string, any>): string | null {
-    return (
-      this.extractString(body, ['schoolId', 'school_id', 'obj.schoolId', 'obj.school_id']) ??
-      null
-    );
   }
 
   private buildConfirmationIdempotencyKey(intentId: string, _sourceId?: string | null): string {

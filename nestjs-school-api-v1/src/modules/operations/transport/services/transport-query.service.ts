@@ -1,4 +1,6 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { BusRepository, BusIncludeOptions } from '../repositories/bus.repository';
@@ -22,7 +24,13 @@ export class TransportQueryService {
     @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private readonly busRepo: BusRepository,
     private readonly routeRepo: RouteRepository,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // ===== BUS QUERIES =====
 
@@ -119,7 +127,7 @@ export class TransportQueryService {
     schoolId: string,
     includeDetails = false,
   ): Promise<BusEntity | null> {
-    const cacheKey = `bus:${busId}:${includeDetails}`;
+    const cacheKey = `bus:${schoolId}:${busId}:${includeDetails}`;
     const cached = await this.cacheManager.get<BusEntity>(cacheKey);
     if (cached) return cached;
 
@@ -232,9 +240,10 @@ export class TransportQueryService {
 
   // ===== CACHE INVALIDATION =====
 
-  async invalidateBusCache(busId: string): Promise<void> {
-    await this.cacheManager.del(`bus:${busId}:true`);
-    await this.cacheManager.del(`bus:${busId}:false`);
+  async invalidateBusCache(busId: string, schoolId?: string): Promise<void> {
+    const scope = this.cacheScope(schoolId);
+    await this.cacheManager.del(`bus:${scope}:${busId}:true`);
+    await this.cacheManager.del(`bus:${scope}:${busId}:false`);
   }
 
   async invalidateStatsCache(schoolId: string): Promise<void> {

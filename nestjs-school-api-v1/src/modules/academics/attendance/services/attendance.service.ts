@@ -129,7 +129,7 @@ export class AttendanceService {
     const eventTimestamp = data.timestamp || new Date();
 
     return this.prisma.$transaction(async (tx) => {
-      await this.concurrency.lockStudentsForUpdate(tx, [data.studentId]);
+      await this.concurrency.lockStudentsForUpdate(tx, [data.studentId], data.schoolId);
 
       // Step 1: Validate student exists and is active
       const student = await this.validation.validateStudentExists(data.studentId, tx);
@@ -408,7 +408,7 @@ export class AttendanceService {
     this.logger.log(`Creating check-out for session ${sessionId}`);
 
     return this.prisma.$transaction(async (tx) => {
-      await this.concurrency.lockStudentsForUpdate(tx, [data.studentId]);
+      await this.concurrency.lockStudentsForUpdate(tx, [data.studentId], data.schoolId);
 
       // Step 1: Validate check-in exists
       const checkIn = await this.validation.validateCheckInExists(sessionId, tx);
@@ -561,7 +561,7 @@ export class AttendanceService {
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
       }
-      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId]);
+      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId], currentAttendance.schoolId);
       currentAttendance = await this.repository.findById(id, false, tx);
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
@@ -655,7 +655,7 @@ export class AttendanceService {
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
       }
-      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId]);
+      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId], currentAttendance.schoolId);
       currentAttendance = await this.repository.findById(id, false, tx);
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
@@ -711,7 +711,7 @@ export class AttendanceService {
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
       }
-      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId]);
+      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId], currentAttendance.schoolId);
       currentAttendance = await this.repository.findById(id, true, tx);
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
@@ -770,7 +770,7 @@ export class AttendanceService {
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
       }
-      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId]);
+      await this.concurrency.lockStudentsForUpdate(tx, [currentAttendance.studentId], currentAttendance.schoolId);
       currentAttendance = await this.repository.findById(id, true, tx);
       if (!currentAttendance || (schoolId && currentAttendance.schoolId !== schoolId)) {
         throw new NotFoundException(`Attendance record with ID "${id}" not found`);
@@ -869,7 +869,13 @@ export class AttendanceService {
       // Lock all students once, in a stable global order. The partial unique
       // index protects class obligations; the shared row lock also makes daily
       // movement duplicate checks deterministic across application instances.
-      await this.concurrency.lockStudentsForUpdate(tx, studentIds);
+      for (const schoolId of schoolIds) {
+        await this.concurrency.lockStudentsForUpdate(
+          tx,
+          records.filter((record) => record.schoolId === schoolId).map((r) => r.studentId),
+          schoolId,
+        );
+      }
 
       for (const [index, data] of records.entries()) {
         const student = studentsById.get(data.studentId);

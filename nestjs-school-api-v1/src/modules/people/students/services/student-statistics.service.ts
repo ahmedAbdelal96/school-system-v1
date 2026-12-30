@@ -1,4 +1,6 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, Optional } from '@nestjs/common';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
+import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
@@ -69,9 +71,15 @@ export class StudentStatisticsService {
     private readonly logger: AppLoggerService,
     @Inject(CACHE_MANAGER)
     private readonly cacheManager: Cache,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {
     this.logger.setContext(StudentStatisticsService.name);
   }
+  /** School scope for cache keys: explicit school, else request tenant, else 'unscoped'. */
+  private cacheScope(explicitSchoolId?: string | null): string {
+    return resolveCacheSchoolScope(explicitSchoolId, this.tenantContext);
+  }
+
 
   // =========================================================================
   // INDIVIDUAL STUDENT STATISTICS
@@ -107,7 +115,7 @@ export class StudentStatisticsService {
     this.logger.debug(`Getting statistics for student: ${studentId}`);
 
     // Try cache first
-    const cacheKey = `${this.CACHE_PREFIX.STUDENT_STATS}:${studentId}`;
+    const cacheKey = `${this.CACHE_PREFIX.STUDENT_STATS}:${this.cacheScope()}:${studentId}`;
     const cached = await this.cacheManager.get<StudentStatisticsDto>(cacheKey);
 
     if (cached != null) {
@@ -380,6 +388,7 @@ export class StudentStatisticsService {
                FROM "students" s
                LEFT JOIN "grades" g
                  ON g."studentId" = s."_id"
+                AND g."schoolId" = $1::uuid
                 AND g."isDeleted" = false
                 AND g."score" IS NOT NULL
                WHERE s."schoolId" = $1::uuid
@@ -643,7 +652,7 @@ export class StudentStatisticsService {
     this.logger.debug(`Clearing statistics cache for student: ${studentId}`);
 
     try {
-      const cacheKey = `${this.CACHE_PREFIX.STUDENT_STATS}:${studentId}`;
+      const cacheKey = `${this.CACHE_PREFIX.STUDENT_STATS}:${this.cacheScope()}:${studentId}`;
       await this.cacheManager.del(cacheKey);
     } catch (error) {
       this.logger.error(`Failed to clear student stats cache: ${studentId}`, error);

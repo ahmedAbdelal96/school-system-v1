@@ -9,7 +9,7 @@ import {
   MessageBody,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger } from '@nestjs/common';
+import { Logger, Optional } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
@@ -17,6 +17,7 @@ import { AttendanceQueryService } from '../services/attendance-query.service';
 import { Attendance, AttendanceLocationType } from '@prisma/client';
 import { AuthUserContext } from '../../../platform/auth/interface/auth-user-context.interface';
 import { TenantAuthorizationService } from '../../../../common/tenant/tenant-authorization.service';
+import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
 
 interface AuthenticatedSocket extends Socket {
   auth?: AuthUserContext;
@@ -51,7 +52,16 @@ export class AttendanceRealtimeGateway
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
     private readonly tenantAuthorization: TenantAuthorizationService,
+    @Optional() private readonly tenantContext?: TenantContextService,
   ) {}
+
+  private runSchool<T>(schoolId: string, callback: () => Promise<T>): Promise<T> {
+    return this.tenantContext ? this.tenantContext.run(schoolId, callback) : callback();
+  }
+
+  private runSystem<T>(callback: () => Promise<T>, reason: string): Promise<T> {
+    return this.tenantContext ? this.tenantContext.runAsSystem(callback, reason) : callback();
+  }
 
   afterInit(server: Server) {
     this.logger.log('Attendance WebSocket Gateway initialized');
@@ -128,7 +138,9 @@ export class AttendanceRealtimeGateway
     this.logger.log(`Client ${client.id} subscribed to ${room}`);
 
     try {
-      const dashboard = await this.queryService.getDashboardData(schoolId);
+      const dashboard = await this.runSchool(schoolId, () =>
+        this.queryService.getDashboardData(schoolId),
+      );
       client.emit('school:initial-data', dashboard);
     } catch (error: any) {
       this.logger.error(`Error fetching initial school data: ${error.message}`);
@@ -159,10 +171,12 @@ export class AttendanceRealtimeGateway
       return;
     }
 
-    const classRecord = await this.prisma.classes.findFirst({
-      where: { id: classId, schoolId: client.schoolId, isDeleted: false },
-      select: { id: true },
-    });
+    const classRecord = await this.runSchool(client.schoolId, () =>
+      this.prisma.classes.findFirst({
+        where: { id: classId, schoolId: client.schoolId!, isDeleted: false },
+        select: { id: true },
+      }),
+    );
     if (!classRecord) {
       client.emit('error', { message: 'Class is not available in your school' });
       return;
@@ -175,9 +189,8 @@ export class AttendanceRealtimeGateway
     this.logger.log(`Client ${client.id} subscribed to ${room}`);
 
     try {
-      const activeSessions = await this.queryService.getActiveSessions(
-        client.schoolId,
-        AttendanceLocationType.Class,
+      const activeSessions = await this.runSchool(client.schoolId, () =>
+        this.queryService.getActiveSessions(client.schoolId!, AttendanceLocationType.Class),
       );
 
       const classStudents = activeSessions.filter((session) => session.locationId === classId);
@@ -210,7 +223,9 @@ export class AttendanceRealtimeGateway
       return;
     }
 
-    const allowed = await this.canSubscribeToStudent(client, studentId);
+    const allowed = client.schoolId
+      ? await this.runSchool(client.schoolId, () => this.canSubscribeToStudent(client, studentId))
+      : await this.canSubscribeToStudent(client, studentId);
 
     if (!allowed) {
       this.logger.warn(`Unauthorized student subscription attempt by ${client.id}`);
@@ -234,9 +249,8 @@ export class AttendanceRealtimeGateway
     }
 
     try {
-      const location = await this.queryService.getStudentCurrentLocation(
-        studentId,
-        client.schoolId,
+      const location = await this.runSchool(client.schoolId, () =>
+        this.queryService.getStudentCurrentLocation(studentId, client.schoolId!),
       );
 
       client.emit('student:initial-data', {
@@ -298,7 +312,9 @@ export class AttendanceRealtimeGateway
     }
 
     try {
-      const dashboard = await this.queryService.getDashboardData(schoolId);
+      const dashboard = await this.runSchool(schoolId, () =>
+        this.queryService.getDashboardData(schoolId),
+      );
       client.emit('dashboard:data', dashboard);
     } catch (error: any) {
       this.logger.error(`Error fetching dashboard data: ${error.message}`);
@@ -502,11 +518,20 @@ export class AttendanceRealtimeGateway
         return null;
       }
 
-      const currentUser = await this.prisma.users.findUnique({
-        where: { id: payload.sub },
-        select: { tokenVersion: true, status: true },
-      });
-      if (!currentUser || currentUser.status !== 'Active' || currentUser.tokenVersion !== payload.tokenVersion) {
+      const currentUser = await this.runSystem(
+        () =>
+          this.prisma.users.findUnique({
+            where: { id: payload.sub },
+            select: { tokenVersion: true, status: true, schoolId: true },
+          }),
+        'attendance gateway token validation by verified JWT subject',
+      );
+      if (
+        !currentUser ||
+        currentUser.status !== 'Active' ||
+        currentUser.tokenVersion !== payload.tokenVersion ||
+        (payload.schoolId && currentUser.schoolId !== payload.schoolId)
+      ) {
         return null;
       }
 
@@ -576,8 +601,17 @@ export class AttendanceRealtimeGateway
       return !!ownRecord;
     }
 
-    // School staff roles are allowed within their own school scope.
-    return true;
+    // School staff roles are allowed only for students of their own school.
+    const studentInSchool = await this.prisma.students.findFirst({
+      where: {
+        id: studentId,
+        schoolId: client.schoolId,
+        isDeleted: false,
+      },
+      select: { id: true },
+    });
+
+    return !!studentInSchool;
   }
 
   private hasAnyRole(client: AuthenticatedSocket, roles: string[]): boolean {

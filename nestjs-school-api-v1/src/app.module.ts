@@ -54,6 +54,7 @@ import { AnnouncementsEventsModule } from './modules/engagement/announcements-ev
 import { MessagingModule } from './modules/engagement/messaging/messaging.module';
 import { EngagementReportsModule } from './modules/engagement/engagement-reports/engagement-reports.module';
 import { NotificationsModule } from './modules/engagement/notifications/notifications.module';
+import { ExternalMessagingModule } from './modules/engagement/external-messaging/external-messaging.module';
 import { TransportModule } from './modules/operations/transport/transport.module';
 import { TransportReportsModule } from './modules/operations/transport-reports/transport-reports.module';
 import { LibraryModule } from './modules/operations/library/library.module';
@@ -187,6 +188,7 @@ import { OperationalGovernanceModule } from './modules/platform/operational-gove
     AnnouncementsEventsModule,
     MessagingModule,
     EngagementReportsModule,
+    ExternalMessagingModule,
     NotificationsModule,
 
     // File Upload Modules

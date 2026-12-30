@@ -1,61 +1,34 @@
-
 import { Icons } from "@/config/navigation";
 import { NavigationConfig } from "./types";
 import React from "react";
 
-// Nurse / Medical Staff Navigation
+// Nurse navigation — absolute paths to real, API-backed screens only.
 export const nurseNavigation: NavigationConfig = {
   main: [
-    { key: "dashboard", icon: <Icons.Dashboard />, path: "/dashboard" },
-    {
-      key: "students",
-      icon: <Icons.Students />,
-      subItems: [
-        { key: "allStudents", path: "/medical/students" },
-        { key: "searchStudent", path: "/medical/students/search" },
-      ],
-    },
-  ],
-  academic: [],
-  management: [
+    { key: "dashboard", icon: <Icons.Dashboard />, path: "/staff" },
     {
       key: "medicalRecords",
       icon: <Icons.Medical />,
       subItems: [
-        { key: "viewRecords", path: "/medical/records" },
-        { key: "addRecord", path: "/medical/records/new" },
-        { key: "allergies", path: "/medical/allergies" },
+        { key: "allMedicalRecords", path: "/admin/medical-records" },
+        { key: "addMedicalRecord", path: "/admin/medical-records/new" },
       ],
     },
-    {
-      key: "healthCheckups",
-      icon: <Icons.Checkup />,
-      subItems: [
-        { key: "scheduleCheckup", path: "/medical/checkups/schedule" },
-        { key: "checkupRecords", path: "/medical/checkups" },
-      ],
-    },
-    {
-      key: "incidents",
-      icon: <Icons.Incidents />,
-      subItems: [
-        { key: "reportIncident", path: "/medical/incidents/new" },
-        { key: "viewIncidents", path: "/medical/incidents" },
-      ],
-    },
+    { key: "students", icon: <Icons.Students />, path: "/admin/students" },
+  ],
+  academic: [],
+  management: [
+    { key: "operationalRequests", icon: <Icons.Calendar />, path: "/staff/requests" },
   ],
   reports: [
     {
-      key: "healthReports",
+      key: "medicalReports",
       icon: <Icons.Reports />,
-      subItems: [
-        { key: "healthStats", path: "/medical/reports/stats" },
-        { key: "incidentReport", path: "/medical/reports/incidents" },
-      ],
+      subItems: [{ key: "medicalReports", path: "/admin/reports/medical" }],
     },
   ],
   settings: [
-    { key: "profile", icon: <Icons.Profile />, path: "/profile" },
     { key: "notifications", icon: <Icons.Notifications />, path: "/notifications" },
+    { key: "profile", icon: <Icons.Profile />, path: "/profile" },
   ],
 };

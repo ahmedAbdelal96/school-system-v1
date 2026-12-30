@@ -8,9 +8,10 @@ import { SiblingPolicyService } from './services/sibling-policy.service';
 import { DigitalTuitionCheckoutService } from './services/digital-tuition-checkout.service';
 import { PaymentPlanService } from './services/payment-plan.service';
 import { StudentsModule } from '../../people/students/students.module';
+import { WalletFundingModule } from '../wallet-funding/wallet-funding.module';
 
 @Module({
-  imports: [PrismaModule, LoggerModule, LedgerModule, forwardRef(() => StudentsModule)],
+  imports: [PrismaModule, LoggerModule, LedgerModule, WalletFundingModule, forwardRef(() => StudentsModule)],
   controllers: [FeesFinanceController],
   providers: [
     FeesFinanceService,

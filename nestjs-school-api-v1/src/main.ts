@@ -72,59 +72,59 @@ async function bootstrap() {
 
   if (swaggerEnabled) {
     const config = new DocumentBuilder()
-    .setTitle('Smart School Management System API')
-    .setDescription(
-      'Comprehensive API for managing schools, students, teachers, and all academic activities',
-    )
-    .setVersion('1.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        name: 'JWT',
-        description: 'Enter JWT token',
-        in: 'header',
-      },
-      'JWT-auth',
-    )
-    .addTag('Authentication', 'User authentication and authorization')
-    .addTag('Schools', 'School management')
-    .addTag('Users', 'User management')
-    .addTag('Academic Years', 'Academic year management')
-    .addTag('Students', 'Student management')
-    .addTag('Teachers', 'Teacher management')
-    .addTag('Classes', 'Class management')
-    .addTag('Subjects', 'Subject management')
-    .addTag('Grades', 'Grade management')
-    .addTag('Attendance', 'Attendance tracking')
-    .addTag('Uploads', 'File upload and management')
-    .build();
+      .setTitle('Smart School Management System API')
+      .setDescription(
+        'Comprehensive API for managing schools, students, teachers, and all academic activities',
+      )
+      .setVersion('1.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          name: 'JWT',
+          description: 'Enter JWT token',
+          in: 'header',
+        },
+        'JWT-auth',
+      )
+      .addTag('Authentication', 'User authentication and authorization')
+      .addTag('Schools', 'School management')
+      .addTag('Users', 'User management')
+      .addTag('Academic Years', 'Academic year management')
+      .addTag('Students', 'Student management')
+      .addTag('Teachers', 'Teacher management')
+      .addTag('Classes', 'Class management')
+      .addTag('Subjects', 'Subject management')
+      .addTag('Grades', 'Grade management')
+      .addTag('Attendance', 'Attendance tracking')
+      .addTag('Uploads', 'File upload and management')
+      .build();
 
-  try {
-    logger.log('Creating Swagger document...');
-    const document = SwaggerModule.createDocument(app, config);
-    logger.log('✅ Swagger document created successfully');
+    try {
+      logger.log('Creating Swagger document...');
+      const document = SwaggerModule.createDocument(app, config);
+      logger.log('✅ Swagger document created successfully');
 
-    SwaggerModule.setup('api/docs', app, document, {
-      customSiteTitle: 'Smart School API',
-      customfavIcon: 'https://avatars.githubusercontent.com/u/6936373?s=200&v=4',
-    });
+      SwaggerModule.setup('api/docs', app, document, {
+        customSiteTitle: 'Smart School API',
+        customfavIcon: 'https://avatars.githubusercontent.com/u/6936373?s=200&v=4',
+      });
 
-    // الطريقة الصحيحة لإرجاع JSON
-    app.getHttpAdapter().get('/api-docs-json', (req: any, res: any) => {
-      res.json(document);
-    });
-  } catch (error) {
-    logger.error('❌ Failed to create Swagger document:', error);
-    logger.error('Error details:', error.stack);
-    logger.error('Error message:', error.message);
+      // الطريقة الصحيحة لإرجاع JSON
+      app.getHttpAdapter().get('/api-docs-json', (req: any, res: any) => {
+        res.json(document);
+      });
+    } catch (error) {
+      logger.error('❌ Failed to create Swagger document:', error);
+      logger.error('Error details:', error.stack);
+      logger.error('Error message:', error.message);
 
-    // Try to get more details about which route is causing the issue
-    if (error.stack) {
-      logger.error('Full stack trace:', error.stack);
-    }
-    throw error;
+      // Try to get more details about which route is causing the issue
+      if (error.stack) {
+        logger.error('Full stack trace:', error.stack);
+      }
+      throw error;
     }
   } else {
     logger.log('📚 Swagger documentation disabled');

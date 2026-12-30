@@ -74,7 +74,7 @@ export class SubjectMaterialStatisticsService {
    * Get material statistics for a specific teacher (with caching)
    */
   async getTeacherStats(teacherId: string, schoolId: string) {
-    const cacheKey = `materials:stats:teacher:${teacherId}`;
+    const cacheKey = `materials:stats:teacher:${schoolId}:${teacherId}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<any>(cacheKey);
@@ -111,7 +111,7 @@ export class SubjectMaterialStatisticsService {
    * Get material statistics for a specific subject (with caching)
    */
   async getSubjectStats(subjectId: string, schoolId: string) {
-    const cacheKey = `materials:stats:subject:${subjectId}`;
+    const cacheKey = `materials:stats:subject:${schoolId}:${subjectId}`;
 
     // Try cache first
     const cached = await this.cacheManager.get<any>(cacheKey);

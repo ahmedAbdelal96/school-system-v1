@@ -88,7 +88,7 @@ export class AttendanceReportsController {
 
   @Get('classes/:classId/summary')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get class attendance summary' })
@@ -104,7 +104,7 @@ export class AttendanceReportsController {
 
   @Get('classes/:classId/trend')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get class attendance trend' })
@@ -120,7 +120,7 @@ export class AttendanceReportsController {
 
   @Get('classes/:classId/students')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get class attendance student breakdown' })
@@ -184,7 +184,7 @@ export class AttendanceReportsController {
 
   @Get('risks/chronic-absence')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get chronic absence risk list' })
@@ -199,7 +199,7 @@ export class AttendanceReportsController {
 
   @Get('risks/repeated-lateness')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get repeated lateness risk list' })
@@ -214,7 +214,7 @@ export class AttendanceReportsController {
 
   @Get('risks/low-attendance')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get low attendance threshold risk list' })
@@ -229,7 +229,7 @@ export class AttendanceReportsController {
 
   @Get('risks/absenteeism-alerts')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get absenteeism alerts risk list' })
@@ -244,7 +244,7 @@ export class AttendanceReportsController {
 
   @Get('daily-movement/summary')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get daily movement operational summary' })
@@ -259,7 +259,7 @@ export class AttendanceReportsController {
 
   @Get('daily-movement/late-arrivals')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get daily movement late arrivals operational list' })
@@ -274,7 +274,7 @@ export class AttendanceReportsController {
 
   @Get('daily-movement/missing-checkouts')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get daily movement missing checkout operational list' })
@@ -289,7 +289,7 @@ export class AttendanceReportsController {
 
   @Get('daily-movement/exceptions')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get daily movement operational exceptions' })
@@ -304,7 +304,7 @@ export class AttendanceReportsController {
 
   @Get('class-sessions/summary')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get class session summary' })
@@ -319,7 +319,7 @@ export class AttendanceReportsController {
 
   @Get('class-sessions/by-timetable')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get class session distribution by timetable' })
@@ -334,7 +334,7 @@ export class AttendanceReportsController {
 
   @Get('class-sessions/marking-completion')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get class session marking completion report' })
@@ -349,7 +349,7 @@ export class AttendanceReportsController {
 
   @Get('class-sessions/students')
   @Auth({
-    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher'],
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Teacher', 'Auditor'],
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get per-session student attendance rows' })

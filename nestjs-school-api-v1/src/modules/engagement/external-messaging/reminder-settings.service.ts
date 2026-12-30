@@ -6,6 +6,7 @@ import type { ExternalChannel } from './external-message-outbox.service';
 export interface ReminderSettings {
   absenceEnabled: boolean;
   feeEnabled: boolean;
+  resultEnabled: boolean;
   /** Local school time HH:mm when the absence sweep runs. */
   absenceTime: string;
   /** Local school time HH:mm when the fee sweep runs. */
@@ -19,6 +20,7 @@ export interface ReminderSettings {
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = {
   absenceEnabled: true,
   feeEnabled: true,
+  resultEnabled: true,
   absenceTime: '08:30',
   feeTime: '09:00',
   feeDaysBefore: 3,
@@ -45,6 +47,7 @@ export class ReminderSettingsService {
     const rows = await this.tenantContext.runAsSystem(() =>
       this.prisma.$queryRawUnsafe<any[]>(
         `SELECT absence_enabled AS "absenceEnabled", fee_enabled AS "feeEnabled",
+                COALESCE(result_enabled, TRUE) AS "resultEnabled",
                 absence_time AS "absenceTime", fee_time AS "feeTime",
                 fee_days_before AS "feeDaysBefore", fee_days_after AS "feeDaysAfter",
                 channels
@@ -57,6 +60,7 @@ export class ReminderSettingsService {
     return {
       absenceEnabled: row.absenceEnabled,
       feeEnabled: row.feeEnabled,
+      resultEnabled: row.resultEnabled ?? true,
       absenceTime: row.absenceTime,
       feeTime: row.feeTime,
       feeDaysBefore: row.feeDaysBefore,
@@ -87,12 +91,13 @@ export class ReminderSettingsService {
     await this.tenantContext.runAsSystem(() =>
       this.prisma.$executeRawUnsafe(
         `INSERT INTO school_reminder_settings
-           (school_id, absence_enabled, fee_enabled, absence_time, fee_time,
+           (school_id, absence_enabled, fee_enabled, result_enabled, absence_time, fee_time,
             fee_days_before, fee_days_after, channels, updated_at)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8::text[], NOW())
+         VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9::text[], NOW())
          ON CONFLICT (school_id) DO UPDATE SET
            absence_enabled = EXCLUDED.absence_enabled,
            fee_enabled = EXCLUDED.fee_enabled,
+           result_enabled = EXCLUDED.result_enabled,
            absence_time = EXCLUDED.absence_time,
            fee_time = EXCLUDED.fee_time,
            fee_days_before = EXCLUDED.fee_days_before,
@@ -102,6 +107,7 @@ export class ReminderSettingsService {
         schoolId,
         next.absenceEnabled,
         next.feeEnabled,
+        next.resultEnabled,
         next.absenceTime,
         next.feeTime,
         next.feeDaysBefore,

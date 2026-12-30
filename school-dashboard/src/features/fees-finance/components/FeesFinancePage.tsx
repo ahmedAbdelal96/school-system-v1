@@ -42,6 +42,7 @@ import { feesFinanceApi } from '@/lib/api/fees-finance';
 import type { FeeInvoiceStatus, ReversePaymentDto } from '@/types/fees-finance';
 import { SiblingPolicyCard } from './SiblingPolicyCard';
 import CashierCollect, { ReceiptCard } from './CashierCollect';
+import { PaymentChannelsPanel } from './PaymentChannelsPanel';
 import {
   formatMoney,
   loadAcademicYearOptions,
@@ -725,6 +726,7 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
         <SiblingPolicyCard onOpenPreview={() => setSiblingPreviewModalOpen(true)} />
       ) : null}
 
+      {activeTab === 'overview' ? <PaymentChannelsPanel /> : null}
       {activeTab === 'overview' ? (
       <section className='rounded-2xl border border-border-light bg-surface-primary p-5'>
         <div className='grid gap-3 xl:grid-cols-6'>

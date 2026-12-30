@@ -12,6 +12,8 @@ export interface PaymobCreateCheckoutInput {
   billing: { fullName: string; email: string; phone: string };
   itemName?: string;
   domain?: string;
+  /** Per-method integration id (card/fawry/wallet); defaults to PAYMOB_INTEGRATION_ID. */
+  integrationId?: string;
 }
 
 export interface PaymobCreateCheckoutResult {
@@ -65,7 +67,7 @@ export class PaymobService {
     const payload = {
       amount: amountInMinorUnits,
       currency: input.currency,
-      payment_methods: [config.integrationId],
+      payment_methods: [input.integrationId?.trim() || config.integrationId],
       special_reference: input.intentId,
       items: [{ name: input.itemName || 'Student wallet top-up', amount: amountInMinorUnits, description: input.itemName || 'Student wallet top-up', quantity: 1 }],
       billing_data: {

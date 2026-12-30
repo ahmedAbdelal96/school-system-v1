@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import Button from "@/components/ui/button/Button";
+import { ParentChannelSetup } from "./ParentChannelSetup";
 import {
   notificationsApi,
   type ExternalMessageState,
@@ -33,7 +34,10 @@ const CHANNEL_LABELS: Record<string, string> = {
 
 const KIND_LABELS: Record<string, string> = {
   "absence-alert": "تنبيه غياب",
-  "fee-reminder": "تذكير رسوم",
+  "fee-reminder": "تذكير قسط",
+  "result-published": "نتيجة منشورة",
+  announcement: "إعلان",
+  "test-send": "رسالة اختبار",
 };
 
 /**
@@ -89,7 +93,8 @@ export function ExternalDeliveryPanel({ tenantId }: { tenantId: string }) {
   };
 
   return (
-    <section className="max-w-3xl space-y-6">
+    <section className="max-w-3xl space-y-8">
+      <ParentChannelSetup tenantId={tenantId} />
       <div>
         <h3 className="text-base font-semibold text-text-primary">التنبيهات التلقائية لولي الأمر</h3>
         <p className="mt-1 text-sm text-text-secondary">
@@ -154,6 +159,21 @@ export function ExternalDeliveryPanel({ tenantId }: { tenantId: string }) {
               />
             </span>
           </label>
+          <label className="flex min-h-16 cursor-pointer items-center justify-between gap-4 p-4">
+            <span>
+              <span className="block font-medium text-text-primary">نتيجة منشورة</span>
+              <span className="mt-1 block text-sm text-text-secondary">
+                تصل ولي الأمر تلقائيًا عند نشر الدرجة، مرة واحدة لكل درجة
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-primary"
+              checked={settings.data.resultEnabled}
+              disabled={saveSettings.isPending}
+              onChange={(e) => saveSettings.mutate({ resultEnabled: e.target.checked })}
+            />
+          </label>
           <div className="flex flex-wrap items-center gap-4 p-4">
             <span className="font-medium text-text-primary">قنوات الإرسال بالترتيب</span>
             {(["whatsapp", "sms", "email"] as const).map((channel) => (
@@ -197,7 +217,12 @@ export function ExternalDeliveryPanel({ tenantId }: { tenantId: string }) {
               <span className="min-w-0">
                 <span className="block font-medium text-text-primary">
                   {(message.kind && KIND_LABELS[message.kind]) || "رسالة خارجية"} ·{" "}
-                  {CHANNEL_LABELS[message.channel] ?? message.channel} · {message.recipient}
+                  {CHANNEL_LABELS[message.channel] ?? message.channel} ·{" "}
+                  {message.recipientName ? `${message.recipientName} · ` : ""}
+                  <span dir="ltr">{message.recipient}</span>
+                  {message.sentAt
+                    ? ` · ${new Date(message.sentAt).toLocaleString("ar-EG")}`
+                    : ""}
                 </span>
                 <span className="mt-1 block truncate text-sm text-text-secondary">
                   {message.body ?? message.subject ?? ""}

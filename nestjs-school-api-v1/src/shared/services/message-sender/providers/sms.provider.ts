@@ -33,6 +33,26 @@ export class SmsProvider {
     return this.enabled && this.configurationError() === null;
   }
 
+  describe() {
+    const required =
+      this.provider === 'twilio'
+        ? ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_FROM_NUMBER']
+        : this.provider === 'http'
+          ? ['SMS_HTTP_URL', 'SMS_HTTP_TOKEN', 'SMS_FROM']
+          : [];
+    return {
+      provider: this.provider || null,
+      supportedProviders: ['twilio', 'http'],
+      enabled: this.enabled,
+      configured: this.isEnabled(),
+      missingEnvKeys: [
+        ...(this.enabled ? [] : ['SMS_ENABLED']),
+        ...(this.provider ? [] : ['SMS_PROVIDER']),
+        ...required.filter((k) => !this.configService.get<string>(k)),
+      ],
+    };
+  }
+
   configurationError(): string | null {
     if (!this.enabled) return 'SMS provider is not enabled (SMS_ENABLED)';
     if (this.provider === 'twilio') {

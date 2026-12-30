@@ -6,6 +6,7 @@ import { NotificationsController } from './notifications.controller';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { LoggerModule } from '../../../logger/logger.module';
 import { CountersModule } from '../../platform/counters/counters.module';
+import { ExternalMessagingModule } from '../external-messaging/external-messaging.module';
 
 // Repositories
 import { NotificationRepository } from './repositories/notification.repository';
@@ -49,6 +50,7 @@ const services = [
     PrismaModule,
     LoggerModule,
     CountersModule,
+    ExternalMessagingModule,
     CacheModule.register({
       ttl: 60000, // 1 minute default TTL
       max: 100, // Maximum number of items in cache

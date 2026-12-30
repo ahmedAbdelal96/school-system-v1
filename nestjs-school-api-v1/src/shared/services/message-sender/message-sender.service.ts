@@ -166,6 +166,15 @@ export class MessageSenderService {
     };
   }
 
+  /** Per-channel setup status for the admin screen (no secret values). */
+  channelStatus() {
+    return [
+      { channel: MessageChannel.WHATSAPP, ...this.whatsAppProvider.describe() },
+      { channel: MessageChannel.SMS, ...this.smsProvider.describe() },
+      { channel: MessageChannel.EMAIL, ...this.emailProvider.describe() },
+    ];
+  }
+
   /**
    * Check which channels are available/enabled
    */

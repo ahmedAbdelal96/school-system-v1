@@ -38,6 +38,26 @@ export class EmailProvider {
     return this.enabled && this.configurationError() === null;
   }
 
+  describe() {
+    const required =
+      this.provider === 'sendgrid'
+        ? ['SENDGRID_API_KEY', 'EMAIL_FROM_ADDRESS']
+        : this.provider === 'smtp'
+          ? ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'EMAIL_FROM_ADDRESS']
+          : ['EMAIL_FROM_ADDRESS'];
+    return {
+      provider: this.provider || null,
+      supportedProviders: ['sendgrid', 'smtp'],
+      enabled: this.enabled,
+      configured: this.isEnabled(),
+      missingEnvKeys: [
+        ...(this.enabled ? [] : ['EMAIL_ENABLED']),
+        ...(this.provider ? [] : ['EMAIL_PROVIDER']),
+        ...required.filter((k) => !this.configService.get<string>(k)),
+      ],
+    };
+  }
+
   configurationError(): string | null {
     if (!this.enabled) return 'Email provider is not enabled (EMAIL_ENABLED)';
     if (!this.defaultFromEmail) return 'EMAIL_FROM_ADDRESS is not configured';

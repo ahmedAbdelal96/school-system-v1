@@ -17,6 +17,8 @@ import {
 } from '../../../../common/finance/school-currency';
 import { FeesFinanceService } from '../fees-finance.service';
 import { PaymobService } from '../../wallet-funding/providers/paymob.service';
+import { MoyasarService } from '../../wallet-funding/providers/moyasar.service';
+import { PaymentChannelsService } from './payment-channels.service';
 import {
   CreateDigitalCheckoutSessionDto,
   DigitalCheckoutSessionResponseDto,
@@ -56,6 +58,8 @@ export class DigitalTuitionCheckoutService {
     private readonly configService: ConfigService,
     private readonly paymobService: PaymobService,
     @Optional() private readonly tenantContext?: TenantContextService,
+    @Optional() private readonly paymentChannels?: PaymentChannelsService,
+    @Optional() private readonly moyasarService?: MoyasarService,
   ) {}
 
   private gatewayConfigured(): boolean {
@@ -73,7 +77,15 @@ export class DigitalTuitionCheckoutService {
     schoolId: string,
     dto: CreateDigitalCheckoutSessionDto,
   ): Promise<DigitalCheckoutSessionResponseDto> {
-    if (!this.gatewayConfigured()) {
+    // Country channel first: unconfigured/disabled channels fail closed
+    // with a clear Arabic message; no fake checkout button or URL.
+    const channel = this.paymentChannels
+      ? await this.paymentChannels.requireAvailable(schoolId, dto.channel).catch((e) => {
+          if (!dto.channel) throw new ServiceUnavailableException(ONLINE_PAYMENT_DISABLED_MESSAGE);
+          throw e;
+        })
+      : null;
+    if (!channel && !this.gatewayConfigured()) {
       throw new ServiceUnavailableException(ONLINE_PAYMENT_DISABLED_MESSAGE);
     }
     if (!dto.studentId) {
@@ -134,6 +146,7 @@ export class DigitalTuitionCheckoutService {
         invoiceIds: dto.invoiceIds,
         amount: requestedAmount,
         method: this.normalizePaymentMethod(dto.method),
+        channel: channel?.id,
         idempotencyKey,
       },
     );
@@ -155,9 +168,19 @@ export class DigitalTuitionCheckoutService {
       select: { fullName: true, email: true, phone: true },
     });
 
-    let checkout;
+    let checkout: { providerOrderId: string; checkoutUrl: string };
     try {
-      checkout = await this.paymobService.createCheckoutIntent({
+      if (channel?.gateway === 'moyasar') {
+        if (!this.moyasarService) throw new Error('Moyasar provider unavailable');
+        checkout = await this.moyasarService.createInvoice({
+          intentId: intent.id,
+          amount: requestedAmount,
+          currency,
+          description: 'سداد رسوم دراسية',
+          callbackUrl: dto.returnUrl,
+        });
+      } else {
+        checkout = await this.paymobService.createCheckoutIntent({
         schoolId,
         intentId: intent.id,
         amount: requestedAmount,
@@ -166,12 +189,16 @@ export class DigitalTuitionCheckoutService {
         studentId: dto.studentId,
         itemName: 'سداد رسوم دراسية',
         domain: 'tuition-fees',
-        billing: {
-          fullName: parent?.fullName || 'ولي أمر',
-          email: parent?.email || 'parent@school.local',
-          phone: parent?.phone || '01000000000',
-        },
-      });
+          billing: {
+            fullName: parent?.fullName || 'ولي أمر',
+            email: parent?.email || 'parent@school.local',
+            phone: parent?.phone || '01000000000',
+          },
+          integrationId: channel
+            ? (this.paymentChannels?.paymobIntegrationId(channel.id) ?? undefined)
+            : undefined,
+        });
+      }
     } catch (error) {
       await this.prisma.feePaymentIntents.updateMany({
         where: { id: intent.id, schoolId, status: FeePaymentIntentStatus.PENDING },
@@ -193,6 +220,7 @@ export class DigitalTuitionCheckoutService {
 
     return {
       intentId: intent.id,
+      channel: channel?.id,
       checkoutUrl: checkout.checkoutUrl,
       amount: requestedAmount,
       currency,
@@ -414,6 +442,119 @@ export class DigitalTuitionCheckoutService {
       intentId: intent.id,
       confirmedPaymentId: confirmed.confirmedPaymentId,
     };
+  }
+
+  /**
+   * Moyasar webhook (mada / Apple Pay / card). Fail-closed: shared
+   * secret_token must verify, then the payment is re-fetched from Moyasar
+   * and amount/currency/intent must match before settling. Replays of a
+   * confirmed intent are acknowledged without settling twice.
+   */
+  async processMoyasarWebhook(payload: any) {
+    if (!this.moyasarService?.configured()) {
+      throw new UnauthorizedException('بوابة الدفع غير مهيأة لاستقبال تأكيدات السداد');
+    }
+    if (!this.moyasarService.verifyWebhookSecret(payload?.secret_token)) {
+      throw new UnauthorizedException('توقيع بوابة الدفع غير صحيح');
+    }
+    const data = payload?.data ?? {};
+    const intentId = data?.metadata?.intentId;
+    const paymentId = data?.id;
+    if (!intentId || !paymentId) {
+      throw new BadRequestException('بيانات تأكيد الدفع غير مكتملة');
+    }
+    const findIntent = () =>
+      this.prisma.feePaymentIntents.findUnique({ where: { id: String(intentId) } });
+    const intent = this.tenantContext
+      ? await this.tenantContext.runAsSystem(findIntent, 'moyasar webhook intent lookup')
+      : await findIntent();
+    if (!intent) throw new NotFoundException('عملية الدفع غير موجودة');
+
+    const run = async () => {
+      const log = await this.prisma.gatewayWebhookLogs.create({
+        data: {
+          schoolId: intent.schoolId,
+          provider: GatewayProvider.Other,
+          eventType: payload?.type || 'payment_paid',
+          externalEventId: String(payload?.id ?? paymentId),
+          headers: { 'x-gateway': 'moyasar' } as any,
+          payload: { ...payload, secret_token: 'present' } as any,
+          signatureValid: true,
+          status: GatewayWebhookStatus.Received,
+        },
+      });
+      const finish = async (status: GatewayWebhookStatus, errorReason?: string) =>
+        this.prisma.gatewayWebhookLogs.update({
+          where: { id: log.id },
+          data: { status, errorReason: errorReason ?? null, processedAt: new Date() },
+        });
+
+      // Re-fetch: the webhook body alone never settles an invoice.
+      const payment = await this.moyasarService!.fetchPayment(String(paymentId));
+      if (!payment) {
+        await finish(GatewayWebhookStatus.Failed, 'Payment re-fetch failed');
+        throw new BadRequestException('تعذّر التحقق من عملية الدفع لدى البوابة');
+      }
+      if (String(payment.metadata?.intentId ?? '') !== intent.id) {
+        await finish(GatewayWebhookStatus.Failed, 'Intent mismatch');
+        throw new BadRequestException('تأكيد الدفع لا يطابق عملية الدفع المطلوبة');
+      }
+      if (payment.status !== 'paid') {
+        if (intent.status === FeePaymentIntentStatus.PENDING && payment.status === 'failed') {
+          await this.prisma.feePaymentIntents.update({
+            where: { id: intent.id },
+            data: { status: FeePaymentIntentStatus.FAILED, failedReason: 'Gateway payment declined' },
+          });
+        }
+        await finish(GatewayWebhookStatus.Processed);
+        return { received: true, status: String(payment.status).toUpperCase() };
+      }
+      const expectedHalalas = Math.round(Number(intent.amount) * 100);
+      const schoolCurrency = await resolveSchoolCurrency(this.prisma, intent.schoolId);
+      if (
+        Number(payment.amount) !== expectedHalalas ||
+        String(payment.currency || '').toUpperCase() !== schoolCurrency
+      ) {
+        await finish(GatewayWebhookStatus.Failed, 'Amount or currency mismatch');
+        throw new BadRequestException('مبلغ أو عملة تأكيد الدفع لا تطابق المستحق');
+      }
+      if (intent.status === FeePaymentIntentStatus.CONFIRMED) {
+        await finish(GatewayWebhookStatus.Processed, 'Duplicate webhook for confirmed intent');
+        return {
+          received: true,
+          status: 'CONFIRMED',
+          intentId: intent.id,
+          confirmedPaymentId: intent.confirmedPaymentId,
+          duplicate: true,
+        };
+      }
+      if (intent.status !== FeePaymentIntentStatus.PENDING) {
+        await finish(GatewayWebhookStatus.Failed, `Intent not pending: ${intent.status}`);
+        throw new BadRequestException('عملية الدفع لم تعد قابلة للتأكيد');
+      }
+      const confirmed = await this.feesFinanceService.confirmAudiencePaymentIntent(
+        intent.id,
+        intent.schoolId,
+        intent.studentId,
+        intent.requestedByUserId || 'system-webhook',
+        {
+          idempotencyKey: `moy_${intent.id}_${paymentId}`,
+          providerReference: intent.providerReference ?? undefined,
+          note: `Settled via verified Moyasar webhook (payment ${paymentId})`,
+        },
+      );
+      await finish(GatewayWebhookStatus.Processed);
+      return {
+        received: true,
+        status: 'CONFIRMED',
+        intentId: intent.id,
+        confirmedPaymentId: confirmed.confirmedPaymentId,
+      };
+    };
+
+    return this.tenantContext && intent.schoolId
+      ? this.tenantContext.run(intent.schoolId, run)
+      : run();
   }
 
   /** Paymob HMAC-SHA512 over the documented concatenated fields. */

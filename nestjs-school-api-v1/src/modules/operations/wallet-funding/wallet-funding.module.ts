@@ -5,12 +5,12 @@ import { WalletFundingAdminController } from './wallet-funding-admin.controller'
 import { WalletFundingController } from './wallet-funding.controller';
 import { WalletFundingWebhooksController } from './wallet-funding-webhooks.controller';
 import { WalletFundingService } from './wallet-funding.service';
-import { PaymobService } from './providers';
+import { MoyasarService, PaymobService } from './providers';
 
 @Module({
   imports: [PrismaModule, WalletModule],
   controllers: [WalletFundingController, WalletFundingAdminController, WalletFundingWebhooksController],
-  providers: [WalletFundingService, PaymobService],
-  exports: [WalletFundingService, PaymobService],
+  providers: [WalletFundingService, PaymobService, MoyasarService],
+  exports: [WalletFundingService, PaymobService, MoyasarService],
 })
 export class WalletFundingModule {}

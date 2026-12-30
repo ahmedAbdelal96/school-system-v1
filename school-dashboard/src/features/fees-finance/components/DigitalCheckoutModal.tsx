@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useId } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { feesFinanceApi } from '@/lib/api/fees-finance';
 import { useTranslations } from 'next-intl';
 import { Modal } from '@/components/ui/modal';
 import Button from '@/components/ui/button';
@@ -34,7 +36,18 @@ export function DigitalCheckoutModal({
   onSuccess,
 }: DigitalCheckoutModalProps) {
   const t = useTranslations('financeSurfaces');
-  const [selectedMethod, setSelectedMethod] = useState<'Online' | 'Card' | 'ApplePay'>('Online');
+  const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
+  const channelsQuery = useQuery({
+    queryKey: ['fees-finance', 'payment-channels'],
+    queryFn: () => feesFinanceApi.getPaymentChannels().then((r) => r.data),
+    enabled: open,
+  });
+  const channels = channelsQuery.data?.channels ?? [];
+  const anyAvailable = channels.some((c) => c.available);
+  const effectiveChannel =
+    selectedChannel && channels.some((c) => c.id === selectedChannel && c.available)
+      ? selectedChannel
+      : (channels.find((c) => c.available)?.id ?? null);
   const [activeIntentId, setActiveIntentId] = useState<string | null>(null);
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -61,7 +74,7 @@ export function DigitalCheckoutModal({
         invoiceIds: invoices.map((inv) => inv.id),
         amount: totalAmount,
         currency,
-        method: selectedMethod,
+        channel: effectiveChannel ?? undefined,
         idempotencyKey,
       });
 
@@ -176,72 +189,61 @@ export function DigitalCheckoutModal({
               </div>
             </div>
 
-            {/* Payment Method Selector */}
+            {/* Country payment channels: only configured ones are payable */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-text-secondary">
                 {t('digitalCheckout.paymentMethod')}
               </p>
-              <div className="grid gap-2">
-                <label className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 text-xs transition-colors ${
-                  selectedMethod === 'Online'
-                    ? 'border-primary bg-primary/5 text-text-primary'
-                    : 'border-border-light bg-surface-primary hover:bg-surface-tertiary'
-                }`}>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name={`pm-${formElementId}`}
-                      checked={selectedMethod === 'Online'}
-                      onChange={() => setSelectedMethod('Online')}
-                      className="text-primary focus:ring-primary"
-                    />
-                    <span>{t('digitalCheckout.onlineGateway')}</span>
-                  </div>
-                  <span className="rounded bg-surface-tertiary px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
-                    Mada / Meeza / Paymob
-                  </span>
-                </label>
-
-                <label className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 text-xs transition-colors ${
-                  selectedMethod === 'Card'
-                    ? 'border-primary bg-primary/5 text-text-primary'
-                    : 'border-border-light bg-surface-primary hover:bg-surface-tertiary'
-                }`}>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name={`pm-${formElementId}`}
-                      checked={selectedMethod === 'Card'}
-                      onChange={() => setSelectedMethod('Card')}
-                      className="text-primary focus:ring-primary"
-                    />
-                    <span>{t('digitalCheckout.card')}</span>
-                  </div>
-                  <span className="rounded bg-surface-tertiary px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
-                    Visa / Mastercard
-                  </span>
-                </label>
-
-                <label className={`flex cursor-pointer items-center justify-between rounded-xl border p-3 text-xs transition-colors ${
-                  selectedMethod === 'ApplePay'
-                    ? 'border-primary bg-primary/5 text-text-primary'
-                    : 'border-border-light bg-surface-primary hover:bg-surface-tertiary'
-                }`}>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name={`pm-${formElementId}`}
-                      checked={selectedMethod === 'ApplePay'}
-                      onChange={() => setSelectedMethod('ApplePay')}
-                      className="text-primary focus:ring-primary"
-                    />
-                    <span>{t('digitalCheckout.applePay')}</span>
-                  </div>
-                  <span className="rounded bg-surface-tertiary px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
-                    Apple Pay
-                  </span>
-                </label>
-              </div>
+              {channelsQuery.isPending ? (
+                <div aria-busy="true" className="h-24 animate-pulse rounded-xl bg-surface-tertiary" />
+              ) : channelsQuery.isError ? (
+                <div role="alert" className="space-y-2 text-xs">
+                  <p>تعذّر تحميل قنوات الدفع.</p>
+                  <Button variant="outline" onClick={() => void channelsQuery.refetch()}>
+                    إعادة المحاولة
+                  </Button>
+                </div>
+              ) : !anyAvailable ? (
+                <p className="rounded-xl border border-border-light bg-surface-tertiary p-3 text-xs text-text-secondary">
+                  الدفع الإلكتروني غير مفعّل حاليًا في المدرسة. يمكنك سداد الرسوم لدى إدارة
+                  المدرسة أو الكاشير، وسيظهر السداد في حسابك فور تسجيله.
+                </p>
+              ) : (
+                <div className="grid gap-2">
+                  {channels.map((channel) => (
+                    <label
+                      key={channel.id}
+                      className={`flex min-h-11 items-center justify-between rounded-xl border p-3 text-xs transition-colors ${
+                        !channel.available
+                          ? 'cursor-not-allowed border-border-light bg-surface-tertiary opacity-60'
+                          : effectiveChannel === channel.id
+                            ? 'cursor-pointer border-primary bg-primary/5 text-text-primary'
+                            : 'cursor-pointer border-border-light bg-surface-primary hover:bg-surface-tertiary'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name={`pm-${formElementId}`}
+                          disabled={!channel.available}
+                          checked={effectiveChannel === channel.id}
+                          onChange={() => setSelectedChannel(channel.id)}
+                          className="text-primary focus:ring-primary"
+                        />
+                        <span>
+                          <span className="block font-medium">{channel.labelAr}</span>
+                          <span className="block text-text-secondary">{channel.hintAr}</span>
+                        </span>
+                      </span>
+                      {!channel.available ? (
+                        <span className="rounded bg-surface-tertiary px-1.5 py-0.5 text-[10px] font-semibold text-text-secondary">
+                          غير مفعّلة
+                        </span>
+                      ) : null}
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="rounded-lg bg-surface-tertiary p-2 text-center text-[11px] text-text-secondary">
@@ -271,7 +273,7 @@ export function DigitalCheckoutModal({
                 {t('payment.cancel')}
               </Button>
               <Button
-                disabled={totalAmount <= 0 || createSessionMutation.isPending}
+                disabled={totalAmount <= 0 || !anyAvailable || !effectiveChannel || createSessionMutation.isPending}
                 onClick={handleStartCheckout}
               >
                 {createSessionMutation.isPending

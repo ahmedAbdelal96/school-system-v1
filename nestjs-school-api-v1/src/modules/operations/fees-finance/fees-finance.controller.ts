@@ -1,10 +1,12 @@
-import { Body, Controller, Delete, Get, Headers, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Auth, CurrentSchool, CurrentUser, Public } from '../../platform/auth/decorators';
 import { FeesFinanceService } from './fees-finance.service';
 import { SiblingPolicyService } from './services/sibling-policy.service';
 import { DigitalTuitionCheckoutService } from './services/digital-tuition-checkout.service';
 import { PaymentPlanService } from './services/payment-plan.service';
+import { PaymentChannelsService } from './services/payment-channels.service';
+import { CollectionOverviewService } from './services/collection-overview.service';
 import {
   CreateAdjustmentDto,
   CloseDayDto,
@@ -48,6 +50,8 @@ export class FeesFinanceController {
     private readonly siblingPolicyService: SiblingPolicyService,
     private readonly digitalTuitionCheckoutService: DigitalTuitionCheckoutService,
     private readonly paymentPlanService: PaymentPlanService,
+    private readonly paymentChannelsService: PaymentChannelsService,
+    private readonly collectionOverviewService: CollectionOverviewService,
   ) {}
 
   @Get('sibling-policy')
@@ -437,6 +441,40 @@ export class FeesFinanceController {
     return this.service.getStudentLedger(studentId, query, user, schoolId);
   }
 
+  /** Country payment channels with honest per-channel state. */
+  @Get('payment-channels')
+  @ApiOperation({ summary: 'قنوات دفع البلد وحالة تفعيلها' })
+  getPaymentChannels(@CurrentUser() user: any, @CurrentSchool() schoolId?: string) {
+    const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
+    return this.paymentChannelsService.statusForSchool(scopedSchoolId);
+  }
+
+  @Patch('payment-channels')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], requireSchoolAccess: true })
+  @ApiOperation({ summary: 'تفعيل/إيقاف قنوات دفع المدرسة' })
+  updatePaymentChannels(
+    @Body() dto: { enabledChannels: string[] },
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
+    return this.paymentChannelsService.updateEnabled(
+      scopedSchoolId,
+      dto?.enabledChannels ?? [],
+    );
+  }
+
+  @Get('collection-overview')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({ summary: 'نظرة تحصيل: اليوم والشهر بالقناة والمتأخرات' })
+  getCollectionOverview(@CurrentUser() user: any, @CurrentSchool() schoolId?: string) {
+    const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
+    return this.collectionOverviewService.overview(scopedSchoolId);
+  }
+
   @Post('checkout-session')
   @ApiOperation({ summary: 'Create 1-click digital checkout session for tuition settlement' })
   createCheckoutSession(
@@ -468,5 +506,12 @@ export class FeesFinanceController {
     @Headers('x-gateway-signature') signature?: string,
   ) {
     return this.digitalTuitionCheckoutService.processGatewayWebhook(headers, payload, signature);
+  }
+
+  @Public()
+  @Post('webhooks/moyasar')
+  @ApiOperation({ summary: 'Moyasar webhook with shared-secret verification and payment re-fetch' })
+  processMoyasarWebhook(@Body() payload: any) {
+    return this.digitalTuitionCheckoutService.processMoyasarWebhook(payload);
   }
 }

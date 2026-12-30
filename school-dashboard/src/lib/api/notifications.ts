@@ -37,6 +37,7 @@ export type ExternalMessageState =
 export interface ExternalMessage {
   id: string;
   kind: string | null;
+  recipientName?: string | null;
   channel: string;
   state: ExternalMessageState;
   recipient: string;
@@ -53,6 +54,7 @@ export interface ExternalMessage {
 export interface ReminderSettings {
   absenceEnabled: boolean;
   feeEnabled: boolean;
+  resultEnabled: boolean;
   absenceTime: string;
   feeTime: string;
   feeDaysBefore: number;
@@ -60,7 +62,37 @@ export interface ReminderSettings {
   channels: Array<'whatsapp' | 'sms' | 'email'>;
 }
 
+export interface ChannelSetupStatus {
+  channel: 'whatsapp' | 'sms' | 'email';
+  provider: string | null;
+  supportedProviders: string[];
+  enabled: boolean;
+  configured: boolean;
+  missingEnvKeys: string[];
+}
+
+export interface ParentTemplate {
+  kind: string;
+  whatsappName: string;
+  category: string;
+  language: string;
+  titleAr: string;
+  bodyAr: string;
+  variables: { key: string; labelAr: string; exampleAr: string }[];
+  previewAr: string;
+}
+
+export interface ChannelSetup {
+  channels: ChannelSetupStatus[];
+  settings: ReminderSettings;
+  templates: ParentTemplate[];
+}
+
 export const notificationsApi = {
+  getChannelSetup: () =>
+    httpClient.get<ChannelSetup>(`${BASE_URL}/external/channel-setup`),
+  testSend: (data: { channel: string; recipient: string }) =>
+    httpClient.post<ExternalMessage>(`${BASE_URL}/external/test-send`, data),
   getChannelSettings: () => httpClient.get<NotificationChannelSettings>(`${BASE_URL}/channel-settings`),
   updateChannelSettings: (data: Partial<NotificationChannelSettings>) =>
     httpClient.patch<NotificationChannelSettings>(`${BASE_URL}/channel-settings`, data),

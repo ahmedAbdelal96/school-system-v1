@@ -3432,6 +3432,7 @@ model FeePayments {
   reversedAmount   Decimal       @default(0) @db.Decimal(10, 2)
   currency         String?       @db.VarChar(3)
   method           PaymentMethod
+  channel          String?       @db.VarChar(40)
   referenceNo      String?       @db.VarChar(120)
   note             String?
   idempotencyKey   String        @db.VarChar(120)
@@ -3462,6 +3463,7 @@ model FeePaymentIntents {
   invoiceIds            Json?
   amount                Decimal                @db.Decimal(10, 2)
   method                PaymentMethod
+  channel               String?                @db.VarChar(40)
   status                FeePaymentIntentStatus @default(PENDING)
   allocationPlan        Json
   requestedByUserId     String?                @db.Uuid

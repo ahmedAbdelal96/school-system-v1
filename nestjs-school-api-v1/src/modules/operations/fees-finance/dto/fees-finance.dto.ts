@@ -811,6 +811,11 @@ export class CreateAudiencePaymentIntentDto {
   @IsEnum(AudiencePaymentMethodDto)
   method!: AudiencePaymentMethodDto;
 
+  @ApiPropertyOptional({ description: 'Country payment channel (card/fawry/wallet/mada/applepay)' })
+  @IsOptional()
+  @IsString()
+  channel?: string;
+
   @ApiProperty({
     description: 'Create-intent idempotency key',
   })
@@ -962,6 +967,14 @@ export class CreateDigitalCheckoutSessionDto {
   @IsString()
   method?: string;
 
+  @ApiPropertyOptional({
+    description: 'Country payment channel',
+    enum: ['card', 'fawry', 'wallet', 'mada', 'applepay'],
+  })
+  @IsOptional()
+  @IsString()
+  channel?: string;
+
   @ApiPropertyOptional({ description: 'Idempotency key for safe retries' })
   @IsOptional()
   @IsString()
@@ -976,6 +989,9 @@ export class CreateDigitalCheckoutSessionDto {
 export class DigitalCheckoutSessionResponseDto {
   @ApiProperty()
   intentId!: string;
+
+  @ApiPropertyOptional()
+  channel?: string;
 
   @ApiProperty()
   checkoutUrl!: string;

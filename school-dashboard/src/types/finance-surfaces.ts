@@ -182,6 +182,7 @@ export interface CreateDigitalCheckoutSessionPayload {
   amount: number;
   currency?: string;
   method?: string;
+  channel?: string;
   idempotencyKey?: string;
   returnUrl?: string;
 }

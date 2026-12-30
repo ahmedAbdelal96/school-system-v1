@@ -7,6 +7,8 @@ import { FeesFinanceService } from './fees-finance.service';
 import { SiblingPolicyService } from './services/sibling-policy.service';
 import { DigitalTuitionCheckoutService } from './services/digital-tuition-checkout.service';
 import { PaymentPlanService } from './services/payment-plan.service';
+import { PaymentChannelsService } from './services/payment-channels.service';
+import { CollectionOverviewService } from './services/collection-overview.service';
 import { StudentsModule } from '../../people/students/students.module';
 import { WalletFundingModule } from '../wallet-funding/wallet-funding.module';
 
@@ -18,12 +20,16 @@ import { WalletFundingModule } from '../wallet-funding/wallet-funding.module';
     SiblingPolicyService,
     DigitalTuitionCheckoutService,
     PaymentPlanService,
+    PaymentChannelsService,
+    CollectionOverviewService,
   ],
   exports: [
     FeesFinanceService,
     SiblingPolicyService,
     DigitalTuitionCheckoutService,
     PaymentPlanService,
+    PaymentChannelsService,
+    CollectionOverviewService,
   ],
 })
 export class FeesFinanceModule {}

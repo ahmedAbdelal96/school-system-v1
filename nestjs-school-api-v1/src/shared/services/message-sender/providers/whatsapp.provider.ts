@@ -33,6 +33,27 @@ export class WhatsAppProvider {
     return this.enabled && this.configurationError() === null;
   }
 
+  /** Setup-screen status: names of missing env keys only, never values. */
+  describe() {
+    const required =
+      this.provider === 'meta'
+        ? ['META_WHATSAPP_TOKEN', 'META_WHATSAPP_PHONE_ID']
+        : this.provider === 'twilio'
+          ? ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_WHATSAPP_NUMBER']
+          : [];
+    return {
+      provider: this.provider || null,
+      supportedProviders: ['meta', 'twilio'],
+      enabled: this.enabled,
+      configured: this.isEnabled(),
+      missingEnvKeys: [
+        ...(this.enabled ? [] : ['WHATSAPP_ENABLED']),
+        ...(this.provider ? [] : ['WHATSAPP_PROVIDER']),
+        ...required.filter((k) => !this.configService.get<string>(k)),
+      ],
+    };
+  }
+
   configurationError(): string | null {
     if (!this.enabled) return 'WhatsApp provider is not enabled (WHATSAPP_ENABLED)';
     if (this.provider === 'meta') {

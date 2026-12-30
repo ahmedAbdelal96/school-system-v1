@@ -3203,6 +3203,7 @@ export class FeesFinanceService {
         installmentIds: allocation.installmentIds,
         amount: normalized.amount,
         method: normalized.method,
+        channel: normalized.channel ?? null,
       }),
     );
     const existing = await this.prisma.feePaymentIntents.findFirst({
@@ -3223,6 +3224,7 @@ export class FeesFinanceService {
         invoiceIds: allocation.invoiceIds,
         amount: this.toDecimal(normalized.amount),
         method: normalized.method,
+        channel: normalized.channel ?? null,
         status: FeePaymentIntentStatus.PENDING,
         allocationPlan: allocation.plan,
         requestedByUserId,
@@ -3367,6 +3369,7 @@ export class FeesFinanceService {
                 receiptNumber,
                 amount: this.toDecimal(this.toMoney(item.amount)),
                 method: intent.method,
+                channel: (intent as any).channel ?? null,
                 note: dto.note || intent.note,
                 idempotencyKey: paymentIdempotencyKey,
                 referenceNo: dto.providerReference || intent.providerReference,
@@ -3466,6 +3469,7 @@ export class FeesFinanceService {
             receiptNumber,
             amount: this.toDecimal(this.toMoney(planTotal)),
             method: intent.method,
+            channel: (intent as any).channel ?? null,
             note: dto.note || intent.note,
             idempotencyKey: paymentIdempotencyKey,
             referenceNo: dto.providerReference || intent.providerReference,
@@ -3540,6 +3544,7 @@ export class FeesFinanceService {
       installmentIds,
       amount,
       method: dto.method,
+      channel: dto.channel?.trim() || undefined,
       idempotencyKey,
       note: dto.note?.trim() || undefined,
     };

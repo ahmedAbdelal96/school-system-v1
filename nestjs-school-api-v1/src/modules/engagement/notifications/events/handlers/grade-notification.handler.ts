@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../../logger/logger.service';
 import { NotificationSenderService } from '../../services/notification-sender.service';
 import { BaseNotificationHandler } from './base-notification.handler';
+import { ScheduledRemindersService } from '../../../external-messaging/scheduled-reminders.service';
 import {
   NotificationType,
   NotificationPriority,
@@ -28,7 +29,12 @@ import {
 
 @Injectable()
 export class GradeNotificationHandler extends BaseNotificationHandler {
-  constructor(prisma: PrismaService, sender: NotificationSenderService, logger: AppLoggerService) {
+  constructor(
+    prisma: PrismaService,
+    sender: NotificationSenderService,
+    logger: AppLoggerService,
+    @Optional() private readonly parentChannel?: ScheduledRemindersService,
+  ) {
     super(prisma, sender, logger);
     this.logger.setContext(GradeNotificationHandler.name);
   }
@@ -123,6 +129,32 @@ export class GradeNotificationHandler extends BaseNotificationHandler {
           data: { gradeId, studentId, type: 'grade_published' },
           actionUrl: `/parent/children/${studentId}/grades`,
         });
+      }
+
+      // External parent channel (WhatsApp/SMS/email via outbox), deduped
+      // per grade+parent. Failure here never blocks the in-app notice.
+      if (this.parentChannel) {
+        const student = await this.prisma.students
+          .findUnique({ where: { id: studentId }, select: { schoolId: true } })
+          .catch(() => null);
+        if (student?.schoolId) {
+          await this.parentChannel
+            .notifyResultPublished({
+              schoolId: student.schoolId,
+              studentId,
+              studentName,
+              subjectName,
+              gradeType,
+              scoreText,
+              gradeId,
+            })
+            .catch((error) =>
+              this.logger.warn(
+                `External result notice failed: ${error.message}`,
+                'onGradePublished',
+              ),
+            );
+        }
       }
 
       this.logger.log(`Grade publish notification sent for student ${studentId}`, 'onGradePublished');

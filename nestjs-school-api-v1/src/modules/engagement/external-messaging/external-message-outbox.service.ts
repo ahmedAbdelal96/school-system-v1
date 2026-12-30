@@ -25,6 +25,7 @@ export interface EnqueueExternalMessageInput {
   dedupeKey: string;
   kind: string;
   recipientUserId?: string;
+  recipientName?: string;
   templateName?: string;
   templateParams?: string[];
   maxRetries?: number;
@@ -101,6 +102,7 @@ export class ExternalMessageOutboxService {
               channel: input.channel,
               recipient: input.recipient,
               recipientUserId: input.recipientUserId ?? null,
+              recipientName: input.recipientName ?? null,
               subject: input.subject ?? null,
               body: input.body,
               templateName: input.templateName ?? null,
@@ -164,6 +166,23 @@ export class ExternalMessageOutboxService {
         summary[outcome]++;
       }
       return summary;
+    });
+  }
+
+  /** Deliver one queued message now (admin test send). School-scoped. */
+  async processOne(schoolId: string, id: string) {
+    return this.tenantContext.runAsSystem(async () => {
+      const row = await this.prisma.outboxEvents.findFirst({
+        where: { id, schoolId, eventType: { startsWith: EVENT_PREFIX } },
+      });
+      if (!row) throw new NotFoundException('الرسالة غير موجودة في هذه المدرسة');
+      if (row.status === 'Pending' || row.status === 'Failed') {
+        await this.deliver(row as any);
+      }
+      const [listed] = await this.listForSchool(schoolId, { limit: 200 }).then((rows) =>
+        rows.filter((r) => r.id === id),
+      );
+      return listed ?? { id, state: stateFromStatus(row.status) };
     });
   }
 
@@ -265,12 +284,27 @@ export class ExternalMessageOutboxService {
         limit,
       ),
     );
+    const recipientIds = [
+      ...new Set(rows.map((r) => r.payload?.recipientUserId).filter(Boolean)),
+    ] as string[];
+    const names = recipientIds.length
+      ? await this.tenantContext.runAsSystem(() =>
+          this.prisma.users.findMany({
+            where: { id: { in: recipientIds }, schoolId },
+            select: { id: true, fullName: true, nameAr: true },
+          }),
+        )
+      : [];
+    const nameById = new Map(names.map((u) => [u.id, u.nameAr || u.fullName]));
     return rows
       .map((row) => {
         const payload = row.payload ?? {};
         return {
           id: row.id,
           kind: payload.kind ?? null,
+          recipientName: payload.recipientUserId
+            ? (nameById.get(payload.recipientUserId) ?? null)
+            : (payload.recipientName ?? null),
           channel: payload.channel ?? row.eventType.split('.').pop(),
           state: stateFromStatus(row.status),
           recipient: maskRecipient(payload.channel ?? '', payload.recipient ?? ''),

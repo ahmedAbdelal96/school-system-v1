@@ -38,7 +38,38 @@ import type {
 
 const BASE_URL = '/fees-finance';
 
+export interface PaymentChannelStatus {
+  id: string;
+  labelAr: string;
+  hintAr: string;
+  gateway: string;
+  enabled: boolean;
+  configured: boolean;
+  missingEnvKeys: string[];
+  available: boolean;
+}
+
+export interface PaymentChannelsResponse {
+  countryCode: string | null;
+  currency: string | null;
+  channels: PaymentChannelStatus[];
+  anyAvailable: boolean;
+}
+
+export interface CollectionOverview {
+  today: { count: number; total: number; byChannel: { channel: string; method: string; count: number; total: number }[] };
+  month: { count: number; total: number; byChannel: { channel: string; method: string; count: number; total: number }[] };
+  overdue: { invoices: number; total: number };
+  paymentLinksThisMonth: { created: number; open: number; paid: number; opened: null };
+}
+
 export const feesFinanceApi = {
+  getPaymentChannels: () =>
+    httpClient.get<PaymentChannelsResponse>(`${BASE_URL}/payment-channels`),
+  updatePaymentChannels: (enabledChannels: string[]) =>
+    httpClient.patch<PaymentChannelsResponse>(`${BASE_URL}/payment-channels`, { enabledChannels }),
+  getCollectionOverview: () =>
+    httpClient.get<CollectionOverview>(`${BASE_URL}/collection-overview`),
   createStructure: (payload: CreateFeeStructureDto) =>
     httpClient.post(`${BASE_URL}/structures`, payload),
 

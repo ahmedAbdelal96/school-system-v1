@@ -7,6 +7,7 @@ import {
   ExternalMessageOutboxService,
 } from './external-message-outbox.service';
 import { ReminderSettings, ReminderSettingsService } from './reminder-settings.service';
+import { parentTemplate, renderTemplate, templateParams } from './parent-templates';
 
 export interface ReminderRunSummary {
   enqueued: number;
@@ -142,6 +143,12 @@ export class ScheduledRemindersService {
             summary.skippedNoChannel++;
             continue;
           }
+          const template = parentTemplate('absence-alert');
+          const values = {
+            studentName: studentNames.get(absence.studentId) ?? '',
+            schoolName,
+            date: dateStr,
+          };
           const result = await this.outbox.enqueue({
             schoolId,
             channel: picked.channel,
@@ -149,9 +156,9 @@ export class ScheduledRemindersService {
             recipientUserId: parent.id,
             kind: 'absence-alert',
             subject: `تنبيه غياب - ${schoolName}`,
-            body:
-              `السلام عليكم، نود إعلامكم بغياب الطالب/ة ${studentNames.get(absence.studentId) ?? ''} ` +
-              `عن ${schoolName} اليوم ${dateStr}. إذا كان الغياب بعذر، فضلًا تواصلوا مع إدارة المدرسة.`,
+            body: renderTemplate(template, values),
+            templateName: picked.channel === 'whatsapp' ? template.whatsappName : undefined,
+            templateParams: picked.channel === 'whatsapp' ? templateParams(template, values) : undefined,
             dedupeKey: `absence:${absence.id}:${parent.id}:${picked.channel}`,
           });
           if (result.created) summary.enqueued++;
@@ -216,6 +223,15 @@ export class ScheduledRemindersService {
             continue;
           }
           const amount = Number(invoice.balanceAmount).toFixed(2);
+          const template = parentTemplate('fee-reminder');
+          const values = {
+            schoolName,
+            amount,
+            currency: invoice.currency ?? '',
+            studentName: studentNames.get(invoice.studentId) ?? '',
+            invoiceNumber: invoice.invoiceNumber,
+            dueDate: dueDateStr,
+          };
           const result = await this.outbox.enqueue({
             schoolId,
             channel: picked.channel,
@@ -223,15 +239,79 @@ export class ScheduledRemindersService {
             recipientUserId: parent.id,
             kind: 'fee-reminder',
             subject: `تذكير رسوم - ${schoolName}`,
-            body:
-              `السلام عليكم، تذكير من ${schoolName} بالمبلغ المتبقي ${amount} ${invoice.currency ?? ''} ` +
-              `للطالب/ة ${studentNames.get(invoice.studentId) ?? ''} (فاتورة ${invoice.invoiceNumber}) ` +
-              `واستحقاقه بتاريخ ${dueDateStr}. شكرًا لتعاونكم.`,
+            body: renderTemplate(template, values),
+            templateName: picked.channel === 'whatsapp' ? template.whatsappName : undefined,
+            templateParams: picked.channel === 'whatsapp' ? templateParams(template, values) : undefined,
             dedupeKey: `fee:${invoice.id}:${stage}:${dueDateStr}:${parent.id}:${picked.channel}`,
           });
           if (result.created) summary.enqueued++;
           else summary.duplicates++;
         }
+      }
+      return summary;
+    });
+  }
+
+  /**
+   * Published result reaches parents automatically on the school's first
+   * usable channel. Dedupe per grade+parent+channel: republishing or a
+   * repeated handler call never sends twice.
+   */
+  async notifyResultPublished(input: {
+    schoolId: string;
+    studentId: string;
+    studentName: string;
+    subjectName: string;
+    gradeType: string;
+    scoreText: string;
+    gradeId: string;
+  }): Promise<ReminderRunSummary> {
+    const summary = emptySummary();
+    return this.tenantContext.runAsSystem(async () => {
+      const settings = await this.reminderSettings.get(input.schoolId);
+      if (!settings.resultEnabled) return summary;
+      const [school, parentsByStudent] = await Promise.all([
+        this.prisma.schools.findUnique({
+          where: { id: input.schoolId },
+          select: { nameAr: true, name: true },
+        }),
+        this.parentsForStudents(input.schoolId, [input.studentId]),
+      ]);
+      const schoolName = school?.nameAr || school?.name || 'المدرسة';
+      const parents = parentsByStudent.get(input.studentId) ?? [];
+      if (!parents.length) {
+        summary.skippedNoRecipient++;
+        return summary;
+      }
+      const template = parentTemplate('result-published');
+      const values = {
+        studentName: input.studentName,
+        subjectName: input.subjectName,
+        gradeType: input.gradeType,
+        schoolName,
+        score: input.scoreText,
+      };
+      for (const parent of parents) {
+        const picked = await this.pickChannel(input.schoolId, settings, parent);
+        if (!picked) {
+          summary.skippedNoChannel++;
+          continue;
+        }
+        const result = await this.outbox.enqueue({
+          schoolId: input.schoolId,
+          channel: picked.channel,
+          recipient: picked.recipient,
+          recipientUserId: parent.id,
+          kind: 'result-published',
+          subject: `نتيجة منشورة - ${schoolName}`,
+          body: renderTemplate(template, values),
+          templateName: picked.channel === 'whatsapp' ? template.whatsappName : undefined,
+          templateParams:
+            picked.channel === 'whatsapp' ? templateParams(template, values) : undefined,
+          dedupeKey: `result:${input.gradeId}:${parent.id}:${picked.channel}`,
+        });
+        if (result.created) summary.enqueued++;
+        else summary.duplicates++;
       }
       return summary;
     });

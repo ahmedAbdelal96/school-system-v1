@@ -64,8 +64,14 @@ async function bootstrap() {
   const apiPrefix = process.env.API_PREFIX || 'api/v1';
   app.setGlobalPrefix(apiPrefix);
 
-  // Swagger Documentation
-  const config = new DocumentBuilder()
+  // Swagger Documentation — never exposed in production unless explicitly
+  // enabled with SWAGGER_ENABLED=true (the full API map must not be public).
+  const swaggerEnabled =
+    process.env.SWAGGER_ENABLED === 'true' ||
+    (process.env.NODE_ENV !== 'production' && process.env.SWAGGER_ENABLED !== 'false');
+
+  if (swaggerEnabled) {
+    const config = new DocumentBuilder()
     .setTitle('Smart School Management System API')
     .setDescription(
       'Comprehensive API for managing schools, students, teachers, and all academic activities',
@@ -119,6 +125,9 @@ async function bootstrap() {
       logger.error('Full stack trace:', error.stack);
     }
     throw error;
+    }
+  } else {
+    logger.log('📚 Swagger documentation disabled');
   }
 
   // Use parseInt and bind to 0.0.0.0 so the app is reachable inside containers.
@@ -131,7 +140,9 @@ async function bootstrap() {
   logger.log('='.repeat(60));
   logger.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
   logger.log(`🌐 Server: http://localhost:${port}`);
-  logger.log(`📚 API Docs: http://localhost:${port}/api/docs`);
+  if (swaggerEnabled) {
+    logger.log(`📚 API Docs: http://localhost:${port}/api/docs`);
+  }
   logger.log(`🔗 API Prefix: /${apiPrefix}`);
   logger.log(`🗄️  Prisma Studio: http://localhost:5555`);
   logger.log('');

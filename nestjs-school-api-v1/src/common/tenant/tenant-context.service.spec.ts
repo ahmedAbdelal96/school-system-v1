@@ -24,4 +24,20 @@ describe('TenantContextService', () => {
       expect(service.isBypassed()).toBe(false);
     });
   });
+
+  it('distinguishes no context from an explicit system bypass', async () => {
+    expect(service.hasContext()).toBe(false);
+    expect(service.isBypassed()).toBe(false);
+
+    await service.runAsSystem(async () => {
+      expect(service.hasContext()).toBe(true);
+      expect(service.getSchoolId()).toBeNull();
+      expect(service.isBypassed()).toBe(true);
+    });
+
+    await service.runWithoutEnforcement(async () => {
+      expect(service.hasContext()).toBe(true);
+      expect(service.isBypassed()).toBe(true);
+    });
+  });
 });

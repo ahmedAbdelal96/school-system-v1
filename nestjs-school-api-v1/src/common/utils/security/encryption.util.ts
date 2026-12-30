@@ -48,15 +48,21 @@ export class EncryptionUtil {
     // Initialize encryption key
     const configKey = this.configService.get<string>('security.encryption.key');
 
-    if (!configKey || configKey.includes('change-this')) {
-      this.logger.warn('⚠️  Using default encryption key! This is NOT secure for production.');
-      this.logger.warn(
-        '⚠️  Please set ENCRYPTION_KEY environment variable to a secure 32-byte random key.',
+    if (!configKey || configKey.includes('change-this') || configKey.length < 32) {
+      if (process.env.NODE_ENV === 'test') {
+        // Ephemeral random key for tests only — never a known value.
+        this.key = crypto.randomBytes(32);
+        return;
+      }
+      // Fail fast: silently encrypting with a known/default key is worse
+      // than not starting, because the data looks protected but is not.
+      throw new Error(
+        'ENCRYPTION_KEY environment variable must be set to a strong random value of at least 32 characters',
       );
     }
 
     // Ensure key is 32 bytes for AES-256
-    this.key = this.deriveKey(configKey || 'default-key-change-in-production');
+    this.key = this.deriveKey(configKey);
   }
 
   /**

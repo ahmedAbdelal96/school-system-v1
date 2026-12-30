@@ -90,6 +90,7 @@
       "startedAt": "Started At",
       "notStarted": "Not started",
       "stopsStatus": "Stops Status",
+      "stopsUnavailable": "Stop data is not available for this trip yet. Follow the bus on the map; stops will appear here as soon as the system provides them.",
       "visited": "Visited",
       "pending": "Pending",
       "mapTitle": "Live Tracking: Trip #{id}",

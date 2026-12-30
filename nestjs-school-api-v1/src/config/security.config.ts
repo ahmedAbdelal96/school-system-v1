@@ -122,9 +122,10 @@ export default registerAs('security', () => ({
     // Encryption algorithm (AES-256-GCM is recommended for security and performance)
     algorithm: 'aes-256-gcm' as const,
 
-    // Encryption key - MUST be 32 bytes for AES-256
-    // In production, use a strong key from environment variable
-    key: process.env.ENCRYPTION_KEY || 'your-32-byte-encryption-key-change-this-in-production!!',
+    // Encryption key — environment only, never a hardcoded fallback.
+    // A known fallback key would make every encrypted field readable by
+    // anyone with the source. EncryptionUtil fails fast when it is absent.
+    key: process.env.ENCRYPTION_KEY,
 
     // IV (Initialization Vector) length
     ivLength: 16,

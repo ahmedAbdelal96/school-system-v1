@@ -23,17 +23,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private slowQueryThreshold = 100; // ms
   private queryCache = new Map<string, number>();
   private queryCacheClearTimer: NodeJS.Timeout | null = null;
-  private readonly tenantExcludedModels = new Set<string>([
-    'Schools',
-    'Users',
-    'Messages',
-    'RateLimits',
-    'MessageTemplates',
-    'Uploads',
-    'SchoolModule',
-    'Outbox',
-    'EmailTemplates',
-  ]);
+  // Only the tenant root itself and the pre-auth rate-limit ledger are
+  // excluded from central enforcement. Users/Messages/Uploads/SchoolModule
+  // carry schoolId and MUST be scoped whenever a school context exists;
+  // pre-auth lookups (login, verified device/webhook) run without a school
+  // context or under an explicit system bypass instead.
+  private readonly tenantExcludedModels = new Set<string>(['Schools', 'RateLimits']);
+  private readonly unscopedQueryWarnedModels = new Set<string>();
   private readonly tenantScopedModels = new Set(
     Prisma.dmmf.datamodel.models
       .filter(
@@ -159,12 +155,26 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
             let mutableArgs = args as any;
             const schoolId = this.tenantContext.getSchoolId();
 
-            if (
-              !model ||
-              !schoolId ||
-              this.tenantContext.isBypassed() ||
-              !this.tenantScopedModels.has(model)
-            ) {
+            if (!model || !this.tenantScopedModels.has(model)) {
+              return query(mutableArgs);
+            }
+
+            if (this.tenantContext.isBypassed()) {
+              return query(mutableArgs);
+            }
+
+            if (!schoolId) {
+              // No school context and no explicit system bypass: this is a
+              // pre-auth/platform/cron path. It stays allowed for now (login,
+              // verified webhooks/devices, jobs), but it is exactly the
+              // surface that must shrink — warn once per model so unscoped
+              // tenant queries are visible instead of silent.
+              if (!this.unscopedQueryWarnedModels.has(model)) {
+                this.unscopedQueryWarnedModels.add(model);
+                this.logger.warn(
+                  `Tenant-scoped model ${model} queried without school context or explicit system bypass (${operation})`,
+                );
+              }
               return query(mutableArgs);
             }
 
@@ -208,7 +218,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
               case 'update':
               case 'delete':
-              case 'upsert':
                 if (!(await this.recordBelongsToSchool(model, mutableArgs?.where, schoolId))) {
                   throw new NotFoundException(`${model} not found`);
                 }
@@ -217,11 +226,29 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
                   mutableArgs.data = this.enforceSchoolOnData(mutableArgs.data, schoolId);
                 }
 
+                return query(mutableArgs);
+
+              case 'upsert': {
+                // Allow the create path when no record exists yet, but never
+                // let an upsert touch another school's existing record.
+                const existingSchoolId = await this.findRecordSchoolId(
+                  model,
+                  mutableArgs?.where,
+                );
+                if (existingSchoolId && existingSchoolId !== schoolId) {
+                  throw new NotFoundException(`${model} not found`);
+                }
+
+                if (mutableArgs?.update) {
+                  mutableArgs.update = this.enforceSchoolOnData(mutableArgs.update, schoolId);
+                }
+
                 if (mutableArgs?.create) {
                   mutableArgs.create = this.enforceSchoolOnData(mutableArgs.create, schoolId);
                 }
 
                 return query(mutableArgs);
+              }
 
               default:
                 return query(mutableArgs);
@@ -235,6 +262,34 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       const delegateName = this.getModelDelegateName(modelName);
       (this as any)[delegateName] = (extendedClient as any)[delegateName];
     }
+
+    // Critical: transactions must run through the extended client, otherwise
+    // the `tx` delegates inside $transaction callbacks bypass tenant
+    // enforcement entirely (the base client's tx has no extension).
+    (this as any).$transaction = (extendedClient as any).$transaction.bind(extendedClient);
+  }
+
+  private async findRecordSchoolId(
+    model: string,
+    where: Record<string, unknown> | undefined,
+  ): Promise<string | null> {
+    if (!where || Object.keys(where).length === 0) {
+      return null;
+    }
+
+    const delegate = this.getModelDelegate(model);
+    if (!delegate?.findFirst) {
+      return null;
+    }
+
+    const record = await this.tenantContext.runWithoutEnforcement(() =>
+      delegate.findFirst({
+        where,
+        select: { schoolId: true },
+      }),
+    );
+
+    return record?.schoolId ?? null;
   }
 
   private mergeSchoolWhere(where: Record<string, unknown> | undefined, schoolId: string) {

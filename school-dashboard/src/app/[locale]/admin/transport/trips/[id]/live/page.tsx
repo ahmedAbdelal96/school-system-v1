@@ -15,7 +15,6 @@ export default function LiveTrackingPage() {
   const params = useParams();
   const tripId = params.id as string;
   const { data: trip, isLoading } = useTrip(tripId);
-  console.log("trip data ",trip);
   const tripEntity = trip?.data;
 
   const statusKey =
@@ -102,21 +101,9 @@ export default function LiveTrackingPage() {
                     <CardTitle className="text-sm font-medium">{t('trips.live.stopsStatus')}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-2">
-                        {/* Mock Stops for visualization since trip might not have full stop details expanded yet */}
-                        <div className="flex items-center justify-between text-sm">
-                            <span>{t('trips.live.mockStops.schoolGate')}</span>
-                            <Badge variant="light" color="success">{t('trips.live.visited')}</Badge>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                            <span>{t('trips.live.mockStops.mainSquare')}</span>
-                            <Badge variant="light" color="light">{t('trips.live.pending')}</Badge>
-                        </div>
-                        <div className="flex items-center justify-between text-sm">
-                             <span>{t('trips.live.mockStops.cityCenter')}</span>
-                            <Badge variant="light" color="light">{t('trips.live.pending')}</Badge>
-                        </div>
-                    </div>
+                    <p className="text-sm text-muted-foreground">
+                        {t('trips.live.stopsUnavailable')}
+                    </p>
                 </CardContent>
              </Card>
         </div>

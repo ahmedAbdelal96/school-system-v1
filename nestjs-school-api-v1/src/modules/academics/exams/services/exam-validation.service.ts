@@ -19,6 +19,9 @@ export interface ExamValidationResult {
     passingMarks: number;
     examType: string;
     gradingScaleId?: string | null;
+    termId?: string | null;
+    classSubjectId?: string | null;
+    componentId?: string | null;
   };
 }
 
@@ -80,6 +83,9 @@ export class ExamValidationService {
         passingMarks: exam.passingMarks ? Number(exam.passingMarks) : 0,
         examType: exam.type,
         gradingScaleId,
+        termId: exam.termId,
+        classSubjectId: exam.classSubjectId,
+        componentId: exam.componentId,
       },
     };
   }

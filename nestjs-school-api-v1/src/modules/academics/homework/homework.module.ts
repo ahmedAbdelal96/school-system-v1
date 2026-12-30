@@ -6,6 +6,7 @@ import { LoggerModule } from '../../../logger/logger.module';
 import { NotificationsModule } from '../../engagement/notifications/notifications.module';
 import { CountersModule } from '../../platform/counters/counters.module';
 import { StudentsModule } from '../../people/students/students.module';
+import { AssessmentModule } from '../assessment/assessment.module';
 
 // Repositories
 import { HomeworkRepository } from './repositories/homework.repository';
@@ -19,7 +20,15 @@ import { HomeworkSubmissionService } from './services/homework-submission.servic
 import { HomeworkGradingService } from './services/homework-grading.service';
 
 @Module({
-  imports: [PrismaModule, LoggerModule, NotificationsModule, CountersModule, StudentsModule, UploadsModule],
+  imports: [
+    PrismaModule,
+    LoggerModule,
+    NotificationsModule,
+    CountersModule,
+    StudentsModule,
+    UploadsModule,
+    AssessmentModule,
+  ],
   controllers: [HomeworkController],
   providers: [
     // Repositories

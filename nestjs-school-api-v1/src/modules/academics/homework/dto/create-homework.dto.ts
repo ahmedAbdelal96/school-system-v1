@@ -56,6 +56,24 @@ export class CreateHomeworkDto {
   @IsNumber()
   @Min(0)
   totalMarks?: number;
+
+  @ApiPropertyOptional({ description: 'Term ID (الترم) — assessment link' })
+  @IsOptional()
+  @IsUUID()
+  termId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Teaching assignment ID (إسناد التدريس)' })
+  @IsOptional()
+  @IsUUID()
+  classSubjectId?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Assessment policy component ID: graded submissions flow into this component grade (average percent)',
+  })
+  @IsOptional()
+  @IsUUID()
+  componentId?: string | null;
 }
 
 export class SubmitHomeworkDto {

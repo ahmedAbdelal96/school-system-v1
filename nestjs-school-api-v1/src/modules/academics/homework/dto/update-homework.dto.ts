@@ -2,6 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsString,
   IsOptional,
+  IsUUID,
   IsDateString,
   IsNumber,
   Min,
@@ -44,4 +45,19 @@ export class UpdateHomeworkDto {
   @IsNumber()
   @Min(0)
   totalMarks?: number | null;
+
+  @ApiPropertyOptional({ description: 'Term ID (الترم) — assessment link' })
+  @IsOptional()
+  @IsUUID()
+  termId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Teaching assignment ID (إسناد التدريس)' })
+  @IsOptional()
+  @IsUUID()
+  classSubjectId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Assessment policy component ID' })
+  @IsOptional()
+  @IsUUID()
+  componentId?: string | null;
 }

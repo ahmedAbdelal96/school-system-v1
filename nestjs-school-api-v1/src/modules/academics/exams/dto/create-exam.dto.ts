@@ -165,4 +165,21 @@ export class CreateExamDto {
   @IsUUID()
   @IsOptional()
   gradingScaleId?: string;
+
+  @ApiPropertyOptional({ description: 'Term ID (الترم) — assessment link' })
+  @IsUUID()
+  @IsOptional()
+  termId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Teaching assignment ID (إسناد التدريس)' })
+  @IsUUID()
+  @IsOptional()
+  classSubjectId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Assessment policy component ID: results flow into this component grade',
+  })
+  @IsUUID()
+  @IsOptional()
+  componentId?: string | null;
 }

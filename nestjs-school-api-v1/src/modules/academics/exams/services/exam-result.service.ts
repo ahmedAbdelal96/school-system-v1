@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import {
@@ -8,6 +8,7 @@ import {
 import { ExamValidationService } from './exam-validation.service';
 import { RecordSingleResultDto, RecordExamResultsDto } from '../dto';
 import { ExamResultEntity, BulkExamResultsEntity } from '../entities';
+import { GradeFlowService } from '../../assessment/services/grade-flow.service';
 
 @Injectable()
 export class ExamResultService {
@@ -16,9 +17,13 @@ export class ExamResultService {
     private readonly logger: AppLoggerService,
     private readonly resultRepository: ExamResultRepository,
     private readonly validationService: ExamValidationService,
+    @Optional() gradeFlow?: GradeFlowService,
   ) {
     this.logger.setContext(ExamResultService.name);
+    this.gradeFlow = gradeFlow ?? new GradeFlowService(prisma);
   }
+
+  private readonly gradeFlow: GradeFlowService;
 
   /**
    * Record single student result
@@ -62,6 +67,42 @@ export class ExamResultService {
         passed = gradeCalculation.passing;
       } catch (error) {
         this.logger.warn(`Failed to calculate grade: ${error.message}`, 'recordSingleResult');
+      }
+    }
+
+    // Assessment-linked exam: the result flows into the policy
+    // component grade (scaled to the component maximum) through the
+    // shared write path — one row, change-logged, no duplicate entry.
+    if (exam.componentId) {
+      const result = await this.prisma.$transaction(async (tx) => {
+        const synced = await this.gradeFlow.syncExamResult(
+          {
+            id: examId,
+            schoolId: exam.schoolId,
+            subjectId: exam.subjectId,
+            classId: exam.classId,
+            academicYearId: exam.academicYearId,
+            termId: exam.termId,
+            classSubjectId: exam.classSubjectId,
+            componentId: exam.componentId,
+            totalMarks: exam.totalMarks,
+          },
+          dto.studentId,
+          dto.score,
+          null,
+          tx,
+        );
+        if (synced?.gradeId) {
+          await tx.grades.update({
+            where: { id: synced.gradeId },
+            data: { gradeLabel, gradeLabelAr, gpaValue, gradingScaleId },
+          });
+          return this.resultRepository.findById(synced.gradeId, tx);
+        }
+        return null;
+      });
+      if (result) {
+        return this.mapToEntity(result, exam.totalMarks, exam.passingMarks);
       }
     }
 

@@ -747,6 +747,13 @@ model Schools {
   eventAttendees            EventAttendees[]
   eventPhotos               EventPhotos[]
   gradeLevels               GradeLevels[]
+  assessmentPolicies        AssessmentPolicies[]
+  assessmentComponents      AssessmentComponents[]
+  assessmentBands           AssessmentBands[]
+  gradeChangeLogs           GradeChangeLogs[]
+  certificates              Certificates[]
+  controlBatches            ControlBatches[]
+  controlEntries            ControlEntries[]
   grades                    Grades[]
   gradingScaleItems         GradingScaleItems[]
   gradingScales             GradingScales[]
@@ -1242,6 +1249,9 @@ model Students {
   offerRedemptions        OfferRedemptions[]
   walletTopUpIntents      WalletTopUpIntents[]
   homeworkSubmissions     HomeworkSubmissions[]
+  certificates            Certificates[]
+  controlEntries          ControlEntries[]
+  gradeChangeLogs         GradeChangeLogs[]
 
   @@index([schoolId, classId], map: "idx_students_school_class")
   @@index([status], map: "idx_students_status")
@@ -1330,6 +1340,9 @@ model AcademicYears {
   gradeLevelCurriculum    GradeLevelCurriculum[]
   classSubjects           ClassSubjects[]
   timetableVersions       TimetableVersions[]
+  assessmentPolicies      AssessmentPolicies[]
+  certificates            Certificates[]
+  controlBatches          ControlBatches[]
 
   @@index([schoolId, status], map: "idx_academic_years_school_status")
   @@index([schoolId, startDate, endDate], map: "idx_academic_years_school_dates")
@@ -1403,6 +1416,8 @@ model Classes {
   homework                 Homework[]
   grades                   Grades[]
   attendanceSnapshots      Attendance[]             @relation("AttendanceClass")
+  certificates             Certificates[]
+  controlBatches           ControlBatches[]
 
   @@unique([name, schoolId], map: "unique_class_name_school")
   @@index([schoolId, gradeLevelId], map: "idx_classes_school_grade")
@@ -1438,6 +1453,9 @@ model ClassSubjects {
   academicTerms  AcademicTerms?           @relation(fields: [termId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   assistants     ClassSubjectAssistants[]
   timetableVersionEntries TimetableVersionEntries[]
+  grades                  Grades[]
+  exams                   Exams[]
+  homework                Homework[]
 
   @@index([classId], map: "idx_class_subjects_class")
   @@index([teacherId], map: "idx_class_subjects_teacher")
@@ -1515,6 +1533,8 @@ model GradeLevels {
   feePaymentPolicies      FeePaymentPolicies[]
   attendanceSnapshots     Attendance[]             @relation("AttendanceGradeLevel")
   gradeLevelCurriculum    GradeLevelCurriculum[]
+  assessmentPolicies      AssessmentPolicies[]
+  certificates            Certificates[]
 
   @@unique([schoolId, code], map: "idx_grade_levels_school_code")
   @@index([schoolId, isDeleted], map: "idx_grade_levels_active")
@@ -1615,6 +1635,7 @@ model Subjects {
   homework           Homework[]
   teacherSubjects    TeacherSubjects[]
   gradeLevelCurriculum GradeLevelCurriculum[]
+  controlBatches       ControlBatches[]
 
   @@unique([schoolId, code], map: "unique_subject_school_code")
   @@index([schoolId, name], map: "idx_subjects_school_name")
@@ -2574,15 +2595,26 @@ model Exams {
   passingMarks   Decimal  @db.Decimal(10, 2)
   room           String?  @db.VarChar(100)
   instructions   String?  @db.Text
+  // Assessment link (optional, backward compatible): term + teaching
+  // assignment + policy component this exam feeds. When componentId is
+  // set, recorded results flow into that component grade (scaled to the
+  // component max) with no duplicate entry.
+  termId         String?  @db.Uuid
+  classSubjectId String?  @db.Uuid
+  componentId    String?  @db.Uuid
   createdAt      DateTime @default(now()) @db.Timestamp(6)
   updatedAt      DateTime @updatedAt @db.Timestamp(6)
 
-  school        Schools         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  subject       Subjects        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  class         Classes         @relation(fields: [classId], references: [id], onDelete: Cascade)
-  academicYear  AcademicYears   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  school        Schools               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  subject       Subjects              @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  class         Classes               @relation(fields: [classId], references: [id], onDelete: Cascade)
+  academicYear  AcademicYears         @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  term          AcademicTerms?        @relation(fields: [termId], references: [id], onDelete: SetNull)
+  classSubject  ClassSubjects?        @relation(fields: [classSubjectId], references: [id], onDelete: SetNull)
+  component     AssessmentComponents? @relation(fields: [componentId], references: [id], onDelete: SetNull)
   grades        Grades[]
   gradingScales GradingScales[]
+  controlBatches ControlBatches[]
 
   @@index([classId, examDate(sort: Asc)], map: "idx_exam_class_date")
   @@index([subjectId, examDate], map: "idx_exam_subject_date")
@@ -2601,6 +2633,13 @@ model Homework {
   attachmentUrl String?  @db.VarChar(500)
   dueDate       DateTime @db.Timestamp(6)
   totalMarks    Decimal? @db.Decimal(10, 2)
+  // Assessment link (optional, backward compatible): term + teaching
+  // assignment + policy component. When componentId is set, graded
+  // submissions flow into that component grade as the average percent
+  // across the component's graded homework, scaled to the component max.
+  termId         String?  @db.Uuid
+  classSubjectId String?  @db.Uuid
+  componentId    String?  @db.Uuid
   createdAt     DateTime @default(now()) @db.Timestamp(6)
   updatedAt     DateTime @updatedAt @db.Timestamp(6)
 
@@ -2608,6 +2647,9 @@ model Homework {
   subject     Subjects              @relation(fields: [subjectId], references: [id], onDelete: Cascade)
   class       Classes               @relation(fields: [classId], references: [id], onDelete: Cascade)
   teacher     Teachers              @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  term        AcademicTerms?        @relation(fields: [termId], references: [id], onDelete: SetNull)
+  classSubject ClassSubjects?       @relation(fields: [classSubjectId], references: [id], onDelete: SetNull)
+  component   AssessmentComponents? @relation(fields: [componentId], references: [id], onDelete: SetNull)
   submissions HomeworkSubmissions[]
 
   @@index([classId, dueDate(sort: Asc)], map: "idx_homework_class_due")
@@ -2656,6 +2698,14 @@ model Grades {
   classId         String?        @db.Uuid
   examId          String?        @db.Uuid
   gradingScaleId  String?        @db.Uuid
+  // Assessment policy link: term + teaching assignment + policy
+  // component. A component grade is unique per student+subject (partial unique
+  // index in the migration). isAbsent marks غائب: recorded, contributes
+  // zero, and is never confused with "not recorded yet" (no row / null).
+  termId          String?        @db.Uuid
+  classSubjectId  String?        @db.Uuid
+  componentId     String?        @db.Uuid
+  isAbsent        Boolean        @default(false)
   examType        String?        @db.VarChar(50)
   score           Decimal?       @db.Decimal(5, 2)
   maxScore        Decimal?       @default(100) @db.Decimal(5, 2)
@@ -2691,12 +2741,18 @@ model Grades {
   classes         Classes?       @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   exams           Exams?         @relation(fields: [examId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   gradingScales   GradingScales? @relation(fields: [gradingScaleId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  academicTerms   AcademicTerms? @relation(fields: [termId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  classSubjects   ClassSubjects? @relation(fields: [classSubjectId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  assessmentComponents AssessmentComponents? @relation(fields: [componentId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  changeLogs      GradeChangeLogs[]
 
   @@unique([studentId, subjectId, academicYearId, examType], map: "unique_student_subject_exam")
   @@index([studentId, academicYearId], map: "idx_grades_student_year")
   @@index([subjectId, teacherId], map: "idx_grades_subject_teacher")
   @@index([classId], map: "idx_grades_class")
   @@index([examId], map: "idx_grades_exam")
+  @@index([schoolId, classId, subjectId, termId], map: "idx_grades_assessment_scope")
+  @@index([componentId], map: "idx_grades_component")
   @@map("grades")
 }
 
@@ -4800,6 +4856,12 @@ model AcademicTerms {
   feeInvoices FeeInvoices[]
   classSubjects ClassSubjects[]
   timetableVersions TimetableVersions[]
+  assessmentPolicies AssessmentPolicies[]
+  grades      Grades[]
+  exams       Exams[]
+  homework    Homework[]
+  certificates Certificates[]
+  controlBatches ControlBatches[]
 
   school       Schools       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   academicYear AcademicYears @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -4986,4 +5048,233 @@ model FinancePurchaseItem {
 
   @@index([schoolId, purchaseId], map: "idx_finance_purchase_items_school_purchase")
   @@map("finance_purchase_items")
+}
+
+// ===============================================
+// ASSESSMENT POLICY, CERTIFICATES & CONTROL (كنترول)
+// Phase: سياسة تقييم ودرجات وشهادات وكنترول.
+// Every model carries a mandatory schoolId so the central tenant
+// enforcement covers it. All country/school rules (components, weights,
+// pass percent, second-round allowance, bands) are data, never code.
+// ===============================================
+
+// One assessment policy per (year, term, grade level) scope is 'active';
+// creating a new one for the same scope archives the previous and bumps
+// version. Components/bands are editable data (Egypt/Gulf flexibility).
+model AssessmentPolicies {
+  id                   String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId             String   @db.Uuid
+  name                 String   @db.VarChar(150)
+  academicYearId       String   @db.Uuid
+  termId               String   @db.Uuid
+  gradeLevelId         String   @db.Uuid
+  version              Int      @default(1)
+  status               String   @default("active") @db.VarChar(20) // active | archived
+  passPercent          Decimal  @default(50) @db.Decimal(5, 2)
+  secondRoundMaxFailed Int      @default(2)
+  createdBy            String?  @db.Uuid
+  createdAt            DateTime @default(now()) @db.Timestamp(6)
+  updatedAt            DateTime @updatedAt @db.Timestamp(6)
+
+  schools       Schools                @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYears AcademicYears          @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicTerms AcademicTerms          @relation(fields: [termId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  gradeLevels   GradeLevels            @relation(fields: [gradeLevelId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  components    AssessmentComponents[]
+  bands         AssessmentBands[]
+  certificates  Certificates[]
+
+  @@index([schoolId, academicYearId, termId, gradeLevelId, status], map: "idx_assessment_policies_scope")
+  @@map("assessmentPolicies")
+}
+
+// A named component (مكون): أعمال سنة / امتحان / واجب... Contribution to a
+// subject total is score * weight; subject max is sum(maxScore * weight).
+// sourceType: manual | exam | homework (where the score normally flows from).
+model AssessmentComponents {
+  id           String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId     String   @db.Uuid
+  policyId     String   @db.Uuid
+  name         String   @db.VarChar(100)
+  nameAr       String?  @default("") @db.VarChar(100)
+  maxScore     Decimal  @db.Decimal(8, 2)
+  weight       Decimal  @default(1) @db.Decimal(8, 2)
+  displayOrder Int      @default(0)
+  sourceType   String   @default("manual") @db.VarChar(20)
+  createdAt    DateTime @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime @updatedAt @db.Timestamp(6)
+
+  schools        Schools            @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  policy         AssessmentPolicies @relation(fields: [policyId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  grades         Grades[]
+  exams          Exams[]
+  homework       Homework[]
+  controlBatches ControlBatches[]
+
+  @@index([schoolId, policyId, displayOrder], map: "idx_assessment_components_policy")
+  @@map("assessmentComponents")
+}
+
+// Grade band (تقدير): label for a percent range, e.g. ممتاز 85-100.
+// Bands of a policy must not overlap and must cover 0..100 (validated in
+// the service with Arabic errors; check constraints guard the range).
+model AssessmentBands {
+  id           String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId     String   @db.Uuid
+  policyId     String   @db.Uuid
+  labelAr      String   @db.VarChar(50)
+  minPercent   Decimal  @db.Decimal(5, 2)
+  maxPercent   Decimal  @db.Decimal(5, 2)
+  displayOrder Int      @default(0)
+  createdAt    DateTime @default(now()) @db.Timestamp(6)
+  updatedAt    DateTime @updatedAt @db.Timestamp(6)
+
+  schools Schools            @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  policy  AssessmentPolicies @relation(fields: [policyId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, policyId, displayOrder], map: "idx_assessment_bands_policy")
+  @@map("assessmentBands")
+}
+
+// Audit trail for every component-grade change (سجل تغيير درجة): who
+// changed what from what to what, and through which path. Snapshot ids
+// are kept even if the grade row is later removed.
+model GradeChangeLogs {
+  id           String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId     String   @db.Uuid
+  gradeId      String?  @db.Uuid
+  studentId    String   @db.Uuid
+  subjectId    String?  @db.Uuid
+  componentId  String?  @db.Uuid
+  classId      String?  @db.Uuid
+  termId       String?  @db.Uuid
+  oldScore     Decimal? @db.Decimal(8, 2)
+  newScore     Decimal? @db.Decimal(8, 2)
+  oldIsAbsent  Boolean  @default(false)
+  newIsAbsent  Boolean  @default(false)
+  source       String   @db.VarChar(30) // matrix | exam | homework | control | grace
+  reason       String?  @db.VarChar(500)
+  changedBy    String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamp(6)
+
+  schools  Schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  grades   Grades?  @relation(fields: [gradeId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  students Students @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([schoolId, studentId, createdAt], map: "idx_grade_change_logs_student")
+  @@index([schoolId, gradeId], map: "idx_grade_change_logs_grade")
+  @@map("gradeChangeLogs")
+}
+
+// Published certificate snapshot (شهادة لقطة منشورة): immutable once
+// published. Re-publishing after a grade change creates a new version
+// and supersedes the previous one; the old snapshot never changes.
+// The full rendered content lives in `snapshot` Json.
+model Certificates {
+  id             String    @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId       String    @db.Uuid
+  studentId      String    @db.Uuid
+  classId        String    @db.Uuid
+  gradeLevelId   String    @db.Uuid
+  academicYearId String    @db.Uuid
+  termId         String    @db.Uuid
+  policyId       String?   @db.Uuid
+  version        Int       @default(1)
+  status         String    @default("published") @db.VarChar(20) // published | superseded
+  resultStatus   String    @db.VarChar(20) // pass | second_round | fail | incomplete
+  total          Decimal?  @db.Decimal(10, 2)
+  maxTotal       Decimal?  @db.Decimal(10, 2)
+  percent        Decimal?  @db.Decimal(5, 2)
+  band           String?   @db.VarChar(50)
+  rank           Int?
+  snapshot       Json
+  publishedBy    String?   @db.Uuid
+  publishedAt    DateTime  @default(now()) @db.Timestamp(6)
+  supersededAt   DateTime? @db.Timestamp(6)
+  createdAt      DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamp(6)
+
+  schools       Schools             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students      Students            @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classes       Classes             @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  gradeLevels   GradeLevels         @relation(fields: [gradeLevelId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYears AcademicYears       @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicTerms AcademicTerms       @relation(fields: [termId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  policy        AssessmentPolicies? @relation(fields: [policyId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@unique([schoolId, studentId, academicYearId, termId, version], map: "uq_certificates_student_term_version")
+  @@index([schoolId, classId, academicYearId, termId, status], map: "idx_certificates_class_term")
+  @@map("certificates")
+}
+
+// Control batch (كنترول): secret numbers + double entry for one
+// class/subject/component. graceMax is the رأفة allowance in marks:
+// a student below the pass mark by at most graceMax is raised exactly
+// to the pass mark, with who/how much recorded.
+model ControlBatches {
+  id              String    @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId        String    @db.Uuid
+  examId          String?   @db.Uuid
+  classId         String    @db.Uuid
+  subjectId       String    @db.Uuid
+  academicYearId  String    @db.Uuid
+  termId          String    @db.Uuid
+  componentId     String    @db.Uuid
+  graceMax        Decimal   @default(0) @db.Decimal(8, 2)
+  status          String    @default("open") @db.VarChar(20) // open | finalized
+  createdBy       String?   @db.Uuid
+  graceAppliedBy  String?   @db.Uuid
+  graceAppliedAt  DateTime? @db.Timestamp(6)
+  finalizedBy     String?   @db.Uuid
+  finalizedAt     DateTime? @db.Timestamp(6)
+  createdAt       DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamp(6)
+
+  schools       Schools              @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  exams         Exams?               @relation(fields: [examId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  classes       Classes              @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subjects      Subjects             @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYears AcademicYears        @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicTerms AcademicTerms        @relation(fields: [termId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  component     AssessmentComponents @relation(fields: [componentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entries       ControlEntries[]
+
+  @@index([schoolId, classId, academicYearId, termId], map: "idx_control_batches_scope")
+  @@map("controlBatches")
+}
+
+// One student's paper in a control batch. The student link stays in the
+// database; batch/sheet API responses never expose names (mapping is a
+// separate top-admin endpoint). first/second entry must be two
+// different people; a mismatch needs an explicit resolve.
+model ControlEntries {
+  id              String    @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId        String    @db.Uuid
+  batchId         String    @db.Uuid
+  studentId       String    @db.Uuid
+  secretNumber    String?   @db.VarChar(20)
+  firstScore      Decimal?  @db.Decimal(8, 2)
+  firstEnteredBy  String?   @db.Uuid
+  firstEnteredAt  DateTime? @db.Timestamp(6)
+  secondScore     Decimal?  @db.Decimal(8, 2)
+  secondEnteredBy String?   @db.Uuid
+  secondEnteredAt DateTime? @db.Timestamp(6)
+  resolvedScore   Decimal?  @db.Decimal(8, 2)
+  resolvedBy      String?   @db.Uuid
+  resolvedAt      DateTime? @db.Timestamp(6)
+  resolveNote     String?   @db.VarChar(500)
+  graceApplied    Decimal   @default(0) @db.Decimal(8, 2)
+  graceAppliedBy  String?   @db.Uuid
+  finalScore      Decimal?  @db.Decimal(8, 2)
+  status          String    @default("pending") @db.VarChar(20) // pending | matched | mismatch | resolved | finalized
+  createdAt       DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamp(6)
+
+  schools  Schools        @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  batch    ControlBatches @relation(fields: [batchId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students Students       @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([batchId, studentId], map: "uq_control_entry_batch_student")
+  @@index([schoolId, batchId, secretNumber], map: "idx_control_entries_batch_secret")
+  @@map("controlEntries")
 }

@@ -4,6 +4,7 @@ import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { LoggerModule } from '../../../logger/logger.module';
 import { NotificationsModule } from '../../engagement/notifications/notifications.module';
 import { CountersModule } from '../../platform/counters/counters.module';
+import { AssessmentModule } from '../assessment/assessment.module';
 
 // Repositories
 import { ExamRepository } from './repositories/exam.repository';
@@ -58,7 +59,7 @@ import { ExamStatisticsService } from './services/exam-statistics.service';
  * - ExamResultRepository: Results data access
  */
 @Module({
-  imports: [PrismaModule, LoggerModule, NotificationsModule, CountersModule],
+  imports: [PrismaModule, LoggerModule, NotificationsModule, CountersModule, AssessmentModule],
   controllers: [ExamsController],
   providers: [
     // Repositories

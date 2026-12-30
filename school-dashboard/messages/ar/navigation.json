@@ -126,7 +126,12 @@
     "gradeReview": "مراجعة اعتماد الدرجات",
     "timetableEditor": "محرر جدول الحصص",
     "dayStructures": "هيكل اليوم الدراسي",
-    "timetableViews": "عرض الجداول وطباعتها"
+    "timetableViews": "عرض الجداول وطباعتها",
+    "assessmentPolicy": "سياسة التقييم والدرجات",
+    "assessmentResults": "نتائج الفصول واعتمادها",
+    "assessmentCertificates": "شهادات الفصول",
+    "assessmentControl": "الكنترول والأرقام السرية",
+    "gradeEntry": "رصد الدرجات"
   },
   "management": {
     "title": "الإدارة",

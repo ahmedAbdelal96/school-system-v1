@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import {
@@ -10,6 +10,7 @@ import { NotificationEventsService } from '../../../engagement/notifications/ser
 import { GradeSubmissionDto, BulkGradeDto } from '../dto';
 import { HomeworkSubmissionEntity } from '../entities';
 import { Decimal } from '@prisma/client/runtime/library';
+import { GradeFlowService } from '../../assessment/services/grade-flow.service';
 
 export interface BulkGradeResult {
   success: number;
@@ -25,8 +26,41 @@ export class HomeworkGradingService {
     private readonly submissionRepository: HomeworkSubmissionRepository,
     private readonly validationService: HomeworkValidationService,
     private readonly notificationEvents: NotificationEventsService,
+    @Optional() gradeFlow?: GradeFlowService,
   ) {
     this.logger.setContext(HomeworkGradingService.name);
+    this.gradeFlow = gradeFlow ?? new GradeFlowService(prisma);
+  }
+
+  private readonly gradeFlow: GradeFlowService;
+
+  /**
+   * Assessment flow: when the homework is linked to a policy component,
+   * the student's component grade is recomputed (average percent across
+   * the component's graded homework) in the same transaction — graded
+   * once, never re-entered in the matrix.
+   */
+  private async syncComponent(
+    tx: any,
+    homeworkId: string,
+    studentId: string,
+    gradedBy: string,
+  ): Promise<void> {
+    const homework = await tx.homework.findUnique({
+      where: { id: homeworkId },
+      select: {
+        id: true,
+        schoolId: true,
+        subjectId: true,
+        classId: true,
+        termId: true,
+        classSubjectId: true,
+        componentId: true,
+      },
+    });
+    if (homework?.componentId) {
+      await this.gradeFlow.syncHomeworkComponent(homework, studentId, gradedBy, tx);
+    }
   }
 
   /**
@@ -52,7 +86,7 @@ export class HomeworkGradingService {
 
     // Update submission with transaction
     const updatedSubmission = await this.prisma.$transaction(async (tx) => {
-      return this.submissionRepository.grade(
+      const graded = await this.submissionRepository.grade(
         submissionId,
         {
           marksObtained: new Decimal(gradeDto.marksObtained),
@@ -62,6 +96,8 @@ export class HomeworkGradingService {
         },
         tx,
       );
+      await this.syncComponent(tx, submission.homeworkId, submission.studentId, currentUserId);
+      return graded;
     });
 
     this.logger.log(`Submission graded successfully: ${submissionId}`, 'grade');
@@ -115,7 +151,12 @@ export class HomeworkGradingService {
   /**
    * Bulk grade multiple submissions
    */
-  async bulkGrade(bulkGradeDto: BulkGradeDto, currentUserId: string, currentUserSchoolId?: string, homeworkId?: string): Promise<BulkGradeResult> {
+  async bulkGrade(
+    bulkGradeDto: BulkGradeDto,
+    currentUserId: string,
+    currentUserSchoolId?: string,
+    homeworkId?: string,
+  ): Promise<BulkGradeResult> {
     this.logger.log(`Bulk grading ${bulkGradeDto.submissions.length} submissions`, 'bulkGrade');
 
     const result: BulkGradeResult = {
@@ -152,6 +193,7 @@ export class HomeworkGradingService {
             },
             tx,
           );
+          await this.syncComponent(tx, submission.homeworkId, submission.studentId, currentUserId);
         });
 
         result.success++;
@@ -195,7 +237,7 @@ export class HomeworkGradingService {
 
     // Update submission with transaction
     const updatedSubmission = await this.prisma.$transaction(async (tx) => {
-      return this.submissionRepository.grade(
+      const graded = await this.submissionRepository.grade(
         submissionId,
         {
           marksObtained: new Decimal(gradeDto.marksObtained),
@@ -205,6 +247,8 @@ export class HomeworkGradingService {
         },
         tx,
       );
+      await this.syncComponent(tx, submission.homeworkId, submission.studentId, currentUserId);
+      return graded;
     });
 
     this.logger.log(`Grade updated successfully: ${submissionId}`, 'updateGrade');
@@ -223,11 +267,15 @@ export class HomeworkGradingService {
     this.logger.log(`Removing grade from submission ${submissionId}`, 'removeGrade');
 
     // Validate submission and teacher access
-    await this.validationService.validateSubmissionForGrading(submissionId, currentUserId, currentUserSchoolId);
+    const { submission } = await this.validationService.validateSubmissionForGrading(
+      submissionId,
+      currentUserId,
+      currentUserSchoolId,
+    );
 
     // Remove grade with transaction
     const updatedSubmission = await this.prisma.$transaction(async (tx) => {
-      return tx.homeworkSubmissions.update({
+      const cleared = await tx.homeworkSubmissions.update({
         where: { id: submissionId },
         data: {
           marksObtained: null,
@@ -251,6 +299,8 @@ export class HomeworkGradingService {
           },
         },
       });
+      await this.syncComponent(tx, submission.homeworkId, submission.studentId, currentUserId);
+      return cleared;
     });
 
     this.logger.log(`Grade removed successfully: ${submissionId}`, 'removeGrade');

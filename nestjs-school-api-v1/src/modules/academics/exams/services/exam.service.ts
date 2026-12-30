@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { ExamRepository, ExamWithRelations } from '../repositories/exam.repository';
@@ -7,6 +7,7 @@ import { NotificationEventsService } from '../../../engagement/notifications/ser
 import { CreateExamDto, UpdateExamDto } from '../dto';
 import { ExamEntity } from '../entities';
 import { CountersService } from '../../../platform/counters/counters.service';
+import { GradeFlowService } from '../../assessment/services/grade-flow.service';
 
 @Injectable()
 export class ExamService {
@@ -17,9 +18,13 @@ export class ExamService {
     private readonly validationService: ExamValidationService,
     private readonly notificationEvents: NotificationEventsService,
     private readonly countersService: CountersService,
+    @Optional() gradeFlow?: GradeFlowService,
   ) {
     this.logger.setContext(ExamService.name);
+    this.gradeFlow = gradeFlow ?? new GradeFlowService(prisma);
   }
+
+  private readonly gradeFlow: GradeFlowService;
 
   /**
    * Create a new exam
@@ -53,6 +58,17 @@ export class ExamService {
       academicYearId = await this.validationService.getCurrentAcademicYear(schoolId);
     }
 
+    // Assessment link (term/assignment/component) must be coherent
+    // inside this school before anything is stored.
+    await this.gradeFlow.validateComponentLink(schoolId, {
+      componentId: createDto.componentId,
+      classSubjectId: createDto.classSubjectId,
+      termId: createDto.termId,
+      classId: createDto.classId,
+      subjectId: createDto.subjectId,
+      academicYearId,
+    });
+
     // Parse times
     const examDate = new Date(createDto.examDate);
     const startTime = this.parseTime(createDto.startTime);
@@ -77,6 +93,9 @@ export class ExamService {
           passingMarks: createDto.passingMarks,
           room: createDto.room,
           instructions: createDto.instructions,
+          termId: createDto.termId ?? null,
+          classSubjectId: createDto.classSubjectId ?? null,
+          componentId: createDto.componentId ?? null,
         },
         tx,
       );
@@ -211,6 +230,28 @@ export class ExamService {
       );
     }
 
+    // Assessment link stays coherent with the (possibly new) scope.
+    if (
+      updateDto.termId !== undefined ||
+      updateDto.classSubjectId !== undefined ||
+      updateDto.componentId !== undefined ||
+      updateDto.classId !== undefined ||
+      updateDto.subjectId !== undefined
+    ) {
+      await this.gradeFlow.validateComponentLink(existingExam.schoolId, {
+        componentId:
+          updateDto.componentId !== undefined ? updateDto.componentId : existingExam.componentId,
+        classSubjectId:
+          updateDto.classSubjectId !== undefined
+            ? updateDto.classSubjectId
+            : existingExam.classSubjectId,
+        termId: updateDto.termId !== undefined ? updateDto.termId : existingExam.termId,
+        classId: updateDto.classId ?? existingExam.classId,
+        subjectId: updateDto.subjectId ?? existingExam.subjectId,
+        academicYearId: updateDto.academicYearId ?? existingExam.academicYearId,
+      });
+    }
+
     // Prepare update data
     const updateData: any = {
       subjectId: updateDto.subjectId,
@@ -227,6 +268,9 @@ export class ExamService {
       passingMarks: updateDto.passingMarks,
       room: updateDto.room,
       instructions: updateDto.instructions,
+      termId: updateDto.termId,
+      classSubjectId: updateDto.classSubjectId,
+      componentId: updateDto.componentId,
     };
 
     // Update with transaction

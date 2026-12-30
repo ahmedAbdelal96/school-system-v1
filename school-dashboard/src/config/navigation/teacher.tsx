@@ -41,6 +41,7 @@ export const teacherNavigation: NavigationConfig = {
       key: "grades",
       icon: <Icons.Grades />,
       subItems: [
+        { key: "gradeEntry", path: "/grades/entry" },
         { key: "viewGrades", path: "/grades" },
       ],
     },

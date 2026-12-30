@@ -27,6 +27,9 @@ export interface ExamCreateInput {
   passingMarks: number | Prisma.Decimal;
   room?: string | null;
   instructions?: string | null;
+  termId?: string | null;
+  classSubjectId?: string | null;
+  componentId?: string | null;
 }
 
 export interface ExamUpdateInput {
@@ -44,6 +47,9 @@ export interface ExamUpdateInput {
   passingMarks?: number | Prisma.Decimal;
   room?: string | null;
   instructions?: string | null;
+  termId?: string | null;
+  classSubjectId?: string | null;
+  componentId?: string | null;
 }
 
 export interface ExamFindManyOptions {
@@ -117,6 +123,9 @@ export class ExamRepository {
         passingMarks: data.passingMarks,
         room: data.room,
         instructions: data.instructions,
+        termId: data.termId ?? null,
+        classSubjectId: data.classSubjectId ?? null,
+        componentId: data.componentId ?? null,
       },
       include: this.defaultInclude,
     }) as Promise<ExamWithRelations>;

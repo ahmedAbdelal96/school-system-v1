@@ -22,6 +22,9 @@ export interface HomeworkCreateInput {
   attachmentUrl?: string | null;
   dueDate: Date;
   totalMarks?: Prisma.Decimal | null;
+  termId?: string | null;
+  classSubjectId?: string | null;
+  componentId?: string | null;
 }
 
 export interface HomeworkUpdateInput {
@@ -31,6 +34,9 @@ export interface HomeworkUpdateInput {
   attachmentUrl?: string | null;
   dueDate?: Date;
   totalMarks?: Prisma.Decimal | null;
+  termId?: string | null;
+  classSubjectId?: string | null;
+  componentId?: string | null;
 }
 
 export interface HomeworkFindManyOptions {
@@ -95,6 +101,9 @@ export class HomeworkRepository {
         attachmentUrl: data.attachmentUrl,
         dueDate: data.dueDate,
         totalMarks: data.totalMarks,
+        termId: data.termId ?? null,
+        classSubjectId: data.classSubjectId ?? null,
+        componentId: data.componentId ?? null,
       },
       include: this.defaultInclude,
     }) as Promise<HomeworkWithRelations>;

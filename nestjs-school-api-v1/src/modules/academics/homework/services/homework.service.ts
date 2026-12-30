@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { UploadsService } from '../../../operations/uploads/uploads.service';
 import { FileAccessLevel, FileCategory } from '../../../operations/uploads/dto/upload-file.dto';
 import { AuthUserContext } from '../../../platform/auth/interface/auth-user-context.interface';
@@ -11,6 +11,7 @@ import { CreateHomeworkDto, UpdateHomeworkDto } from '../dto';
 import { HomeworkEntity } from '../entities';
 import { Decimal } from '@prisma/client/runtime/library';
 import { CountersService } from '../../../platform/counters/counters.service';
+import { GradeFlowService } from '../../assessment/services/grade-flow.service';
 
 @Injectable()
 export class HomeworkService {
@@ -22,9 +23,13 @@ export class HomeworkService {
     private readonly notificationEvents: NotificationEventsService,
     private readonly countersService: CountersService,
     private readonly uploadsService: UploadsService,
+    @Optional() gradeFlow?: GradeFlowService,
   ) {
     this.logger.setContext(HomeworkService.name);
+    this.gradeFlow = gradeFlow ?? new GradeFlowService(prisma);
   }
+
+  private readonly gradeFlow: GradeFlowService;
 
   /**
    * Create a new homework assignment
@@ -59,6 +64,15 @@ export class HomeworkService {
       teacher.schoolId,
     );
 
+    // Assessment link (term/assignment/component) must be coherent.
+    await this.gradeFlow.validateComponentLink(teacher.schoolId, {
+      componentId: createHomeworkDto.componentId,
+      classSubjectId: createHomeworkDto.classSubjectId,
+      termId: createHomeworkDto.termId,
+      classId: createHomeworkDto.classId,
+      subjectId: createHomeworkDto.subjectId,
+    });
+
     // Create homework with transaction
     const homework = await this.prisma.$transaction(async (tx) => {
       const createdHomework = await this.homeworkRepository.create(
@@ -72,9 +86,11 @@ export class HomeworkService {
           description: createHomeworkDto.description,
           attachmentUrl: createHomeworkDto.attachmentUrl,
           dueDate,
-          totalMarks: createHomeworkDto.totalMarks != null
-            ? new Decimal(createHomeworkDto.totalMarks)
-            : null,
+          totalMarks:
+            createHomeworkDto.totalMarks != null ? new Decimal(createHomeworkDto.totalMarks) : null,
+          termId: createHomeworkDto.termId ?? null,
+          classSubjectId: createHomeworkDto.classSubjectId ?? null,
+          componentId: createHomeworkDto.componentId ?? null,
         },
         tx,
       );
@@ -139,12 +155,32 @@ export class HomeworkService {
     });
   }
 
-  async attachTeacherFile(id: string, file: Express.Multer.File, user: AuthUserContext, schoolId: string) {
+  async attachTeacherFile(
+    id: string,
+    file: Express.Multer.File,
+    user: AuthUserContext,
+    schoolId: string,
+  ) {
     const { homework } = await this.validationService.validateHomeworkOwner(id, user.sub, schoolId);
     if (!file) throw new BadRequestException('No file provided');
-    const upload = await this.uploadsService.uploadFile(file, { category: FileCategory.Document, accessLevel: FileAccessLevel.Authorized, relatedEntity: 'homeworkAttachment', relatedEntityId: id, generateThumbnail: false, compress: false }, user.sub, schoolId);
+    const upload = await this.uploadsService.uploadFile(
+      file,
+      {
+        category: FileCategory.Document,
+        accessLevel: FileAccessLevel.Authorized,
+        relatedEntity: 'homeworkAttachment',
+        relatedEntityId: id,
+        generateThumbnail: false,
+        compress: false,
+      },
+      user.sub,
+      schoolId,
+    );
     try {
-      const result = await this.prisma.homework.updateMany({ where: { id, schoolId, teacherId: homework.teacherId }, data: { attachmentUrl: `upload:${upload.id}` } });
+      const result = await this.prisma.homework.updateMany({
+        where: { id, schoolId, teacherId: homework.teacherId },
+        data: { attachmentUrl: `upload:${upload.id}` },
+      });
       if (result.count !== 1) throw new NotFoundException('Homework no longer available');
       return { data: { id: upload.id, name: upload.originalName } };
     } catch (error) {
@@ -165,7 +201,35 @@ export class HomeworkService {
     this.logger.log(`Updating homework ${id}`, 'update');
 
     // Validate ownership
-    await this.validationService.validateHomeworkOwner(id, currentUserId, currentUserSchoolId);
+    const { homework: existingHomework } = await this.validationService.validateHomeworkOwner(
+      id,
+      currentUserId,
+      currentUserSchoolId,
+    );
+
+    // Assessment link stays coherent when it changes.
+    if (
+      updateHomeworkDto.termId !== undefined ||
+      updateHomeworkDto.classSubjectId !== undefined ||
+      updateHomeworkDto.componentId !== undefined
+    ) {
+      await this.gradeFlow.validateComponentLink(existingHomework.schoolId, {
+        componentId:
+          updateHomeworkDto.componentId !== undefined
+            ? updateHomeworkDto.componentId
+            : existingHomework.componentId,
+        classSubjectId:
+          updateHomeworkDto.classSubjectId !== undefined
+            ? updateHomeworkDto.classSubjectId
+            : existingHomework.classSubjectId,
+        termId:
+          updateHomeworkDto.termId !== undefined
+            ? updateHomeworkDto.termId
+            : existingHomework.termId,
+        classId: existingHomework.classId,
+        subjectId: existingHomework.subjectId,
+      });
+    }
 
     // Validate due date if provided
     let dueDate: Date | undefined;
@@ -186,9 +250,17 @@ export class HomeworkService {
           }),
           ...(dueDate && { dueDate }),
           ...(updateHomeworkDto.totalMarks !== undefined && {
-            totalMarks: updateHomeworkDto.totalMarks != null
-              ? new Decimal(updateHomeworkDto.totalMarks)
-              : null,
+            totalMarks:
+              updateHomeworkDto.totalMarks != null
+                ? new Decimal(updateHomeworkDto.totalMarks)
+                : null,
+          }),
+          ...(updateHomeworkDto.termId !== undefined && { termId: updateHomeworkDto.termId }),
+          ...(updateHomeworkDto.classSubjectId !== undefined && {
+            classSubjectId: updateHomeworkDto.classSubjectId,
+          }),
+          ...(updateHomeworkDto.componentId !== undefined && {
+            componentId: updateHomeworkDto.componentId,
           }),
         },
         tx,

@@ -89,6 +89,10 @@ export const adminNavigation: NavigationConfig = {
       key: "grades",
       icon: <Icons.Grades />,
       subItems: [
+        { key: "assessmentPolicy", path: "/assessment/policy" },
+        { key: "assessmentResults", path: "/assessment/results" },
+        { key: "assessmentCertificates", path: "/assessment/certificates" },
+        { key: "assessmentControl", path: "/assessment/control" },
         { key: "gradeReview", path: "/grades/review" },
         { key: "viewGrades", path: "/grades/reports" },
         { key: "gradingScales", path: "/grades/scales" },

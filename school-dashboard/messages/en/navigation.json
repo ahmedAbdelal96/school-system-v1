@@ -126,7 +126,12 @@
     "gradeReview": "Grade Approval Review",
     "timetableEditor": "Timetable grid editor",
     "dayStructures": "School day structure",
-    "timetableViews": "View & print timetables"
+    "timetableViews": "View & print timetables",
+    "assessmentPolicy": "Assessment Policy",
+    "assessmentResults": "Class Results & Approval",
+    "assessmentCertificates": "Class Certificates",
+    "assessmentControl": "Control Room & Secret Numbers",
+    "gradeEntry": "Grade Entry"
   },
   "management": {
     "title": "Management",

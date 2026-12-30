@@ -29,7 +29,11 @@ export interface HomeworkValidationResult {
     id: string;
     schoolId: string;
     classId: string;
+    subjectId: string;
     teacherId: string;
+    termId: string | null;
+    classSubjectId: string | null;
+    componentId: string | null;
     dueDate: Date;
     totalMarks: number | null;
   };
@@ -162,7 +166,11 @@ export class HomeworkValidationService {
         id: homework.id,
         schoolId: homework.schoolId,
         classId: homework.classId,
+        subjectId: homework.subjectId,
         teacherId: homework.teacherId,
+        termId: homework.termId,
+        classSubjectId: homework.classSubjectId,
+        componentId: homework.componentId,
         dueDate: homework.dueDate,
         totalMarks: homework.totalMarks?.toNumber() ?? null,
       },
@@ -275,7 +283,10 @@ export class HomeworkValidationService {
       throw new NotFoundException('Homework for this submission not found');
     }
 
-    if (submission.homework.schoolId !== submission.schoolId || (schoolId && submission.schoolId !== schoolId)) {
+    if (
+      submission.homework.schoolId !== submission.schoolId ||
+      (schoolId && submission.schoolId !== schoolId)
+    ) {
       throw new NotFoundException('Submission not found');
     }
     const teacher = await this.validateTeacher(teacherUserId, submission.schoolId);

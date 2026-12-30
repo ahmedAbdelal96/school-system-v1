@@ -7,9 +7,14 @@ import Button from '@/components/ui/button/Button';
 import DatePicker from '@/components/ui/date-picker';
 import Input from '@/components/ui/input';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
-import { useClassesByGradeLevel } from '@/lib/api/hooks/use-classes';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { useCurrentAcademicYear } from '@/lib/api/hooks/use-academic-years';
+import {
+  loadAcademicYearOptions,
+  loadClassOptions,
+  loadGradeLevelOptions,
+  type AcademicYearOption,
+} from './finance-lookups';
 import {
   useActivateFeePaymentPlan,
   useArchiveFeePaymentPlan,
@@ -54,9 +59,11 @@ export default function PaymentPlansPage() {
   const t = useTranslations('paymentPlans');
   const locale = useLocale();
   const isArabic = locale === 'ar';
-  const yearsQuery = useAcademicYearList({ page: 1, limit: 100 });
-  const gradesQuery = useGradeLevelList({ page: 1, limit: 100 });
+  const currentYearQuery = useCurrentAcademicYear();
   const [academicYearId, setAcademicYearId] = useState('');
+  const [academicYearLabel, setAcademicYearLabel] = useState('');
+  const [gradeLabel, setGradeLabel] = useState('');
+  const [classLabel, setClassLabel] = useState('');
   const [scope, setScope] = useState<FeeStructureScope>('School');
   const [gradeLevelId, setGradeLevelId] = useState('');
   const [classId, setClassId] = useState('');
@@ -76,17 +83,33 @@ export default function PaymentPlansPage() {
   const [formError, setFormError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const selectedYear = useMemo(
-    () => (yearsQuery.data?.data || []).find((year) => year.id === academicYearId),
-    [academicYearId, yearsQuery.data?.data],
+  const [selectedYear, setSelectedYear] = useState<AcademicYearOption | null>(null);
+  const loadYears = useMemo(() => loadAcademicYearOptions(locale), [locale]);
+  const loadGrades = useMemo(() => loadGradeLevelOptions(locale), [locale]);
+  const loadClasses = useMemo(
+    () => loadClassOptions(locale, gradeLevelId || undefined),
+    [locale, gradeLevelId],
   );
-  const classesQuery = useClassesByGradeLevel(scope === 'Class' ? gradeLevelId : '');
-  const plansQuery = useFeePaymentPlans({ academicYearId: academicYearId || undefined });
+  // Current academic year prefilled until the user picks another.
+  const currentYear = currentYearQuery.data;
+  const effectiveYearId = academicYearId || currentYear?.id || '';
+  const effectiveYearLabel =
+    academicYearLabel ||
+    (currentYear ? (isArabic && currentYear.nameAr ? currentYear.nameAr : currentYear.name) : '');
+  const effectiveSelectedYear =
+    selectedYear ||
+    (currentYear
+      ? {
+          value: currentYear.id,
+          label: effectiveYearLabel,
+          startDate: currentYear.startDate,
+          endDate: currentYear.endDate,
+        }
+      : null);
+  const plansQuery = useFeePaymentPlans({ academicYearId: effectiveYearId || undefined });
   const createMutation = useCreateFeePaymentPlan();
   const activateMutation = useActivateFeePaymentPlan();
   const archiveMutation = useArchiveFeePaymentPlan();
-  const grades = gradesQuery.data?.data || [];
-  const classes = classesQuery.data || [];
   const plans = plansQuery.data || [];
 
   function updateOption(index: number, patch: Partial<DraftOption>) {
@@ -96,7 +119,7 @@ export default function PaymentPlansPage() {
   }
 
   function setOptionMode(index: number, isFullPayment: boolean) {
-    const startDate = selectedYear?.startDate?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const startDate = effectiveSelectedYear?.startDate?.slice(0, 10) || new Date().toISOString().slice(0, 10);
     updateOption(index, {
       isFullPayment,
       installmentCount: isFullPayment ? 1 : 2,
@@ -105,12 +128,12 @@ export default function PaymentPlansPage() {
   }
 
   function setOptionCount(index: number, value: number) {
-    const startDate = selectedYear?.startDate?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const startDate = effectiveSelectedYear?.startDate?.slice(0, 10) || new Date().toISOString().slice(0, 10);
     updateOption(index, { installmentCount: value, installments: optionDates(startDate, value) });
   }
 
   function addInstallmentOption() {
-    const startDate = selectedYear?.startDate?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const startDate = effectiveSelectedYear?.startDate?.slice(0, 10) || new Date().toISOString().slice(0, 10);
     setOptions((current) => [
       ...current,
       {
@@ -128,7 +151,7 @@ export default function PaymentPlansPage() {
   async function saveDraft() {
     setFormError('');
     setSuccess('');
-    if (!academicYearId || !name.trim()) {
+    if (!effectiveYearId || !name.trim()) {
       setFormError(t('errors.requiredPolicyFields'));
       return;
     }
@@ -141,7 +164,7 @@ export default function PaymentPlansPage() {
       return;
     }
     const payload: CreateFeePaymentPolicyDto = {
-      academicYearId,
+      academicYearId: effectiveYearId,
       scope,
       ...(scope !== 'School' ? { gradeLevelId } : {}),
       ...(scope === 'Class' ? { classId } : {}),
@@ -191,16 +214,24 @@ export default function PaymentPlansPage() {
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid gap-4 md:grid-cols-3">
-            <label className="space-y-2 text-sm font-medium">
-              {t('fields.academicYear')}
-              <select className="h-11 w-full rounded-xl border border-border-strong bg-surface-primary px-3" value={academicYearId} onChange={(event) => setAcademicYearId(event.target.value)}>
-                <option value="">{t('common.select')}</option>
-                {(yearsQuery.data?.data || []).map((year) => <option key={year.id} value={year.id}>{isArabic && year.nameAr ? year.nameAr : year.name}</option>)}
-              </select>
-            </label>
+            <AsyncFilterCombobox
+              label={t('fields.academicYear')}
+              value={effectiveYearId}
+              valueLabel={effectiveYearLabel}
+              placeholder={t('common.select')}
+              searchPlaceholder={t('fields.academicYear')}
+              onChange={(value, option) => {
+                setAcademicYearId(value);
+                setAcademicYearLabel(option?.label || '');
+                setSelectedYear((option as AcademicYearOption) || null);
+              }}
+              loadOptions={loadYears}
+              minChars={0}
+              debounceMs={250}
+            />
             <label className="space-y-2 text-sm font-medium">
               {t('fields.scope')}
-              <select className="h-11 w-full rounded-xl border border-border-strong bg-surface-primary px-3" value={scope} onChange={(event) => { setScope(event.target.value as FeeStructureScope); setGradeLevelId(''); setClassId(''); }}>
+              <select className="h-11 w-full rounded-xl border border-border-strong bg-surface-primary px-3" value={scope} onChange={(event) => { setScope(event.target.value as FeeStructureScope); setGradeLevelId(''); setGradeLabel(''); setClassId(''); setClassLabel(''); }}>
                 <option value="School">{t('scope.school')}</option>
                 <option value="Grade">{t('scope.grade')}</option>
                 <option value="Class">{t('scope.class')}</option>
@@ -214,21 +245,38 @@ export default function PaymentPlansPage() {
 
           {(scope === 'Grade' || scope === 'Class') && (
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="space-y-2 text-sm font-medium">
-                {t('fields.grade')}
-                <select className="h-11 w-full rounded-xl border border-border-strong bg-surface-primary px-3" value={gradeLevelId} onChange={(event) => { setGradeLevelId(event.target.value); setClassId(''); }}>
-                  <option value="">{t('common.select')}</option>
-                  {grades.map((grade) => <option key={grade.id} value={grade.id}>{isArabic && grade.nameAr ? grade.nameAr : grade.name}</option>)}
-                </select>
-              </label>
+              <AsyncFilterCombobox
+                label={t('fields.grade')}
+                value={gradeLevelId}
+                valueLabel={gradeLabel}
+                placeholder={t('common.select')}
+                searchPlaceholder={t('fields.grade')}
+                onChange={(value, option) => {
+                  setGradeLevelId(value);
+                  setGradeLabel(option?.label || '');
+                  setClassId('');
+                  setClassLabel('');
+                }}
+                loadOptions={loadGrades}
+                minChars={0}
+                debounceMs={250}
+              />
               {scope === 'Class' && (
-                <label className="space-y-2 text-sm font-medium">
-                  {t('fields.class')}
-                  <select className="h-11 w-full rounded-xl border border-border-strong bg-surface-primary px-3" value={classId} onChange={(event) => setClassId(event.target.value)} disabled={!gradeLevelId}>
-                    <option value="">{t('common.select')}</option>
-                    {classes.map((item) => <option key={item.id} value={item.id}>{isArabic && item.nameAr ? item.nameAr : item.name}</option>)}
-                  </select>
-                </label>
+                <AsyncFilterCombobox
+                  label={t('fields.class')}
+                  value={classId}
+                  valueLabel={classLabel}
+                  placeholder={t('common.select')}
+                  searchPlaceholder={t('fields.class')}
+                  disabled={!gradeLevelId}
+                  onChange={(value, option) => {
+                    setClassId(value);
+                    setClassLabel(option?.label || '');
+                  }}
+                  loadOptions={loadClasses}
+                  minChars={0}
+                  debounceMs={250}
+                />
               )}
             </div>
           )}
@@ -262,7 +310,7 @@ export default function PaymentPlansPage() {
                     {option.installments.map((installment, installmentIndex) => (
                       <label key={installment.sequenceNo} className="space-y-1 text-xs text-text-muted">
                         {t('options.installmentDate', { number: installment.sequenceNo })}
-                        <DatePicker value={installment.dueDate} minDate={selectedYear?.startDate?.slice(0, 10)} maxDate={selectedYear?.endDate?.slice(0, 10)} onChange={(value) => updateOption(index, { installments: option.installments.map((item, itemIndex) => itemIndex === installmentIndex ? { ...item, dueDate: value } : item) })} />
+                        <DatePicker value={installment.dueDate} minDate={effectiveSelectedYear?.startDate?.slice(0, 10)} maxDate={effectiveSelectedYear?.endDate?.slice(0, 10)} onChange={(value) => updateOption(index, { installments: option.installments.map((item, itemIndex) => itemIndex === installmentIndex ? { ...item, dueDate: value } : item) })} />
                       </label>
                     ))}
                   </div>
@@ -280,9 +328,9 @@ export default function PaymentPlansPage() {
           <CardDescription>{t('list.description')}</CardDescription>
         </CardHeader>
         <CardContent>
-          {!academicYearId && <p className="text-sm text-text-muted">{t('list.selectYear')}</p>}
-          {academicYearId && plansQuery.isLoading && <p className="text-sm text-text-muted">{t('common.loading')}</p>}
-          {academicYearId && !plansQuery.isLoading && !plans.length && <p className="text-sm text-text-muted">{t('list.empty')}</p>}
+          {!effectiveYearId && <p className="text-sm text-text-muted">{t('list.selectYear')}</p>}
+          {effectiveYearId && plansQuery.isLoading && <p className="text-sm text-text-muted">{t('common.loading')}</p>}
+          {effectiveYearId && !plansQuery.isLoading && !plans.length && <p className="text-sm text-text-muted">{t('list.empty')}</p>}
           <div className="grid gap-4 md:grid-cols-2">
             {plans.map((policy) => (
               <div key={policy.id} className="rounded-xl border border-border-light p-4">

@@ -5,6 +5,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { gradeLevelsApi } from '../grade-levels';
+import { fetchAllGradeLevels } from '../entity-lookups';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import type { QueryGradeLevelsDto, CreateGradeLevelDto, UpdateGradeLevelDto, ReorderGradeLevelsDto } from '@/types/grade-levels';
@@ -32,6 +33,21 @@ export function useGradeLevelList(params?: QueryGradeLevelsDto) {
   return useQuery({
     queryKey: gradeLevelsKeys.list(params || {}),
     queryFn: () => gradeLevelsApi.getAll(params).then(res => res.data),
+  });
+}
+
+/** All grade levels (every page) for structural stage pickers. */
+export function useAllGradeLevels(
+  params?: Omit<QueryGradeLevelsDto, 'page' | 'limit'>,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: [...gradeLevelsKeys.lists(), 'all-pages', params ?? {}] as const,
+    queryFn: async () => {
+      const data = await fetchAllGradeLevels(params);
+      return { data, total: data.length };
+    },
+    enabled: options?.enabled ?? true,
   });
 }
 

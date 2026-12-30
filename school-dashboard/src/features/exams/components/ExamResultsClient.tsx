@@ -11,7 +11,7 @@ import {
   useTeacherExamResults,
   useTeacherRecordBulkResults,
 } from '@/lib/api/hooks/use-exams';
-import { useStudentList } from '@/lib/api/hooks/use-students';
+import { useAllStudents } from '@/lib/api/hooks/use-students';
 import { useTeacherClassStudents } from '@/lib/api/hooks/use-classes';
 import { MarkEntryTable } from './MarkEntryTable';
 import { Loader2 } from 'lucide-react';
@@ -44,7 +44,10 @@ export function ExamResultsClient({ examId, scope = 'admin' }: ExamResultsClient
     data: studentsData, 
     isLoading: isStudentsLoading 
   } = useTeacherClassStudents(classId || '');
-  const studentListQuery = useStudentList({ classId, limit: 100 });
+  const studentListQuery = useAllStudents(
+    { classId },
+    { enabled: scope !== 'teacher' && !!classId },
+  );
   const selectedStudentsData = scope === 'teacher' ? studentsData : studentListQuery.data;
   const selectedStudentsLoading = scope === 'teacher' ? isStudentsLoading : studentListQuery.isLoading;
 

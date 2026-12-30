@@ -32,20 +32,18 @@
     "lineTotal": "إجمالي السطر"
   },
   "checkout": {
-    "title": "الدفع عبر NFC",
-    "description": "أدخل بيانات جهاز نقطة البيع، ثم مرّر بطاقة الطالب وأكمل الدفع.",
+    "title": "إتمام البيع",
+    "description": "مرّر بطاقة الطالب أو اختره من البحث، وسيُخصم من محفظته.",
     "itemsCount": "{count} صنف جاهز",
     "estimatedSubtotal": "الإجمالي التقديري",
     "backendTotalNote": "سيعيد الباك اند حساب الإجمالي النهائي من الأصناف المحددة.",
-    "eventId": "معرّف حدث NFC",
-    "eventIdPlaceholder": "الصق معرّف حدث الـ NFC",
-    "deviceUid": "معرّف الجهاز",
-    "deviceUidPlaceholder": "cafeteria-pos-01",
-    "deviceSecret": "سر الجهاز",
-    "deviceSecretPlaceholder": "أدخل سر جهاز نقطة البيع",
-    "deviceHint": "يجب أن يكون الجهاز مسجلًا كـ CAFETERIA_POS ويتبع هذه المدرسة.",
     "submit": "إتمام الدفع",
-    "processing": "جارٍ إتمام الدفع..."
+    "processing": "جارٍ إتمام الدفع...",
+    "scanCard": "مرّر بطاقة الطالب",
+    "scanCardPlaceholder": "قرّب البطاقة من القارئ…",
+    "orStudent": "أو اختر الطالب",
+    "studentPlaceholder": "اختر طالبًا",
+    "studentSearchPlaceholder": "ابحث بالاسم أو كود الطالب"
   },
   "result": {
     "title": "تمت عملية الدفع بنجاح",
@@ -86,11 +84,6 @@
   "errors": {
     "loadItems": "فشل تحميل أصناف المقصف",
     "generic": "تعذر إتمام عملية الدفع. حاول مرة أخرى.",
-    "invalidDeviceSecret": "سر جهاز نقطة البيع غير صحيح.",
-    "inactiveDevice": "جهاز نقطة البيع غير نشط.",
-    "wrongSchool": "هذا الجهاز لا يتبع المدرسة الحالية.",
-    "deviceMismatch": "حدث NFC تم التقاطه بواسطة جهاز آخر.",
-    "invalidNfcEvent": "حدث NFC غير صالح أو تعذر حله.",
     "studentRestricted": "هذا الطالب غير مسموح له بشراء صنف أو أكثر.",
     "inactiveItem": "أحد الأصناف المحددة غير متاح.",
     "itemNotFound": "تعذر العثور على صنف أو أكثر من الأصناف المحددة.",
@@ -98,16 +91,25 @@
     "walletFrozen": "محفظة الطالب مجمدة.",
     "insufficientBalance": "رصيد المحفظة غير كافٍ.",
     "duplicateCheckout": "تمت معالجة عملية الدفع هذه بالفعل.",
-    "emptyCart": "أضف صنفًا واحدًا على الأقل إلى السلة."
+    "emptyCart": "أضف صنفًا واحدًا على الأقل إلى السلة.",
+    "studentNotFound": "الطالب غير موجود في المدرسة الحالية."
   },
   "validation": {
-    "eventIdRequired": "معرّف حدث NFC مطلوب",
-    "eventIdInvalid": "يرجى إدخال معرّف حدث NFC صالح",
-    "deviceUidRequired": "معرّف الجهاز مطلوب",
-    "deviceUidMin": "يجب أن يكون معرّف الجهاز حرفين على الأقل",
-    "deviceUidMax": "يجب ألا يزيد معرّف الجهاز عن 100 حرف",
-    "deviceSecretRequired": "سر الجهاز مطلوب",
-    "deviceSecretMax": "يجب ألا يزيد سر الجهاز عن 255 حرفًا",
-    "idempotencyKeyMax": "يجب ألا يزيد مفتاح منع التكرار عن 120 حرفًا"
+    "idempotencyKeyMax": "يجب ألا يزيد مفتاح منع التكرار عن 120 حرفًا",
+    "studentOrCardRequired": "مرّر بطاقة الطالب أو اختر الطالب من البحث",
+    "tagUidMax": "كود البطاقة طويل جدًا"
+  },
+  "device": {
+    "checking": "جارٍ التحقق من جهاز الكافتيريا المسجل…",
+    "statusError": "تعذر التحقق من جهاز الكافتيريا. البيع متوقف حتى ينجح التحقق.",
+    "notRegistered": "لا يوجد جهاز كافتيريا مسجل ومفعّل لهذه المدرسة، والبيع متوقف.",
+    "registerHint": "سجّل الجهاز مرة واحدة هنا؛ سيُحفظ سرّه مشفّرًا (hash) في الخادم ولن يُكتب في أي عملية بيع بعد ذلك.",
+    "deviceUid": "كود الجهاز",
+    "register": "تسجيل الجهاز مرة واحدة",
+    "registered": "تم تسجيل جهاز الكافتيريا",
+    "registeredAs": "جهاز الكافتيريا مسجل ومفعّل: {deviceUid}",
+    "secretOnce": "سر الجهاز (يظهر مرة واحدة فقط)",
+    "secretHint": "انسخه الآن لإعداد قارئ البطاقات. لن يظهر مرة أخرى ولن تحتاج كتابته عند البيع.",
+    "registerForbidden": "تسجيل الجهاز متاح للإدارة فقط. اطلب من مدير المدرسة تسجيله مرة واحدة."
   }
 }

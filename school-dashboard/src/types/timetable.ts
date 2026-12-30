@@ -216,3 +216,28 @@ export interface CloneTimetableResponse {
   sourceAcademicYearId: string;
   targetAcademicYearId: string;
 }
+
+/** «حصتي الآن» — the signed-in teacher's lesson context for a date. */
+export interface MyLesson {
+  id: string;
+  classId: string | null;
+  subjectId: string | null;
+  className: string | null;
+  classNameAr: string | null;
+  subjectName: string | null;
+  subjectNameAr: string | null;
+  periodNumber: number | null;
+  /** HH:mm */
+  startTime: string;
+  /** HH:mm */
+  endTime: string;
+  isSubstitution: boolean;
+}
+
+export interface MyLessonContext {
+  date: string;
+  dayOfWeek: string;
+  lesson: MyLesson | null;
+  relation: 'current' | 'next' | 'previous' | null;
+  lessonsToday: MyLesson[];
+}

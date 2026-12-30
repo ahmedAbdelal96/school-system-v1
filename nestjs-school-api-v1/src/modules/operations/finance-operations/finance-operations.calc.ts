@@ -171,3 +171,54 @@ export function todayDateOnly(): Date {
   const now = new Date();
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
+
+export type PurchaseItemLine = {
+  name: string;
+  quantity: Prisma.Decimal;
+  unitPrice: Prisma.Decimal;
+  lineTotal: Prisma.Decimal;
+};
+
+/** One canonical form per supplier name inside a school. */
+export function normalizeSupplierName(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Purchase lines are quantity x unit price; the server always computes
+ * line totals and the purchase total (Decimal, half-up) so nobody adds
+ * the invoice up by hand and the client cannot send a different total.
+ */
+export function normalizePurchaseItems(lines: unknown): {
+  items: PurchaseItemLine[];
+  total: Prisma.Decimal;
+} {
+  if (!Array.isArray(lines) || lines.length === 0) {
+    throw new BadRequestException('أضف بندًا واحدًا على الأقل للمشتريات');
+  }
+  if (lines.length > 100) {
+    throw new BadRequestException('عدد بنود المشتريات كبير جدًا (الحد 100 بند)');
+  }
+  const items = lines.map((line, index) => {
+    const row = (line ?? {}) as { name?: unknown; quantity?: unknown; unitPrice?: unknown };
+    const name = typeof row.name === 'string' ? row.name.trim() : '';
+    if (!name) throw new BadRequestException(`بند المشتريات رقم ${index + 1} بدون اسم`);
+    const quantity = new Prisma.Decimal(row.quantity as never);
+    if (!quantity.isFinite() || quantity.lte(0)) {
+      throw new BadRequestException(`كمية البند «${name}» يجب أن تكون أكبر من صفر`);
+    }
+    const unitPrice = assertNonNegativeAmount(row.unitPrice as number, `سعر البند «${name}»`);
+    const roundedQuantity = quantity.toDecimalPlaces(3, Prisma.Decimal.ROUND_HALF_UP);
+    const lineTotal = roundedQuantity
+      .times(unitPrice)
+      .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+    return { name, quantity: roundedQuantity, unitPrice, lineTotal };
+  });
+  const total = items
+    .reduce((sum, item) => sum.plus(item.lineTotal), new Prisma.Decimal(0))
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  if (total.lte(0)) {
+    throw new BadRequestException('إجمالي المشتريات يجب أن يكون أكبر من صفر');
+  }
+  return { items, total };
+}

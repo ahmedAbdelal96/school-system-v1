@@ -53,7 +53,7 @@ export default function ChatRoom({ chatId, basePath = '/admin', locale }: ChatRo
   const addMembersMutation = useAddGroupMembers(chatId);
   const removeMemberMutation = useRemoveGroupMember(chatId);
 
-  const usersQuery = useUserList({ page: 1, limit: 100, status: 'Active' as any, search: memberSearch || undefined });
+  const usersQuery = useUserList({ page: 1, limit: 20, status: 'Active' as any, search: memberSearch || undefined });
 
   useEffect(() => {
     if (!chatId) return;
@@ -151,6 +151,11 @@ export default function ChatRoom({ chatId, basePath = '/admin', locale }: ChatRo
               placeholder={t('group.searchUsers')}
             />
             <div className="mt-3 grid max-h-44 grid-cols-1 gap-2 overflow-auto md:grid-cols-2">
+              {usersQuery.isLoading ? (
+                <p className="text-sm text-text-secondary">{commonT('loading')}</p>
+              ) : availableUsersToAdd.length === 0 ? (
+                <p className="text-sm text-text-secondary">{t('group.searchUsers')}</p>
+              ) : null}
               {availableUsersToAdd.map((user) => (
                 <label key={user.id} className="flex items-center gap-2 text-sm text-text-secondary">
                   <input

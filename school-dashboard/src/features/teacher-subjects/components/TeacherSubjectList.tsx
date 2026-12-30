@@ -2,17 +2,18 @@
 
 import { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import { useTeacherSubjectList, useDeleteTeacherSubject, useRestoreTeacherSubject } from '@/lib/api/hooks/use-teacher-subjects';
 import { TeacherSubjectTable } from './TeacherSubjectTable';
 import Button from '@/components/ui/button/Button';
 import { PlusIcon } from 'lucide-react';
-import Select from '@/components/form/Select';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { resolveTeacherLabel, searchTeacherOptions } from '@/lib/api/entity-lookups';
 
 export default function TeacherSubjectList() {
   const t = useTranslations('teacherSubjects');
+  const isAr = useLocale().startsWith('ar');
   const router = useRouter();
   const params = useParams();
   const locale = params.locale as string;
@@ -32,9 +33,6 @@ export default function TeacherSubjectList() {
   });
 
   // Teacher List for Filters
-  const { data: teachersData } = useTeacherList({ 
-    page: 1, limit: 100 
-  });
 
   const deleteMutation = useDeleteTeacherSubject();
   const restoreMutation = useRestoreTeacherSubject();
@@ -49,8 +47,6 @@ export default function TeacherSubjectList() {
     await restoreMutation.mutateAsync(id);
   };
 
-  const teacherOptions = teachersData?.data.map(t => ({ value: t.id, label: t.users?.fullName || 'Unknown' })) || [];
-
   return (
     <div className="space-y-6">
       {/* Header with Actions */}
@@ -59,12 +55,14 @@ export default function TeacherSubjectList() {
         <div className="w-full sm:w-64">
            <div className="space-y-1">
              <label className="text-sm font-medium text-text-secondary">{t('table.teacherName')}</label>
-             <Select
-                options={[{ value: '', label: 'All Teachers' }, ...teacherOptions]}
-                value={selectedTeacher}
-                onChange={(val) => { setSelectedTeacher(val as string); setPage(1); }}
-                placeholder={t('form.teacherPlaceholder')}
-                className="w-full"
+             <AsyncFilterCombobox
+               value={selectedTeacher}
+               placeholder={t('form.teacherPlaceholder')}
+               searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+               minChars={1}
+               loadOptions={(search) => searchTeacherOptions(search, isAr)}
+               resolveLabel={(id) => resolveTeacherLabel(id, isAr)}
+               onChange={(val) => { setSelectedTeacher(val as string); setPage(1); }}
              />
            </div>
         </div>

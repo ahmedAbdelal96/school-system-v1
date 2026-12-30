@@ -1,28 +1,31 @@
 import { z } from 'zod';
 
+/**
+ * POS sale form: the student is identified by a tapped card UID or a
+ * combobox-picked student. Device credentials are never part of a sale
+ * (the terminal is registered once and verified server-side).
+ */
 export const createCafeteriaCheckoutSchema = (t: (key: string) => string) =>
-  z.object({
-    eventId: z
-      .string({ required_error: t('validation.eventIdRequired') })
-      .trim()
-      .uuid(t('validation.eventIdInvalid')),
-    deviceUid: z
-      .string({ required_error: t('validation.deviceUidRequired') })
-      .trim()
-      .min(2, t('validation.deviceUidMin'))
-      .max(100, t('validation.deviceUidMax')),
-    deviceSecret: z
-      .string({ required_error: t('validation.deviceSecretRequired') })
-      .trim()
-      .min(1, t('validation.deviceSecretRequired'))
-      .max(255, t('validation.deviceSecretMax')),
-    idempotencyKey: z
-      .string()
-      .trim()
-      .max(120, t('validation.idempotencyKeyMax'))
-      .optional()
-      .or(z.literal('')),
-  });
+  z
+    .object({
+      studentId: z.string().trim().optional().or(z.literal('')),
+      tagUid: z
+        .string()
+        .trim()
+        .max(100, t('validation.tagUidMax'))
+        .optional()
+        .or(z.literal('')),
+      idempotencyKey: z
+        .string()
+        .trim()
+        .max(120, t('validation.idempotencyKeyMax'))
+        .optional()
+        .or(z.literal('')),
+    })
+    .refine((values) => Boolean(values.studentId?.trim()) !== Boolean(values.tagUid?.trim()), {
+      message: t('validation.studentOrCardRequired'),
+      path: ['tagUid'],
+    });
 
 export type CafeteriaCheckoutFormValues = z.infer<ReturnType<typeof createCafeteriaCheckoutSchema>>;
 
@@ -46,24 +49,9 @@ export function mapCafeteriaCheckoutError(
     return t('errors.generic');
   }
 
-  if (raw.includes('invalid device credentials')) {
-    return t('errors.invalidDeviceSecret');
-  }
-
-  if (raw.includes('device is not active')) {
-    return t('errors.inactiveDevice');
-  }
-
-  if (raw.includes('does not belong to the current school')) {
-    return t('errors.wrongSchool');
-  }
-
-  if (raw.includes('authenticated cafeteria pos device')) {
-    return t('errors.deviceMismatch');
-  }
-
-  if (raw.includes('unable to resolve nfc scan')) {
-    return t('errors.invalidNfcEvent');
+  // Arabic fail-closed messages from the backend are already user-ready.
+  if (/[؀-ۿ]/.test(raw)) {
+    return String(message ?? fallbackMessage).trim();
   }
 
   if (raw.includes('student is restricted')) {
@@ -76,6 +64,10 @@ export function mapCafeteriaCheckoutError(
 
   if (raw.includes('one or more cafeteria items were not found')) {
     return t('errors.itemNotFound');
+  }
+
+  if (raw.includes('student not found')) {
+    return t('errors.studentNotFound');
   }
 
   if (raw.includes('wallet not found')) {

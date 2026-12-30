@@ -195,6 +195,21 @@
     "supplier": "المورّد",
     "supplierPlaceholder": "اسم المورّد",
     "title": "المشتريات",
-    "unpaidTotal": "غير المدفوع"
+    "unpaidTotal": "غير المدفوع",
+    "supplierSearch": "ابحث عن مورد موجود",
+    "supplierQuickAdd": "إضافة مورد جديد",
+    "supplierNewName": "اسم المورد الجديد",
+    "supplierPhone": "هاتف المورد (اختياري)",
+    "supplierUnpaid": "غير مدفوع له: {amount}",
+    "items": "بنود الشراء",
+    "itemName": "اسم البند",
+    "quantity": "الكمية",
+    "unitPrice": "سعر الوحدة",
+    "lineTotal": "إجمالي البند",
+    "addItem": "إضافة بند",
+    "removeItem": "حذف البند",
+    "grandTotal": "إجمالي المشتريات (محسوب تلقائيًا)",
+    "itemsRequired": "أضف بندًا واحدًا على الأقل بكمية وسعر",
+    "supplierRequired": "اختر موردًا أو أضف موردًا جديدًا"
   }
 }

@@ -22,6 +22,7 @@
 import httpClient from './http-client';
 import { teachersApi } from './teachers';
 import { teacherSubjectsApi } from './teacher-subjects';
+import { fetchAllPages } from './fetch-all-pages';
 import type {
   TimetableEntity,
   CreateTimetableDto,
@@ -38,6 +39,7 @@ import type {
   CreateSubstitutionDto,
   CloneTimetableDto,
   CloneTimetableResponse,
+  MyLessonContext,
 } from '@/types/timetable';
 
 const BASE_URL = '/timetables';
@@ -190,15 +192,20 @@ export const timetablesApi = {
       if (error?.response?.status !== 404) throw error;
     }
 
-    const [teachersRes, schoolRes, subjectsRes] = await Promise.all([
-      teachersApi.getAll({ limit: 100 } as any),
+    const [allTeachers, schoolRes, allSubjectTeachers] = await Promise.all([
+      fetchAllPages((page, limit) => teachersApi.getAll({ page, limit } as any)),
       timetablesApi.getFullSchool(
         lesson.academicYearId ?? undefined,
         lesson.termId ?? undefined,
       ),
-      teacherSubjectsApi
-        .getAll({ subjectId: lesson.subjectId, limit: 100, isActive: true } as any)
-        .catch(() => null),
+      fetchAllPages((page, limit) =>
+        teacherSubjectsApi.getAll({
+          subjectId: lesson.subjectId,
+          isActive: true,
+          page,
+          limit,
+        } as any),
+      ).catch(() => [] as any[]),
     ]);
 
     const start = timeToMinutes(lesson.startTime);
@@ -214,13 +221,13 @@ export const timetablesApi = {
     }
 
     const subjectTeachers = new Set<string>();
-    for (const row of asArray<any>(subjectsRes?.data)) {
+    for (const row of asArray<any>(allSubjectTeachers)) {
       if (row.teacherId) subjectTeachers.add(row.teacherId);
       if (row.users?.id) subjectTeachers.add(row.users.id);
     }
 
     const candidates: SubstituteCandidate[] = [];
-    for (const teacher of asArray<any>(teachersRes.data)) {
+    for (const teacher of asArray<any>(allTeachers)) {
       const teacherId = teacher.userId ?? teacher.users?.id;
       if (!teacherId || teacherId === lesson.teacherId || busy.has(teacherId)) continue;
       candidates.push({
@@ -273,6 +280,14 @@ export const timetablesApi = {
           date: substitution.date,
         })
       : httpClient.post(`${BASE_URL}/substitutions/${substitution.id}/cancel`, {}),
+
+  /** «حصتي الآن»: my lesson now/next/previous today, incl. dated covers. */
+  getMyCurrentLesson: async (date: string, time: string): Promise<MyLessonContext> => {
+    const res = await httpClient.get<MyLessonContext>(`${BASE_URL}/me/current-lesson`, {
+      params: { date, time },
+    });
+    return res.data;
+  },
 
   /** Dated covers for the school in a date range (for cell badges). */
   getSubstitutions: async (from: string, to: string): Promise<DatedSubstitution[]> => {

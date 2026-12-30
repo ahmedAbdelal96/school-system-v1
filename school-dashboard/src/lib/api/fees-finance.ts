@@ -10,6 +10,8 @@ import type {
   FinanceExceptionRow,
   FeeReceipt,
   GenerateInvoicesDto,
+  GenerateInvoicesPreview,
+  FeeTypeOption,
   InvoiceTimelineResponse,
   InvoiceActionDto,
   MergeInstallmentsDto,
@@ -59,6 +61,11 @@ export const feesFinanceApi = {
 
   generateInvoices: (payload: GenerateInvoicesDto) =>
     httpClient.post(`${BASE_URL}/invoices/generate`, payload),
+
+  previewGenerateInvoices: (payload: GenerateInvoicesDto) =>
+    httpClient.post<GenerateInvoicesPreview>(`${BASE_URL}/invoices/generate/preview`, payload),
+
+  listFeeTypes: () => httpClient.get<FeeTypeOption[]>(`${BASE_URL}/structures/fee-types`),
 
   listInvoices: (params: QueryFeeInvoicesDto) =>
     httpClient.get<PaginatedData<FeeInvoice>>(`${BASE_URL}/invoices`, { params }),

@@ -4,6 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { studentsApi } from '../students';
+import { fetchAllStudents } from '../entity-lookups';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import type {
@@ -41,6 +42,21 @@ export function useStudentList(params?: StudentQueryDto, options?: { enabled?: b
   return useQuery({
     queryKey: studentsKeys.list(params || {}),
     queryFn: () => studentsApi.getAll(params).then((res) => res.data),
+    enabled: options?.enabled ?? true,
+  });
+}
+
+/** All students matching a scoped filter (every page), e.g. a class roster. */
+export function useAllStudents(
+  params?: { classId?: string },
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: [...studentsKeys.lists(), 'all-pages', params ?? {}] as const,
+    queryFn: async () => {
+      const data = await fetchAllStudents(params);
+      return { data, total: data.length };
+    },
     enabled: options?.enabled ?? true,
   });
 }

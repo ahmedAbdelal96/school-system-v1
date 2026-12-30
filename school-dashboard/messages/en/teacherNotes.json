@@ -16,12 +16,15 @@
       "teacherId": "Teacher ID",
       "note": "Note",
       "isPrivate": "Visibility",
-      "date": "Date"
+      "date": "Date",
+      "student": "Student"
     },
     "placeholders": {
       "studentId": "Student UUID",
       "teacherId": "Teacher UUID",
-      "note": "Write your observation or note about this student..."
+      "note": "Write your observation or note about this student...",
+      "student": "Select the student",
+      "studentSearch": "Search by name or student code…"
     },
     "submit": "Save Note",
     "update": "Update Note",
@@ -93,7 +96,7 @@
   },
   "validation": {
     "noteRequired": "Note content is required",
-    "studentIdInvalid": "Student ID must be a valid UUID",
+    "studentIdInvalid": "Select a student from the list",
     "teacherIdInvalid": "Teacher ID must be a valid UUID"
   },
   "breadcrumb": {

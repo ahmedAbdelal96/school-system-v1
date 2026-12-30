@@ -1,13 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { HeartPulse, User, Stethoscope, Pill, UserRound, Calendar } from "lucide-react";
 import { medicalRecordSchema, type MedicalRecordFormValues } from "../../schemas/medical-record-schema";
-import { useCreateMedicalRecord, useUpdateMedicalRecord } from "@/lib/api/hooks/use-medical-records";
+import {
+  useCreateMedicalRecord,
+  useStudentMedicalSummary,
+  useUpdateMedicalRecord,
+} from "@/lib/api/hooks/use-medical-records";
+import AsyncFilterCombobox from "@/components/form/AsyncFilterCombobox";
+import { searchStudentOptions, studentOption } from "@/lib/api/entity-lookups";
+import { studentsApi } from "@/lib/api/students";
+import { medicalRecordsApi } from "@/lib/api/medical-records";
 import type { MedicalRecordEntity } from "@/types/medical-records";
 
 interface MedicalFormProps {
@@ -21,6 +29,8 @@ interface MedicalFormProps {
 
 export function MedicalForm({ initialData, redirectPath, defaultStudentId }: MedicalFormProps) {
   const t = useTranslations("medicalRecords");
+  const locale = useLocale();
+  const isAr = locale === "ar";
   const router = useRouter();
   const isEdit = !!initialData;
 
@@ -28,9 +38,17 @@ export function MedicalForm({ initialData, redirectPath, defaultStudentId }: Med
   const updateMutation = useUpdateMedicalRecord(initialData?.id ?? "");
   const isPending = createMutation.isPending || updateMutation.isPending;
 
+  const [studentLabel, setStudentLabel] = useState("");
+  const [recentDoctors, setRecentDoctors] = useState<
+    Array<{ doctorName?: string; doctorNameAr?: string }>
+  >([]);
+
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
+    getValues,
     formState: { errors },
   } = useForm<MedicalRecordFormValues>({
     resolver: zodResolver(medicalRecordSchema),
@@ -46,6 +64,66 @@ export function MedicalForm({ initialData, redirectPath, defaultStudentId }: Med
         : new Date().toISOString().split("T")[0],
     },
   });
+
+  const studentId = watch("studentId") ?? "";
+  const summaryQuery = useStudentMedicalSummary(isEdit ? "" : studentId);
+  const summaryPayload: any = (summaryQuery.data as any)?.data ?? summaryQuery.data;
+  const summary = summaryPayload?.data ?? summaryPayload;
+
+  const loadStudentOptions = useCallback(
+    (search: string) => searchStudentOptions(search, isAr),
+    [isAr],
+  );
+
+  // Resolve the label for a pre-selected student so no UUID is ever shown.
+  useEffect(() => {
+    if (!defaultStudentId) return;
+    let cancelled = false;
+    studentsApi
+      .getById(defaultStudentId)
+      .then((response: any) => {
+        if (cancelled) return;
+        const student = response?.data?.data ?? response?.data ?? response;
+        if (student?.id) setStudentLabel(studentOption(student, isAr).label);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultStudentId, isAr]);
+
+  // Doctor: offer the doctors from recent visits and prefill the last one,
+  // so the nurse does not retype the same name in both languages every visit.
+  useEffect(() => {
+    if (isEdit) return;
+    let cancelled = false;
+    medicalRecordsApi
+      .getAll({ page: 1, limit: 20, sortBy: "date", sortOrder: "desc" })
+      .then((response: any) => {
+        if (cancelled) return;
+        const payload = response?.data ?? response;
+        const records: any[] = payload?.data ?? [];
+        const seen = new Set<string>();
+        const doctors: Array<{ doctorName?: string; doctorNameAr?: string }> = [];
+        for (const record of records) {
+          const key = `${record.doctorName || ""}|${record.doctorNameAr || ""}`;
+          if (key === "|" || seen.has(key)) continue;
+          seen.add(key);
+          doctors.push({ doctorName: record.doctorName, doctorNameAr: record.doctorNameAr });
+          if (doctors.length >= 5) break;
+        }
+        setRecentDoctors(doctors);
+        if (doctors.length && !getValues("doctorName") && !getValues("doctorNameAr")) {
+          if (doctors[0].doctorName) setValue("doctorName", doctors[0].doctorName);
+          if (doctors[0].doctorNameAr) setValue("doctorNameAr", doctors[0].doctorNameAr);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEdit]);
 
   const onSubmit = (values: MedicalRecordFormValues) => {
     const payload = {
@@ -78,17 +156,75 @@ export function MedicalForm({ initialData, redirectPath, defaultStudentId }: Med
           title={t("form.sections.patient")}
         >
           <FormField
-            label={t("form.fields.studentId")}
-            hint={t("form.hints.studentId")}
+            label={t("form.fields.student")}
+            hint={t("form.hints.student")}
             error={errors.studentId?.message ? t(errors.studentId.message as any) : undefined}
             required
           >
-            <input
-              {...register("studentId")}
-              placeholder={t("form.placeholders.studentId")}
-              className={inputCls(!!errors.studentId)}
+            <AsyncFilterCombobox
+              value={studentId}
+              valueLabel={studentLabel}
+              placeholder={t("form.placeholders.student")}
+              searchPlaceholder={t("form.placeholders.studentSearch")}
+              loadOptions={loadStudentOptions}
+              onChange={(value, option) => {
+                setValue("studentId", value, { shouldValidate: true });
+                setStudentLabel(value ? option?.label || "" : "");
+              }}
+              allowClear
             />
           </FormField>
+
+          {studentId && (
+            <div className="rounded-xl border border-border-light bg-surface-secondary p-3 text-xs text-text-secondary">
+              {summaryQuery.isLoading ? (
+                <p>{t("form.overview.loading")}</p>
+              ) : summaryQuery.isError ? (
+                <p className="text-error-500">{t("form.overview.error")}</p>
+              ) : summary ? (
+                <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+                  <span>
+                    {t("summary.totalRecords")}:{" "}
+                    <strong className="text-text-primary">{summary.totalRecords ?? 0}</strong>
+                  </span>
+                  <span>
+                    {t("summary.lastVisit")}:{" "}
+                    <strong className="text-text-primary">
+                      {summary.lastVisitDate
+                        ? new Date(summary.lastVisitDate).toLocaleDateString(
+                            isAr ? "ar-EG" : "en-US",
+                          )
+                        : t("summary.never")}
+                    </strong>
+                  </span>
+                  <span>
+                    {t("form.overview.allergies")}:{" "}
+                    <strong className="text-text-primary">
+                      {summary.emergencyInfo?.allergies?.length
+                        ? summary.emergencyInfo.allergies.join(isAr ? "، " : ", ")
+                        : t("summary.unavailable")}
+                    </strong>
+                  </span>
+                  <span>
+                    {t("form.overview.bloodType")}:{" "}
+                    <strong className="text-text-primary">
+                      {summary.emergencyInfo?.bloodType || t("summary.unavailable")}
+                    </strong>
+                  </span>
+                  <span>
+                    {t("summary.chronicConditions")}:{" "}
+                    <strong className="text-text-primary">
+                      {summary.chronicConditions?.length
+                        ? summary.chronicConditions.join(isAr ? "، " : ", ")
+                        : summary.chronicConditions === null
+                          ? t("summary.unavailable")
+                          : t("summary.none")}
+                    </strong>
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          )}
         </FormSection>
       )}
 
@@ -127,6 +263,24 @@ export function MedicalForm({ initialData, redirectPath, defaultStudentId }: Med
         icon={<UserRound className="h-4 w-4" />}
         title={t("form.sections.doctor")}
       >
+        {recentDoctors.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-text-muted">{t("form.doctorRecent")}:</span>
+            {recentDoctors.map((doctor, index) => (
+              <button
+                key={`${doctor.doctorName || ""}-${doctor.doctorNameAr || ""}-${index}`}
+                type="button"
+                onClick={() => {
+                  setValue("doctorName", doctor.doctorName || "");
+                  setValue("doctorNameAr", doctor.doctorNameAr || "");
+                }}
+                className="rounded-full border border-border-light bg-surface-secondary px-2.5 py-1 text-xs text-text-secondary transition-colors hover:bg-surface-tertiary"
+              >
+                {(isAr ? doctor.doctorNameAr || doctor.doctorName : doctor.doctorName || doctor.doctorNameAr)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField label={t("form.fields.doctorName")}>
             <input

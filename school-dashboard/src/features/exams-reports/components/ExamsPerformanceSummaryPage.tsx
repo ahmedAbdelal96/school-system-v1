@@ -1,10 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions, searchSubjectOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -13,10 +15,8 @@ import {
   useClassExamPerformanceSummary,
   useSubjectExamPerformanceSummary,
 } from '@/lib/api/hooks/use-exams-reports';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
 import { ExamType } from '@/types/exam';
 import type {
   ClassExamPerformanceRow,
@@ -136,15 +136,13 @@ function PerformanceTable({
 
 export default function ExamsPerformanceSummaryPage() {
   const t = useTranslations('examsReports.performance');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] =
     useState<ExamPerformanceQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<ExamPerformanceQueryDto>(createInitialFilters);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTerms(draftFilters.academicYearId || '');
-  const classesQuery = useClassList({ page: 1, limit: 100 });
-  const subjectsQuery = useSubjectList({ page: 1, limit: 100 });
-
   const classQuery = useClassExamPerformanceSummary(filters);
   const subjectQuery = useSubjectExamPerformanceSummary(filters);
 
@@ -212,16 +210,22 @@ export default function ExamsPerformanceSummaryPage() {
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, termId: value || undefined }))}
             disabled={!draftFilters.academicYearId}
           />
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.class')}
-            options={[{ value: '', label: t('filters.allClasses') }, ...((classesQuery.data?.data || []).map((row) => ({ value: row.id, label: row.name })) ?? [])]}
             value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
           />
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.subject')}
-            options={[{ value: '', label: t('filters.allSubjects') }, ...((subjectsQuery.data?.data || []).map((row) => ({ value: row.id, label: row.name })) ?? [])]}
             value={draftFilters.subjectId || ''}
+            placeholder={t('filters.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))}
           />
           <Select

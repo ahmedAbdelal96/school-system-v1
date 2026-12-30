@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useId, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useCallback, useId, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { toast } from 'sonner';
 import { Award, CheckCircle2, AlertCircle, RefreshCw, User, ShieldCheck, ArrowRight } from 'lucide-react';
@@ -11,7 +10,12 @@ import NativeSelect from '@/components/ui/native-select';
 import { Modal } from '@/components/ui/modal';
 import { useValidateRedemption, useRedeemOffer } from '../hooks/use-partner-management';
 import { PartnerAudience, PartnerOffer, PartnerRedemption, RedemptionValidationResult } from '../types/partner-management';
-import { studentsApi } from '@/lib/api/students';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import {
+  searchParentOptions,
+  searchStudentOptions,
+  searchUserOptions,
+} from '@/lib/api/entity-lookups';
 
 interface RedemptionModalProps {
   isOpen: boolean;
@@ -37,21 +41,18 @@ export function RedemptionModal({ isOpen, onClose, offer }: RedemptionModalProps
   const [notes, setNotes] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState('');
 
-  // Searchable subjects
-  const subjectsQuery = useQuery({
-    queryKey: ['partner-redemption-students'],
-    queryFn: async () => {
-      const response = await studentsApi.getAll({ page: 1, limit: 100 });
-      return response.data.data;
+  // Beneficiary is picked by server-side search per audience — never a UUID,
+  // and never auto-selected: the operator must choose explicitly.
+  const [subjectLabel, setSubjectLabel] = useState('');
+  const selectedSubjectId = subjectId;
+  const loadSubjectOptions = useCallback(
+    (search: string) => {
+      if (audience === 'STUDENT') return searchStudentOptions(search, isAr);
+      if (audience === 'PARENT') return searchParentOptions(search, isAr);
+      return searchUserOptions(search, isAr);
     },
-    enabled: isOpen && audience === 'STUDENT',
-  });
-  const subjectsList = (subjectsQuery.data ?? []).map((student) => ({
-    id: student.id,
-    name: `${student.user?.fullName || 'Student'} (${student.studentCode})`,
-  }));
-  const isSubjectsLoading = subjectsQuery.isLoading;
-  const selectedSubjectId = subjectId || subjectsList[0]?.id || '';
+    [audience, isAr],
+  );
 
   // Results
   const [validationResult, setValidationResult] = useState<RedemptionValidationResult | null>(null);
@@ -67,6 +68,7 @@ export function RedemptionModal({ isOpen, onClose, offer }: RedemptionModalProps
     setValidationResult(null);
     setConfirmedReceipt(null);
     setSubjectId('');
+    setSubjectLabel('');
     setGrossAmount('');
     setNotes('');
     setIdempotencyKey('');
@@ -161,7 +163,11 @@ export function RedemptionModal({ isOpen, onClose, offer }: RedemptionModalProps
               </label>
               <NativeSelect
                 value={audience}
-                onChange={(e) => setAudience(e.target.value as PartnerAudience)}
+                onChange={(e) => {
+                  setAudience(e.target.value as PartnerAudience);
+                  setSubjectId('');
+                  setSubjectLabel('');
+                }}
                 required
               >
                 <option value="STUDENT">{isAr ? 'طالب (Student)' : 'Student'}</option>
@@ -175,28 +181,38 @@ export function RedemptionModal({ isOpen, onClose, offer }: RedemptionModalProps
               <label className="font-semibold block mb-1">
                 {isAr ? 'اختر المستفيد *' : 'Select Subject *'}
               </label>
-              {isSubjectsLoading ? (
-                <div className="h-10 w-full bg-surface-tertiary rounded-xl animate-pulse" />
-              ) : subjectsList.length > 0 ? (
-                <NativeSelect
-                  value={selectedSubjectId}
-                  onChange={(e) => setSubjectId(e.target.value)}
-                  required
-                >
-                  {subjectsList.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </NativeSelect>
-              ) : (
-                <Input
-                  value={selectedSubjectId}
-                  onChange={(e) => setSubjectId(e.target.value)}
-                  placeholder={isAr ? 'أدخل معرف المستفيد (UUID)' : 'Subject ID'}
-                  required
-                />
-              )}
+              <AsyncFilterCombobox
+                value={selectedSubjectId}
+                valueLabel={subjectLabel}
+                placeholder={
+                  audience === 'STUDENT'
+                    ? isAr
+                      ? 'اختر الطالب المستفيد'
+                      : 'Select the student'
+                    : audience === 'PARENT'
+                      ? isAr
+                        ? 'اختر ولي الأمر المستفيد'
+                        : 'Select the parent'
+                      : isAr
+                        ? 'اختر الموظف المستفيد'
+                        : 'Select the staff member'
+                }
+                searchPlaceholder={
+                  audience === 'STUDENT'
+                    ? isAr
+                      ? 'ابحث بالاسم أو كود الطالب…'
+                      : 'Search by name or student code…'
+                    : isAr
+                      ? 'ابحث بالاسم أو الهاتف أو البريد…'
+                      : 'Search by name, phone or email…'
+                }
+                loadOptions={loadSubjectOptions}
+                onChange={(value, option) => {
+                  setSubjectId(value);
+                  setSubjectLabel(value ? option?.label || '' : '');
+                }}
+                allowClear
+              />
             </div>
 
             {/* Gross Amount */}

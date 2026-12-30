@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ActivityEntity } from '@/types/activities';
 import { Card } from '@/components/ui/card/Card'; // Assuming export
 import { MapPin, Calendar, Users, Info, Clock, CheckCircle2, UserPlus, UserMinus, MonitorPlay } from 'lucide-react';
@@ -11,9 +11,9 @@ import { useAddSupervisor, useRemoveSupervisor, useRegisterStudent, useUnregiste
 import { useState } from 'react';
 import Input from '@/components/form/input/InputField';
 import { Modal } from '@/components/ui/modal';
-import { useStudentList } from '@/lib/api/hooks/use-students';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
 import Select from '@/components/form/Select'; // Using Select for teacher/student dropdown
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { resolveStudentLabel, resolveTeacherLabel, searchStudentOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 
 import { AttendanceTab } from './AttendanceTab';
 
@@ -176,8 +176,8 @@ function SupervisorsTab({ activity, t }: { activity: ActivityEntity; t: any }) {
 }
 
 function AddSupervisorForm({ activityId, onClose, t }: { activityId: string, onClose: () => void, t: any }) {
+    const isAr = useLocale().startsWith('ar');
     const addSupervisor = useAddSupervisor();
-    const { data: teachers } = useTeacherList({ page: 1, limit: 100 }); 
     const [selectedTeacher, setSelectedTeacher] = useState('');
     const [role, setRole] = useState('');
 
@@ -193,20 +193,18 @@ function AddSupervisorForm({ activityId, onClose, t }: { activityId: string, onC
         });
     };
 
-    const teacherOptions = teachers?.data?.map(teacher => ({
-        value: teacher.id,
-        label: teacher.users?.fullName || 'Unknown'
-    })) || [];
-
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
                 <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('fields.teacher') || 'Teacher'}</label>
-                <Select
-                    options={teacherOptions}
-                    value={selectedTeacher}
-                    onChange={setSelectedTeacher}
-                    placeholder={t('common.select') || 'Select...'}
+                <AsyncFilterCombobox
+                  value={selectedTeacher}
+                  placeholder={t('common.select') || 'Select...'}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchTeacherOptions(search, isAr)}
+                  resolveLabel={(id) => resolveTeacherLabel(id, isAr)}
+                  onChange={setSelectedTeacher}
                 />
             </div>
              <Input 
@@ -288,8 +286,8 @@ function StudentsTab({ activity, t }: { activity: ActivityEntity; t: any }) {
 }
 
 function RegisterStudentForm({ activityId, onClose, t }: { activityId: string, onClose: () => void, t: any }) {
+    const isAr = useLocale().startsWith('ar');
     const registerStudent = useRegisterStudent();
-    const { data: students } = useStudentList({ page: 1, limit: 100 }); 
     const [selectedStudent, setSelectedStudent] = useState('');
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -304,20 +302,18 @@ function RegisterStudentForm({ activityId, onClose, t }: { activityId: string, o
         });
     };
 
-    const studentOptions = students?.data?.map(student => ({
-        value: student.id,
-        label: student.user?.fullName || 'Unknown'
-    })) || [];
-
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
              <div className="space-y-1.5">
                 <label className="text-sm font-medium text-gray-700 dark:text-gray-300">{t('fields.student') || 'Student'}</label>
-                <Select
-                    options={studentOptions}
-                    value={selectedStudent}
-                    onChange={setSelectedStudent}
-                    placeholder={t('common.select') || 'Select...'}
+                <AsyncFilterCombobox
+                  value={selectedStudent}
+                  placeholder={t('common.select') || 'Select...'}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchStudentOptions(search, isAr)}
+                  resolveLabel={(id) => resolveStudentLabel(id, isAr)}
+                  onChange={setSelectedStudent}
                 />
             </div>
             <div className="flex justify-end pt-4 gap-2">

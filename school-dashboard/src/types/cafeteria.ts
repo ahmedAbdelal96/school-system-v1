@@ -71,13 +71,35 @@ export interface CreateCafeteriaOrderDto {
   note?: string;
 }
 
-export interface CafeteriaDeviceCredentials {
-  deviceUid: string;
-  deviceSecret: string;
+/** Registered POS terminal status (secret itself never reaches the client after registration). */
+export interface CafeteriaPosDeviceStatus {
+  registered: boolean;
+  deviceUid: string | null;
+  status: string | null;
+  lastSeenAt: string | null;
 }
 
-export interface CafeteriaNfcCheckoutDto {
-  eventId: string;
+export interface CafeteriaPosDeviceRegistration {
+  registered: boolean;
+  deviceUid: string;
+  /** Shown exactly once at registration to configure the physical reader. */
+  secret: string | null;
+  alreadyRegistered: boolean;
+}
+
+export interface CafeteriaPosStudentOption {
+  id: string;
+  fullName: string | null;
+  nameAr: string | null;
+  studentCode: string;
+  className: string | null;
+  classNameAr: string | null;
+}
+
+/** Sale by tapped card UID or combobox-picked student; no device credentials. */
+export interface CafeteriaPosCheckoutDto {
+  studentId?: string;
+  tagUid?: string;
   items: CafeteriaOrderItemInputDto[];
   idempotencyKey?: string;
 }
@@ -87,9 +109,8 @@ export interface CafeteriaCartItem {
   quantity: number;
 }
 
-export interface CafeteriaNfcCheckoutMutationVariables {
-  payload: CafeteriaNfcCheckoutDto;
-  deviceCredentials: CafeteriaDeviceCredentials;
+export interface CafeteriaPosCheckoutMutationVariables {
+  payload: CafeteriaPosCheckoutDto;
 }
 
 export type CafeteriaItemsResponse = CafeteriaItemEntity[];

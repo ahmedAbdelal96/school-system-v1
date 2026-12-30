@@ -4,6 +4,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { timetablesApi } from '../timetables';
+import { fetchAllTimetables } from '../entity-lookups';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import type { 
@@ -41,6 +42,19 @@ export function useTimetableList(params?: QueryTimetablesDto) {
   return useQuery({
     queryKey: timetableKeys.list(params || {}),
     queryFn: () => timetablesApi.getAll(params).then(res => res.data),
+  });
+}
+
+/** All timetable entries matching a scoped filter (every page). */
+export function useAllTimetables(
+  params?: Omit<QueryTimetablesDto, 'page' | 'limit'>,
+) {
+  return useQuery({
+    queryKey: [...timetableKeys.lists(), 'all-pages', params ?? {}] as const,
+    queryFn: async () => {
+      const data = await fetchAllTimetables(params as Record<string, unknown>);
+      return { data, total: data.length };
+    },
   });
 }
 
@@ -197,5 +211,18 @@ export function useCloneTimetable() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: timetableKeys.all });
     },
+  });
+}
+
+/** «حصتي الآن» for prefilled attendance / grade-entry context. */
+export function useMyCurrentLesson(enabled = true) {
+  const now = new Date();
+  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  return useQuery({
+    queryKey: [...timetableKeys.all, 'my-current-lesson', date, time] as const,
+    queryFn: () => timetablesApi.getMyCurrentLesson(date, time),
+    enabled,
+    staleTime: 60_000,
   });
 }

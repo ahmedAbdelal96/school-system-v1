@@ -1,6 +1,8 @@
 import {
   computeNetPay,
   normalizeMoneyLines,
+  normalizePurchaseItems,
+  normalizeSupplierName,
   normalizePaymentMethod,
   parseDateOnly,
   paymentAccountCode,
@@ -113,5 +115,34 @@ describe('finance-operations calc', () => {
       expect(() => parseDateOnly('not-a-date')).toThrow();
       expect(() => parseDateOnly('')).toThrow();
     });
+  });
+});
+
+describe('purchase items and suppliers', () => {
+  it('computes quantity x unit price totals server-side', () => {
+    const { items, total } = normalizePurchaseItems([
+      { name: 'ورق A4', quantity: 10, unitPrice: 120.5 },
+      { name: 'حبر', quantity: 2.5, unitPrice: 80 },
+    ]);
+    expect(items.map((item) => item.lineTotal.toNumber())).toEqual([1205, 200]);
+    expect(total.toNumber()).toBe(1405);
+  });
+
+  it('rejects empty items, nameless lines and non-positive quantities in Arabic', () => {
+    expect(() => normalizePurchaseItems([])).toThrow('بندًا واحدًا');
+    expect(() => normalizePurchaseItems([{ name: ' ', quantity: 1, unitPrice: 5 }])).toThrow(
+      'بدون اسم',
+    );
+    expect(() => normalizePurchaseItems([{ name: 'ورق', quantity: 0, unitPrice: 5 }])).toThrow(
+      'أكبر من صفر',
+    );
+    expect(() => normalizePurchaseItems([{ name: 'ورق', quantity: 1, unitPrice: 0 }])).toThrow(
+      'أكبر من صفر',
+    );
+  });
+
+  it('normalizes supplier names so the same supplier is not duplicated', () => {
+    expect(normalizeSupplierName('  مكتبة   النور ')).toBe(normalizeSupplierName('مكتبة النور'));
+    expect(normalizeSupplierName('Al Noor  Co')).toBe('al noor co');
   });
 });

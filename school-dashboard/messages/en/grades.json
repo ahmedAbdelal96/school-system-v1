@@ -167,7 +167,11 @@
     "invalidScore": "Score cannot exceed {max}",
     "maxPoints": "Max: {max}",
     "noStudentsFound": "No students found in this class.",
-    "batchSaveFailed": "Failed to save some grades. Please review errors."
+    "batchSaveFailed": "Failed to save some grades. Please review errors.",
+    "contextBanner": "You are entering grades for: {className} • {subjectName} • {yearName}",
+    "contextLastUsed": "Opened on the last class/subject you used on this device — verify before entering.",
+    "contextTodayLesson": "Opened on today's lesson class/subject — verify before entering.",
+    "contextCheck": "Verify the class and subject before entering grades."
   },
   "studentPortal": {
     "title": "My grades",

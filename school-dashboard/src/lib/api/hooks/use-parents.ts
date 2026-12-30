@@ -5,6 +5,7 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { parentsApi } from '../parents';
+import { fetchAllPages } from '../fetch-all-pages';
 import { AttendanceLocationType } from '@/types/school';
 import type { CreateDigitalCheckoutSessionPayload } from '@/types/finance-surfaces';
 
@@ -92,8 +93,13 @@ export function useChildGrades(studentId: string, params?: {
   return useQuery({
     queryKey: parentKeys.childGrades(studentId, params),
     queryFn: async () => {
-      const response = await parentsApi.getChildGrades(studentId, params);
-      return response.data;
+      // One child's grades for the chosen year/term: fetch every page so
+      // no grade is silently hidden behind a first-page cap.
+      const { page: _page, limit: _limit, ...filters } = params ?? {};
+      const data = await fetchAllPages((page, limit) =>
+        parentsApi.getChildGrades(studentId, { ...filters, page, limit }),
+      );
+      return { data, total: data.length } as any;
     },
     enabled: !!studentId,
   });
@@ -145,6 +151,8 @@ export function useChildAttendance(studentId: string, params?: {
   return useQuery({
     queryKey: parentKeys.childAttendance(studentId, params),
     queryFn: async () => {
+      // Payload is { summary, records } for a bounded month range, not a
+      // paginated list; callers pass a limit above the days in a month.
       const response = await parentsApi.getChildAttendance(studentId, params);
       return response.data;
     },

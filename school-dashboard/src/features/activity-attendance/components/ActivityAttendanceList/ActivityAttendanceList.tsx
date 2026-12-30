@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Filter, X } from 'lucide-react';
 import { useActivityAttendanceList } from '@/lib/api/hooks/use-activity-attendance';
-import { useActivities } from '@/lib/api/hooks/use-activities';
 import { useModuleCounters } from '@/lib/api/hooks/use-counters';
 import { getCounterValue } from '@/lib/kpi-utils';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -14,6 +13,8 @@ import { useActivityAttendanceColumns } from './columns';
 import { ActivityAttendanceQueryDto, AttendanceStatus } from '@/types/activities';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchActivityOptions } from '@/lib/api/entity-lookups';
 
 interface ActivityAttendanceListProps {
   locale: string;
@@ -31,17 +32,10 @@ export default function ActivityAttendanceList({ locale }: ActivityAttendanceLis
   const [showFilters, setShowFilters] = useState(false);
 
   const { data, isLoading } = useActivityAttendanceList(filters);
-  const { data: activitiesData } = useActivities({
-    page: 1,
-    limit: 100,
-    sortBy: 'name',
-    sortOrder: 'asc',
-  });
   const { data: countersSummary } = useModuleCounters('activity-attendance');
 
   const records = data?.data?.data || [];
   const meta = data?.data?.meta;
-  const activities = activitiesData?.data?.data || [];
   const counters = countersSummary?.counters;
   const columns = useActivityAttendanceColumns(locale);
 
@@ -150,18 +144,14 @@ export default function ActivityAttendanceList({ locale }: ActivityAttendanceLis
               />
             </div>
 
-            <Select
+            <AsyncFilterCombobox
               label={t('attendanceList.activityLabel')}
               value={filters.activityId || ''}
-              placeholder={t('common.select')}
+              placeholder={t('attendanceList.allActivities')}
+              searchPlaceholder={locale.startsWith('ar') ? 'ابحث بالاسم...' : 'Search by name...'}
+              minChars={1}
+              loadOptions={(search) => searchActivityOptions(search, locale.startsWith('ar'))}
               onChange={(value) => handleFilterChange('activityId', value)}
-              options={[
-                { value: '', label: t('attendanceList.allActivities') },
-                ...activities.map((activity) => ({
-                  value: activity.id,
-                  label: activity.nameAr || activity.name,
-                })),
-              ]}
             />
 
             <Select

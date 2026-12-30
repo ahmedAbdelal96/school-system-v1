@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
@@ -8,6 +8,10 @@ import { Lock, Globe, FileText, X } from "lucide-react";
 import { teacherNoteSchema, type TeacherNoteFormValues } from "../schemas/teacher-note-schema";
 import { useCreateTeacherNote, useUpdateTeacherNote } from "@/lib/api/hooks/use-teacher-notes";
 import type { TeacherNoteEntity } from "@/types/teacher-notes";
+import AsyncFilterCombobox from "@/components/form/AsyncFilterCombobox";
+import { searchStudentOptions, studentOption } from "@/lib/api/entity-lookups";
+import { studentsApi } from "@/lib/api/students";
+import { useMe } from "@/lib/api/hooks/use-me";
 
 interface NoteFormProps {
   /** Pre-populated when editing */
@@ -23,6 +27,9 @@ interface NoteFormProps {
 export function NoteForm({ initialData, onClose, defaultStudentId, defaultTeacherId }: NoteFormProps) {
   const t = useTranslations("teacherNotes");
   const locale = useLocale();
+  const isAr = locale === "ar";
+  const { data: me } = useMe();
+  const [studentLabel, setStudentLabel] = useState("");
   const isEdit = !!initialData;
 
   const createMutation = useCreateTeacherNote();
@@ -57,6 +64,37 @@ export function NoteForm({ initialData, onClose, defaultStudentId, defaultTeache
   useEffect(() => {
     if (defaultTeacherId) setValue("teacherId", defaultTeacherId);
   }, [defaultTeacherId, setValue]);
+
+  // The note author is the signed-in user; never ask for a teacher UUID.
+  useEffect(() => {
+    if (!defaultTeacherId && !initialData?.teacherId && me?.user?.id) {
+      setValue("teacherId", me.user.id);
+    }
+  }, [defaultTeacherId, initialData?.teacherId, me?.user?.id, setValue]);
+
+  const studentId = watch("studentId");
+  const loadStudentOptions = useCallback(
+    (search: string) => searchStudentOptions(search, isAr),
+    [isAr],
+  );
+
+  // Resolve labels for pre-selected / existing students (name, never UUID).
+  useEffect(() => {
+    const presetId = defaultStudentId ?? initialData?.studentId;
+    if (!presetId) return;
+    let cancelled = false;
+    studentsApi
+      .getById(presetId)
+      .then((response: any) => {
+        if (cancelled) return;
+        const student = response?.data?.data ?? response?.data ?? response;
+        if (student?.id) setStudentLabel(studentOption(student, isAr).label);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultStudentId, initialData?.studentId, isAr]);
 
   const isPrivate = watch("isPrivate");
 
@@ -97,13 +135,18 @@ export function NoteForm({ initialData, onClose, defaultStudentId, defaultTeache
         {/* IDs row */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-text-secondary">
-              {t("form.fields.studentId")} <span className="text-error-500">*</span>
-            </label>
-            <input
-              {...register("studentId")}
-              placeholder={t("form.placeholders.studentId")}
-              className={inputCls(!!errors.studentId)}
+            <AsyncFilterCombobox
+              label={`${t("form.fields.student")} *`}
+              value={studentId}
+              valueLabel={studentLabel}
+              placeholder={t("form.placeholders.student")}
+              searchPlaceholder={t("form.placeholders.studentSearch")}
+              loadOptions={loadStudentOptions}
+              onChange={(value, option) => {
+                setValue("studentId", value, { shouldValidate: true });
+                setStudentLabel(value ? option?.label || "" : "");
+              }}
+              allowClear
             />
             {errors.studentId && (
               <p className="text-[11px] text-error-500">{t(errors.studentId.message as any)}</p>

@@ -21,7 +21,7 @@ import {
   useRooms,
   useUpdateDayStructure,
 } from '@/lib/api/hooks/use-timetable-editor';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import {
   STAGE_VALUES,
   WEEK_DAYS,
@@ -97,7 +97,7 @@ export default function DayStructureEditor() {
   const t = useTranslations('timetables');
   const locale = useLocale();
   const structuresQuery = useDayStructures();
-  const gradesQuery = useGradeLevelList({ limit: 100 });
+  const gradesQuery = useAllGradeLevels();
   const createMutation = useCreateDayStructure();
   const updateMutation = useUpdateDayStructure();
   const copyMutation = useCopyDayStructure();

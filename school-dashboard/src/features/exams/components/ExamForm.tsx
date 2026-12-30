@@ -3,20 +3,26 @@
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   useCreateExam,
   useUpdateExam,
   useCreateTeacherExam,
   useUpdateTeacherExam,
 } from '@/lib/api/hooks/use-exams';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useClassList, useTeacherClasses } from '@/lib/api/hooks/use-classes';
+import { useTeacherClasses } from '@/lib/api/hooks/use-classes';
 import { useMyTeacherSubjects } from '@/lib/api/hooks/use-teacher-subjects';
 import { createExamSchema, type CreateExamFormData } from '../utils/validation';
 import Button from '@/components/ui/button/Button';
 import Input from '@/components/form/input/InputField';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import {
+  resolveClassLabel,
+  resolveSubjectLabel,
+  searchClassOptions,
+  searchSubjectOptions,
+} from '@/lib/api/entity-lookups';
 import TextArea from '@/components/form/input/TextArea';
 import { Loader2 } from 'lucide-react';
 import { EXAM_TYPE_OPTIONS } from '../constants';
@@ -37,6 +43,7 @@ export function ExamForm({
   scope = 'admin',
 }: ExamFormProps) {
   const t = useTranslations('exams');
+  const isAr = useLocale().startsWith('ar');
   const router = useRouter();
 
   const createMutation = useCreateExam();
@@ -44,13 +51,11 @@ export function ExamForm({
   const createTeacherMutation = useCreateTeacherExam();
   const updateTeacherMutation = useUpdateTeacherExam();
 
-  const { data: subjectsData } = useSubjectList({ limit: 100 }, { enabled: scope !== 'teacher' });
-  const { data: classesData } = useClassList({ limit: 100 }, { enabled: scope !== 'teacher' });
   const { data: teacherSubjectsData } = useMyTeacherSubjects({ enabled: scope === 'teacher' });
   const { data: teacherClassesData } = useTeacherClasses({ enabled: scope === 'teacher' });
 
-  const subjects = scope === 'teacher' ? teacherSubjectsData || [] : subjectsData?.data || [];
-  const classes = scope === 'teacher' ? teacherClassesData || [] : classesData?.data || [];
+  const subjects = teacherSubjectsData || [];
+  const classes = teacherClassesData || [];
   const teacherAssignmentsReady =
     scope !== 'teacher' || (teacherSubjectsData !== undefined && teacherClassesData !== undefined);
   const hasTeacherAssignments =
@@ -204,16 +209,29 @@ export function ExamForm({
               <label className="form-label block">
                 {t('form.subject')} <span className="form-required">*</span>
               </label>
-              <Select
-                options={subjects.map((s: any) => ({
-                  label: s.subjects?.name || s.name || '',
-                  value: s.subjects?.id || s.id || s.subjectId,
-                }))}
-                value={subjectId}
-                onChange={(val) => setValue('subjectId', val, { shouldValidate: true })}
-                placeholder={t('form.subjectPlaceholder')}
-                error={errors.subjectId?.message}
-              />
+              {scope === 'teacher' ? (
+                <Select
+                  options={subjects.map((s: any) => ({
+                    label: s.subjects?.name || s.name || '',
+                    value: s.subjects?.id || s.id || s.subjectId,
+                  }))}
+                  value={subjectId}
+                  onChange={(val) => setValue('subjectId', val, { shouldValidate: true })}
+                  placeholder={t('form.subjectPlaceholder')}
+                  error={errors.subjectId?.message}
+                />
+              ) : (
+                <AsyncFilterCombobox
+                  value={subjectId}
+                  placeholder={t('form.subjectPlaceholder')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchSubjectOptions(search, isAr)}
+                  resolveLabel={(id) => resolveSubjectLabel(id, isAr)}
+                  onChange={(val) => setValue('subjectId', val, { shouldValidate: true })}
+                  allowClear={false}
+                />
+              )}
               {errors.subjectId && <p className="form-error mt-1">{errors.subjectId.message}</p>}
             </div>
 
@@ -221,16 +239,29 @@ export function ExamForm({
               <label className="form-label block">
                 {t('form.class')} <span className="form-required">*</span>
               </label>
-              <Select
-                options={classes.map((c: any) => ({
-                  label: c.nameAr || c.name || c.classes?.name || '',
-                  value: c.id,
-                }))}
-                value={classId}
-                onChange={(val) => setValue('classId', val, { shouldValidate: true })}
-                placeholder={t('form.classPlaceholder')}
-                error={errors.classId?.message}
-              />
+              {scope === 'teacher' ? (
+                <Select
+                  options={classes.map((c: any) => ({
+                    label: c.nameAr || c.name || c.classes?.name || '',
+                    value: c.id,
+                  }))}
+                  value={classId}
+                  onChange={(val) => setValue('classId', val, { shouldValidate: true })}
+                  placeholder={t('form.classPlaceholder')}
+                  error={errors.classId?.message}
+                />
+              ) : (
+                <AsyncFilterCombobox
+                  value={classId}
+                  placeholder={t('form.classPlaceholder')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchClassOptions(search, isAr)}
+                  resolveLabel={(id) => resolveClassLabel(id, isAr)}
+                  onChange={(val) => setValue('classId', val, { shouldValidate: true })}
+                  allowClear={false}
+                />
+              )}
               {errors.classId && <p className="form-error mt-1">{errors.classId.message}</p>}
             </div>
           </div>

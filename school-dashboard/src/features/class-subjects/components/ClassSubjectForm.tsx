@@ -1,18 +1,16 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter, useParams } from 'next/navigation';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import { useCreateClassSubject, useUpdateClassSubject } from '@/lib/api/hooks/use-class-subjects';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
 import { classSubjectSchema, type ClassSubjectFormValues } from '../utils/validation';
 import { ClassSubjectWithRelations } from '@/types/class-subjects';
-import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { resolveClassLabel, resolveSubjectLabel, resolveTeacherLabel, searchClassOptions, searchSubjectOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import { Save } from 'lucide-react';
 
@@ -24,6 +22,7 @@ interface ClassSubjectFormProps {
 
 export default function ClassSubjectForm({ initialData, isEdit = false, basePath = '/admin' }: ClassSubjectFormProps) {
   const t = useTranslations('classSubjects');
+  const isAr = useLocale().startsWith('ar');
   const router = useRouter();
   const params = useParams();
   const locale = params.locale as string;
@@ -32,23 +31,8 @@ export default function ClassSubjectForm({ initialData, isEdit = false, basePath
   const createMutation = useCreateClassSubject();
   const updateMutation = useUpdateClassSubject();
 
-  // Fetch Lists for Dropdowns
-  const { data: classesData, isLoading: isLoadingClasses } = useClassList({ 
-    schoolId: me?.user?.schoolId,
-    limit: 100 // Load all for select
-  });
 
-  const { data: subjectsData, isLoading: isLoadingSubjects } = useSubjectList({ 
-    schoolId: me?.user?.schoolId,
-    limit: 100 
-  });
 
-  const { data: teachersData, isLoading: isLoadingTeachers } = useTeacherList({ 
-    // We ideally need a filter for "schoolId" in teachers query too, assuming it exists or handled by backend scope
-    // For now we assume the list returns teachers for the current user's school context
-     page: 1,
-     limit: 100
-  });
 
   const form = useForm<ClassSubjectFormValues>({
     resolver: zodResolver(classSubjectSchema(t)),
@@ -75,19 +59,6 @@ export default function ClassSubjectForm({ initialData, isEdit = false, basePath
     }
   }, [me, setValue]);
 
-  // Options
-  const classOptions = useMemo(() => 
-    classesData?.data.map(c => ({ value: c.id, label: c.name })) || [], 
-  [classesData]);
-
-  const subjectOptions = useMemo(() => 
-    subjectsData?.data.map(s => ({ value: s.id, label: s.name })) || [], 
-  [subjectsData]);
-
-  const teacherOptions = useMemo(() => 
-    teachersData?.data.map(t => ({ value: t.id, label: t.users?.fullName || 'Unknown' })) || [], 
-  [teachersData]);
-
   const onSubmit = async (data: ClassSubjectFormValues) => {
     try {
       if (isEdit && initialData) {
@@ -108,7 +79,6 @@ export default function ClassSubjectForm({ initialData, isEdit = false, basePath
     }
   };
 
-  const isLoading = isLoadingClasses || isLoadingSubjects || isLoadingTeachers;
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="form-shell">
@@ -132,11 +102,14 @@ export default function ClassSubjectForm({ initialData, isEdit = false, basePath
                 <label className="form-label">
                   {t('form.class')} <span className="form-required">*</span>
                 </label>
-                <Select
-                  options={classOptions}
+                <AsyncFilterCombobox
                   value={field.value}
-                  onChange={field.onChange}
                   placeholder={t('form.classPlaceholder')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchClassOptions(search, isAr, { schoolId: me?.user?.schoolId })}
+                  resolveLabel={(id) => resolveClassLabel(id, isAr)}
+                  onChange={field.onChange}
                 />
                 {errors.classId?.message && (
                   <p className="form-error">{errors.classId.message}</p>
@@ -154,11 +127,14 @@ export default function ClassSubjectForm({ initialData, isEdit = false, basePath
                 <label className="form-label">
                   {t('form.subject')} <span className="form-required">*</span>
                 </label>
-                <Select
-                  options={subjectOptions}
+                <AsyncFilterCombobox
                   value={field.value}
-                  onChange={field.onChange}
                   placeholder={t('form.subjectPlaceholder')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchSubjectOptions(search, isAr, { schoolId: me?.user?.schoolId })}
+                  resolveLabel={(id) => resolveSubjectLabel(id, isAr)}
+                  onChange={field.onChange}
                 />
                 {errors.subjectId?.message && (
                   <p className="form-error">{errors.subjectId.message}</p>
@@ -176,11 +152,14 @@ export default function ClassSubjectForm({ initialData, isEdit = false, basePath
                 <label className="form-label">
                   {t('form.teacher')} <span className="form-required">*</span>
                 </label>
-                <Select
-                  options={teacherOptions}
+                <AsyncFilterCombobox
                   value={field.value}
-                  onChange={field.onChange}
                   placeholder={t('form.teacherPlaceholder')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchTeacherOptions(search, isAr)}
+                  resolveLabel={(id) => resolveTeacherLabel(id, isAr)}
+                  onChange={field.onChange}
                 />
                 {errors.teacherId?.message && (
                   <p className="form-error">{errors.teacherId.message}</p>
@@ -204,7 +183,7 @@ export default function ClassSubjectForm({ initialData, isEdit = false, basePath
         </Button>
         <Button
           type="submit"
-          disabled={isSubmitting || isLoading}
+          disabled={isSubmitting}
           startIcon={<Save className="h-4 w-4" />}
         >
           {isSubmitting ? t('actions.saving') : t(isEdit ? 'actions.save' : 'actions.create')}

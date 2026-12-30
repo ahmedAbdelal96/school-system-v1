@@ -20,7 +20,7 @@ import {
   toCafeteriaCheckoutItems,
 } from '../utils/cart';
 import { mapCafeteriaCheckoutError, type CafeteriaCheckoutFormValues } from '../utils/validation';
-import { useCafeteriaItems, useCreateNfcCheckout } from '@/lib/api/hooks/use-cafeteria';
+import { useCafeteriaItems, useCreatePosCheckout } from '@/lib/api/hooks/use-cafeteria';
 import type { CafeteriaCartItem, CafeteriaItemEntity, CafeteriaOrderEntity } from '@/types/cafeteria';
 
 export function CafeteriaPosView() {
@@ -40,7 +40,7 @@ export function CafeteriaPosView() {
   );
 
   const { data: items = [], isLoading, error } = useCafeteriaItems(query);
-  const createCheckout = useCreateNfcCheckout({
+  const createCheckout = useCreatePosCheckout({
     suppressSuccessToast: true,
     suppressErrorToast: true,
   });
@@ -101,13 +101,10 @@ export function CafeteriaPosView() {
     try {
       const response = await createCheckout.mutateAsync({
         payload: {
-          eventId: values.eventId.trim(),
+          ...(values.studentId?.trim() ? { studentId: values.studentId.trim() } : {}),
+          ...(values.tagUid?.trim() ? { tagUid: values.tagUid.trim() } : {}),
           items: itemsPayload,
           idempotencyKey: values.idempotencyKey?.trim() || createCheckoutAttemptIdempotencyKey(),
-        },
-        deviceCredentials: {
-          deviceUid: values.deviceUid.trim(),
-          deviceSecret: values.deviceSecret,
         },
       });
 

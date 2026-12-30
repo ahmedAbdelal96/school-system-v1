@@ -83,7 +83,7 @@ export interface QuerySubjectMaterialsDto {
 
 export interface CreateSubjectMaterialDto {
   subjectId: string;
-  teacherId: string;
+  teacherId?: string;
   title: string;
   titleAr?: string;
   description?: string;

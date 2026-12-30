@@ -15,7 +15,14 @@
     "schoolId": "School ID",
     "roleId": "Role ID",
     "lastLogin": "Last Login",
-    "avatar": "Avatar"
+    "avatar": "Avatar",
+    "school": "School",
+    "schoolPlaceholder": "Select the school",
+    "schoolSearch": "Search by school name…",
+    "currentSchool": "Your current school",
+    "schoolLockedHint": "The user will be created in your current school",
+    "rolePlaceholder": "Select the role",
+    "roleSearch": "Search by role name…"
   },
   "status": {
     "active": "Active",
@@ -65,7 +72,7 @@
     "invalidEmail": "Invalid email address",
     "emailTaken": "This email is already in use",
     "passwordMin": "Password must be at least 8 characters",
-    "invalidUuid": "Must be a valid UUID"
+    "invalidUuid": "Select from the list"
   },
   "common": {
     "actions": "Actions",

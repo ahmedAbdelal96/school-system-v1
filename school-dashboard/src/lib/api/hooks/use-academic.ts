@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { academicApi } from '../academic';
+import { fetchAllPages } from '../fetch-all-pages';
 
 export const academicKeys = {
   all: ['academic'] as const,
@@ -14,9 +15,11 @@ export function useGradeLevels(schoolId?: string) {
   return useQuery({
     queryKey: academicKeys.gradeLevels({ schoolId }),
     queryFn: async () => {
-      const params = schoolId ? { schoolId, limit: 100 } : { limit: 100 }; // Fetch all
-      const response = await academicApi.getGradeLevels(params);
-      return response.data; // Expecting { data: [...], meta: ... }
+      // Structural list: fetch every page, never a silent first-page cap.
+      const data = await fetchAllPages((page, limit) =>
+        academicApi.getGradeLevels({ schoolId, page, limit }),
+      );
+      return { data, total: data.length };
     },
     enabled: true, // Always fetch if hook is used, or maybe !schoolId if it's required? The API handles it.
   });

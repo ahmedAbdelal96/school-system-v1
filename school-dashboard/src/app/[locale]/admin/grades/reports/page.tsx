@@ -4,11 +4,15 @@ import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useParams } from 'next/navigation';
 import { useGradeStatistics, useClassAggregation } from '@/lib/api/hooks/use-grades';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import {
+  resolveClassLabel,
+  resolveSubjectLabel,
+  searchClassOptions,
+  searchSubjectOptions,
+} from '@/lib/api/entity-lookups';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Loader2, TrendingUp, TrendingDown, Users, Award } from 'lucide-react';
-import Select from '@/components/form/Select';
 import DataTransferBar from '@/features/data-transfer/DataTransferBar';
 
 /**
@@ -24,8 +28,6 @@ export default function GradeReportsPage() {
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('');
 
   // Fetch data
-  const { data: classes, isLoading: classesLoading } = useClassList();
-  const { data: subjects, isLoading: subjectsLoading } = useSubjectList();
   
   const { data: statistics, isLoading: statsLoading } = useGradeStatistics({
     classId: selectedClassId || undefined,
@@ -37,7 +39,7 @@ export default function GradeReportsPage() {
     selectedSubjectId,
   );
 
-  const isLoading = classesLoading || subjectsLoading || statsLoading;
+  const isLoading = statsLoading;
 
   return (
     <div className="container mx-auto p-6 space-y-6">
@@ -59,16 +61,14 @@ export default function GradeReportsPage() {
               <label className="block text-sm font-medium text-text-primary mb-2">
                 {t('fields.class')}
               </label>
-              <Select
-                options={
-                  classes?.data?.map((cls: any) => ({
-                    value: cls.id,
-                    label: locale === 'ar' ? cls.nameAr || cls.name : cls.name,
-                  })) || []
-                }
+              <AsyncFilterCombobox
                 value={selectedClassId}
-                onChange={setSelectedClassId}
                 placeholder={t('placeholders.selectClass')}
+                searchPlaceholder={locale === 'ar' ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                minChars={1}
+                loadOptions={(search) => searchClassOptions(search, locale === 'ar')}
+                resolveLabel={(id) => resolveClassLabel(id, locale === 'ar')}
+                onChange={setSelectedClassId}
               />
             </div>
 
@@ -76,16 +76,14 @@ export default function GradeReportsPage() {
               <label className="block text-sm font-medium text-text-primary mb-2">
                 {t('fields.subject')}
               </label>
-              <Select
-                options={
-                  subjects?.data?.map((subject: any) => ({
-                    value: subject.id,
-                    label: locale === 'ar' ? subject.nameAr || subject.name : subject.name,
-                  })) || []
-                }
+              <AsyncFilterCombobox
                 value={selectedSubjectId}
-                onChange={setSelectedSubjectId}
                 placeholder={t('placeholders.selectSubject')}
+                searchPlaceholder={locale === 'ar' ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                minChars={1}
+                loadOptions={(search) => searchSubjectOptions(search, locale === 'ar')}
+                resolveLabel={(id) => resolveSubjectLabel(id, locale === 'ar')}
+                onChange={setSelectedSubjectId}
               />
             </div>
           </div>

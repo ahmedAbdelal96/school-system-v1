@@ -5,15 +5,17 @@ import { useTranslations, useLocale } from 'next-intl';
 import { LessonBoard } from './LessonBoard';
 import Button from '@/components/ui/button/Button';
 import { useClassTimetable } from '@/lib/api/hooks/use-timetables';
-import { useClassList } from '@/lib/api/hooks/use-classes';
 import { useMe } from '@/lib/api/hooks/use-auth';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { resolveClassLabel, searchClassOptions } from '@/lib/api/entity-lookups';
 import { Loader2, Calendar } from 'lucide-react';
 
 export function ClassTimetable() {
   const t = useTranslations('timetables');
+  const isAr = useLocale().startsWith('ar');
   const locale = useLocale();
   const isRTL = locale === 'ar';
   const { data: me } = useMe();
@@ -22,17 +24,9 @@ export function ClassTimetable() {
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>('');
   const [selectedTermId, setSelectedTermId] = useState<string>('');
 
-  // Fetch classes
-  const { data: classesData, isLoading: isLoadingClasses } = useClassList({
-    schoolId: me?.user?.schoolId,
-    limit: 100,
-  } as any);
 
   // Fetch academic years
-  const { data: academicYearsData } = useAcademicYearList({
-    schoolId: me?.user?.schoolId,
-    limit: 10,
-  } as any);
+  const { data: academicYearsData } = useAllAcademicYears();
 
   // Fetch academic terms when academic year changes
   const { data: termsData } = useAcademicTerms(selectedAcademicYearId);
@@ -43,14 +37,6 @@ export function ClassTimetable() {
     selectedAcademicYearId,
     selectedTermId
   );
-
-  const classOptions = [
-    { value: '', label: t('filters.selectClass') },
-    ...(classesData?.data?.map((c) => ({
-      value: c.id,
-      label: isRTL && c.nameAr ? c.nameAr : c.name,
-    })) || []),
-  ];
 
   const academicYearOptions = [
     { value: '', label: t('filters.academicYear') },
@@ -72,11 +58,14 @@ export function ClassTimetable() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row gap-4">
         <div className="w-full md:w-72">
-          <Select
-            options={classOptions}
-            onChange={setSelectedClassId}
+          <AsyncFilterCombobox
             value={selectedClassId}
             placeholder={t('filters.selectClass')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { schoolId: me?.user?.schoolId })}
+            resolveLabel={(id) => resolveClassLabel(id, isAr)}
+            onChange={setSelectedClassId}
           />
         </div>
         <div className="w-full md:w-72">

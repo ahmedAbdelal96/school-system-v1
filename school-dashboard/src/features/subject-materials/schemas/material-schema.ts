@@ -6,7 +6,6 @@ export function materialSchema(t: (key: string) => string) {
   return z
     .object({
       subjectId: z.string().uuid(t("validation.subjectIdInvalid")).min(1, t("validation.subjectRequired")),
-      teacherId: z.string().uuid(t("validation.teacherIdInvalid")).min(1, t("validation.teacherRequired")),
       title: z.string().min(1, t("validation.titleRequired")).max(255, t("validation.titleMax")),
       titleAr: z.string().max(255).optional().or(z.literal("")),
       description: z.string().max(2000).optional().or(z.literal("")),

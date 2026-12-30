@@ -77,7 +77,7 @@
     "create": "إنشاء المادة",
     "fileUrlPlaceholder": "المثال: https://example.com/material.pdf",
     "ids": "الارتباط",
-    "idsHint": "حدد المادة والمعلم لربط المادة التعليمية",
+    "idsHint": "اختر المادة الدراسية؛ المعلم هو حسابك الحالي",
     "subjectId": "المادة الدراسية",
     "teacherId": "المعلم",
     "subjectIdPlaceholder": "أدخل معرّف المادة",
@@ -94,7 +94,16 @@
     "visibleToStudents": "مرئية للطلاب",
     "externalUrlPlaceholder": "https://...",
     "saving": "جاري الحفظ...",
-    "externalUrlHint": "مطلوب عند اختيار نوع الرابط"
+    "externalUrlHint": "مطلوب عند اختيار نوع الرابط",
+    "subject": "المادة الدراسية",
+    "teacher": "المعلم",
+    "subjectPlaceholder": "اختر المادة",
+    "subjectSearch": "ابحث باسم المادة…",
+    "subjectLoading": "جارٍ تحميل موادك المسندة…",
+    "noAssignedSubjects": "لا توجد مواد مسندة إليك",
+    "noAssignedSubjectsHint": "لا يمكنك إضافة مادة تعليمية قبل إسناد مادة دراسية إليك من الإدارة",
+    "teacherHint": "تُربط المادة التعليمية بحسابك الحالي تلقائيًا",
+    "teacherCurrentUser": "حسابك الحالي"
   },
   "filters": {
     "search": "البحث في المواد...",
@@ -171,8 +180,8 @@
   "visible": "مرئية",
   "hidden": "مخفية",
   "validation": {
-    "subjectIdInvalid": "معرف المادة غير صحيح",
-    "subjectRequired": "معرف المادة مطلوب",
+    "subjectIdInvalid": "اختر مادة من القائمة",
+    "subjectRequired": "اختر المادة الدراسية",
     "teacherIdInvalid": "معرف المعلم غير صحيح",
     "teacherRequired": "معرف المعلم مطلوب",
     "titleRequired": "عنوان المادة مطلوب",

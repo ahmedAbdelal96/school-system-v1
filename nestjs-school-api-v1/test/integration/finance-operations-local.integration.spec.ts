@@ -414,6 +414,49 @@ run('Finance operations (expenses, payroll, purchases, income statement)', () =>
     ]);
   });
 
+  it('suppliers: quick-add dedupes by name, items compute the total, schools stay isolated', async () => {
+    const supplier = await asA(() =>
+      finance.createSupplier(schoolA, adminA, { name: '  مكتبة   النور ', phone: '0100' }),
+    );
+    const again = await asA(() =>
+      finance.createSupplier(schoolA, adminA, { name: 'مكتبة النور' }),
+    );
+    expect(again.id).toBe(supplier.id);
+
+    const found = await asA(() => finance.listSuppliers(schoolA, { search: 'النور' }));
+    expect(found.items.map((row) => row.id)).toContain(supplier.id);
+    const foundB = await asB(() => finance.listSuppliers(schoolB, { search: 'النور' }));
+    expect(foundB.items).toHaveLength(0);
+
+    const purchase = await asA(() =>
+      finance.createPurchase(schoolA, adminA, {
+        supplierId: supplier.id,
+        // A wrong client total must be ignored in favour of the lines.
+        amount: 1,
+        items: [
+          { name: 'ورق A4', quantity: 10, unitPrice: 120.5 },
+          { name: 'حبر', quantity: 2, unitPrice: 100 },
+        ],
+        date: '2027-01-05',
+      }),
+    );
+    expect(purchase.amount).toBe(1405);
+    expect(purchase.supplierId).toBe(supplier.id);
+    expect(purchase.items).toHaveLength(2);
+    expect(purchase.items?.[0].lineTotal).toBe(1205);
+
+    // Another school cannot spend against this supplier.
+    await expect(
+      asB(() =>
+        finance.createPurchase(schoolB, adminA, {
+          supplierId: supplier.id,
+          items: [{ name: 'ورق', quantity: 1, unitPrice: 10 }],
+          date: '2027-01-05',
+        }),
+      ),
+    ).rejects.toThrow('غير موجود');
+  });
+
   it('school B sees nothing of school A and cannot act on its records', async () => {
     const expensesB = await asB(() =>
       finance.listExpenses(schoolB, { from: '2026-12-01', to: '2026-12-31' }),

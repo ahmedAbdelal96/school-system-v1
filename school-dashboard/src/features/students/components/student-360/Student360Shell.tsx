@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { useStudent } from '@/lib/api/hooks/use-students';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useStudentEnrollment } from '@/lib/api/hooks/use-student-placement';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import { Student360Header } from './Student360Header';
@@ -53,7 +53,7 @@ export function Student360Shell({ studentId }: Student360ShellProps) {
 
   // 3. Core Data Queries
   const studentQuery = useStudent(studentId);
-  const yearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const yearsQuery = useAllAcademicYears();
 
   const student = studentQuery.data;
   const academicYears = useMemo(

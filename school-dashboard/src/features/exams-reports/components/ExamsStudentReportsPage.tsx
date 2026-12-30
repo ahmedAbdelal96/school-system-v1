@@ -6,6 +6,8 @@ import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchStudentOptions, searchSubjectOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -15,10 +17,8 @@ import {
   useStudentExamSummary,
   useStudentExamTrend,
 } from '@/lib/api/hooks/use-exams-reports';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useStudentList } from '@/lib/api/hooks/use-students';
 import { ExamType } from '@/types/exam';
 import type {
   ExamOverviewStatus,
@@ -134,11 +134,8 @@ export default function ExamsStudentReportsPage() {
   const [draftFilters, setDraftFilters] = useState<StudentExamReportQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<StudentExamReportQueryDto>(createInitialFilters);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTerms(draftFilters.academicYearId || '');
-  const subjectsQuery = useSubjectList({ page: 1, limit: 100 });
-  const studentsQuery = useStudentList({ page: 1, limit: 100 });
-
   const summaryQuery = useStudentExamSummary(selectedStudentId, filters);
   const trendQuery = useStudentExamTrend(selectedStudentId, filters);
   const historyQuery = useStudentExamHistory(selectedStudentId, filters);
@@ -186,14 +183,6 @@ export default function ExamsStudentReportsPage() {
     setFilters((prev) => ({ ...prev, page: nextPage }));
   };
 
-  const studentOptions = [
-    { value: '', label: t('student.filters.selectStudent') },
-    ...((studentsQuery.data?.data || []).map((student) => ({
-      value: student.id,
-      label: student.user?.fullName || student.user?.nameAr || student.id,
-    })) ?? []),
-  ];
-
   return (
     <div className='space-y-6'>
       <div className='space-y-2'>
@@ -203,10 +192,13 @@ export default function ExamsStudentReportsPage() {
 
       <SectionCard title={t('student.filters.title')} description={t('student.filters.description')}>
         <div className='grid gap-4 lg:grid-cols-4'>
-          <Select
+          <AsyncFilterCombobox
             label={t('student.filters.student')}
-            options={studentOptions}
             value={selectedStudentId}
+            placeholder={t('student.filters.selectStudent')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchStudentOptions(search, isAr)}
             onChange={(value) => setSelectedStudentId(value || '')}
           />
 
@@ -262,16 +254,13 @@ export default function ExamsStudentReportsPage() {
             disabled={!draftFilters.academicYearId}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('student.filters.subject')}
-            options={[
-              { value: '', label: t('student.filters.allSubjects') },
-              ...((subjectsQuery.data?.data || []).map((subject) => ({
-                value: subject.id,
-                label: subject.name,
-              })) ?? []),
-            ]}
             value={draftFilters.subjectId || ''}
+            placeholder={t('student.filters.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))}
           />
 

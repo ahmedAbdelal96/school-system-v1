@@ -167,7 +167,11 @@
     "invalidScore": "لا يمكن أن تتجاوز الدرجة {max}",
     "maxPoints": "الحد الأقصى: {max}",
     "noStudentsFound": "لا يوجد طلاب في هذه الشعبة.",
-    "batchSaveFailed": "فشل حفظ بعض الدرجات. يرجى مراجعة الأخطاء."
+    "batchSaveFailed": "فشل حفظ بعض الدرجات. يرجى مراجعة الأخطاء.",
+    "contextBanner": "أنت ترصد الآن درجات: {className} • {subjectName} • {yearName}",
+    "contextLastUsed": "فتحنا على آخر فصل ومادة رصدت لهما على هذا الجهاز — تأكد أنهما الصحيحان قبل الرصد.",
+    "contextTodayLesson": "فتحنا على فصل ومادة حصتك اليوم — تأكد أنهما الصحيحان قبل الرصد.",
+    "contextCheck": "تأكد أن الفصل والمادة صحيحان قبل الرصد."
   },
   "studentPortal": {
     "title": "درجاتي",

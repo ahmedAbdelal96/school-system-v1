@@ -14,12 +14,12 @@ import {
 } from 'lucide-react';
 import Button from '@/components/ui/button/Button';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions, searchSubjectOptions } from '@/lib/api/entity-lookups';
 import { Modal } from '@/components/ui/modal';
 import { gradesApi } from '@/lib/api/grades';
 import { gradesKeys, useGradesList } from '@/lib/api/hooks/use-grades';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import type { GradeEntity, GradeStatus } from '@/types/grades';
 import { localizedName } from '@/features/curriculum/components/YearGradeSelectors';
 
@@ -54,6 +54,7 @@ function studentLabel(grade: GradeEntity, locale: string): string {
 
 export default function GradeReviewQueue() {
   const t = useTranslations('grades');
+  const isAr = useLocale().startsWith('ar');
   const locale = useLocale();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<GradeStatus>('pending_approval');
@@ -94,13 +95,7 @@ export default function GradeReviewQueue() {
     },
   });
 
-  const gradeLevelsQuery = useGradeLevelList({ limit: 100 });
-  const classesQuery = useClassList({
-    gradeLevelId: gradeLevelId || undefined,
-    limit: 100,
-  });
-  const subjectsQuery = useSubjectList({ limit: 100 });
-
+  const gradeLevelsQuery = useAllGradeLevels();
   const grades = useMemo(() => gradesQuery.data?.data ?? [], [gradesQuery.data]);
   const total = gradesQuery.data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -221,16 +216,13 @@ export default function GradeReviewQueue() {
           />
         </div>
         <div className="w-full sm:w-56">
-          <Select
+          <AsyncFilterCombobox
             label={t('review.filterClass')}
-            options={[
-              { value: '', label: t('review.allClasses') },
-              ...(classesQuery.data?.data ?? []).map((c) => ({
-                value: c.id,
-                label: localizedName(locale, c.name, c.nameAr),
-              })),
-            ]}
             value={classId}
+            placeholder={t('review.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: gradeLevelId })}
             onChange={(value) => {
               setClassId(value);
               resetPageAndSelection();
@@ -238,16 +230,13 @@ export default function GradeReviewQueue() {
           />
         </div>
         <div className="w-full sm:w-56">
-          <Select
+          <AsyncFilterCombobox
             label={t('review.filterSubject')}
-            options={[
-              { value: '', label: t('review.allSubjects') },
-              ...(subjectsQuery.data?.data ?? []).map((s) => ({
-                value: s.id,
-                label: localizedName(locale, s.name, s.nameAr),
-              })),
-            ]}
             value={subjectId}
+            placeholder={t('review.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr)}
             onChange={(value) => {
               setSubjectId(value);
               resetPageAndSelection();

@@ -11,6 +11,8 @@ import Input from '@/components/ui/input';
 import { DataTableActionButton } from '@/components/ui/data-table/DataTableActionButton';
 import { useCreateChat, useMessagingChatList, useMessagingTotalUnreadCount } from '@/lib/api/hooks/use-messaging';
 import { useUserList } from '@/lib/api/hooks/use-users';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchUserOptions } from '@/lib/api/entity-lookups';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import type { ChatEntity, ChatType, CreateChatDto } from '@/types/messaging';
 
@@ -37,6 +39,7 @@ export default function MessagingList({ basePath = '/admin' }: MessagingListProp
   const [chatNameAr, setChatNameAr] = useState('');
   const [individualUserId, setIndividualUserId] = useState('');
   const [groupMemberIds, setGroupMemberIds] = useState<string[]>([]);
+  const [groupMemberSearch, setGroupMemberSearch] = useState('');
 
   const { data: me } = useMe();
   const myUserId = me?.user?.id;
@@ -51,7 +54,7 @@ export default function MessagingList({ basePath = '/admin' }: MessagingListProp
   });
 
   const totalUnreadQuery = useMessagingTotalUnreadCount();
-  const usersQuery = useUserList({ page: 1, limit: 100, status: 'Active' as any });
+  const usersQuery = useUserList({ page: 1, limit: 20, status: 'Active' as any, search: groupMemberSearch || undefined });
   const createChatMutation = useCreateChat();
 
   const chats = chatsQuery.data?.data || [];
@@ -61,11 +64,6 @@ export default function MessagingList({ basePath = '/admin' }: MessagingListProp
     const source = usersQuery.data?.data || [];
     return source.filter((user) => user.id !== myUserId);
   }, [usersQuery.data?.data, myUserId]);
-
-  const individualOptions = useMemo(
-    () => availableUsers.map((user) => ({ id: user.id, label: user.fullName || user.email || user.id })),
-    [availableUsers],
-  );
 
   const toggleGroupMember = (userId: string) => {
     setGroupMemberIds((prev) =>
@@ -211,26 +209,37 @@ export default function MessagingList({ basePath = '/admin' }: MessagingListProp
             ) : (
               <div>
                 <label className="mb-1 block text-sm font-medium text-text-primary">{t('create.selectUser')}</label>
-                <select
+                <AsyncFilterCombobox
                   value={individualUserId}
-                  onChange={(event) => setIndividualUserId(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-border-strong bg-surface-primary px-3 text-sm text-text-primary"
-                >
-                  <option value="">{t('create.selectUserPlaceholder')}</option>
-                  {individualOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={t('create.selectUserPlaceholder')}
+                  searchPlaceholder={locale.startsWith('ar') ? 'ابحث بالاسم أو البريد...' : 'Search by name or email...'}
+                  minChars={1}
+                  loadOptions={async (search) =>
+                    (await searchUserOptions(search, locale.startsWith('ar'), { status: 'Active' })).filter(
+                      (option) => option.value !== myUserId,
+                    )
+                  }
+                  onChange={setIndividualUserId}
+                />
               </div>
             )}
           </div>
 
           {chatType === 'Group' ? (
             <div className="mt-4">
-              <p className="mb-2 text-sm font-medium text-text-primary">{t('create.groupMembers')}</p>
+              <p className="mb-2 text-sm font-medium text-text-primary">{t('create.groupMembers')}{groupMemberIds.length ? ` (${groupMemberIds.length})` : ''}</p>
+              <Input
+                value={groupMemberSearch}
+                onChange={(event) => setGroupMemberSearch(event.target.value)}
+                placeholder={t('group.searchUsers')}
+                className="mb-2"
+              />
               <div className="grid max-h-48 grid-cols-1 gap-2 overflow-auto rounded-xl border border-border-light p-3 md:grid-cols-2">
+                {usersQuery.isLoading ? (
+                  <p className="text-sm text-text-secondary">{commonT('loading')}</p>
+                ) : availableUsers.length === 0 ? (
+                  <p className="text-sm text-text-secondary">{t('group.searchUsers')}</p>
+                ) : null}
                 {availableUsers.map((user) => (
                   <label key={user.id} className="flex items-center gap-2 text-sm text-text-secondary">
                     <input

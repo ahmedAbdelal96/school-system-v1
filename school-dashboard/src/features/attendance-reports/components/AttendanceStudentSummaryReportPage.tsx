@@ -1,10 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchSubjectOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -14,11 +16,9 @@ import {
   useStudentAttendanceSummary,
   useStudentAttendanceTrend,
 } from '@/lib/api/hooks/use-attendance-reports';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms as useAcademicTermsByYear } from '@/lib/api/hooks/use-academic-terms';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
-import { useTimetableList } from '@/lib/api/hooks/use-timetables';
+import { useAllTimetables } from '@/lib/api/hooks/use-timetables';
 import { useStudent } from '@/lib/api/hooks/use-students';
 import type {
   AttendanceOverviewContextType,
@@ -224,6 +224,7 @@ export default function AttendanceStudentSummaryReportPage({
   viewer: ReportViewer;
 }) {
   const t = useTranslations('attendanceReports');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] =
     useState<StudentAttendanceSummaryQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<StudentAttendanceSummaryQueryDto>(createInitialFilters);
@@ -241,15 +242,11 @@ export default function AttendanceStudentSummaryReportPage({
   });
 
   const studentQuery = useStudent(studentId);
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTermsByYear(draftFilters.academicYearId || '');
-  const subjectsQuery = useSubjectList({ page: 1, limit: 100, includeDeleted: false });
-  const teachersQuery = useTeacherList({ page: 1, limit: 100 });
   const resolvedClassId =
     studentQuery.data?.classId || studentQuery.data?.class?.id || filters.classId || draftFilters.classId;
-  const timetablesQuery = useTimetableList({
-    page: 1,
-    limit: 100,
+  const timetablesQuery = useAllTimetables({
     classId: resolvedClassId || undefined,
     academicYearId: draftFilters.academicYearId,
     termId: draftFilters.termId,
@@ -310,20 +307,6 @@ export default function AttendanceStudentSummaryReportPage({
   const termOptions = [
     { value: '', label: t('filters.allTerms') },
     ...((termsQuery.data || []).map((term) => ({ value: term.id, label: term.name })) ?? []),
-  ];
-  const subjectOptions = [
-    { value: '', label: t('student.filters.allSubjects') },
-    ...((subjectsQuery.data?.data || []).map((subject) => ({
-      value: subject.id,
-      label: subject.name,
-    })) ?? []),
-  ];
-  const teacherOptions = [
-    { value: '', label: t('student.filters.allTeachers') },
-    ...((teachersQuery.data?.data || []).map((teacher) => ({
-      value: teacher.id,
-      label: teacher.users?.fullName || teacher.users?.nameAr || teacher.id,
-    })) ?? []),
   ];
   const timetableOptions = [
     { value: '', label: t('student.filters.allTimetables') },
@@ -499,30 +482,34 @@ export default function AttendanceStudentSummaryReportPage({
             }
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('student.filters.subject')}
-            options={subjectOptions}
             value={draftFilters.subjectId || ''}
+            placeholder={t('student.filters.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr, { includeDeleted: false })}
             onChange={(value) =>
               setDraftFilters((prev) => ({
                 ...prev,
                 subjectId: value || undefined,
                 timetableId: undefined,
-              }))
-            }
+              }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('student.filters.teacher')}
-            options={teacherOptions}
             value={draftFilters.teacherId || ''}
+            placeholder={t('student.filters.allTeachers')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchTeacherOptions(search, isAr)}
             onChange={(value) =>
               setDraftFilters((prev) => ({
                 ...prev,
                 teacherId: value || undefined,
                 timetableId: undefined,
-              }))
-            }
+              }))}
           />
 
           <Select

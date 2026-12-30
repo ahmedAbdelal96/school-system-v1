@@ -1,10 +1,12 @@
 ﻿'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchBusOptions, searchRouteOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -21,7 +23,6 @@ import {
   useTransportRouteReliability,
   useTransportOverviewTrend,
 } from '@/lib/api/hooks/use-transport-reports';
-import { useBusList, useRouteList } from '@/lib/api/hooks/use-transport';
 import type {
   TransportOperationalIssueRow,
   TransportOverviewQueryDto,
@@ -125,12 +126,10 @@ function IssuesTable({
 
 export default function TransportOverviewReportsPage() {
   const t = useTranslations('transportReports');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] = useState<TransportOverviewQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<TransportOverviewQueryDto>(createInitialFilters);
   const [selectedRouteId, setSelectedRouteId] = useState<string | undefined>(undefined);
-
-  const busesQuery = useBusList({ page: 1, limit: 100 });
-  const routesQuery = useRouteList({ page: 1, limit: 100 });
 
   const overviewQuery = useTransportOverview(filters);
   const trendQuery = useTransportOverviewTrend(filters);
@@ -207,23 +206,23 @@ export default function TransportOverviewReportsPage() {
             <Input type='date' value={draftFilters.dateTo} onChange={(e) => setDraftFilters((p) => ({ ...p, dateTo: e.target.value }))} />
           </div>
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.route')}
-            options={[
-              { value: '', label: t('filters.allRoutes') },
-              ...((routesQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
-            ]}
             value={draftFilters.routeId || ''}
+            placeholder={t('filters.allRoutes')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchRouteOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, routeId: value || undefined }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.bus')}
-            options={[
-              { value: '', label: t('filters.allBuses') },
-              ...((busesQuery.data?.data || []).map((item) => ({ value: item.id, label: item.busNumber })) ?? []),
-            ]}
             value={draftFilters.busId || ''}
+            placeholder={t('filters.allBuses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchBusOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, busId: value || undefined }))}
           />
 

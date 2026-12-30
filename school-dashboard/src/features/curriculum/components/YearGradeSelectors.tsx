@@ -4,10 +4,10 @@ import { useEffect, useRef } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import Select from '@/components/form/Select';
 import {
-  useAcademicYearList,
+  useAllAcademicYears,
   useCurrentAcademicYear,
 } from '@/lib/api/hooks/use-academic-years';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 
 export function localizedName(
   locale: string,
@@ -39,9 +39,9 @@ export default function YearGradeSelectors({
 }: YearGradeSelectorsProps) {
   const t = useTranslations('curriculum');
   const locale = useLocale();
-  const yearsQuery = useAcademicYearList({ limit: 100 });
+  const yearsQuery = useAllAcademicYears();
   const currentYearQuery = useCurrentAcademicYear();
-  const gradesQuery = useGradeLevelList({ limit: 100 });
+  const gradesQuery = useAllGradeLevels();
 
   // Latest selection, so the two auto-select effects merge instead of
   // overwriting each other with a stale closure value.

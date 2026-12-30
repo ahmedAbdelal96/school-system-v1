@@ -9,7 +9,7 @@ import Button from '@/components/ui/button/Button';
 import PlacementStatusBadge from './PlacementStatusBadge';
 import MovementHistoryTimeline from './MovementHistoryTimeline';
 import IndividualPlacementModal from './IndividualPlacementModal';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import {
   useAssignStudentPlacement,
   useMoveStudentPlacement,
@@ -28,7 +28,7 @@ export function StudentPlacementPanel({ studentId }: StudentPlacementPanelProps)
   const t = useTranslations('studentPlacement');
 
   // Academic Years
-  const yearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const yearsQuery = useAllAcademicYears();
   const activeYears = useMemo(
     () => (yearsQuery.data?.data || []).filter((y) => y.status === 'active'),
     [yearsQuery.data]

@@ -1,10 +1,12 @@
 ﻿'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions, searchSubjectOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import {
@@ -12,10 +14,8 @@ import {
   useExamsOverviewSummary,
   useExamsOverviewTrend,
 } from '@/lib/api/hooks/use-exams-reports';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
 import { ExamType } from '@/types/exam';
 import type {
   ClassExamBreakdown,
@@ -175,14 +175,12 @@ function BreakdownList({
 
 export default function ExamsOverviewReportPage() {
   const t = useTranslations('examsReports');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] = useState<ExamOverviewQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<ExamOverviewQueryDto>(createInitialFilters);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTerms(draftFilters.academicYearId || '');
-  const classesQuery = useClassList({ page: 1, limit: 100, gradeLevelId: draftFilters.gradeLevelId });
-  const subjectsQuery = useSubjectList({ page: 1, limit: 100 });
-
   const summaryQuery = useExamsOverviewSummary(filters);
   const trendQuery = useExamsOverviewTrend(filters);
   const breakdownQuery = useExamsOverviewBreakdown(filters);
@@ -229,16 +227,6 @@ export default function ExamsOverviewReportPage() {
   const termOptions = [
     { value: '', label: t('filters.allTerms') },
     ...((termsQuery.data || []).map((term) => ({ value: term.id, label: term.name })) ?? []),
-  ];
-
-  const classOptions = [
-    { value: '', label: t('filters.allClasses') },
-    ...((classesQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
-  ];
-
-  const subjectOptions = [
-    { value: '', label: t('filters.allSubjects') },
-    ...((subjectsQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
   ];
 
   const examTypeOptions = [
@@ -319,17 +307,23 @@ export default function ExamsOverviewReportPage() {
             disabled={!draftFilters.academicYearId}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.class')}
-            options={classOptions}
             value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: draftFilters.gradeLevelId })}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.subject')}
-            options={subjectOptions}
             value={draftFilters.subjectId || ''}
+            placeholder={t('filters.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))}
           />
 

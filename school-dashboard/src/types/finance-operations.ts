@@ -116,9 +116,27 @@ export type Payslip = PayrollRunItem & {
   paidAt?: string | null;
 };
 
+export type PurchaseItem = {
+  id?: string;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+};
+
+export type Supplier = {
+  id: string;
+  name: string;
+  phone?: string | null;
+  purchasesCount?: number;
+  unpaidTotal?: number;
+};
+
 export type Purchase = {
   id: string;
+  supplierId?: string | null;
   supplierName: string;
+  items?: PurchaseItem[];
   amount: MoneyValue;
   date: string;
   description?: string | null;
@@ -137,8 +155,10 @@ export type PurchasesResponse = {
 };
 
 export type CreatePurchasePayload = {
-  supplierName: string;
-  amount: number;
+  supplierId?: string;
+  supplierName?: string;
+  amount?: number;
+  items?: Array<{ name: string; quantity: number; unitPrice: number }>;
   date: string;
   description?: string;
   status?: string;

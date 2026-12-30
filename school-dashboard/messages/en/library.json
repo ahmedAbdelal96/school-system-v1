@@ -29,7 +29,9 @@
       "bookId": "Book ID",
       "studentId": "Student ID (optional)",
       "borrowDate": "Borrow Date",
-      "returnDate": "Expected Return Date"
+      "returnDate": "Expected Return Date",
+      "book": "Book",
+      "student": "Student (optional)"
     },
     "placeholders": {
       "title": "e.g. The Great Gatsby",
@@ -38,7 +40,11 @@
       "authorAr": "مثال: طه حسين",
       "isbn": "e.g. 978-3-16-148410-0",
       "bookId": "Book UUID",
-      "studentId": "Student UUID (leave empty for self)"
+      "studentId": "Student UUID (leave empty for self)",
+      "book": "Select the book to borrow",
+      "bookSearch": "Search by title, author or ISBN…",
+      "student": "Select the student",
+      "studentSearch": "Search by name or student code…"
     },
     "hints": {
       "isbn": "Must be unique per school",
@@ -142,8 +148,8 @@
   "validation": {
     "titleRequired": "Title is required",
     "isbnRequired": "ISBN is required",
-    "bookIdInvalid": "Book ID must be a valid UUID",
-    "studentIdInvalid": "Student ID must be a valid UUID"
+    "bookIdInvalid": "Select a book from the list",
+    "studentIdInvalid": "Select a student from the list"
   },
   "breadcrumb": {
     "dashboard": "Dashboard"
@@ -176,7 +182,13 @@
         "returnDate": "Return Date",
         "renewCount": "Renew Count",
         "createdAt": "Created Date"
-      }
+      },
+      "student": "Student",
+      "book": "Book",
+      "allStudents": "All students",
+      "allBooks": "All books",
+      "studentSearch": "Search by name or student code…",
+      "bookSearch": "Search by title, author or ISBN…"
     }
   }
 }

@@ -13,18 +13,17 @@ import {
   Percent,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import Input from '@/components/form/input/InputField';
 import Select from '@/components/form/Select';
 import Badge from '@/components/ui/badge/Badge';
 import { ActionToolbar } from '@/components/dashboard/ActionToolbar';
 import {
+  useFeeTypes,
   useSiblingPolicy,
   useUpdateSiblingPolicy,
 } from '@/lib/api/hooks/use-fees-finance';
 import type { SiblingDiscountTier, SiblingPolicyConfig, SiblingRankingBasis } from '@/types/fees-finance';
 import { toast } from 'sonner';
 
-const DEFAULT_APPLICABLE_FEE_TYPES = ['Tuition', 'TUITION', 'Academic', 'Annual'];
 const DEFAULT_TIERS: SiblingDiscountTier[] = [
   { rank: 1, discountPercent: 0 },
   { rank: 2, discountPercent: 10 },
@@ -83,12 +82,16 @@ function SiblingPolicyEditor({ policyData, onOpenPreview }: SiblingPolicyEditorP
 
   const [enabled, setEnabled] = useState(() => Boolean(policyData.enabled));
   const [rankingBasis, setRankingBasis] = useState<SiblingRankingBasis>(() => policyData.rankingBasis || 'AGE');
-  const [applicableFeeTypes, setApplicableFeeTypes] = useState(() =>
-    (policyData.applicableFeeTypes?.length
-      ? policyData.applicableFeeTypes
-      : DEFAULT_APPLICABLE_FEE_TYPES
-    ).join(', '),
+  // Selected from fee types that already exist in this school's
+  // structures — never free text, so a spelling difference cannot
+  // silently break the discount. Types saved earlier but no longer in
+  // any structure stay visible (marked) so they can be unselected.
+  const feeTypesQuery = useFeeTypes();
+  const [applicableFeeTypes, setApplicableFeeTypes] = useState<string[]>(
+    () => policyData.applicableFeeTypes ?? [],
   );
+  const existingFeeTypes = (feeTypesQuery.data ?? []).map((row) => row.feeType);
+  const selectableFeeTypes = Array.from(new Set([...existingFeeTypes, ...applicableFeeTypes]));
   const [tiers, setTiers] = useState<SiblingDiscountTier[]>(() =>
     cloneTiers(policyData.tiers?.length ? policyData.tiers : DEFAULT_TIERS),
   );
@@ -116,15 +119,10 @@ function SiblingPolicyEditor({ policyData, onOpenPreview }: SiblingPolicyEditorP
   };
 
   const handleSave = async () => {
-    const feeTypesList = applicableFeeTypes
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     const payload = {
       enabled,
       rankingBasis,
-      applicableFeeTypes: feeTypesList.length > 0 ? feeTypesList : ['Tuition', 'TUITION'],
+      applicableFeeTypes,
       tiers: [...tiers].sort((a, b) => a.rank - b.rank),
     };
 
@@ -208,15 +206,43 @@ function SiblingPolicyEditor({ policyData, onOpenPreview }: SiblingPolicyEditorP
           </div>
 
           <div>
-            <label className="text-xs font-bold text-text-primary block mb-1">
+            <span className="text-xs font-bold text-text-primary block mb-1">
               {t('siblingPolicy.applicableFeeTypes')}
-            </label>
-            <Input
-              type="text"
-              value={applicableFeeTypes}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setApplicableFeeTypes(e.target.value)}
-              placeholder="Tuition, Academic, Annual"
-            />
+            </span>
+            {feeTypesQuery.isLoading ? (
+              <p className="text-xs text-text-secondary">{t('states.loadingMessage')}</p>
+            ) : selectableFeeTypes.length === 0 ? (
+              <p className="text-xs text-text-secondary">{t('lookups.feeTypesEmpty')}</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {selectableFeeTypes.map((feeType) => {
+                  const selected = applicableFeeTypes.includes(feeType);
+                  const orphan = !existingFeeTypes.includes(feeType);
+                  return (
+                    <button
+                      key={feeType}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() =>
+                        setApplicableFeeTypes((prev) =>
+                          selected ? prev.filter((row) => row !== feeType) : [...prev, feeType],
+                        )
+                      }
+                      className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                        selected
+                          ? 'border-primary bg-primary/10 text-primary'
+                          : 'border-border-light bg-surface-primary text-text-secondary hover:bg-surface-tertiary'
+                      }`}
+                    >
+                      {selected ? '✓ ' : ''}
+                      {feeType}
+                      {orphan ? ' *' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <p className="mt-1 text-xs text-text-secondary">{t('lookups.feeTypesHint')}</p>
           </div>
         </div>
 

@@ -8,7 +8,7 @@ import Select from '@/components/form/Select';
 import Input from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useTeacherClasses } from '@/lib/api/hooks/use-classes';
 import { useMyTeacherSubjects } from '@/lib/api/hooks/use-teacher-subjects';
 import { useTeacherGradesList, useTeacherGradeStatistics } from '@/lib/api/hooks/use-grades';
@@ -49,10 +49,7 @@ export default function TeacherGradebookPage() {
     data: academicYearsData,
     isLoading: academicYearsLoading,
     isError: academicYearsError,
-  } = useAcademicYearList({
-    page: 1,
-    limit: 100,
-  });
+  } = useAllAcademicYears();
 
   const classes = classesData || [];
   const subjects = subjectsData || [];

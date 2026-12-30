@@ -3,22 +3,21 @@
 import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Alert from '@/components/ui/alert/Alert';
 import Button from '@/components/ui/button/Button';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions, searchSubjectOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import Input from '@/components/ui/input';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import { DataTable } from '@/components/ui/data-table/DataTable';
 import type { ColumnDef } from '@/components/ui/data-table/types';
 import { Link } from '@/i18n/navigation';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms as useAcademicTermsByYear } from '@/lib/api/hooks/use-academic-terms';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
-import { useTimetableList } from '@/lib/api/hooks/use-timetables';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
+import { useAllTimetables } from '@/lib/api/hooks/use-timetables';
 import {
   useClassSessionByTimetable,
   useClassSessionMarkingCompletion,
@@ -228,23 +227,15 @@ function StudentTable({
 
 export default function AttendanceClassSessionReportsPage() {
   const t = useTranslations('attendanceReports');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] = useState<ClassSessionReportQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<ClassSessionReportQueryDto>(createInitialFilters);
   const [studentFilters, setStudentFilters] = useState(createStudentFilters(createInitialFilters().dateTo));
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTermsByYear(draftFilters.academicYearId || '');
-  const gradeLevelsQuery = useGradeLevelList({ page: 1, limit: 100, includeDeleted: false });
-  const classesQuery = useClassList({
-    page: 1,
-    limit: 100,
-    gradeLevelId: draftFilters.gradeLevelId,
-  });
-  const subjectsQuery = useSubjectList({ page: 1, limit: 100, includeDeleted: false });
-  const teachersQuery = useTeacherList({ page: 1, limit: 100 });
-  const timetablesQuery = useTimetableList({
-    page: 1,
-    limit: 100,
+  const gradeLevelsQuery = useAllGradeLevels({ includeDeleted: false });
+  const timetablesQuery = useAllTimetables({
     academicYearId: draftFilters.academicYearId,
     termId: draftFilters.termId,
     classId: draftFilters.classId,
@@ -319,21 +310,6 @@ export default function AttendanceClassSessionReportsPage() {
     { value: '', label: t('filters.allGradeLevels') },
     ...((gradeLevelsQuery.data?.data || []).map((level) => ({ value: level.id, label: level.name })) ?? []),
   ];
-  const classOptions = [
-    { value: '', label: t('filters.allClasses') },
-    ...((classesQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
-  ];
-  const subjectOptions = [
-    { value: '', label: t('classSession.filters.allSubjects') },
-    ...((subjectsQuery.data?.data || []).map((subject) => ({ value: subject.id, label: subject.name })) ?? []),
-  ];
-  const teacherOptions = [
-    { value: '', label: t('classSession.filters.allTeachers') },
-    ...((teachersQuery.data?.data || []).map((teacher) => ({
-      value: teacher.id,
-      label: teacher.users?.fullName || teacher.users?.nameAr || teacher.id,
-    })) ?? []),
-  ];
   const timetableOptions = [
     { value: '', label: t('classSession.filters.allTimetables') },
     ...((timetablesQuery.data?.data || []).map((timetable) => ({
@@ -407,9 +383,33 @@ export default function AttendanceClassSessionReportsPage() {
           <Select label={t('filters.academicYear')} options={academicYearOptions} value={draftFilters.academicYearId || ''} onChange={(value) => setDraftFilters((prev) => ({ ...prev, academicYearId: value || undefined, termId: undefined }))} />
           <Select label={t('filters.term')} options={termOptions} value={draftFilters.termId || ''} onChange={(value) => setDraftFilters((prev) => ({ ...prev, termId: value || undefined }))} disabled={!draftFilters.academicYearId} />
           <Select label={t('filters.gradeLevel')} options={gradeLevelOptions} value={draftFilters.gradeLevelId || ''} onChange={(value) => setDraftFilters((prev) => ({ ...prev, gradeLevelId: value || undefined, classId: undefined }))} />
-          <Select label={t('filters.class')} options={classOptions} value={draftFilters.classId || ''} onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))} />
-          <Select label={t('classSession.filters.subject')} options={subjectOptions} value={draftFilters.subjectId || ''} onChange={(value) => setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))} />
-          <Select label={t('classSession.filters.teacher')} options={teacherOptions} value={draftFilters.teacherId || ''} onChange={(value) => setDraftFilters((prev) => ({ ...prev, teacherId: value || undefined }))} />
+          <AsyncFilterCombobox
+            label={t('filters.class')}
+            value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: draftFilters.gradeLevelId })}
+            onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
+          />
+          <AsyncFilterCombobox
+            label={t('classSession.filters.subject')}
+            value={draftFilters.subjectId || ''}
+            placeholder={t('classSession.filters.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr, { includeDeleted: false })}
+            onChange={(value) => setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))}
+          />
+          <AsyncFilterCombobox
+            label={t('classSession.filters.teacher')}
+            value={draftFilters.teacherId || ''}
+            placeholder={t('classSession.filters.allTeachers')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchTeacherOptions(search, isAr)}
+            onChange={(value) => setDraftFilters((prev) => ({ ...prev, teacherId: value || undefined }))}
+          />
           <Select label={t('classSession.filters.timetable')} options={timetableOptions} value={draftFilters.timetableId || ''} onChange={(value) => setDraftFilters((prev) => ({ ...prev, timetableId: value || undefined }))} />
           <Select label={t('classSession.filters.sortBy')} options={sortOptions} value={draftFilters.sortBy || 'coverageRate'} onChange={(value) => setDraftFilters((prev) => ({ ...prev, sortBy: (value || 'coverageRate') as ClassSessionTimetableSortBy }))} />
           <div>

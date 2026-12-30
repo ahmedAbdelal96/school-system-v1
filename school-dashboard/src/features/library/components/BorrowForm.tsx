@@ -1,12 +1,21 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { BookOpen, X } from "lucide-react";
 import { borrowSchema, type BorrowFormValues } from "../schemas/book-schema";
 import { useBorrowBook } from "@/lib/api/hooks/use-library";
+import AsyncFilterCombobox from "@/components/form/AsyncFilterCombobox";
+import {
+  bookOption,
+  searchBookOptions,
+  searchStudentOptions,
+  studentOption,
+} from "@/lib/api/entity-lookups";
+import { libraryApi } from "@/lib/api/library";
+import { studentsApi } from "@/lib/api/students";
 
 interface BorrowFormProps {
   onClose: () => void;
@@ -16,16 +25,22 @@ interface BorrowFormProps {
 
 export function BorrowForm({ onClose, defaultBookId, defaultStudentId }: BorrowFormProps) {
   const t = useTranslations("library");
+  const locale = useLocale();
+  const isAr = locale === "ar";
   const borrowMutation = useBorrowBook();
 
   const [today] = React.useState(() => new Date().toISOString().split("T")[0]);
   const [defaultReturn] = React.useState(() =>
     new Date(Date.now() + 14 * 86400000).toISOString().split("T")[0],
   );
+  const [bookLabel, setBookLabel] = useState("");
+  const [studentLabel, setStudentLabel] = useState("");
 
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors },
   } = useForm<BorrowFormValues>({
     resolver: zodResolver(borrowSchema),
@@ -36,6 +51,52 @@ export function BorrowForm({ onClose, defaultBookId, defaultStudentId }: BorrowF
       expectedReturnDate: defaultReturn,
     },
   });
+
+  const bookId = watch("bookId");
+  const studentId = watch("studentId");
+
+  // Resolve display labels for pre-selected ids (e.g. opened from a book row)
+  // so the user sees a title/name, never a UUID.
+  useEffect(() => {
+    if (!defaultBookId) return;
+    let cancelled = false;
+    libraryApi
+      .getBook(defaultBookId)
+      .then((response: any) => {
+        if (cancelled) return;
+        const book = response?.data?.data ?? response?.data ?? response;
+        if (book?.id) setBookLabel(bookOption(book, isAr).label);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultBookId, isAr]);
+
+  useEffect(() => {
+    if (!defaultStudentId) return;
+    let cancelled = false;
+    studentsApi
+      .getById(defaultStudentId)
+      .then((response: any) => {
+        if (cancelled) return;
+        const student = response?.data?.data ?? response?.data ?? response;
+        if (student?.id) setStudentLabel(studentOption(student, isAr).label);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [defaultStudentId, isAr]);
+
+  const loadBookOptions = useCallback(
+    (search: string) => searchBookOptions(search, isAr, { availableOnly: true }),
+    [isAr],
+  );
+  const loadStudentOptions = useCallback(
+    (search: string) => searchStudentOptions(search, isAr),
+    [isAr],
+  );
 
   const onSubmit = (values: BorrowFormValues) => {
     const payload = {
@@ -64,23 +125,35 @@ export function BorrowForm({ onClose, defaultBookId, defaultStudentId }: BorrowF
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-text-secondary">
-              {t("form.fields.bookId")} <span className="text-error-500">*</span>
-            </label>
-            <input
-              {...register("bookId")}
-              placeholder={t("form.placeholders.bookId")}
-              className={inputCls(!!errors.bookId)}
+            <AsyncFilterCombobox
+              label={`${t("form.fields.book")} *`}
+              value={bookId}
+              valueLabel={bookLabel}
+              placeholder={t("form.placeholders.book")}
+              searchPlaceholder={t("form.placeholders.bookSearch")}
+              loadOptions={loadBookOptions}
+              onChange={(value, option) => {
+                setValue("bookId", value, { shouldValidate: true });
+                setBookLabel(value ? option?.label || "" : "");
+              }}
+              allowClear
             />
             {errors.bookId && <p className="text-[11px] text-error-500">{t(errors.bookId.message as any)}</p>}
           </div>
 
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-text-secondary">{t("form.fields.studentId")}</label>
-            <input
-              {...register("studentId")}
-              placeholder={t("form.placeholders.studentId")}
-              className={inputCls(!!errors.studentId)}
+            <AsyncFilterCombobox
+              label={t("form.fields.student")}
+              value={studentId ?? ""}
+              valueLabel={studentLabel}
+              placeholder={t("form.placeholders.student")}
+              searchPlaceholder={t("form.placeholders.studentSearch")}
+              loadOptions={loadStudentOptions}
+              onChange={(value, option) => {
+                setValue("studentId", value, { shouldValidate: true });
+                setStudentLabel(value ? option?.label || "" : "");
+              }}
+              allowClear
             />
             {errors.studentId && <p className="text-[11px] text-error-500">{t(errors.studentId.message as any)}</p>}
             <p className="text-[11px] text-text-muted">{t("form.hints.studentId")}</p>

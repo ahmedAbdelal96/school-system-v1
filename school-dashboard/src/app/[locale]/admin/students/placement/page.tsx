@@ -13,7 +13,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { useMe } from '@/lib/api/hooks/use-auth';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useGradeLevels } from '@/lib/api/hooks/use-academic';
 import {
   usePendingPlacements,
@@ -45,7 +45,7 @@ export default function BulkPlacementWorkspacePage() {
   const [serverConflictError, setServerConflictError] = useState('');
 
   // 2. Data Queries
-  const yearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const yearsQuery = useAllAcademicYears();
   const activeYears = useMemo(
     () => (yearsQuery.data?.data || []).filter((y) => y.status === 'active'),
     [yearsQuery.data]

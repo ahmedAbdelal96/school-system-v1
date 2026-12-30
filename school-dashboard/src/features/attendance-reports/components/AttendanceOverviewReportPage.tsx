@@ -1,10 +1,12 @@
 ﻿'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import {
@@ -12,10 +14,9 @@ import {
   useAttendanceOverviewSummary,
   useAttendanceOverviewTrend,
 } from '@/lib/api/hooks/use-attendance-reports';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms as useAcademicTermsByYear } from '@/lib/api/hooks/use-academic-terms';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
-import { useClassList } from '@/lib/api/hooks/use-classes';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import type {
   AttendanceOverviewContextType,
   AttendanceOverviewQueryDto,
@@ -152,14 +153,13 @@ function BreakdownList({
 
 export default function AttendanceOverviewReportPage() {
   const t = useTranslations('attendanceReports');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] = useState<AttendanceOverviewQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<AttendanceOverviewQueryDto>(createInitialFilters);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTermsByYear(draftFilters.academicYearId || '');
-  const gradeLevelsQuery = useGradeLevelList({ page: 1, limit: 100, includeDeleted: false });
-  const classesQuery = useClassList({ page: 1, limit: 100, gradeLevelId: draftFilters.gradeLevelId });
-
+  const gradeLevelsQuery = useAllGradeLevels({ includeDeleted: false });
   const summaryQuery = useAttendanceOverviewSummary(filters);
   const trendQuery = useAttendanceOverviewTrend(filters);
   const breakdownQuery = useAttendanceOverviewBreakdown(filters);
@@ -211,11 +211,6 @@ export default function AttendanceOverviewReportPage() {
   const gradeLevelOptions = [
     { value: '', label: t('filters.allGradeLevels') },
     ...((gradeLevelsQuery.data?.data || []).map((level) => ({ value: level.id, label: level.name })) ?? []),
-  ];
-
-  const classOptions = [
-    { value: '', label: t('filters.allClasses') },
-    ...((classesQuery.data?.data || []).map((classItem) => ({ value: classItem.id, label: classItem.name })) ?? []),
   ];
 
   const contextOptions = [
@@ -301,10 +296,13 @@ export default function AttendanceOverviewReportPage() {
             }
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.class')}
-            options={classOptions}
             value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: draftFilters.gradeLevelId })}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
           />
 

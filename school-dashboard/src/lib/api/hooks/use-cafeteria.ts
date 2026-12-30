@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import { cafeteriaApi } from '../cafeteria';
 import type {
   CafeteriaItemEntity,
-  CafeteriaNfcCheckoutMutationVariables,
+  CafeteriaPosCheckoutMutationVariables,
   CafeteriaOrderEntity,
   CafeteriaOrderItemEntity,
   CreateCafeteriaOrderDto,
@@ -23,6 +23,7 @@ export const cafeteriaKeys = {
   orders: () => [...cafeteriaKeys.all, 'orders'] as const,
   order: (id: string) => [...cafeteriaKeys.all, 'order', id] as const,
   orderItems: (id: string) => [...cafeteriaKeys.all, 'order-items', id] as const,
+  posDevice: () => [...cafeteriaKeys.all, 'pos-device'] as const,
 };
 
 function useCafeteriaMutation<TVariables>(
@@ -84,14 +85,30 @@ export function useCafeteriaOrderItems(id: string) {
   });
 }
 
-export function useCreateNfcCheckout(options: MutationToastOptions = {}) {
-  return useCafeteriaMutation<CafeteriaNfcCheckoutMutationVariables>(
-    ({ payload, deviceCredentials }) =>
-      cafeteriaApi.createNfcCheckout(payload, deviceCredentials).then((response) => response.data),
+export function usePosDeviceStatus() {
+  return useQuery({
+    queryKey: cafeteriaKeys.posDevice(),
+    queryFn: () => cafeteriaApi.getPosDeviceStatus().then((res) => res.data),
+  });
+}
+
+export function useRegisterPosDevice(options: MutationToastOptions = {}) {
+  return useCafeteriaMutation<{ deviceUid: string }>(
+    ({ deviceUid }) =>
+      cafeteriaApi.registerPosDevice(deviceUid).then((response) => response.data),
+    options,
+    'device.registered',
+  );
+}
+
+export function useCreatePosCheckout(options: MutationToastOptions = {}) {
+  return useCafeteriaMutation<CafeteriaPosCheckoutMutationVariables>(
+    ({ payload }) =>
+      cafeteriaApi.createPosCheckout(payload).then((response) => response.data),
     options,
     'messages.checkoutSuccess',
   ) as ReturnType<
-    typeof useMutation<CafeteriaOrderEntity, unknown, CafeteriaNfcCheckoutMutationVariables>
+    typeof useMutation<CafeteriaOrderEntity, unknown, CafeteriaPosCheckoutMutationVariables>
   >;
 }
 

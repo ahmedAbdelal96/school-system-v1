@@ -17,6 +17,7 @@ export interface CreateFeeStructureDto {
 }
 
 export interface QueryFeeStructuresDto {
+  search?: string;
   academicYearId?: string;
   gradeLevelId?: string;
   classId?: string;
@@ -222,6 +223,11 @@ export interface FeeInstallment {
 export interface FeeInvoice {
   id: string;
   invoiceNumber: string;
+  title?: string;
+  structureId?: string | null;
+  academicYearId?: string | null;
+  termName?: string | null;
+  termNameAr?: string | null;
   studentId: string;
   studentName: string;
   studentNameAr?: string | null;
@@ -247,14 +253,51 @@ export interface FeeInvoice {
   payments?: Array<{
     id: string;
     amount: number;
+    reversedAmount?: number;
     paymentDate: string;
     method: string;
     receiptNumber: string;
+    allocations?: Array<{ installmentId: string; amount: number }>;
   }>;
+}
+
+export interface FeeTypeOption {
+  feeType: string;
+  structuresCount: number;
+}
+
+export interface GenerateInvoicesPreview {
+  structureId: string;
+  structureTitle: string;
+  feeType: string;
+  academicYearId: string;
+  currency: string;
+  studentCount: number;
+  termCount: number;
+  invoiceCount: number;
+  existingCount: number;
+  newCount: number;
+  amountPerInvoice: number;
+  grossTotal: number;
+  siblingDiscountTotal: number;
+  netTotal: number;
+  canGenerate: boolean;
+  blockedReason: string | null;
 }
 
 export interface FeeReceipt {
   paymentId: string;
+  schoolName?: string | null;
+  schoolNameEn?: string | null;
+  schoolLogo?: string | null;
+  schoolPhone?: string | null;
+  schoolAddress?: string | null;
+  studentCode?: string | null;
+  studentNameAr?: string | null;
+  invoiceTitle?: string;
+  invoiceTotalAmount?: number;
+  invoicePaidAmount?: number;
+  invoiceBalanceAfter?: number;
   receiptNumber: string;
   invoiceId: string;
   invoiceNumber: string;
@@ -297,6 +340,7 @@ export interface DayCloseSummary {
   creditAdjustmentsTotal: number;
   debitAdjustmentsTotal: number;
   netMovement: number;
+  expectedCashTotal?: number;
   byMethod: Array<{ method: string; count: number; total: number; reversedTotal?: number }>;
 }
 

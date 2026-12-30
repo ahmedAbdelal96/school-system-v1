@@ -4925,9 +4925,28 @@ model PayrollRunItem {
   @@map("payroll_run_items")
 }
 
+model FinanceSupplier {
+  id             String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId       String   @db.Uuid
+  name           String   @db.VarChar(255)
+  normalizedName String   @db.VarChar(255)
+  phone          String?  @db.VarChar(30)
+  isActive       Boolean  @default(true)
+  createdBy      String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime @updatedAt @db.Timestamp(6)
+
+  purchases FinancePurchase[]
+
+  @@unique([schoolId, normalizedName], map: "uniq_finance_suppliers_school_name")
+  @@index([schoolId, isActive, name], map: "idx_finance_suppliers_school_active_name")
+  @@map("finance_suppliers")
+}
+
 model FinancePurchase {
   id            String                @id @default(uuid()) @map("_id") @db.Uuid
   schoolId      String                @db.Uuid
+  supplierId    String?               @db.Uuid
   supplierName  String                @db.VarChar(255)
   amount        Decimal               @db.Decimal(12, 2)
   currency      String                @db.VarChar(3)
@@ -4942,7 +4961,27 @@ model FinancePurchase {
   createdAt     DateTime              @default(now()) @db.Timestamp(6)
   updatedAt     DateTime              @updatedAt @db.Timestamp(6)
 
+  supplier FinanceSupplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  items    FinancePurchaseItem[]
+
   @@index([schoolId, date(sort: Desc)], map: "idx_finance_purchases_school_date")
   @@index([schoolId, status, date(sort: Desc)], map: "idx_finance_purchases_school_status_date")
+  @@index([schoolId, supplierId, date(sort: Desc)], map: "idx_finance_purchases_school_supplier")
   @@map("finance_purchases")
+}
+
+model FinancePurchaseItem {
+  id         String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId   String   @db.Uuid
+  purchaseId String   @db.Uuid
+  name       String   @db.VarChar(255)
+  quantity   Decimal  @db.Decimal(12, 3)
+  unitPrice  Decimal  @db.Decimal(12, 2)
+  lineTotal  Decimal  @db.Decimal(12, 2)
+  createdAt  DateTime @default(now()) @db.Timestamp(6)
+
+  purchase FinancePurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, purchaseId], map: "idx_finance_purchase_items_school_purchase")
+  @@map("finance_purchase_items")
 }

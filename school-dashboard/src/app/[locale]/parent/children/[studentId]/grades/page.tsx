@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useChildGradesSummary, useChildGrades } from "@/lib/api/hooks/use-parents";
-import { useAcademicTerms, useAcademicYearList } from "@/lib/api/hooks/use-academic-years";
+import { useAcademicTerms, useAllAcademicYears } from "@/lib/api/hooks/use-academic-years";
 import { GradesSummary } from "@/features/parent-dashboard/components/grades/GradesSummary";
 import { SubjectGradesList } from "@/features/parent-dashboard/components/grades/SubjectGradesList";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -44,7 +44,7 @@ export default function GradesPage({ params }: PageProps) {
   const [academicYearId, setAcademicYearId] = useState<string | undefined>(undefined);
   const [termId, setTermId] = useState<string | undefined>(undefined);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const academicYears = academicYearsQuery.data?.data ?? [];
   const effectiveAcademicYearId =
     academicYearId && academicYears.some((year) => year.id === academicYearId)
@@ -64,7 +64,6 @@ export default function GradesPage({ params }: PageProps) {
     {
       academicYearId: effectiveAcademicYearId,
       termId,
-      limit: 100,
     },
   );
 

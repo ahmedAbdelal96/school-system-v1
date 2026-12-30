@@ -44,7 +44,8 @@ import {
   useTimetableEditor,
   useTimetableVersions,
 } from '@/lib/api/hooks/use-timetable-editor';
-import { useClassList } from '@/lib/api/hooks/use-classes';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions } from '@/lib/api/entity-lookups';
 import {
   WEEK_DAYS,
   type DayOfWeekName,
@@ -115,7 +116,6 @@ export default function TimetableEditor() {
   const editorQuery = useTimetableEditor(query);
   const structuresQuery = useDayStructures();
   const versionsQuery = useTimetableVersions(query, showVersions);
-  const classesQuery = useClassList({ limit: 100 } as never);
 
   const data = editorQuery.data;
   // Working version: the editable draft, or the locked approved
@@ -627,9 +627,6 @@ export default function TimetableEditor() {
         ? (structures.find((s) => s.id === published.dayStructureId) ??
           dayStructure)
         : dayStructure;
-  const otherSections = (classesQuery.data?.data ?? []).filter(
-    (cls) => cls.id !== selection.sectionId,
-  );
 
   return (
     <div className="space-y-4">
@@ -1286,19 +1283,17 @@ export default function TimetableEditor() {
             <p className="mb-4 text-sm text-text-secondary">
               {t('editor.copySectionDescription')}
             </p>
-            <PickerCombobox
+            <AsyncFilterCombobox
               label={t('editor.sourceSection')}
               value={sourceSectionId}
-              options={otherSections.map((cls) => ({
-                value: cls.id,
-                label: [
-                  localizedName(locale, cls.gradeLevels?.name, cls.gradeLevels?.nameAr),
-                  localizedName(locale, cls.name, cls.nameAr),
-                ]
-                  .filter(Boolean)
-                  .join(' — '),
-              }))}
               placeholder={t('editor.selectSection')}
+              searchPlaceholder={t('editor.searchPlaceholder')}
+              minChars={1}
+              loadOptions={async (search) =>
+                (await searchClassOptions(search, locale.startsWith('ar'))).filter(
+                  (option) => option.value !== selection.sectionId,
+                )
+              }
               onChange={setSourceSectionId}
             />
             <div className="mt-5 flex gap-2">

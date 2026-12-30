@@ -6,6 +6,8 @@ import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions, searchSubjectOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -22,12 +24,9 @@ import {
   useHomeworkStudentSummary,
   useHomeworkTeacherDrilldown,
 } from '@/lib/api/hooks/use-homework-reports';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import type {
   HomeworkOverviewAssignmentRow,
   HomeworkOverviewQueryDto,
@@ -223,13 +222,9 @@ export default function HomeworkOverviewReportsPage() {
   const [filters, setFilters] = useState<HomeworkOverviewQueryDto>(createInitialFilters);
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(undefined);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTerms(draftFilters.academicYearId || '');
-  const gradeLevelsQuery = useGradeLevelList({ page: 1, limit: 100 });
-  const classesQuery = useClassList({ page: 1, limit: 100, gradeLevelId: draftFilters.gradeLevelId });
-  const subjectsQuery = useSubjectList({ page: 1, limit: 100 });
-  const teachersQuery = useTeacherList({ page: 1, limit: 100 });
-
+  const gradeLevelsQuery = useAllGradeLevels();
   const overviewQuery = useHomeworkOverview(filters);
   const trendQuery = useHomeworkOverviewTrend(filters);
   const breakdownQuery = useHomeworkOverviewBreakdown(filters);
@@ -338,33 +333,33 @@ export default function HomeworkOverviewReportsPage() {
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, gradeLevelId: value || undefined, classId: undefined }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.class')}
-            options={[
-              { value: '', label: t('filters.allClasses') },
-              ...((classesQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
-            ]}
             value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: draftFilters.gradeLevelId })}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.subject')}
-            options={[
-              { value: '', label: t('filters.allSubjects') },
-              ...((subjectsQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
-            ]}
             value={draftFilters.subjectId || ''}
+            placeholder={t('filters.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.teacher')}
-            options={[
-              { value: '', label: t('filters.allTeachers') },
-              ...((teachersQuery.data?.data || []).map((item) => ({ value: item.id, label: item.users?.fullName || item.users?.nameAr || item.id })) ?? []),
-            ]}
             value={draftFilters.teacherId || ''}
+            placeholder={t('filters.allTeachers')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchTeacherOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, teacherId: value || undefined }))}
           />
 

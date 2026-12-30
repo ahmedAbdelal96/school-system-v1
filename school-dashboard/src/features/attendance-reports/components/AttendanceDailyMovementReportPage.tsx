@@ -4,19 +4,20 @@ import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Alert from '@/components/ui/alert/Alert';
 import Button from '@/components/ui/button/Button';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions } from '@/lib/api/entity-lookups';
 import Input from '@/components/ui/input';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import { DataTable } from '@/components/ui/data-table/DataTable';
 import type { ColumnDef } from '@/components/ui/data-table/types';
 import { Link } from '@/i18n/navigation';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms as useAcademicTermsByYear } from '@/lib/api/hooks/use-academic-terms';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import {
   useDailyMovementExceptions,
   useDailyMovementSummary,
@@ -268,21 +269,16 @@ function ExceptionSection({
 
 export default function AttendanceDailyMovementReportPage() {
   const t = useTranslations('attendanceReports');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] = useState<DailyMovementReportQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<DailyMovementReportQueryDto>(createInitialFilters);
   const [latePagination, setLatePagination] = useState<PaginationState>(createPagination);
   const [missingPagination, setMissingPagination] = useState<PaginationState>(createPagination);
   const [allPagination, setAllPagination] = useState<PaginationState>(createPagination);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTermsByYear(draftFilters.academicYearId || '');
-  const gradeLevelsQuery = useGradeLevelList({ page: 1, limit: 100, includeDeleted: false });
-  const classesQuery = useClassList({
-    page: 1,
-    limit: 100,
-    gradeLevelId: draftFilters.gradeLevelId,
-  });
-
+  const gradeLevelsQuery = useAllGradeLevels({ includeDeleted: false });
   const summaryQuery = useDailyMovementSummary(filters);
   const lateArrivalsQuery = useDailyMovementExceptions({
     ...filters,
@@ -345,11 +341,6 @@ export default function AttendanceDailyMovementReportPage() {
   const gradeLevelOptions = [
     { value: '', label: t('filters.allGradeLevels') },
     ...((gradeLevelsQuery.data?.data || []).map((level) => ({ value: level.id, label: level.name })) ?? []),
-  ];
-
-  const classOptions = [
-    { value: '', label: t('filters.allClasses') },
-    ...((classesQuery.data?.data || []).map((classItem) => ({ value: classItem.id, label: classItem.name })) ?? []),
   ];
 
   const locationOptions = [
@@ -417,7 +408,14 @@ export default function AttendanceDailyMovementReportPage() {
           </div>
           <div>
             <label className='mb-1.5 block text-sm font-medium text-text-secondary'>{t('filters.class')}</label>
-            <Select options={classOptions} value={draftFilters.classId || ''} onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))} />
+            <AsyncFilterCombobox
+              value={draftFilters.classId || ''}
+              placeholder={t('filters.allClasses')}
+              searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+              minChars={1}
+              loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: draftFilters.gradeLevelId })}
+              onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
+            />
           </div>
           <div>
             <label className='mb-1.5 block text-sm font-medium text-text-secondary'>{t('dailyMovement.filters.locationType')}</label>

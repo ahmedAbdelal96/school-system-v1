@@ -1,15 +1,16 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Loader2, ArrowLeft } from 'lucide-react';
+import { Loader2, ArrowLeft, AlertTriangle } from 'lucide-react';
 import Select from '@/components/form/Select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useTeacherClasses, useTeacherClassStudents } from '@/lib/api/hooks/use-classes';
 import { useMyTeacherSubjects } from '@/lib/api/hooks/use-teacher-subjects';
+import { useMyCurrentLesson } from '@/lib/api/hooks/use-timetables';
 import {
   useTeacherGradesList,
   useBulkCreateTeacherGrades,
@@ -26,6 +27,8 @@ export default function TeacherGradeEntryPage() {
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState('');
+  const [contextSource, setContextSource] = useState<'last-used' | 'today-lesson' | 'manual' | null>(null);
+  const contextPrefilledRef = useRef(false);
 
   const {
     data: classesData,
@@ -41,22 +44,72 @@ export default function TeacherGradeEntryPage() {
     data: academicYearsData,
     isLoading: academicYearsLoading,
     isError: academicYearsError,
-  } = useAcademicYearList({
-    page: 1,
-    limit: 100,
-  });
+  } = useAllAcademicYears();
 
-  const classes = classesData || [];
-  const subjects = subjectsData || [];
+  const { data: myLessonContext, isLoading: myLessonLoading } = useMyCurrentLesson();
+
+  const classes = useMemo(() => classesData || [], [classesData]);
+  const subjects = useMemo(() => subjectsData || [], [subjectsData]);
   const academicYears = academicYearsData?.data || [];
 
-  const activeClassId = selectedClassId || classes[0]?.id || '';
-  const activeSubjectId =
-    selectedSubjectId || subjects[0]?.subjects?.id || subjects[0]?.subjectId || '';
+  // Never silently open on the first class/subject (wrong-class entry
+  // risk): open on the last class/subject used on this device, else
+  // today's lesson, else ask the teacher to choose.
+  useEffect(() => {
+    if (contextPrefilledRef.current) return;
+    if (classesLoading || subjectsLoading || myLessonLoading) return;
+    contextPrefilledRef.current = true;
+
+    try {
+      const raw = window.localStorage.getItem('grades-entry-last');
+      const last = raw ? (JSON.parse(raw) as { classId?: string; subjectId?: string }) : null;
+      const lastClassOk = last?.classId && classes.some((item) => item.id === last.classId);
+      const lastSubjectOk =
+        last?.subjectId &&
+        subjects.some((item) => (item.subjects?.id || item.subjectId) === last.subjectId);
+      if (lastClassOk && lastSubjectOk) {
+        startTransition(() => {
+          setSelectedClassId(last.classId as string);
+          setSelectedSubjectId(last.subjectId as string);
+          setContextSource('last-used');
+        });
+        return;
+      }
+    } catch {
+      // Local remembering is a convenience only.
+    }
+
+    const lesson = myLessonContext?.lesson;
+    const lessonClassOk = lesson?.classId && classes.some((item) => item.id === lesson.classId);
+    const lessonSubjectOk =
+      lesson?.subjectId &&
+      subjects.some((item) => (item.subjects?.id || item.subjectId) === lesson.subjectId);
+    if (lessonClassOk && lessonSubjectOk) {
+      startTransition(() => {
+        setSelectedClassId(lesson.classId as string);
+        setSelectedSubjectId(lesson.subjectId as string);
+        setContextSource('today-lesson');
+      });
+    }
+  }, [classes, subjects, classesLoading, subjectsLoading, myLessonLoading, myLessonContext]);
+
+  useEffect(() => {
+    if (!selectedClassId || !selectedSubjectId) return;
+    try {
+      window.localStorage.setItem(
+        'grades-entry-last',
+        JSON.stringify({ classId: selectedClassId, subjectId: selectedSubjectId }),
+      );
+    } catch {
+      // Local remembering is a convenience only.
+    }
+  }, [selectedClassId, selectedSubjectId]);
+
+  const activeClassId = selectedClassId;
+  const activeSubjectId = selectedSubjectId;
   const activeAcademicYearId =
     selectedAcademicYearId ||
     academicYears.find((year) => ['active', 'current'].includes(String(year.status || '').toLowerCase()))?.id ||
-    academicYears[0]?.id ||
     '';
 
   const {
@@ -157,20 +210,48 @@ export default function TeacherGradeEntryPage() {
             <Select
               label={t('fields.class')}
               value={activeClassId}
-              onChange={(value) => setSelectedClassId(value)}
+              onChange={(value) => { setSelectedClassId(value); setContextSource('manual'); }}
               placeholder={t('placeholders.selectClass')}
               options={classOptions}
             />
             <Select
               label={t('fields.subject')}
               value={activeSubjectId}
-              onChange={(value) => setSelectedSubjectId(value)}
+              onChange={(value) => { setSelectedSubjectId(value); setContextSource('manual'); }}
               placeholder={t('placeholders.selectSubject')}
               options={subjectOptions}
             />
           </div>
         </CardContent>
       </Card>
+
+      {activeClassId && activeSubjectId ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-2xl border border-warning-300 bg-warning-50 px-4 py-3 text-warning-900"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div className="text-sm">
+            <p className="font-semibold">
+              {t('matrix.contextBanner', {
+                className:
+                  classOptions.find((option) => option.value === activeClassId)?.label ?? '',
+                subjectName:
+                  subjectOptions.find((option) => option.value === activeSubjectId)?.label ?? '',
+                yearName:
+                  academicYearOptions.find((option) => option.value === activeAcademicYearId)?.label ?? '',
+              })}
+            </p>
+            <p className="text-warning-800">
+              {contextSource === 'last-used'
+                ? t('matrix.contextLastUsed')
+                : contextSource === 'today-lesson'
+                  ? t('matrix.contextTodayLesson')
+                  : t('matrix.contextCheck')}
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <Card>
         <CardContent className="p-6">

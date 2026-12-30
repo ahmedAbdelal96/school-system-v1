@@ -23,23 +23,34 @@
       "treatment": "Treatment / Prescription",
       "doctorName": "Doctor Name (English)",
       "doctorNameAr": "Doctor Name (Arabic)",
-      "date": "Visit Date"
+      "date": "Visit Date",
+      "student": "Student"
     },
     "placeholders": {
       "studentId": "Enter student UUID",
       "diagnosis": "e.g. Seasonal flu, Fever...",
       "treatment": "e.g. Paracetamol 500mg twice daily...",
       "doctorName": "Dr. John Smith",
-      "doctorNameAr": "د. محمد علي"
+      "doctorNameAr": "د. محمد علي",
+      "student": "Select the student",
+      "studentSearch": "Search by name or student code…"
     },
     "hints": {
       "studentId": "The unique identifier of the student (UUID format)",
-      "date": "Defaults to today if left empty"
+      "date": "Defaults to today if left empty",
+      "student": "Search by name or code and pick the student from the list"
     },
     "submit": "Save Record",
     "update": "Update Record",
     "cancel": "Cancel",
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "doctorRecent": "Doctors from recent visits",
+    "overview": {
+      "allergies": "Allergies",
+      "bloodType": "Blood type",
+      "loading": "Loading the student's medical summary…",
+      "error": "Could not load the student's medical summary"
+    }
   },
   "columns": {
     "student": "Student",
@@ -63,7 +74,8 @@
     "sortOrder": "Sort",
     "newest": "Newest First",
     "oldest": "Oldest First",
-    "clear": "Clear Filters"
+    "clear": "Clear Filters",
+    "studentSearch": "Search by name or student code…"
   },
   "kpi": {
     "total": "Total Records",
@@ -113,7 +125,7 @@
   },
   "validation": {
     "diagnosisRequired": "Diagnosis is required",
-    "studentIdInvalid": "Student ID must be a valid UUID"
+    "studentIdInvalid": "Select a student from the list"
   },
   "breadcrumb": {
     "dashboard": "Dashboard"

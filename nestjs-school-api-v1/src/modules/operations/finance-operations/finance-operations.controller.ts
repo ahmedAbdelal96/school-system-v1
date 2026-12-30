@@ -15,6 +15,7 @@ import { Auth, CurrentSchool, CurrentUser } from '../../platform/auth/decorators
 import {
   CreateExpenseDto,
   CreatePurchaseDto,
+  CreateSupplierDto,
   GeneratePayrollRunDto,
   PatchPayrollItemDto,
   PayPayrollRunDto,
@@ -22,6 +23,7 @@ import {
   QueryExpensesDto,
   QueryIncomeStatementDto,
   QueryPurchasesDto,
+  QuerySuppliersDto,
   UpsertSalaryStructureDto,
 } from './finance-operations.dto';
 import { FinanceOperationsService } from './finance-operations.service';
@@ -237,6 +239,30 @@ export class FinanceOperationsController {
     @CurrentUser() user?: { id?: string; sub?: string },
   ) {
     return this.finance.myPayslips(this.requireSchoolId(schoolId), this.requireUserId(user));
+  }
+
+  // Suppliers ------------------------------------------------------------
+
+  @Get('suppliers')
+  @Auth({ roles: FINANCE_ROLES, requireSchoolAccess: true })
+  @ApiOperation({ summary: 'Search school suppliers for the purchase combobox' })
+  listSuppliers(@Query() query: QuerySuppliersDto, @CurrentSchool() schoolId?: string) {
+    return this.finance.listSuppliers(this.requireSchoolId(schoolId), query);
+  }
+
+  @Post('suppliers')
+  @Auth({ roles: FINANCE_ROLES, requireSchoolAccess: true })
+  @ApiOperation({ summary: 'Quick-add a supplier (idempotent by name within the school)' })
+  createSupplier(
+    @Body() dto: CreateSupplierDto,
+    @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: { id?: string; sub?: string },
+  ) {
+    return this.finance.createSupplier(
+      this.requireSchoolId(schoolId),
+      this.requireUserId(user),
+      dto,
+    );
   }
 
   // Purchases ------------------------------------------------------------

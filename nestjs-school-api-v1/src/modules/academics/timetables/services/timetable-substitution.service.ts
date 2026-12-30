@@ -44,6 +44,43 @@ export function rankCandidates(candidates: SubstitutionCandidate[]): Substitutio
   });
 }
 
+
+export interface MyLessonCandidate {
+  id: string;
+  classId: string | null;
+  subjectId: string | null;
+  className: string | null;
+  classNameAr: string | null;
+  subjectName: string | null;
+  subjectNameAr: string | null;
+  periodNumber: number | null;
+  /** HH:mm */
+  startTime: string;
+  /** HH:mm */
+  endTime: string;
+  isSubstitution: boolean;
+}
+
+export type MyLessonRelation = 'current' | 'next' | 'previous';
+
+/**
+ * Pick the lesson a teacher most likely means right now: the one in
+ * progress, else the next one today, else the last one that finished
+ * today. Pure so attendance/grades context selection is unit-testable.
+ */
+export function pickMyLesson(
+  lessons: MyLessonCandidate[],
+  timeValue: string,
+): { lesson: MyLessonCandidate; relation: MyLessonRelation } | null {
+  const sorted = [...lessons].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const current = sorted.find((l) => l.startTime <= timeValue && timeValue < l.endTime);
+  if (current) return { lesson: current, relation: 'current' };
+  const next = sorted.find((l) => l.startTime > timeValue);
+  if (next) return { lesson: next, relation: 'next' };
+  const previous = sorted[sorted.length - 1];
+  return previous ? { lesson: previous, relation: 'previous' } : null;
+}
+
 /**
  * Dated substitution layer over the weekly timetable.
  *
@@ -434,6 +471,104 @@ export class TimetableSubstitutionService {
       date,
     );
     return active[0]?.substituteTeacherId ?? timetable.teacherId;
+  }
+
+
+  /**
+   * «حصتي الآن» for the signed-in teacher on a date: their weekly
+   * lessons that day plus dated covers where they are the substitute,
+   * minus lessons covered by someone else that day. School-scoped;
+   * the teacher is the authenticated user (Timetables.teacherId and
+   * substituteTeacherId both reference Users). Used to prefill the
+   * attendance and grade-entry context instead of making the teacher
+   * re-pick class/session every time.
+   */
+  async getMyLessonContext(
+    schoolId: string,
+    userId: string,
+    dateValue?: string,
+    timeValue?: string,
+  ) {
+    const date = this.validation.parseDateOnly(
+      dateValue ?? this.validation.formatDateOnly(new Date()),
+    );
+    const time = /^\d{2}:\d{2}$/.test(timeValue ?? '')
+      ? (timeValue as string)
+      : new Date().toISOString().slice(11, 16);
+    const dayOfWeek = this.validation.dayOfWeekForDate(date);
+
+    const rows = await this.prisma.timetables.findMany({
+      where: {
+        schoolId,
+        dayOfWeek,
+        OR: [{ status: 'active' }, { status: null }],
+        AND: [
+          {
+            OR: [
+              { teacherId: userId },
+              {
+                substitutions: {
+                  some: {
+                    schoolId,
+                    substituteTeacherId: userId,
+                    status: 'active',
+                    startDate: { lte: date },
+                    endDate: { gte: date },
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+      include: {
+        classes: { select: { id: true, name: true, nameAr: true } },
+        subjects: { select: { id: true, name: true, nameAr: true } },
+        substitutions: {
+          where: {
+            schoolId,
+            status: 'active',
+            startDate: { lte: date },
+            endDate: { gte: date },
+          },
+          select: { substituteTeacherId: true },
+        },
+      },
+      orderBy: { startTime: 'asc' },
+    });
+
+    const clock = (value: Date | string): string =>
+      value instanceof Date ? value.toISOString().slice(11, 16) : String(value).slice(11, 16) || String(value).slice(0, 5);
+
+    const candidates: MyLessonCandidate[] = [];
+    for (const row of rows as any[]) {
+      const cover = row.substitutions?.[0];
+      const iAmSubstitute = cover?.substituteTeacherId === userId;
+      // My own lesson covered by a colleague today is not mine to take.
+      if (cover && !iAmSubstitute) continue;
+      candidates.push({
+        id: row.id,
+        classId: row.classId ?? null,
+        subjectId: row.subjectId ?? null,
+        className: row.classes?.name ?? null,
+        classNameAr: row.classes?.nameAr ?? null,
+        subjectName: row.subjects?.name ?? null,
+        subjectNameAr: row.subjects?.nameAr ?? null,
+        periodNumber: row.periodNumber ?? null,
+        startTime: clock(row.startTime),
+        endTime: clock(row.endTime),
+        isSubstitution: iAmSubstitute && row.teacherId !== userId,
+      });
+    }
+
+    const picked = pickMyLesson(candidates, time);
+    return {
+      date: this.validation.formatDateOnly(date),
+      dayOfWeek,
+      lesson: picked?.lesson ?? null,
+      relation: picked?.relation ?? null,
+      lessonsToday: candidates,
+    };
   }
 
   // =========================================================================

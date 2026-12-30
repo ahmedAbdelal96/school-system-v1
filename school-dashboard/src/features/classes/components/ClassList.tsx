@@ -3,10 +3,9 @@
 import { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useQuery } from '@tanstack/react-query';
 import { useClassList } from '@/lib/api/hooks/use-classes';
 import { useMe } from '@/lib/api/hooks/use-auth';
-import httpClient from '@/lib/api/http-client';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import { ClassTable } from './ClassTable';
 import Button from '@/components/ui/button/Button';
 import Input from '@/components/form/input/InputField';
@@ -45,13 +44,10 @@ export function ClassList({ basePath = '' }: ClassListProps) {
   const [limit, setLimit] = useState(10);
 
   // Fetch grade levels for filter
-  const { data: gradeLevelsData } = useQuery({
-    queryKey: ['grade-levels', me?.user?.schoolId],
-    queryFn: () => httpClient.get<{ data: { id: string; name: string; nameAr: string }[] }>(`/grade-levels`, {
-      params: { schoolId: me?.user?.schoolId, limit: 100 }
-    }).then(res => res.data),
-    enabled: !!me?.user?.schoolId,
-  });
+  const { data: gradeLevelsData } = useAllGradeLevels(
+    { schoolId: me?.user?.schoolId },
+    { enabled: !!me?.user?.schoolId },
+  );
 
   const gradeLevelOptions = [
     { value: '', label: t('table.allGradeLevels') },

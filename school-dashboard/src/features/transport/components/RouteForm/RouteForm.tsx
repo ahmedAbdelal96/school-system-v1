@@ -16,7 +16,8 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { SearchableCombobox, type ComboboxOption } from '@/components/ui/searchable-combobox';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchBusOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import {
   Select,
   SelectContent,
@@ -32,17 +33,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { createRouteSchema, RouteFormValues } from '../../schemas/route-schema';
-import { useCreateRoute, useUpdateRoute, useBusList } from '@/lib/api/hooks/use-transport';
-import { useTeachers } from '@/lib/api/hooks/use-teachers';
+import { useCreateRoute, useUpdateRoute } from '@/lib/api/hooks/use-transport';
 import { CreateRouteDto, RouteEntity } from '@/types/transport';
-import { TeacherEntity } from '@/types/teachers';
 
 interface RouteFormProps {
   initialData?: RouteEntity;
   isEdit?: boolean;
 }
-
-const NONE_OPTION_VALUE = '__none__';
 
 export function RouteForm({ initialData, isEdit = false }: RouteFormProps) {
   const t = useTranslations('transport');
@@ -53,13 +50,7 @@ export function RouteForm({ initialData, isEdit = false }: RouteFormProps) {
   const createRoute = useCreateRoute();
   const updateRoute = useUpdateRoute();
 
-  const { data: buses } = useBusList();
-  const { data: teachers, isLoading: isTeachersLoading } = useTeachers({ page: 1, limit: 100 });
 
-  const busOptions = Array.isArray(buses?.data) ? buses.data : [];
-  const teacherOptions = Array.isArray((teachers as any)?.data)
-    ? ((teachers as any).data as TeacherEntity[])
-    : [];
 
   const form = useForm<RouteFormValues>({
     resolver: zodResolver(createRouteSchema(t)),
@@ -94,13 +85,6 @@ export function RouteForm({ initialData, isEdit = false }: RouteFormProps) {
 
   const isSubmitting = createRoute.isPending || updateRoute.isPending;
   const isRtl = locale.startsWith('ar');
-  const driverComboboxOptions = teacherOptions.map<ComboboxOption>((teacher) => ({
-    value: teacher.userId,
-    label: isRtl
-      ? teacher.users?.nameAr || teacher.users?.fullName || teacher.id
-      : teacher.users?.fullName || teacher.users?.nameAr || teacher.id,
-    description: teacher.users?.email || teacher.users?.phone || undefined,
-  }));
 
   const onSubmit = async (data: RouteFormValues) => {
     try {
@@ -198,28 +182,17 @@ export function RouteForm({ initialData, isEdit = false }: RouteFormProps) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t('routes.fields.defaultBus')}</FormLabel>
-                    <Select
-                      onValueChange={(value) =>
-                        field.onChange(value === NONE_OPTION_VALUE ? '' : value)
-                      }
-                      value={field.value || NONE_OPTION_VALUE}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="h-11">
-                          <SelectValue placeholder={t('routes.placeholders.defaultBus')} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={NONE_OPTION_VALUE}>
-                          {t('routes.placeholders.defaultBus')}
-                        </SelectItem>
-                        {busOptions.map((bus) => (
-                          <SelectItem key={bus.id} value={bus.id}>
-                            {bus.busNumber}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <AsyncFilterCombobox
+                        value={field.value || ''}
+                        valueLabel={initialData?.bus?.busNumber}
+                        placeholder={t('routes.placeholders.defaultBus')}
+                        searchPlaceholder={`${common('actions.search')}...`}
+                        minChars={1}
+                        loadOptions={(search) => searchBusOptions(search, isRtl)}
+                        onChange={(value) => field.onChange(value)}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -232,17 +205,15 @@ export function RouteForm({ initialData, isEdit = false }: RouteFormProps) {
                   <FormItem>
                     <FormLabel>{t('routes.fields.defaultDriver')}</FormLabel>
                     <FormControl>
-                      <SearchableCombobox
+                      <AsyncFilterCombobox
                         value={field.value}
-                        options={driverComboboxOptions}
                         placeholder={t('routes.placeholders.defaultDriver')}
                         searchPlaceholder={`${common('actions.search')}...`}
-                        emptyText={common('messages.noData')}
-                        loadingText={common('messages.loading')}
-                        loading={isTeachersLoading}
-                        allowClear
+                        minChars={1}
+                        loadOptions={(search) =>
+                          searchTeacherOptions(search, isRtl, { valueField: 'userId' })
+                        }
                         onChange={(value) => field.onChange(value)}
-                        className="w-full"
                       />
                     </FormControl>
                     <FormMessage />

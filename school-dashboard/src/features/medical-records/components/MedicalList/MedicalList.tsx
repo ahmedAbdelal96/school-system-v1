@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Search, Plus, SlidersHorizontal, X } from "lucide-react";
@@ -8,12 +8,13 @@ import { DataTable } from "@/components/ui/data-table/DataTable";
 import { DataTablePagination } from "@/components/ui/data-table/DataTablePagination";
 import { ListKpiBar } from "@/components/ui/kpi/ListKpiBar";
 import { useMedicalRecordList, useMedicalStats } from "@/lib/api/hooks/use-medical-records";
-import { useStudentList } from "@/lib/api/hooks/use-students";
 import { useMedicalColumns } from "./columns";
 import { MedicalActions } from "./MedicalActions";
 import type { QueryMedicalRecordsDto } from "@/types/medical-records";
 import Input from "@/components/ui/input";
 import Select from "@/components/form/Select";
+import AsyncFilterCombobox from "@/components/form/AsyncFilterCombobox";
+import { searchStudentOptions } from "@/lib/api/entity-lookups";
 
 interface MedicalListProps {
   /** Prefix used for edit links, e.g. "/en/admin/medical-records" */
@@ -37,16 +38,19 @@ export function MedicalList({ basePath, readOnly = false }: MedicalListProps) {
   });
   const [showFilters, setShowFilters] = useState(false);
 
+  const [studentLabel, setStudentLabel] = useState("");
   const { data, isLoading, isError } = useMedicalRecordList(filters);
   const { data: stats, isLoading: statsLoading } = useMedicalStats();
-  const { data: studentsData, isLoading: studentsLoading } = useStudentList({ page: 1, limit: 100 });
 
   const recordsPayload = (data as any)?.data ?? data;
   const statsPayload = (stats as any)?.data ?? stats;
-  const studentsPayload = (studentsData as any)?.data ?? studentsData;
 
   const records = recordsPayload?.data ?? [];
-  const students = studentsPayload?.data ?? [];
+
+  const loadStudentOptions = useCallback(
+    (search: string) => searchStudentOptions(search, locale === "ar"),
+    [locale],
+  );
   const totalItems = recordsPayload?.totalItems ?? recordsPayload?.meta?.total ?? 0;
   const totalPages = recordsPayload?.totalPages ?? recordsPayload?.meta?.totalPages ?? 1;
 
@@ -57,6 +61,7 @@ export function MedicalList({ basePath, readOnly = false }: MedicalListProps) {
   };
 
   const clearFilters = () => {
+    setStudentLabel("");
     setFilters({
       page: 1,
       limit: filters.limit,
@@ -155,18 +160,18 @@ export function MedicalList({ basePath, readOnly = false }: MedicalListProps) {
       {/* Advanced filters panel */}
       {showFilters && (
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-border-light bg-surface-elevated p-4 sm:grid-cols-2 xl:grid-cols-5">
-          <Select
+          <AsyncFilterCombobox
             label={t("filters.student")}
-            value={filters.studentId ?? "all"}
-            disabled={studentsLoading}
-            onChange={(value) => setFilter("studentId", value === "all" ? undefined : value)}
-            options={[
-              { value: "all", label: t("filters.allStudents") },
-              ...students.map((student: any) => ({
-                value: student.id,
-                label: student.user?.nameAr || student.user?.fullName || student.id,
-              })),
-            ]}
+            value={filters.studentId ?? ""}
+            valueLabel={studentLabel}
+            placeholder={t("filters.allStudents")}
+            searchPlaceholder={t("filters.studentSearch")}
+            loadOptions={loadStudentOptions}
+            onChange={(value, option) => {
+              setStudentLabel(value ? option?.label || "" : "");
+              setFilter("studentId", value || undefined);
+            }}
+            allowClear
           />
 
           {/* Start date */}

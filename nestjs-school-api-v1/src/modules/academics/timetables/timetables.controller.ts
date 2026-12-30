@@ -227,6 +227,29 @@ export class TimetablesController {
   // SUBSTITUTION (dated layer over the weekly timetable)
   // =========================================================================
 
+
+  @Get('me/current-lesson')
+  @Auth({ roles: ['Teacher', 'Admin', 'Superadmin', 'ITSupport'] })
+  @ApiOperation({
+    summary:
+      "The signed-in teacher's lesson now/next/previous today, including dated substitution covers",
+  })
+  @ApiQuery({ name: 'date', required: false, type: String, description: 'YYYY-MM-DD (client local)' })
+  @ApiQuery({ name: 'time', required: false, type: String, description: 'HH:mm (client local)' })
+  async getMyCurrentLesson(
+    @CurrentSchool() schoolId: string,
+    @CurrentUser() user: AuthUserContext,
+    @Query('date') date?: string,
+    @Query('time') time?: string,
+  ) {
+    return this.substitutionService.getMyLessonContext(
+      this.resolveSchoolScope(schoolId),
+      user.sub,
+      date,
+      time,
+    );
+  }
+
   @Get('substitutions')
   @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin'] })
   @ApiOperation({

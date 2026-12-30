@@ -10,6 +10,8 @@ import {
   Length,
   Max,
   Min,
+  ArrayMaxSize,
+  IsUUID,
   ValidateNested,
 } from 'class-validator';
 
@@ -153,14 +155,67 @@ export class PayPayrollRunDto {
   date?: string;
 }
 
-export class CreatePurchaseDto {
+export class PurchaseItemDto {
   @IsString()
   @Length(1, 255)
-  supplierName!: string;
+  name!: string;
 
   @IsNumber()
   @Min(0)
-  amount!: number;
+  quantity!: number;
+
+  @IsNumber()
+  @Min(0)
+  unitPrice!: number;
+}
+
+export class CreateSupplierDto {
+  @IsString()
+  @Length(1, 255)
+  name!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(0, 30)
+  phone?: string;
+}
+
+export class QuerySuppliersDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(0, 120)
+  search?: string;
+}
+
+export class CreatePurchaseDto {
+  @ApiPropertyOptional({ description: 'Existing supplier chosen from the combobox' })
+  @IsOptional()
+  @IsUUID()
+  supplierId?: string;
+
+  @ApiPropertyOptional({ description: 'Quick-add supplier name when supplierId is absent' })
+  @IsOptional()
+  @IsString()
+  @Length(0, 255)
+  supplierName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ignored when items are sent: the server computes the total',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  amount?: number;
+
+  @ApiPropertyOptional({ type: [PurchaseItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => PurchaseItemDto)
+  items?: PurchaseItemDto[];
 
   @IsString()
   date!: string;

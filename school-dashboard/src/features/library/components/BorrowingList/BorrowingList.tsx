@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { format } from "date-fns";
 import {
@@ -18,6 +18,8 @@ import { BorrowStatusBadge } from "../BorrowStatusBadge";
 import { BorrowingActions } from "./BorrowingActions";
 import { BorrowForm } from "../BorrowForm";
 import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
+import AsyncFilterCombobox from "@/components/form/AsyncFilterCombobox";
+import { searchBookOptions, searchStudentOptions } from "@/lib/api/entity-lookups";
 import type { ColumnDef } from "@/components/ui/data-table/types";
 import type {
   BorrowRecordEntity,
@@ -40,6 +42,17 @@ export function BorrowingList() {
     sortOrder: "desc",
   });
   const [showBorrowForm, setShowBorrowForm] = useState(false);
+  const [studentLabel, setStudentLabel] = useState("");
+  const [bookLabel, setBookLabel] = useState("");
+
+  const loadStudentOptions = useCallback(
+    (search: string) => searchStudentOptions(search, isAr),
+    [isAr],
+  );
+  const loadBookOptions = useCallback(
+    (search: string) => searchBookOptions(search, isAr),
+    [isAr],
+  );
 
   const { data, isLoading, isError } = useBorrowingList(filters);
   const syncMutation = useSyncOverdue();
@@ -54,13 +67,16 @@ export function BorrowingList() {
     val: QueryBorrowRecordsDto[K],
   ) => setFilters((prev) => ({ ...prev, [key]: val, page: 1 }));
 
-  const clearFilters = () =>
+  const clearFilters = () => {
+    setStudentLabel("");
+    setBookLabel("");
     setFilters({
       page: 1,
       limit: filters.limit,
       sortBy: "borrowDate",
       sortOrder: "desc",
     });
+  };
 
   const hasActiveFilters = !!(
     filters.search ||
@@ -215,25 +231,33 @@ export function BorrowingList() {
             options={statusOptions}
           />
 
-          <div className="form-field">
-            <label className="form-label">{t("workspace.borrowings.studentId")}</label>
-            <Input
-              type="text"
-              value={filters.studentId ?? ""}
-              onChange={(e) => setFilter("studentId", e.target.value || undefined)}
-              placeholder={t("workspace.borrowings.studentIdPlaceholder")}
-            />
-          </div>
+          <AsyncFilterCombobox
+            label={t("workspace.borrowings.student")}
+            value={filters.studentId ?? ""}
+            valueLabel={studentLabel}
+            placeholder={t("workspace.borrowings.allStudents")}
+            searchPlaceholder={t("workspace.borrowings.studentSearch")}
+            loadOptions={loadStudentOptions}
+            onChange={(value, option) => {
+              setStudentLabel(value ? option?.label || "" : "");
+              setFilter("studentId", value || undefined);
+            }}
+            allowClear
+          />
 
-          <div className="form-field">
-            <label className="form-label">{t("workspace.borrowings.bookId")}</label>
-            <Input
-              type="text"
-              value={filters.bookId ?? ""}
-              onChange={(e) => setFilter("bookId", e.target.value || undefined)}
-              placeholder={t("workspace.borrowings.bookIdPlaceholder")}
-            />
-          </div>
+          <AsyncFilterCombobox
+            label={t("workspace.borrowings.book")}
+            value={filters.bookId ?? ""}
+            valueLabel={bookLabel}
+            placeholder={t("workspace.borrowings.allBooks")}
+            searchPlaceholder={t("workspace.borrowings.bookSearch")}
+            loadOptions={loadBookOptions}
+            onChange={(value, option) => {
+              setBookLabel(value ? option?.label || "" : "");
+              setFilter("bookId", value || undefined);
+            }}
+            allowClear
+          />
 
           <Select
             label={t("workspace.sortBy")}

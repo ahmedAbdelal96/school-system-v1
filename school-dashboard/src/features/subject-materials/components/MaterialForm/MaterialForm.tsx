@@ -1,6 +1,8 @@
 "use client";
 
+import { useCallback, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -9,6 +11,11 @@ import { useCreateSubjectMaterial, useUpdateSubjectMaterial } from "@/lib/api/ho
 import { materialSchema, MATERIAL_TYPES, MaterialFormValues } from "../../schemas/material-schema";
 import type { SubjectMaterialEntity } from "@/types/subject-materials";
 import Button from "@/components/ui/button/Button";
+import AsyncFilterCombobox from "@/components/form/AsyncFilterCombobox";
+import { SearchableCombobox, type ComboboxOption } from "@/components/ui/searchable-combobox";
+import { searchSubjectOptions } from "@/lib/api/entity-lookups";
+import { teacherSubjectsApi } from "@/lib/api/teacher-subjects";
+import { useMe } from "@/lib/api/hooks/use-me";
 import Input from "@/components/form/input/InputField";
 import {
   FormSection,
@@ -28,7 +35,56 @@ export function MaterialForm({ initialData, redirectPath }: MaterialFormProps) {
   const t = useTranslations("subjectMaterials");
   const router = useRouter();
   const locale = useLocale();
+  const isAr = locale === "ar";
   const isEdit = !!initialData;
+  const { data: me } = useMe();
+  const isTeacher = (me?.user?.roles ?? []).includes("Teacher" as never);
+  const [subjectLabel, setSubjectLabel] = useState(
+    (isAr ? initialData?.subjectNameAr || initialData?.subjectName : initialData?.subjectName || initialData?.subjectNameAr) || "",
+  );
+
+  // A teacher may only add materials for subjects assigned to them (enforced
+  // server-side), so offer exactly those; other roles search all subjects.
+  const mySubjectsQuery = useQuery({
+    queryKey: ["teacher-subjects", "me"],
+    queryFn: async () => {
+      const response: any = await teacherSubjectsApi.getMyTeacherSubjects();
+      const payload = response?.data ?? response;
+      return (Array.isArray(payload) ? payload : payload?.data ?? []) as any[];
+    },
+    enabled: isTeacher,
+    retry: false,
+  });
+  const assignedSubjectOptions = useMemo<ComboboxOption[]>(() => {
+    const seen = new Set<string>();
+    const options: ComboboxOption[] = [];
+    for (const assignment of mySubjectsQuery.data ?? []) {
+      const subject = assignment.subjects;
+      const subjectId = assignment.subjectId || subject?.id;
+      if (!subjectId || seen.has(subjectId)) continue;
+      seen.add(subjectId);
+      options.push({
+        value: subjectId,
+        label:
+          (isAr ? subject?.nameAr || subject?.name : subject?.name || subject?.nameAr) ||
+          subjectId,
+        description: subject?.code,
+      });
+    }
+    return options;
+  }, [mySubjectsQuery.data, isAr]);
+  const useAssignedSubjects = isTeacher && !mySubjectsQuery.isError;
+
+  const loadSubjectOptions = useCallback(
+    (search: string) => searchSubjectOptions(search, isAr),
+    [isAr],
+  );
+
+  const teacherDisplayName =
+    (isAr
+      ? initialData?.teacherNameAr || initialData?.teacherName || me?.user?.nameAr || me?.user?.fullName
+      : initialData?.teacherName || initialData?.teacherNameAr || me?.user?.fullName || me?.user?.nameAr) ||
+    t("form.teacherCurrentUser");
 
   const createMutation = useCreateSubjectMaterial();
   const updateMutation = useUpdateSubjectMaterial();
@@ -39,12 +95,12 @@ export function MaterialForm({ initialData, redirectPath }: MaterialFormProps) {
     control,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
   } = useForm<MaterialFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       subjectId: initialData?.subjectId ?? "",
-      teacherId: initialData?.teacherId ?? "",
       title: initialData?.title ?? "",
       titleAr: initialData?.titleAr ?? "",
       description: initialData?.description ?? "",
@@ -60,9 +116,9 @@ export function MaterialForm({ initialData, redirectPath }: MaterialFormProps) {
   const isLink = selectedType === "Link";
 
   const onSubmit = async (data: MaterialFormValues) => {
+    // teacherId is derived server-side from the signed-in teacher.
     const payload = {
       subjectId: data.subjectId,
-      teacherId: data.teacherId,
       title: data.title,
       titleAr: data.titleAr || undefined,
       description: data.description || undefined,
@@ -97,37 +153,57 @@ export function MaterialForm({ initialData, redirectPath }: MaterialFormProps) {
         <FormSectionContent>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-text-primary">
-              {t("form.subjectId")} <span className="text-error-500">*</span>
+              {t("form.subject")} <span className="text-error-500">*</span>
             </label>
-            <Controller
-              name="subjectId"
-              control={control}
-              render={({ field }) => (
-                <Input
-                  {...field}
-                  placeholder={t("form.subjectIdPlaceholder")}
-                  error={!!errors.subjectId}
-                  hint={errors.subjectId?.message}
+            {useAssignedSubjects ? (
+              <>
+                <SearchableCombobox
+                  value={watch("subjectId")}
+                  valueLabel={subjectLabel}
+                  options={assignedSubjectOptions}
+                  placeholder={t("form.subjectPlaceholder")}
+                  searchPlaceholder={t("form.subjectSearch")}
+                  emptyText={
+                    mySubjectsQuery.isLoading ? t("form.subjectLoading") : t("form.noAssignedSubjects")
+                  }
+                  loading={mySubjectsQuery.isLoading}
+                  loadingText={t("form.subjectLoading")}
+                  onChange={(value, option) => {
+                    setValue("subjectId", value, { shouldValidate: true });
+                    setSubjectLabel(value ? option?.label || "" : "");
+                  }}
+                  allowClear
                 />
-              )}
-            />
+                {!mySubjectsQuery.isLoading && assignedSubjectOptions.length === 0 && (
+                  <p className="mt-1 text-xs text-warning-600">{t("form.noAssignedSubjectsHint")}</p>
+                )}
+              </>
+            ) : (
+              <AsyncFilterCombobox
+                value={watch("subjectId")}
+                valueLabel={subjectLabel}
+                placeholder={t("form.subjectPlaceholder")}
+                searchPlaceholder={t("form.subjectSearch")}
+                loadOptions={loadSubjectOptions}
+                onChange={(value, option) => {
+                  setValue("subjectId", value, { shouldValidate: true });
+                  setSubjectLabel(value ? option?.label || "" : "");
+                }}
+                allowClear
+              />
+            )}
+            {errors.subjectId?.message && (
+              <p className="mt-1 text-xs text-error-500">{errors.subjectId.message}</p>
+            )}
           </div>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-text-primary">
-              {t("form.teacherId")} <span className="text-error-500">*</span>
+              {t("form.teacher")}
             </label>
-            <Controller
-              name="teacherId"
-              control={control}
-              render={({ field }) => (
-                <Input
-                  {...field}
-                  placeholder={t("form.teacherIdPlaceholder")}
-                  error={!!errors.teacherId}
-                  hint={errors.teacherId?.message}
-                />
-              )}
-            />
+            <div className="flex h-11 items-center rounded-md border border-dashed border-border-light bg-surface-secondary px-3 text-sm text-text-secondary">
+              {teacherDisplayName}
+            </div>
+            <p className="mt-1 text-xs text-text-muted">{t("form.teacherHint")}</p>
           </div>
         </FormSectionContent>
       </FormSection>

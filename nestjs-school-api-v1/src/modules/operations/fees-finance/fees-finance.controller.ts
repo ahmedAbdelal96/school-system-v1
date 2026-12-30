@@ -175,6 +175,22 @@ export class FeesFinanceController {
     return this.service.deactivateStructure(id, user, schoolId);
   }
 
+  @Get('structures/fee-types')
+  @ApiOperation({ summary: 'Distinct fee types already used by active structures in this school' })
+  listFeeTypes(@CurrentUser() user: any, @CurrentSchool() schoolId?: string) {
+    return this.service.listFeeTypes(user, schoolId);
+  }
+
+  @Post('invoices/generate/preview')
+  @ApiOperation({ summary: 'Preview invoice generation counts and totals without writing' })
+  previewGenerateInvoices(
+    @Body() dto: GenerateInvoicesDto,
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    return this.service.previewGenerateInvoices(dto, user, schoolId);
+  }
+
   @Post('invoices/generate')
   @ApiOperation({ summary: 'Generate invoices and installments for scoped students' })
   generateInvoices(

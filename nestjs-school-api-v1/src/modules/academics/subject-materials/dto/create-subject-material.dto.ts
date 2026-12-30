@@ -21,12 +21,15 @@ export class CreateSubjectMaterialDto {
   @IsUUID()
   subjectId: string;
 
-  @ApiProperty({
-    description: 'Teacher ID',
+  // Derived server-side from the authenticated teacher; accepted (and
+  // ignored) only for backward compatibility with older clients.
+  @ApiPropertyOptional({
+    description: 'Teacher ID (ignored; derived from the authenticated teacher)',
     example: '123e4567-e89b-12d3-a456-426614174000',
   })
+  @IsOptional()
   @IsUUID()
-  teacherId: string;
+  teacherId?: string;
 
   @ApiProperty({
     description: 'Material title',

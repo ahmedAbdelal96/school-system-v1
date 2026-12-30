@@ -8,6 +8,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { DataTable } from "@/components/ui/data-table/DataTable";
 import type { ColumnDef } from "@/components/ui/data-table/types";
 import Select from "@/components/form/Select";
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { resolveClassLabel, searchClassOptions } from '@/lib/api/entity-lookups';
 import Input from "@/components/form/input/InputField";
 import Button from "@/components/ui/button/Button";
 import {
@@ -18,8 +20,7 @@ import {
   FormSectionHeader,
   FormSectionTitle,
 } from "@/components/ui/form";
-import { useClassesList } from "@/lib/api/hooks/use-classes";
-import { useGradeLevelList } from "@/lib/api/hooks/use-grade-levels";
+import { useAllGradeLevels } from "@/lib/api/hooks/use-grade-levels";
 import {
   useBulkSendNotification,
   useNotificationRecipients,
@@ -137,20 +138,8 @@ export function SendNotificationForm() {
     useNotificationRecipients(recipientsQuery);
   const recipients = recipientsData?.data || [];
 
-  const { data: classesData } = useClassesList({
-    page: 1,
-    limit: 100,
-    sortBy: "name",
-    sortOrder: "asc",
-  });
-  const { data: gradeLevelsData } = useGradeLevelList({
-    page: 1,
-    limit: 100,
-    sortBy: "displayOrder",
-    sortOrder: "asc",
-  });
+  const { data: gradeLevelsData } = useAllGradeLevels({ sortBy: "displayOrder", sortOrder: "asc" });
 
-  const classes = classesData?.data || [];
   const gradeLevels = gradeLevelsData?.data || [];
 
   const schema = buildSchema(t);
@@ -315,19 +304,17 @@ export function SendNotificationForm() {
                 })),
               ]}
             />
-            <Select
+            <AsyncFilterCombobox
               value={classId}
+              placeholder={t("all")}
+              searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+              minChars={1}
+              loadOptions={(search) => searchClassOptions(search, isAr)}
+              resolveLabel={(id) => resolveClassLabel(id, isAr)}
               onChange={(value) => {
                 setClassId(value);
                 setPage(1);
               }}
-              options={[
-                { value: "", label: t("all") },
-                ...classes.map((item) => ({
-                  value: item.id,
-                  label: isAr ? item.nameAr || item.name : item.name,
-                })),
-              ]}
             />
             <Select
               value={gradeLevelId}

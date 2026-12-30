@@ -5,6 +5,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { classesApi } from '../classes';
+import { fetchAllClasses } from '../entity-lookups';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import type { QueryClassesDto, CreateClassDto, UpdateClassDto } from '@/types/classes';
@@ -50,6 +51,17 @@ export function useClassList(params?: QueryClassesDto, options: ClassesQueryOpti
     queryKey: classesKeys.list(params || {}),
     queryFn: () => classesApi.getAll(params).then(res => res.data),
     enabled: options.enabled ?? true,
+  });
+}
+
+/** All classes (every page) for counts/structural grids. */
+export function useAllClasses(params?: { schoolId?: string; gradeLevelId?: string }) {
+  return useQuery({
+    queryKey: [...classesKeys.lists(), 'all-pages', params ?? {}] as const,
+    queryFn: async () => {
+      const data = await fetchAllClasses(params);
+      return { data, total: data.length };
+    },
   });
 }
 

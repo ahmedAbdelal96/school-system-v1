@@ -28,8 +28,9 @@ export default function AttendanceHistoryPage({ params }: PageProps) {
   const dateTo = new Date(year, month + 1, 0).toISOString();
 
   const { data: attendance, isLoading, error } = useChildAttendance(studentId, { 
-    dateFrom, 
-    dateTo 
+    dateFrom,
+    dateTo,
+    limit: 100,
   });
 
   if (isLoading) {

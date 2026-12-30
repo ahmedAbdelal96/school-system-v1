@@ -6,6 +6,8 @@ import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchBookOptions, searchClassOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -16,8 +18,6 @@ import {
   useLibraryOverviewDetails,
   useLibraryOverviewTrend,
 } from '@/lib/api/hooks/use-library-reports';
-import { useBookList } from '@/lib/api/hooks/use-library';
-import { useClassList } from '@/lib/api/hooks/use-classes';
 import type { LibraryOverviewDetailRow, QueryLibraryOverviewDto } from '@/types/library-reports';
 
 function todayString() {
@@ -119,11 +119,9 @@ function DetailsTable({
 
 export default function LibraryOverviewReportsPage() {
   const t = useTranslations('libraryReports');
+  const isAr = useLocale() === 'ar';
   const [draftFilters, setDraftFilters] = useState<QueryLibraryOverviewDto>(createInitialFilters);
   const [filters, setFilters] = useState<QueryLibraryOverviewDto>(createInitialFilters);
-
-  const booksQuery = useBookList({ page: 1, limit: 100 });
-  const classesQuery = useClassList({ page: 1, limit: 100 });
 
   const overviewQuery = useLibraryOverview(filters);
   const trendQuery = useLibraryOverviewTrend(filters);
@@ -205,26 +203,23 @@ export default function LibraryOverviewReportsPage() {
             />
           </div>
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.book')}
-            options={[
-              { value: '', label: t('filters.allBooks') },
-              ...((booksQuery.data?.data?.data || []).map((book) => ({
-                value: book.id,
-                label: book.title,
-              })) ?? []),
-            ]}
             value={draftFilters.bookId || ''}
+            placeholder={t('filters.allBooks')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchBookOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, bookId: value || undefined }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.class')}
-            options={[
-              { value: '', label: t('filters.allClasses') },
-              ...((classesQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
-            ]}
             value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
           />
 

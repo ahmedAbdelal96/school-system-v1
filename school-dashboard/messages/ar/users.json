@@ -15,7 +15,14 @@
     "schoolId": "معرف المدرسة",
     "roleId": "معرف الدور",
     "lastLogin": "آخر تسجيل دخول",
-    "avatar": "الصورة الشخصية"
+    "avatar": "الصورة الشخصية",
+    "school": "المدرسة",
+    "schoolPlaceholder": "اختر المدرسة",
+    "schoolSearch": "ابحث باسم المدرسة…",
+    "currentSchool": "مدرستك الحالية",
+    "schoolLockedHint": "سيُنشأ المستخدم داخل مدرستك الحالية",
+    "rolePlaceholder": "اختر الدور",
+    "roleSearch": "ابحث باسم الدور…"
   },
   "status": {
     "active": "نشط",
@@ -65,7 +72,7 @@
     "invalidEmail": "البريد الإلكتروني غير صحيح",
     "emailTaken": "هذا البريد الإلكتروني مستخدم بالفعل",
     "passwordMin": "كلمة المرور يجب أن تكون 8 أحرف على الأقل",
-    "invalidUuid": "يجب أن يكون UUID صحيحاً"
+    "invalidUuid": "اختر من القائمة"
   },
   "common": {
     "actions": "الإجراءات",

@@ -4,7 +4,7 @@ import React from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/lib/auth';
-import { useClassList } from '@/lib/api/hooks/use-classes';
+import { useAllClasses } from '@/lib/api/hooks/use-classes';
 import { useTeacherSubjectList } from '@/lib/api/hooks/use-teacher-subjects';
 import { useHomeworkStats, useUngradedSubmissions } from '@/lib/api/hooks/use-homework';
 import { useExamList } from '@/lib/api/hooks/use-exams';
@@ -40,7 +40,7 @@ export default function TeacherDashboardPage() {
   const router = useRouter();
   const { user } = useAuth();
 
-  const { data: classes, isLoading: classesLoading } = useClassList();
+  const { data: classes, isLoading: classesLoading } = useAllClasses();
   const { data: subjects, isLoading: subjectsLoading } = useTeacherSubjectList();
   const { data: hwStats, isLoading: hwLoading } = useHomeworkStats();
   const hwStatsData = (hwStats as any)?.data ?? hwStats;

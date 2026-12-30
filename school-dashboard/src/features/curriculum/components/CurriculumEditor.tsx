@@ -6,10 +6,12 @@ import { toast } from 'sonner';
 import { AlertTriangle, BookOpen, Copy, Plus, Save, Trash2 } from 'lucide-react';
 import Button from '@/components/ui/button/Button';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchSubjectOptions } from '@/lib/api/entity-lookups';
+import { subjectsApi } from '@/lib/api/subjects';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import {
   useCopyCurriculum,
   useCopyCurriculumPreview,
@@ -66,9 +68,8 @@ export default function CurriculumEditor() {
   } | null>(null);
 
   const curriculumQuery = useGradeCurriculum(academicYearId, gradeLevelId);
-  const subjectsQuery = useSubjectList({ limit: 100 });
-  const yearsQuery = useAcademicYearList({ limit: 100 });
-  const gradesQuery = useGradeLevelList({ limit: 100 });
+  const yearsQuery = useAllAcademicYears();
+  const gradesQuery = useAllGradeLevels();
   const saveMutation = useSaveCurriculum();
   const copyMutation = useCopyCurriculum();
   const copyPreviewMutation = useCopyCurriculumPreview();
@@ -138,18 +139,16 @@ export default function CurriculumEditor() {
   };
   const hasErrors = draft.some((row) => rowError(row) !== null);
 
-  const allSubjects = subjectsQuery.data?.data ?? [];
-  const availableSubjects = allSubjects.filter(
-    (subject) => !draft.some((row) => row.subjectId === subject.id),
-  );
 
   const updateRow = (subjectId: string, patch: Partial<DraftRow>) =>
     setDraft((rows) =>
       rows.map((row) => (row.subjectId === subjectId ? { ...row, ...patch } : row)),
     );
 
-  const addSubject = (subjectId: string) => {
-    const subject = allSubjects.find((s) => s.id === subjectId);
+  const addSubject = async (subjectId: string) => {
+    if (!subjectId || draft.some((row) => row.subjectId === subjectId)) return;
+    const response = await subjectsApi.getById(subjectId).catch(() => null);
+    const subject = (response?.data as any)?.data ?? response?.data;
     if (!subject) return;
     setDraft((rows) => [
       ...rows,
@@ -257,7 +256,7 @@ export default function CurriculumEditor() {
   };
 
   const isLoading =
-    !academicYearId || !gradeLevelId || curriculumQuery.isLoading || subjectsQuery.isLoading;
+    !academicYearId || !gradeLevelId || curriculumQuery.isLoading;
 
   return (
     <div className="space-y-5">
@@ -353,19 +352,17 @@ export default function CurriculumEditor() {
       <div className="flex items-center gap-3">
         <Plus className="h-5 w-5 shrink-0 text-primary" aria-hidden />
         <div className="w-full max-w-md">
-          <Select
-            options={availableSubjects.map((subject) => ({
-              value: subject.id,
-              label: localizedName(locale, subject.name, subject.nameAr),
-            }))}
+          <AsyncFilterCombobox
             value=""
-            onChange={addSubject}
-            placeholder={
-              availableSubjects.length === 0 && allSubjects.length > 0
-                ? t('editor.allSubjectsAdded')
-                : t('editor.addSubject')
+            placeholder={t('editor.addSubject')}
+            searchPlaceholder={locale.startsWith('ar') ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={async (search) =>
+              (await searchSubjectOptions(search, locale.startsWith('ar'))).filter(
+                (option) => !draft.some((row) => row.subjectId === option.value),
+              )
             }
-            disabled={availableSubjects.length === 0}
+            onChange={(value) => void addSubject(value)}
           />
         </div>
       </div>
@@ -418,8 +415,7 @@ export default function CurriculumEditor() {
                 const error = rowError(row);
                 const subjectLabel =
                   localizedName(locale, row.subjectName, row.subjectNameAr) ||
-                  allSubjects.find((s) => s.id === row.subjectId)?.name ||
-                  row.subjectId;
+                  row.subjectCode;
                 return (
                   <tr key={row.key} className="border-b border-border-light last:border-0">
                     <td className="px-4 py-2 font-semibold text-text-primary">

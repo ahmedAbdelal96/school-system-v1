@@ -3,10 +3,12 @@
 import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions, searchSubjectOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -17,12 +19,9 @@ import {
   useLowAttendanceRisks,
   useRepeatedLatenessRisks,
 } from '@/lib/api/hooks/use-attendance-reports';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms as useAcademicTermsByYear } from '@/lib/api/hooks/use-academic-terms';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import { Link } from '@/i18n/navigation';
 import type {
   AttendanceOverviewContextType,
@@ -231,6 +230,7 @@ function RiskSection({
 
 export default function AttendanceRiskListsPage() {
   const t = useTranslations('attendanceReports');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] = useState<AttendanceRiskListQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<AttendanceRiskListQueryDto>(createInitialFilters);
   const [chronicPagination, setChronicPagination] = useState<PaginationState>(
@@ -246,17 +246,9 @@ export default function AttendanceRiskListsPage() {
     createPagination('consecutiveAbsenceCount'),
   );
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTermsByYear(draftFilters.academicYearId || '');
-  const gradeLevelsQuery = useGradeLevelList({ page: 1, limit: 100, includeDeleted: false });
-  const classesQuery = useClassList({
-    page: 1,
-    limit: 100,
-    gradeLevelId: draftFilters.gradeLevelId,
-  });
-  const subjectsQuery = useSubjectList({ page: 1, limit: 100, includeDeleted: false });
-  const teachersQuery = useTeacherList({ page: 1, limit: 100 });
-
+  const gradeLevelsQuery = useAllGradeLevels({ includeDeleted: false });
   const chronicQuery = useChronicAbsenceRisks({ ...filters, ...chronicPagination });
   const lateQuery = useRepeatedLatenessRisks({ ...filters, ...latePagination });
   const lowAttendanceQuery = useLowAttendanceRisks({ ...filters, ...lowAttendancePagination });
@@ -303,21 +295,6 @@ export default function AttendanceRiskListsPage() {
   const gradeLevelOptions = [
     { value: '', label: t('filters.allGradeLevels') },
     ...((gradeLevelsQuery.data?.data || []).map((level) => ({ value: level.id, label: level.name })) ?? []),
-  ];
-  const classOptions = [
-    { value: '', label: t('filters.allClasses') },
-    ...((classesQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
-  ];
-  const subjectOptions = [
-    { value: '', label: t('risks.filters.allSubjects') },
-    ...((subjectsQuery.data?.data || []).map((item) => ({ value: item.id, label: item.name })) ?? []),
-  ];
-  const teacherOptions = [
-    { value: '', label: t('risks.filters.allTeachers') },
-    ...((teachersQuery.data?.data || []).map((item) => ({
-      value: item.id,
-      label: item.users?.fullName || item.users?.nameAr || item.id,
-    })) ?? []),
   ];
   const contextOptions = [
     { value: '', label: t('filters.allContexts') },
@@ -396,22 +373,31 @@ export default function AttendanceRiskListsPage() {
             value={draftFilters.gradeLevelId || ''}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, gradeLevelId: value || undefined, classId: undefined }))}
           />
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.class')}
-            options={classOptions}
             value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: draftFilters.gradeLevelId })}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
           />
-          <Select
+          <AsyncFilterCombobox
             label={t('risks.filters.subject')}
-            options={subjectOptions}
             value={draftFilters.subjectId || ''}
+            placeholder={t('risks.filters.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr, { includeDeleted: false })}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))}
           />
-          <Select
+          <AsyncFilterCombobox
             label={t('risks.filters.teacher')}
-            options={teacherOptions}
             value={draftFilters.teacherId || ''}
+            placeholder={t('risks.filters.allTeachers')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchTeacherOptions(search, isAr)}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, teacherId: value || undefined }))}
           />
           <Select

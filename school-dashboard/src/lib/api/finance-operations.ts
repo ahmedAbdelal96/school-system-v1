@@ -11,6 +11,7 @@ import type {
   Payslip,
   Purchase,
   PurchasesResponse,
+  Supplier,
   SalaryStructure,
   UpsertSalaryStructurePayload,
 } from '@/types/finance-operations';
@@ -80,6 +81,14 @@ export const financeOperationsApi = {
   // My payslips (current employee only, enforced by backend)
   listMyPayslips: () =>
     httpClient.get<{ items: Payslip[] }>(`${BASE_URL}/my-payslips`),
+
+  // Suppliers (combobox search + quick add)
+  listSuppliers: (search?: string) =>
+    httpClient.get<{ items: Supplier[] }>(`${BASE_URL}/suppliers`, {
+      params: search ? { search } : undefined,
+    }),
+  createSupplier: (payload: { name: string; phone?: string }) =>
+    httpClient.post<Supplier>(`${BASE_URL}/suppliers`, payload),
 
   // Purchases
   listPurchases: (params: PurchaseListParams) =>

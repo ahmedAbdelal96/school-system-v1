@@ -1,10 +1,12 @@
 ﻿'use client';
 
 import { useMemo, useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions, searchSubjectOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
@@ -15,12 +17,9 @@ import {
   useAcademicOperationsOverviewDetails,
   useAcademicOperationsOverviewTrend,
 } from '@/lib/api/hooks/use-academic-operations-reports';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import type {
   AcademicOperationsGapRow,
   AcademicOperationsOverviewQueryDto,
@@ -124,21 +123,14 @@ function GapTable({
 
 export default function AcademicOperationsOverviewReportsPage() {
   const t = useTranslations('academicOperationsReports');
+  const isAr = useLocale().startsWith('ar');
   const [draftFilters, setDraftFilters] =
     useState<AcademicOperationsOverviewQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<AcademicOperationsOverviewQueryDto>(createInitialFilters);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTerms(draftFilters.academicYearId || '');
-  const gradeLevelsQuery = useGradeLevelList({ page: 1, limit: 100 });
-  const classesQuery = useClassList({
-    page: 1,
-    limit: 100,
-    gradeLevelId: draftFilters.gradeLevelId,
-  });
-  const subjectsQuery = useSubjectList({ page: 1, limit: 100 });
-  const teachersQuery = useTeacherList({ page: 1, limit: 100 });
-
+  const gradeLevelsQuery = useAllGradeLevels();
   const overviewQuery = useAcademicOperationsOverview(filters);
   const trendQuery = useAcademicOperationsOverviewTrend(filters);
   const breakdownQuery = useAcademicOperationsOverviewBreakdown(filters);
@@ -282,50 +274,37 @@ export default function AcademicOperationsOverviewReportsPage() {
             }
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.class')}
-            options={[
-              { value: '', label: t('filters.allClasses') },
-              ...((classesQuery.data?.data || []).map((item) => ({
-                value: item.id,
-                label: item.name,
-              })) ?? []),
-            ]}
             value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: draftFilters.gradeLevelId })}
             onChange={(value) =>
-              setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))
-            }
+              setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.subject')}
-            options={[
-              { value: '', label: t('filters.allSubjects') },
-              ...((subjectsQuery.data?.data || []).map((item) => ({
-                value: item.id,
-                label: item.name,
-              })) ?? []),
-            ]}
             value={draftFilters.subjectId || ''}
+            placeholder={t('filters.allSubjects')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchSubjectOptions(search, isAr)}
             onChange={(value) =>
-              setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))
-            }
+              setDraftFilters((prev) => ({ ...prev, subjectId: value || undefined }))}
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.teacher')}
-            options={[
-              { value: '', label: t('filters.allTeachers') },
-              ...((teachersQuery.data?.data || []).map((item) => ({
-                value: item.id,
-                label:
-                  item.users?.fullName || item.users?.nameAr || item.users?.email || item.id,
-              })) ?? []),
-            ]}
             value={draftFilters.teacherId || ''}
+            placeholder={t('filters.allTeachers')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchTeacherOptions(search, isAr)}
             onChange={(value) =>
-              setDraftFilters((prev) => ({ ...prev, teacherId: value || undefined }))
-            }
+              setDraftFilters((prev) => ({ ...prev, teacherId: value || undefined }))}
           />
 
           <Select

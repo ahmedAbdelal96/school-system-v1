@@ -40,7 +40,7 @@ export function AttendanceCheckInForm({ locale }: AttendanceCheckInFormProps) {
   const [studentSearch, setStudentSearch] = useState('');
   const { data: studentsData, isLoading: studentsLoading } = useStudentList({
     page: 1,
-    limit: 50,
+    limit: 20,
     search: studentSearch || undefined,
   });
 

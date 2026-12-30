@@ -16,6 +16,8 @@ import {
   CreateCafeteriaItemDto,
   CreateCafeteriaOrderDto,
   NfcCafeteriaCheckoutDto,
+  PosCafeteriaCheckoutDto,
+  RegisterCafeteriaPosDeviceDto,
   QueryCafeteriaItemsDto,
   QueryCafeteriaOrdersDto,
   RefundCafeteriaOrderDto,
@@ -105,6 +107,57 @@ export class CafeteriaController {
     @CurrentUser('id') userId?: string,
   ): Promise<CafeteriaOrderEntity> {
     return this.cafeteriaService.createOrder(this.requireSchoolId(schoolId), userId, dto);
+  }
+
+
+  @Get('pos/device')
+  @ApiOperation({ summary: 'Registered cafeteria POS terminal status for the current school' })
+  posDeviceStatus(@CurrentSchool() schoolId?: string | null) {
+    return this.cafeteriaService.getPosDeviceStatus(this.requireSchoolId(schoolId));
+  }
+
+  @Post('pos/device')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({
+    summary: 'Register the cafeteria POS terminal once (secret stored hashed, shown once)',
+  })
+  registerPosDevice(
+    @Body() dto: RegisterCafeteriaPosDeviceDto,
+    @CurrentSchool() schoolId?: string | null,
+    @CurrentUser('id') userId?: string,
+  ) {
+    return this.cafeteriaService.registerPosDevice(
+      this.requireSchoolId(schoolId),
+      userId,
+      dto.deviceUid,
+    );
+  }
+
+
+  @Get('pos/students')
+  @ApiOperation({ summary: 'Search students for the POS combobox (name/code, current school)' })
+  searchPosStudents(
+    @Query('search') search: string | undefined,
+    @CurrentSchool() schoolId?: string | null,
+  ) {
+    return this.cafeteriaService.searchPosStudents(this.requireSchoolId(schoolId), search ?? '');
+  }
+
+  @Post('pos/checkout')
+  @ApiOperation({
+    summary:
+      'Staff POS sale by card tap or student search; terminal verified server-side, no credentials typed per sale',
+  })
+  @ApiResponse({ status: 201, type: CafeteriaOrderEntity })
+  posCheckout(
+    @Body() dto: PosCafeteriaCheckoutDto,
+    @CurrentSchool() schoolId?: string | null,
+    @CurrentUser('id') userId?: string,
+  ): Promise<CafeteriaOrderEntity> {
+    return this.cafeteriaService.createPosCheckout(this.requireSchoolId(schoolId), userId, dto);
   }
 
   @Post('pos/nfc-checkout')

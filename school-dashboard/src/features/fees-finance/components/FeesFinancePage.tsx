@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,7 +22,6 @@ import {
   useDayCloseSummary,
   useFeeInvoice,
   useFeeInvoices,
-  useFeeStructures,
   useFeePaymentPlans,
   useGenerateInvoices,
   useInvoiceTimeline,
@@ -43,6 +41,21 @@ import { useMe } from '@/lib/api/hooks/use-auth';
 import { feesFinanceApi } from '@/lib/api/fees-finance';
 import type { FeeInvoiceStatus, ReversePaymentDto } from '@/types/fees-finance';
 import { SiblingPolicyCard } from './SiblingPolicyCard';
+import CashierCollect, { ReceiptCard } from './CashierCollect';
+import {
+  formatMoney,
+  loadAcademicYearOptions,
+  loadClassOptions,
+  loadFeeTypeOptions,
+  loadGradeLevelOptions,
+  loadStructureOptions,
+  loadStudentOptions,
+  roundMoney,
+  type StructureOption,
+} from './finance-lookups';
+import { useCurrentAcademicYear } from '@/lib/api/hooks/use-academic-years';
+import { useFeeTypes } from '@/lib/api/hooks/use-fees-finance';
+import type { GenerateInvoicesPreview } from '@/types/fees-finance';
 import { SiblingDiscountPreviewModal } from './SiblingDiscountPreviewModal';
 
 function today() {
@@ -79,7 +92,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   const [isStructureModalOpen, setStructureModalOpen] = useState(false);
   const [isGenerateModalOpen, setGenerateModalOpen] = useState(false);
   const [siblingPreviewModalOpen, setSiblingPreviewModalOpen] = useState(false);
-  const [isPaymentModalOpen, setPaymentModalOpen] = useState(false);
   const [isAdjustmentModalOpen, setAdjustmentModalOpen] = useState(false);
   const [invoiceLookupLabels, setInvoiceLookupLabels] = useState<Record<string, string>>({});
   const [invoiceLookupStudentIds, setInvoiceLookupStudentIds] = useState<Record<string, string>>({});
@@ -114,7 +126,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   });
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | undefined>();
   const [selectedLedgerStudentId, setSelectedLedgerStudentId] = useState('');
-  const [paymentForm, setPaymentForm] = useState({ invoiceId: '', studentId: '', amount: '', method: 'Cash', referenceNo: '', note: '' });
   const [adjustmentForm, setAdjustmentForm] = useState({ invoiceId: '', studentId: '', type: 'Credit', amount: '', reason: '', effectiveDate: today() });
 
   const [invoiceActionReason, setInvoiceActionReason] = useState('');
@@ -128,8 +139,18 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   const [reversalStorageError, setReversalStorageError] = useState(false);
   const user = useMe().data?.user;
   const reversalStorageKey = user?.id && user.schoolId ? `school:reversal:${user.schoolId}:${user.id}` : null;
-  const [reallocateForm, setReallocateForm] = useState({ paymentId: '', allocationsCsv: '', reason: '' });
+  const [reallocateForm, setReallocateForm] = useState({ paymentId: '', reason: '' });
   const [exceptionFilters, setExceptionFilters] = useState({ page: 1, limit: 20 });
+  const [structureLabels, setStructureLabels] = useState<Record<string, string>>({});
+  const [selectedStructureOption, setSelectedStructureOption] = useState<StructureOption | null>(null);
+  const [generatePreview, setGeneratePreview] = useState<GenerateInvoicesPreview | null>(null);
+  const [generatePreviewError, setGeneratePreviewError] = useState('');
+  const [generatePreviewLoading, setGeneratePreviewLoading] = useState(false);
+  const [newFeeTypeMode, setNewFeeTypeMode] = useState(false);
+  const [countedCash, setCountedCash] = useState('');
+  const [ledgerStudentLabel, setLedgerStudentLabel] = useState('');
+  const [invoiceStudentLabel, setInvoiceStudentLabel] = useState('');
+  const [reallocateRows, setReallocateRows] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setPendingReversal(null);
@@ -152,7 +173,8 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
     }
   }, [reversalStorageKey]);
 
-  const structuresQuery = useFeeStructures({ page: 1, limit: 100 });
+  const feeTypesQuery = useFeeTypes();
+  const currentYearQuery = useCurrentAcademicYear();
   const invoicesQuery = useFeeInvoices({
     page: invoiceFilters.page,
     limit: invoiceFilters.limit,
@@ -163,7 +185,10 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   const invoiceDetailsQuery = useFeeInvoice(selectedInvoiceId);
   const ledgerQuery = useStudentLedger(selectedLedgerStudentId || undefined, { page: 1, limit: 50 });
   const remindersQuery = useReminderCandidates(reminderFilters);
-  const dayCloseQuery = useDayCloseSummary({ date: dayCloseDate }, Boolean(dayCloseDate));
+  const dayCloseQuery = useDayCloseSummary(
+    { date: dayCloseDate, cashierUserId: closeDayCashierUserId || user?.id || undefined },
+    Boolean(dayCloseDate),
+  );
   const exceptionsQuery = useFinanceExceptions(exceptionFilters);
   const timelineQuery = useInvoiceTimeline(selectedInvoiceId);
   const receiptQuery = useQuery({
@@ -187,7 +212,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   const reallocatePaymentMutation = useReallocatePayment();
 
   const isAnyLoading =
-    structuresQuery.isLoading ||
     invoicesQuery.isLoading ||
     invoiceDetailsQuery.isLoading ||
     ledgerQuery.isLoading ||
@@ -255,7 +279,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   const errorMessage =
     workspaceError ||
     extractFirstErrorMessage([
-      structuresQuery.error,
       invoicesQuery.error,
       invoiceDetailsQuery.error,
       ledgerQuery.error,
@@ -278,17 +301,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
       reversePaymentMutation.error,
       reallocatePaymentMutation.error,
     ]);
-
-  const parseAllocationsCsv = (raw: string) =>
-    raw
-      .split(',')
-      .map((item) => item.trim())
-      .filter(Boolean)
-      .map((pair) => {
-        const [installmentId, amount] = pair.split(':').map((x) => x.trim());
-        return { installmentId, amount: Number(amount) };
-      })
-      .filter((item) => item.installmentId && Number.isFinite(item.amount) && item.amount > 0);
 
   const loadInvoiceOptions = useCallback(async (search: string) => {
     const response = await feesFinanceApi.listInvoices({
@@ -332,8 +344,17 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   }, []);
 
   const selectedStructure = useMemo(
-    () => (structuresQuery.data?.data || []).find((item: any) => item.id === generateForm.structureId) || null,
-    [generateForm.structureId, structuresQuery.data],
+    () =>
+      selectedStructureOption && selectedStructureOption.value === generateForm.structureId
+        ? {
+            id: selectedStructureOption.value,
+            academicYearId: selectedStructureOption.academicYearId,
+            gradeLevelId: selectedStructureOption.gradeLevelId,
+            classId: selectedStructureOption.classId,
+            scope: selectedStructureOption.scope,
+          }
+        : null,
+    [generateForm.structureId, selectedStructureOption],
   );
   const paymentPlansQuery = useFeePaymentPlans({
     academicYearId: selectedStructure?.academicYearId || undefined,
@@ -384,14 +405,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   }, [scheduledDueDate]);
 
   const invoices = useMemo(() => invoicesQuery.data?.data || [], [invoicesQuery.data]);
-  const studentOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const inv of invoices) {
-      if (!map.has(inv.studentId)) map.set(inv.studentId, inv.studentName);
-    }
-    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
-  }, [invoices]);
-
   const selectedInvoice = useMemo(
     () => invoices.find((x) => x.id === selectedInvoiceId),
     [invoices, selectedInvoiceId],
@@ -482,12 +495,130 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
 
   useEffect(() => {
     if (!selectedInvoiceId || !selectedInvoice) return;
-    setPaymentForm((prev) => ({ ...prev, invoiceId: selectedInvoiceId, studentId: selectedInvoice.studentId }));
     setAdjustmentForm((prev) => ({ ...prev, invoiceId: selectedInvoiceId, studentId: selectedInvoice.studentId }));
     if (!selectedLedgerStudentId) {
       setSelectedLedgerStudentId(selectedInvoice.studentId);
     }
   }, [selectedInvoiceId, selectedInvoice, selectedLedgerStudentId]);
+
+  const loadStudents = useMemo(() => loadStudentOptions(locale), [locale]);
+  const loadYears = useMemo(() => loadAcademicYearOptions(locale), [locale]);
+  const loadGrades = useMemo(() => loadGradeLevelOptions(locale), [locale]);
+  const loadStructureClasses = useMemo(
+    () => loadClassOptions(locale, structureForm.gradeLevelId || undefined),
+    [locale, structureForm.gradeLevelId],
+  );
+  const loadGenerateClasses = useMemo(
+    () => loadClassOptions(locale, generateForm.gradeLevelId || undefined),
+    [locale, generateForm.gradeLevelId],
+  );
+  const loadStructures = useCallback(
+    async (search: string) => {
+      const options = await loadStructureOptions(locale)(search);
+      setStructureLabels((prev) => {
+        const next = { ...prev };
+        for (const option of options) next[option.value] = option.label;
+        return next;
+      });
+      return options;
+    },
+    [locale],
+  );
+  const loadFeeTypes = useMemo(() => loadFeeTypeOptions(), []);
+
+  // Current academic year prefilled in the structure form.
+  useEffect(() => {
+    const year = currentYearQuery.data;
+    if (!year?.id) return;
+    setStructureForm((prev) =>
+      prev.academicYearId ? prev : { ...prev, academicYearId: year.id },
+    );
+    setStructureLabels((prev) =>
+      prev[year.id] ? prev : { ...prev, [year.id]: locale.startsWith('ar') && year.nameAr ? year.nameAr : year.name },
+    );
+  }, [currentYearQuery.data, locale]);
+
+  // Waive amount prefilled with the remaining balance of the chosen invoice.
+  const waiveBalance = getInvoiceSnapshot(selectedInvoiceId)?.balanceAmount;
+  const waiveSeededFor = useRef('');
+  useEffect(() => {
+    if (!selectedInvoiceId || typeof waiveBalance !== 'number') return;
+    if (waiveSeededFor.current === selectedInvoiceId) return;
+    waiveSeededFor.current = selectedInvoiceId;
+    setWaiveAmount(waiveBalance > 0 ? String(roundMoney(waiveBalance)) : '');
+  }, [selectedInvoiceId, waiveBalance]);
+
+  // Reverse amount prefilled with the full payment amount.
+  const reverseSeededFor = useRef('');
+  useEffect(() => {
+    if (!reverseForm.paymentId || pendingReversal) return;
+    if (reverseSeededFor.current === reverseForm.paymentId) return;
+    const payment = (invoiceDetailsQuery.data?.payments || []).find((row) => row.id === reverseForm.paymentId);
+    if (!payment) return;
+    reverseSeededFor.current = reverseForm.paymentId;
+    setReverseForm((prev) => ({ ...prev, amount: String(roundMoney(payment.amount)) }));
+  }, [reverseForm.paymentId, pendingReversal, invoiceDetailsQuery.data]);
+
+  // Reallocation rows seeded from the payment's current allocations.
+  const reallocateSeededFor = useRef('');
+  useEffect(() => {
+    if (!reallocateForm.paymentId) return;
+    if (reallocateSeededFor.current === reallocateForm.paymentId) return;
+    const payment: any = (invoiceDetailsQuery.data?.payments || []).find(
+      (row) => row.id === reallocateForm.paymentId,
+    );
+    if (!payment) return;
+    reallocateSeededFor.current = reallocateForm.paymentId;
+    const rows: Record<string, string> = {};
+    for (const allocation of payment.allocations || []) {
+      rows[allocation.installmentId] = String(roundMoney(Number(allocation.amount)));
+    }
+    setReallocateRows(rows);
+  }, [reallocateForm.paymentId, invoiceDetailsQuery.data]);
+
+  // Live generation preview: "X فاتورة بإجمالي Y" before committing.
+  const generatePreviewKey = [
+    generateForm.structureId,
+    generateForm.classId,
+    generateForm.gradeLevelId,
+    generateForm.termIds.join(','),
+    generateForm.applySiblingDiscounts,
+    isGenerateModalOpen,
+  ].join('|');
+  useEffect(() => {
+    if (!isGenerateModalOpen || !generateForm.structureId) {
+      setGeneratePreview(null);
+      setGeneratePreviewError('');
+      return;
+    }
+    let cancelled = false;
+    setGeneratePreviewLoading(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await feesFinanceApi.previewGenerateInvoices({
+          structureId: generateForm.structureId,
+          classId: generateForm.classId || undefined,
+          gradeLevelId: generateForm.gradeLevelId || undefined,
+          termIds: generateForm.termIds.length ? generateForm.termIds : undefined,
+          applySiblingDiscounts: generateForm.applySiblingDiscounts,
+        });
+        if (cancelled) return;
+        setGeneratePreview(response.data);
+        setGeneratePreviewError('');
+      } catch (error: any) {
+        if (cancelled) return;
+        setGeneratePreview(null);
+        setGeneratePreviewError(error?.response?.data?.message || t('lookups.previewFailed'));
+      } finally {
+        if (!cancelled) setGeneratePreviewLoading(false);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [generatePreviewKey]);
 
   const confirmAction = (label: string) => {
     if (typeof window === 'undefined') return true;
@@ -507,8 +638,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
 
   const structureAmount = Number(structureForm.amount);
   const structureInstallments = Number(structureForm.installments);
-  const generateHasScope = Boolean(generateForm.classId || generateForm.gradeLevelId);
-  const paymentAmount = Number(paymentForm.amount);
   const adjustmentAmount = Number(adjustmentForm.amount);
   const reverseAmount = Number(reverseForm.amount);
   const closeDayAllowed = Boolean(dayCloseDate) && !closeDayMutation.isPending;
@@ -520,18 +649,11 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
     structureAmount > 0 &&
     Number.isFinite(structureInstallments) &&
     structureInstallments >= 1 &&
-    Boolean(structureForm.academicYearId.trim());
+    Boolean(structureForm.academicYearId.trim()) &&
+    (structureForm.scope !== 'Grade' || Boolean(structureForm.gradeLevelId)) &&
+    (structureForm.scope !== 'Class' || Boolean(structureForm.classId));
 
-  const isGenerateValid =
-    Boolean(generateForm.structureId) &&
-    Boolean(generateForm.dueDate) &&
-    generateHasScope;
-
-  const isPaymentValid =
-    Boolean(paymentForm.invoiceId) &&
-    Number.isFinite(paymentAmount) &&
-    paymentAmount > 0 &&
-    Boolean(paymentForm.method);
+  const isGenerateValid = Boolean(generateForm.structureId) && Boolean(generateForm.dueDate);
 
   const isAdjustmentValid =
     Boolean(adjustmentForm.invoiceId) &&
@@ -539,7 +661,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
     adjustmentAmount > 0 &&
     Boolean(adjustmentForm.reason.trim()) &&
     Boolean(adjustmentForm.effectiveDate);
-  const paymentWriteBlockedReason = getWriteBlockedReason(paymentForm.invoiceId);
   const adjustmentWriteBlockedReason = getWriteBlockedReason(adjustmentForm.invoiceId);
 
   const isReverseValid =
@@ -627,14 +748,20 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
               { value: 'Overdue', label: t('invoices.statusOverdue') },
             ]}
           />
-          <Select
+          <AsyncFilterCombobox
             label={t('invoices.student')}
             value={invoiceStudentFilter}
-            onChange={(value) => {
+            valueLabel={invoiceStudentLabel}
+            placeholder={t('common.all')}
+            searchPlaceholder={t('cashier.studentSearch')}
+            onChange={(value, option) => {
               setInvoiceStudentFilter(value);
+              setInvoiceStudentLabel(option?.label || '');
               setInvoiceFilters((p) => ({ ...p, page: 1 }));
             }}
-            options={[{ value: '', label: t('common.all') }, ...studentOptions]}
+            loadOptions={loadStudents}
+            minChars={0}
+            debounceMs={250}
           />
           <Select
             label={t('invoices.rows')}
@@ -726,6 +853,9 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
           <Button disabled={!selectedInvoiceId || mutationBusy} onClick={() => selectedInvoiceId && confirmAction(t('slice2.confirm.reopen')) && reopenInvoiceMutation.mutate({ id: selectedInvoiceId, payload: { reason: invoiceActionReason || undefined } }, { onSuccess: () => setWorkspaceSuccess(t('success.invoiceReopened')) })}>{t('slice2.actions.reopen')}</Button>
           <Button disabled={!selectedInvoiceId || !waiveAmount || mutationBusy} onClick={() => selectedInvoiceId && confirmAction(t('slice2.confirm.waive')) && waiveInvoiceMutation.mutate({ id: selectedInvoiceId, payload: { amount: Number(waiveAmount), reason: invoiceActionReason || t('success.waiveDefaultReason') } }, { onSuccess: () => setWorkspaceSuccess(t('success.balanceWaived')) })}>{t('slice2.actions.waive')}</Button>
         </div>
+        {typeof waiveBalance === 'number' && waiveBalance > 0 ? (
+          <p className='mt-2 text-xs text-text-secondary'>{t('lookups.waivePrefilled')}</p>
+        ) : null}
         {selectedInvoice?.lifecycle ? (
           <p className='mt-3 text-xs text-text-secondary'>
             {t('slice2.lifecycleState')}: {selectedInvoice.lifecycle.isVoided ? t('slice2.stateVoided') : selectedInvoice.lifecycle.isLocked ? t('slice2.stateLocked') : t('slice2.stateNormal')}
@@ -735,29 +865,14 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
       ) : null}
 
       {activeTab === 'payments' ? (
-      <div className='grid gap-6 lg:grid-cols-2'>
-        <section className='rounded-2xl border border-border-light bg-surface-primary p-5'>
-          <h2 className='mb-3 text-lg font-semibold text-text-primary'>{t('payments.title')}</h2>
-          <p className='text-sm text-text-secondary'>{t('slice2.confirm.postPayment')}</p>
-          <div className='mt-4 flex items-center gap-3'>
-            <Button
-              onClick={() => {
-                setWorkspaceError('');
-                setPaymentModalOpen(true);
-              }}
-            >
-              {t('actions.postPayment')}
-            </Button>
-            {!isPaymentValid ? <p className='text-xs text-text-secondary'>{t('payments.invoiceId')} + {t('payments.amount')}</p> : null}
-          </div>
-        </section>
-
+      <div className='space-y-6'>
+        <CashierCollect onCollected={(paymentId) => setReceiptPaymentId(paymentId)} />
         <section className='rounded-2xl border border-border-light bg-surface-primary p-5'>
           <h2 className='mb-3 text-lg font-semibold text-text-primary'>{t('slice2.receiptTitle')}</h2>
-          <div className='flex gap-3'>
+          <div className='max-w-md'>
             <Select label={t('slice2.paymentId')} value={receiptPaymentId} onChange={setReceiptPaymentId} options={[{ value: '', label: t('common.select') }, ...paymentOptions]} />
           </div>
-          {receiptQuery.data ? <p className='mt-2 text-sm text-text-secondary'>{receiptQuery.data.receiptNumber} - {receiptQuery.data.amount}</p> : null}
+          {receiptQuery.data ? <ReceiptCard receipt={receiptQuery.data} /> : null}
         </section>
       </div>
       ) : null}
@@ -771,12 +886,22 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
           <Button disabled={recalculateOverdueMutation.isPending} onClick={() => recalculateOverdueMutation.mutate(today())}>{t('slice2.actions.recalculateOverdue')}</Button>
         </div>
         <div className='mt-3 grid gap-3 md:grid-cols-3'>
-          <Input placeholder={t('slice3.cashierUserId')} value={closeDayCashierUserId} onChange={(e) => setCloseDayCashierUserId(e.target.value)} />
+          <div className='rounded-xl border border-border-light bg-surface-tertiary p-3'>
+            <p className='text-xs text-text-secondary'>{t('lookups.dayCloseCashier')}</p>
+            <p className='font-semibold text-text-primary'>
+              {(user as any)?.fullName || (user as any)?.nameAr || (user as any)?.name || t('lookups.dayCloseMe')}
+            </p>
+            <p className='text-xs text-text-secondary'>{t('lookups.dayCloseMe')} · {dayCloseDate}</p>
+          </div>
+          <div>
+            <p className='mb-1 text-sm font-medium text-text-primary'>{t('lookups.countedCash')}</p>
+            <Input type='number' min='0' step='0.01' inputMode='decimal' value={countedCash} onChange={(e) => setCountedCash(e.target.value)} placeholder='0.00' />
+          </div>
           <Button
             disabled={!closeDayAllowed}
             onClick={() =>
               confirmAction(t('slice3.confirm.closeDay')) &&
-              closeDayMutation.mutate({ date: dayCloseDate, cashierUserId: closeDayCashierUserId || undefined })
+              closeDayMutation.mutate({ date: dayCloseDate, cashierUserId: closeDayCashierUserId || user?.id || undefined })
             }
           >
             {t('slice3.actions.closeDay')}
@@ -799,6 +924,23 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
               <p className='text-xs text-text-secondary' key={row.method}>{row.method}: {row.count} / {row.total}</p>
             ))}
             <p className='mt-2 text-xs text-text-secondary'>{t('slice3.reversalsTotal')}: {dayCloseQuery.data?.reversalsTotal ?? 0}</p>
+            <div className='mt-3 rounded-xl border border-border-light bg-surface-tertiary p-3'>
+              <p className='text-sm text-text-secondary'>{t('lookups.expectedCash')}</p>
+              <p className='text-xl font-semibold'>{formatMoney(locale, dayCloseQuery.data?.expectedCashTotal ?? 0)}</p>
+              <p className='mt-1 text-xs text-text-secondary'>{t('lookups.expectedHint')}</p>
+              {countedCash !== '' && Number.isFinite(Number(countedCash)) ? (
+                (() => {
+                  const diff = roundMoney(Number(countedCash) - (dayCloseQuery.data?.expectedCashTotal ?? 0));
+                  return (
+                    <p className={`mt-2 text-sm font-semibold ${diff === 0 ? 'text-success-dark' : 'text-error-dark'}`}>
+                      {diff === 0
+                        ? t('lookups.cashBalanced')
+                        : `${t('lookups.cashDifference')}: ${formatMoney(locale, diff)}`}
+                    </p>
+                  );
+                })()
+              ) : null}
+            </div>
           </div>
         </div>
       </section>
@@ -813,6 +955,10 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
             <Button
               onClick={() => {
                 setWorkspaceError('');
+                const balance = getInvoiceSnapshot(adjustmentForm.invoiceId)?.balanceAmount;
+                if (typeof balance === 'number' && balance > 0) {
+                  setAdjustmentForm((prev) => ({ ...prev, amount: String(roundMoney(balance)) }));
+                }
                 setAdjustmentModalOpen(true);
               }}
             >
@@ -826,6 +972,7 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
             <h3 className='text-sm font-semibold'>{t('slice3.reverseTitle')}</h3>
             <Select disabled={Boolean(pendingReversal) || reversePaymentMutation.isPending} label={t('slice3.paymentId')} value={reverseForm.paymentId} onChange={(value) => setReverseForm((p) => ({ ...p, paymentId: value }))} options={[{ value: '', label: t('common.select') }, ...(pendingReversal && !paymentOptions.some((option) => option.value === pendingReversal.id) ? [{ value: pendingReversal.id, label: t('slice3.savedPayment') }] : []), ...paymentOptions]} />
             <Input disabled={Boolean(pendingReversal) || reversePaymentMutation.isPending} type='number' placeholder={t('slice3.reverseAmount')} value={reverseForm.amount} onChange={(e) => setReverseForm((p) => ({ ...p, amount: e.target.value }))} />
+            {reverseForm.paymentId && !pendingReversal ? <p className='text-xs text-text-secondary'>{t('lookups.reversePrefilled')}</p> : null}
             <Input disabled={Boolean(pendingReversal) || reversePaymentMutation.isPending} placeholder={t('slice3.reason')} value={reverseForm.reason} onChange={(e) => setReverseForm((p) => ({ ...p, reason: e.target.value }))} />
             {pendingReversal && !reversePaymentMutation.isPending && <p role='status' className='text-sm text-text-secondary'>{t('slice3.reverseUncertain')}</p>}
             {reversalStorageError && <p role='alert' className='text-sm text-error-600'>{t('slice3.reverseStorageError')}</p>}
@@ -867,17 +1014,60 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
           </div>
           <div className='space-y-2'>
             <h3 className='text-sm font-semibold'>{t('slice3.reallocateTitle')}</h3>
-            <Select label={t('slice3.paymentId')} value={reallocateForm.paymentId} onChange={(value) => setReallocateForm((p) => ({ ...p, paymentId: value }))} options={[{ value: '', label: t('common.select') }, ...paymentOptions]} />
-            <Input placeholder={t('slice3.allocationsCsv')} value={reallocateForm.allocationsCsv} onChange={(e) => setReallocateForm((p) => ({ ...p, allocationsCsv: e.target.value }))} />
+            <Select label={t('slice3.paymentId')} value={reallocateForm.paymentId} onChange={(value) => { reallocateSeededFor.current = ''; setReallocateForm((p) => ({ ...p, paymentId: value })); }} options={[{ value: '', label: t('common.select') }, ...paymentOptions]} />
+            <p className='text-xs text-text-secondary'>{t('lookups.reallocateHint')}</p>
+            {(invoiceDetailsQuery.data?.installments || []).map((installment) => (
+              <div key={installment.id} className='flex items-center gap-3 rounded-lg border border-border-light px-3 py-2'>
+                <span className='min-w-28 text-sm text-text-primary'>
+                  {t('cashier.installmentN', { n: installment.sequenceNo })}
+                </span>
+                <span className='text-xs text-text-secondary'>
+                  {t('lookups.installmentBalance')}: {formatMoney(locale, installment.balance)} · {new Date(installment.dueDate).toLocaleDateString(locale)}
+                </span>
+                <Input
+                  type='number'
+                  min='0'
+                  step='0.01'
+                  inputMode='decimal'
+                  className='ms-auto max-w-32'
+                  value={reallocateRows[installment.id] ?? ''}
+                  onChange={(e) => setReallocateRows((prev) => ({ ...prev, [installment.id]: e.target.value }))}
+                  placeholder='0.00'
+                />
+              </div>
+            ))}
+            {(() => {
+              const payment = (invoiceDetailsQuery.data?.payments || []).find((row) => row.id === reallocateForm.paymentId);
+              const allocated = roundMoney(
+                Object.values(reallocateRows).reduce((sum, value) => sum + (Number(value) || 0), 0),
+              );
+              const paymentAmount = payment?.amount || 0;
+              return reallocateForm.paymentId ? (
+                <p className={`text-sm font-semibold ${allocated === roundMoney(paymentAmount) ? 'text-success-dark' : 'text-error-dark'}`}>
+                  {t('lookups.reallocateTotal', {
+                    allocated: formatMoney(locale, allocated),
+                    payment: formatMoney(locale, paymentAmount),
+                    remaining: formatMoney(locale, roundMoney(paymentAmount - allocated)),
+                  })}
+                </p>
+              ) : null;
+            })()}
             <Input placeholder={t('slice3.reason')} value={reallocateForm.reason} onChange={(e) => setReallocateForm((p) => ({ ...p, reason: e.target.value }))} />
             <Button
-              disabled={!reallocateForm.paymentId || !reallocateForm.allocationsCsv || reallocatePaymentMutation.isPending}
+              disabled={
+                !reallocateForm.paymentId ||
+                reallocatePaymentMutation.isPending ||
+                roundMoney(Object.values(reallocateRows).reduce((sum, value) => sum + (Number(value) || 0), 0)) !==
+                  roundMoney((invoiceDetailsQuery.data?.payments || []).find((row) => row.id === reallocateForm.paymentId)?.amount || 0)
+              }
               onClick={() =>
                 confirmAction(t('slice3.confirm.reallocate')) &&
                 reallocatePaymentMutation.mutate({
                   id: reallocateForm.paymentId,
                   payload: {
-                    allocations: parseAllocationsCsv(reallocateForm.allocationsCsv),
+                    allocations: Object.entries(reallocateRows)
+                      .map(([installmentId, value]) => ({ installmentId, amount: Number(value) }))
+                      .filter((row) => Number.isFinite(row.amount) && row.amount > 0),
                     reason: reallocateForm.reason || t('success.allocationCorrectionDefaultReason'),
                   },
                 })
@@ -930,8 +1120,21 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
       {activeTab === 'ledger' ? (
       <section className='rounded-2xl border border-border-light bg-surface-primary p-5'>
         <h2 className='mb-3 text-lg font-semibold text-text-primary'>{t('ledger.title')}</h2>
-        <div className='mb-3 flex gap-3'>
-          <Input placeholder={t('ledger.studentId')} value={selectedLedgerStudentId} onChange={(e) => setSelectedLedgerStudentId(e.target.value)} />
+        <div className='mb-3 max-w-xl'>
+          <AsyncFilterCombobox
+            label={t('ledger.studentId')}
+            value={selectedLedgerStudentId}
+            valueLabel={ledgerStudentLabel}
+            placeholder={t('common.select')}
+            searchPlaceholder={t('lookups.ledgerStudentSearch')}
+            onChange={(value, option) => {
+              setSelectedLedgerStudentId(value);
+              setLedgerStudentLabel(option?.label || '');
+            }}
+            loadOptions={loadStudents}
+            minChars={0}
+            debounceMs={250}
+          />
         </div>
         <p className='mb-3 text-sm text-text-secondary'>{t('ledger.balance')}: {ledgerQuery.data?.balance || 0}</p>
       </section>
@@ -972,8 +1175,40 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
             />
           </div>
           <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('structures.feeType')}</p>
-            <Input value={structureForm.feeType} onChange={(e) => setStructureForm((p) => ({ ...p, feeType: e.target.value }))} />
+            {newFeeTypeMode || (feeTypesQuery.data && feeTypesQuery.data.length === 0) ? (
+              <>
+                <p className='mb-1 text-sm font-medium text-text-primary'>{t('lookups.newFeeType')}</p>
+                <Input
+                  value={structureForm.feeType}
+                  onChange={(e) => setStructureForm((p) => ({ ...p, feeType: e.target.value }))}
+                  placeholder={t('lookups.newFeeTypePlaceholder')}
+                />
+              </>
+            ) : (
+              <AsyncFilterCombobox
+                label={t('structures.feeType')}
+                value={structureForm.feeType}
+                valueLabel={structureForm.feeType}
+                placeholder={t('common.select')}
+                searchPlaceholder={t('lookups.feeTypeSearch')}
+                onChange={(value) => setStructureForm((p) => ({ ...p, feeType: value }))}
+                loadOptions={loadFeeTypes}
+                minChars={0}
+                debounceMs={0}
+              />
+            )}
+            {feeTypesQuery.data && feeTypesQuery.data.length > 0 ? (
+              <button
+                type='button'
+                className='mt-1 text-xs font-medium text-primary hover:underline'
+                onClick={() => {
+                  setNewFeeTypeMode((prev) => !prev);
+                  setStructureForm((p) => ({ ...p, feeType: '' }));
+                }}
+              >
+                {newFeeTypeMode ? t('lookups.feeTypeSearch') : t('lookups.newFeeType')}
+              </button>
+            ) : null}
           </div>
           <div>
             <p className='mb-1 text-sm font-medium text-text-primary'>{t('structures.titleField')}</p>
@@ -984,17 +1219,51 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
             <Input type='number' value={structureForm.amount} onChange={(e) => setStructureForm((p) => ({ ...p, amount: e.target.value }))} />
           </div>
           <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('structures.academicYearId')}</p>
-            <Input value={structureForm.academicYearId} onChange={(e) => setStructureForm((p) => ({ ...p, academicYearId: e.target.value }))} />
+            <p className='mb-1 text-sm font-medium text-text-primary'>{t('structures.installments')}</p>
+            <Input type='number' min='1' step='1' value={structureForm.installments} onChange={(e) => setStructureForm((p) => ({ ...p, installments: e.target.value }))} />
           </div>
-          <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('structures.gradeLevelId')}</p>
-            <Input value={structureForm.gradeLevelId} onChange={(e) => setStructureForm((p) => ({ ...p, gradeLevelId: e.target.value }))} />
-          </div>
-          <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('structures.classId')}</p>
-            <Input value={structureForm.classId} onChange={(e) => setStructureForm((p) => ({ ...p, classId: e.target.value }))} />
-          </div>
+          <AsyncFilterCombobox
+            label={t('structures.academicYearId')}
+            value={structureForm.academicYearId}
+            valueLabel={structureLabels[structureForm.academicYearId]}
+            placeholder={t('common.select')}
+            searchPlaceholder={t('lookups.searchPlaceholder')}
+            onChange={(value, option) => {
+              setStructureForm((p) => ({ ...p, academicYearId: value }));
+              if (option) setStructureLabels((prev) => ({ ...prev, [value]: option.label }));
+            }}
+            loadOptions={loadYears}
+            minChars={0}
+            debounceMs={250}
+          />
+          <AsyncFilterCombobox
+            label={t('structures.gradeLevelId')}
+            value={structureForm.gradeLevelId}
+            valueLabel={structureLabels[structureForm.gradeLevelId]}
+            placeholder={t('common.optional')}
+            searchPlaceholder={t('lookups.searchPlaceholder')}
+            onChange={(value, option) => {
+              setStructureForm((p) => ({ ...p, gradeLevelId: value, classId: '' }));
+              if (option) setStructureLabels((prev) => ({ ...prev, [value]: option.label }));
+            }}
+            loadOptions={loadGrades}
+            minChars={0}
+            debounceMs={250}
+          />
+          <AsyncFilterCombobox
+            label={t('structures.classId')}
+            value={structureForm.classId}
+            valueLabel={structureLabels[structureForm.classId]}
+            placeholder={t('common.optional')}
+            searchPlaceholder={t('lookups.searchPlaceholder')}
+            onChange={(value, option) => {
+              setStructureForm((p) => ({ ...p, classId: value }));
+              if (option) setStructureLabels((prev) => ({ ...prev, [value]: option.label }));
+            }}
+            loadOptions={loadStructureClasses}
+            minChars={0}
+            debounceMs={250}
+          />
         </div>
         {!isStructureValid ? <p className='mt-3 text-xs text-text-secondary'>{t('structures.feeType')} + {t('structures.titleField')} + {t('structures.amount')} + {t('structures.academicYearId')}</p> : null}
         <div className='mt-4 flex justify-end gap-2'>
@@ -1029,17 +1298,27 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
           </button>
         </div>
         <div className='grid gap-3 md:grid-cols-2'>
-          <div>
-            <Select
-              label={t('invoices.structureId')}
-              value={generateForm.structureId}
-              onChange={(value) => setGenerateForm((p) => ({ ...p, structureId: value, termIds: [], paymentOptionId: '' }))}
-              options={[
-                { value: '', label: t('common.optional') },
-                ...((structuresQuery.data?.data || []).map((s: any) => ({ value: s.id, label: s.title })) as any[]),
-              ]}
-            />
-          </div>
+          <AsyncFilterCombobox
+            label={t('invoices.structureId')}
+            value={generateForm.structureId}
+            valueLabel={structureLabels[generateForm.structureId]}
+            placeholder={t('common.select')}
+            searchPlaceholder={t('lookups.structureSearch')}
+            onChange={(value, option) => {
+              setSelectedStructureOption((option as StructureOption) || null);
+              setGenerateForm((p) => ({
+                ...p,
+                structureId: value,
+                gradeLevelId: (option as StructureOption)?.gradeLevelId || '',
+                classId: (option as StructureOption)?.classId || '',
+                termIds: [],
+                paymentOptionId: '',
+              }));
+            }}
+            loadOptions={loadStructures}
+            minChars={0}
+            debounceMs={250}
+          />
           <div>
             <Select
               label={t('invoices.paymentOption')}
@@ -1087,32 +1366,34 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
               </Button>
             </div>
           </div>
-          <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('invoices.classId')}</p>
-            <Input
-              value={generateForm.classId}
-              onChange={(e) =>
-                setGenerateForm((p) => ({
-                  ...p,
-                  classId: e.target.value,
-                  termIds: [],
-                }))
-              }
-            />
-          </div>
-          <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('invoices.gradeLevelId')}</p>
-            <Input
-              value={generateForm.gradeLevelId}
-              onChange={(e) =>
-                setGenerateForm((p) => ({
-                  ...p,
-                  gradeLevelId: e.target.value,
-                  termIds: [],
-                }))
-              }
-            />
-          </div>
+          <AsyncFilterCombobox
+            label={t('invoices.gradeLevelId')}
+            value={generateForm.gradeLevelId}
+            valueLabel={structureLabels[generateForm.gradeLevelId]}
+            placeholder={t('common.optional')}
+            searchPlaceholder={t('lookups.searchPlaceholder')}
+            onChange={(value, option) => {
+              setGenerateForm((p) => ({ ...p, gradeLevelId: value, classId: '' }));
+              if (option) setStructureLabels((prev) => ({ ...prev, [value]: option.label }));
+            }}
+            loadOptions={loadGrades}
+            minChars={0}
+            debounceMs={250}
+          />
+          <AsyncFilterCombobox
+            label={t('invoices.classId')}
+            value={generateForm.classId}
+            valueLabel={structureLabels[generateForm.classId]}
+            placeholder={t('common.optional')}
+            searchPlaceholder={t('lookups.searchPlaceholder')}
+            onChange={(value, option) => {
+              setGenerateForm((p) => ({ ...p, classId: value }));
+              if (option) setStructureLabels((prev) => ({ ...prev, [value]: option.label }));
+            }}
+            loadOptions={loadGenerateClasses}
+            minChars={0}
+            debounceMs={250}
+          />
           <div>
             <p className='mb-1 text-sm font-medium text-text-primary'>{t('invoices.generateTitle')}</p>
             <DatePicker
@@ -1137,11 +1418,56 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
             </p>
           </div>
         </div>
+        <div className='mt-4 rounded-xl border border-border-light bg-surface-tertiary p-4' aria-live='polite'>
+          <p className='text-sm font-semibold text-text-primary'>{t('lookups.previewTitle')}</p>
+          {generatePreviewLoading ? (
+            <p className='mt-1 text-sm text-text-secondary'>{t('lookups.previewLoading')}</p>
+          ) : generatePreviewError ? (
+            <p className='mt-1 text-sm text-error-dark'>{generatePreviewError}</p>
+          ) : generatePreview ? (
+            <>
+              <p className='mt-1 text-base font-semibold text-text-primary'>
+                {t('lookups.previewSummary', {
+                  newCount: generatePreview.newCount,
+                  netTotal: formatMoney(locale, generatePreview.netTotal),
+                  currency: generatePreview.currency,
+                  studentCount: generatePreview.studentCount,
+                })}
+              </p>
+              <p className='mt-1 text-xs text-text-secondary'>
+                {t('lookups.previewPerInvoice', {
+                  amount: formatMoney(locale, generatePreview.amountPerInvoice),
+                  currency: generatePreview.currency,
+                  termCount: generatePreview.termCount,
+                })}
+              </p>
+              {generatePreview.existingCount > 0 ? (
+                <p className='mt-1 text-xs text-text-secondary'>
+                  {t('lookups.previewExisting', { existingCount: generatePreview.existingCount })}
+                </p>
+              ) : null}
+              {generatePreview.siblingDiscountTotal > 0 ? (
+                <p className='mt-1 text-xs text-text-secondary'>
+                  {t('lookups.previewDiscount', {
+                    discount: formatMoney(locale, generatePreview.siblingDiscountTotal),
+                    currency: generatePreview.currency,
+                    gross: formatMoney(locale, generatePreview.grossTotal),
+                  })}
+                </p>
+              ) : null}
+              {generatePreview.blockedReason ? (
+                <p className='mt-1 text-sm font-medium text-error-dark'>{generatePreview.blockedReason}</p>
+              ) : null}
+            </>
+          ) : (
+            <p className='mt-1 text-sm text-text-secondary'>{t('invoices.structureId')}</p>
+          )}
+        </div>
         {!isGenerateValid ? <p className='mt-3 text-xs text-text-secondary'>{t('invoices.structureId')} + {t('invoices.classId')} / {t('invoices.gradeLevelId')} + {t('invoices.generateTitle')}</p> : null}
         <div className='mt-4 flex justify-end gap-2'>
           <Button variant='outline' onClick={() => setGenerateModalOpen(false)}>{tCommon('actions.cancel')}</Button>
           <Button
-            disabled={!isGenerateValid || generateInvoicesMutation.isPending}
+            disabled={!isGenerateValid || generateInvoicesMutation.isPending || generatePreviewLoading || (generatePreview !== null && !generatePreview.canGenerate)}
             onClick={() =>
               generateInvoicesMutation.mutate({
                 structureId: generateForm.structureId || undefined,
@@ -1157,87 +1483,6 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
             }
           >
             {t('actions.generateInvoices')}
-          </Button>
-        </div>
-      </Modal>
-
-      <Modal isOpen={isPaymentModalOpen} onClose={() => setPaymentModalOpen(false)} showCloseButton={false} className='max-w-3xl p-6'>
-        <div className='mb-3 flex items-center justify-between'>
-          <h3 className='text-lg font-semibold text-text-primary'>{t('payments.title')}</h3>
-          <button type='button' onClick={() => setPaymentModalOpen(false)} className='rounded-md px-2 py-1 text-lg font-bold text-error-dark hover:bg-error-dark/10'>
-            &times;
-          </button>
-        </div>
-        <div className='grid gap-3'>
-          <div>
-            <AsyncFilterCombobox
-              label={t('payments.invoiceId')}
-              value={paymentForm.invoiceId}
-              valueLabel={getInvoiceLabel(paymentForm.invoiceId)}
-              placeholder={t('common.select')}
-              searchPlaceholder={t('invoices.searchPlaceholder')}
-              onChange={(value) => {
-                setWorkspaceError('');
-                setPaymentForm((p) => ({ ...p, invoiceId: value }));
-                if (value) {
-                  setSelectedInvoiceId(value);
-                }
-              }}
-              loadOptions={loadInvoiceOptions}
-              minChars={0}
-              debounceMs={0}
-            />
-          </div>
-          <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('payments.amount')}</p>
-            <Input type='number' value={paymentForm.amount} onChange={(e) => setPaymentForm((p) => ({ ...p, amount: e.target.value }))} />
-          </div>
-          <div>
-            <Select label={t('payments.method')} value={paymentForm.method} onChange={(v) => setPaymentForm((p) => ({ ...p, method: v }))} options={[{ value: 'Cash', label: t('payments.methods.cash') }, { value: 'Card', label: t('payments.methods.card') }, { value: 'Online', label: t('payments.methods.online') }, { value: 'BankTransfer', label: t('payments.methods.bankTransfer') }]} />
-          </div>
-          <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('payments.referenceNo')}</p>
-            <Input value={paymentForm.referenceNo} onChange={(e) => setPaymentForm((p) => ({ ...p, referenceNo: e.target.value }))} />
-          </div>
-          <div>
-            <p className='mb-1 text-sm font-medium text-text-primary'>{t('payments.note')}</p>
-            <Input value={paymentForm.note} onChange={(e) => setPaymentForm((p) => ({ ...p, note: e.target.value }))} />
-          </div>
-        </div>
-        {paymentWriteBlockedReason ? <p className='mt-3 text-xs text-error-dark'>{paymentWriteBlockedReason}</p> : null}
-        {!isPaymentValid ? <p className='mt-3 text-xs text-text-secondary'>{t('payments.invoiceId')} + {t('payments.amount')}</p> : null}
-        <div className='mt-4 flex justify-end gap-2'>
-          <Button variant='outline' onClick={() => setPaymentModalOpen(false)}>{tCommon('actions.cancel')}</Button>
-          <Button
-            disabled={!isPaymentValid || Boolean(paymentWriteBlockedReason) || postPaymentMutation.isPending}
-            onClick={() =>
-              (() => {
-                const blockedReason = getWriteBlockedReason(paymentForm.invoiceId);
-                if (blockedReason) {
-                  setWorkspaceError(blockedReason);
-                  return;
-                }
-                setWorkspaceError('');
-                if (!confirmAction(t('slice2.confirm.postPayment'))) return;
-                postPaymentMutation.mutate(
-                  {
-                    invoiceId: paymentForm.invoiceId,
-                    studentId: getInvoiceStudentId(paymentForm.invoiceId) || paymentForm.studentId,
-                    amount: paymentAmount,
-                    method: paymentForm.method as any,
-                    idempotencyKey: idempotencyKey(),
-                    referenceNo: paymentForm.referenceNo || undefined,
-                    note: paymentForm.note || undefined,
-                  },
-                  {
-                    onSuccess: () => setPaymentModalOpen(false),
-                    onError: (error) => setWorkspaceError(extractApiMessage(error) || tCommon('messages.error')),
-                  },
-                );
-              })()
-            }
-          >
-            {t('actions.postPayment')}
           </Button>
         </div>
       </Modal>
@@ -1325,7 +1570,7 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
       <SiblingDiscountPreviewModal
         open={siblingPreviewModalOpen}
         onClose={() => setSiblingPreviewModalOpen(false)}
-        structureOptions={(structuresQuery.data?.data || []).map((s: any) => ({ value: s.id, label: s.title }))}
+        structureOptions={Object.entries(structureLabels).map(([value, label]) => ({ value, label }))}
       />
     </div>
   );

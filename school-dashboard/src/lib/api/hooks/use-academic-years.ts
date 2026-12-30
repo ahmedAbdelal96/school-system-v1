@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { academicYearsApi } from "@/lib/api/academic-years";
+import { fetchAllAcademicYears } from "@/lib/api/entity-lookups";
 import {
   CreateAcademicYearDto,
   UpdateAcademicYearDto,
@@ -27,6 +28,22 @@ export function useAcademicYearList(params?: {
   return useQuery({
     queryKey: academicYearKeys.list(params),
     queryFn: () => academicYearsApi.getAll(params),
+    placeholderData: (previousData) => previousData,
+  });
+}
+
+/** All academic years (every page) for structural year pickers. */
+export function useAllAcademicYears(
+  params?: { search?: string },
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: [...academicYearKeys.lists(), "all-pages", params ?? {}] as const,
+    queryFn: async () => {
+      const data = await fetchAllAcademicYears(params);
+      return { data, total: data.length };
+    },
+    enabled: options?.enabled ?? true,
     placeholderData: (previousData) => previousData,
   });
 }

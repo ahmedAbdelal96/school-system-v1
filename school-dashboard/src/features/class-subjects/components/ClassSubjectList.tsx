@@ -2,17 +2,18 @@
 
 import { useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import { useClassSubjectList, useDeleteClassSubject } from '@/lib/api/hooks/use-class-subjects';
 import { ClassSubjectTable } from './ClassSubjectTable';
 import Button from '@/components/ui/button/Button';
 import { PlusIcon } from 'lucide-react';
-import Select from '@/components/form/Select';
-import { useClassList } from '@/lib/api/hooks/use-classes';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { resolveClassLabel, searchClassOptions } from '@/lib/api/entity-lookups';
 
 export default function ClassSubjectList() {
   const t = useTranslations('classSubjects');
+  const isAr = useLocale().startsWith('ar');
   const router = useRouter();
   const params = useParams();
   const locale = params.locale as string;
@@ -31,10 +32,6 @@ export default function ClassSubjectList() {
   });
 
   // Class List for Filters
-  const { data: classesData } = useClassList({ 
-    schoolId: me?.user?.schoolId,
-    limit: 100 
-  });
 
   const deleteMutation = useDeleteClassSubject();
 
@@ -44,20 +41,20 @@ export default function ClassSubjectList() {
     }
   };
 
-  const classOptions = classesData?.data.map(c => ({ value: c.id, label: c.name })) || [];
-
   return (
     <div className="space-y-6">
       {/* Header with Actions */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         {/* Fitlers */}
         <div className="w-full sm:w-64">
-           <Select
-              options={[{ value: '', label: 'All Classes' }, ...classOptions]}
-              value={selectedClass}
-              onChange={(val) => { setSelectedClass(val as string); setPage(1); }}
-              placeholder={t('form.classPlaceholder')}
-              className="w-full"
+           <AsyncFilterCombobox
+             value={selectedClass}
+             placeholder={t('form.classPlaceholder')}
+             searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+             minChars={1}
+             loadOptions={(search) => searchClassOptions(search, isAr, { schoolId: me?.user?.schoolId })}
+             resolveLabel={(id) => resolveClassLabel(id, isAr)}
+             onChange={(val) => { setSelectedClass(val as string); setPage(1); }}
            />
         </div>
 

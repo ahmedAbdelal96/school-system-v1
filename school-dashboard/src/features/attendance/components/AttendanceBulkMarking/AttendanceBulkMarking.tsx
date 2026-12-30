@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { startTransition, useEffect, useMemo, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { useLocale } from 'next-intl';
@@ -12,12 +12,13 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import Select from '@/components/form/Select';
-import { useClassList, useTeacherClassStudents, useTeacherClasses } from '@/lib/api/hooks/use-classes';
+import { useTeacherClassStudents, useTeacherClasses } from '@/lib/api/hooks/use-classes';
 import { useBulkCheckIn } from '@/lib/api/hooks/use-attendance';
 import { useMe } from '@/lib/api/hooks/use-auth';
-import { useClassTimetable } from '@/lib/api/hooks/use-timetables';
+import { useClassTimetable, useMyCurrentLesson } from '@/lib/api/hooks/use-timetables';
 import { attendanceApi } from '@/lib/api/attendance';
 import { studentsApi } from '@/lib/api/students';
+import { classesApi } from '@/lib/api/classes';
 import { AttendanceLocationType, AttendanceStatus, RecordingMethod } from '@/types/attendance';
 import type { StudentEntity } from '@/types/students';
 import type { TimetableEntity } from '@/types/timetable';
@@ -26,6 +27,30 @@ type BulkStatus = AttendanceStatus | 'Excused';
 type StatusFilter = 'all' | 'unmarked' | BulkStatus;
 
 const DEFAULT_ATTENDANCE_TIME = '08:00';
+
+type AttendanceContextSource = 'current-lesson' | 'last-used' | 'manual';
+
+function readLastUsedContext(role: string): { classId: string; sessionId: string } | null {
+  try {
+    const raw = window.localStorage.getItem(`attendance-bulk-last:${role}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { classId?: string; sessionId?: string };
+    return parsed.classId ? { classId: parsed.classId, sessionId: parsed.sessionId ?? '' } : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveLastUsedContext(role: string, classId: string, sessionId: string): void {
+  try {
+    window.localStorage.setItem(
+      `attendance-bulk-last:${role}`,
+      JSON.stringify({ classId, sessionId }),
+    );
+  } catch {
+    // Local remembering is a convenience only.
+  }
+}
 
 const statusOrder: BulkStatus[] = [
   AttendanceStatus.Present,
@@ -152,13 +177,34 @@ export function AttendanceBulkMarking({ role, manualEntryHref }: AttendanceBulkM
   const [attendance, setAttendance] = useState<Record<string, BulkStatus>>({});
   const [baselineAttendance, setBaselineAttendance] = useState<Record<string, BulkStatus>>({});
   const [hasSaved, setHasSaved] = useState(false);
+  const [contextSource, setContextSource] = useState<AttendanceContextSource>('manual');
+  const contextPrefilledRef = useRef(false);
 
   const bulkCheckIn = useBulkCheckIn({ suppressSuccessToast: false, suppressErrorToast: false });
+  // All classes, page by page — no selectable-list cap.
   const {
     data: adminClassesData,
     isLoading: isAdminClassesLoading,
     isError: isAdminClassesError,
-  } = useClassList({ page: 1, limit: 100 }, { enabled: role === 'admin' });
+  } = useQuery({
+    queryKey: ['attendance-bulk-classes'],
+    enabled: role === 'admin',
+    queryFn: async () => {
+      const all = [];
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const response = await classesApi.getAll({ page, limit: 50, sortBy: 'name', sortOrder: 'asc' });
+        all.push(...response.data.data);
+        totalPages = response.data.totalPages || 1;
+        page += 1;
+      } while (page <= totalPages);
+      return all;
+    },
+  });
+  const { data: myLessonContext, isLoading: isMyLessonLoading } = useMyCurrentLesson(
+    role === 'teacher',
+  );
   const {
     data: teacherClassesData,
     isLoading: isTeacherClassesLoading,
@@ -171,15 +217,29 @@ export function AttendanceBulkMarking({ role, manualEntryHref }: AttendanceBulkM
     isError: isTeacherRosterError,
   } = useTeacherClassStudents(classId, { enabled: role === 'teacher' && !!classId });
 
-  const classes = role === 'teacher' ? teacherClassesData ?? [] : adminClassesData?.data ?? [];
+  const classes = role === 'teacher' ? teacherClassesData ?? [] : adminClassesData ?? [];
   const isClassesLoading = role === 'teacher' ? isTeacherClassesLoading : isAdminClassesLoading;
   const isClassesError = role === 'teacher' ? isTeacherClassesError : isAdminClassesError;
+  const lessonClassOption =
+    myLessonContext?.lesson?.classId &&
+    !classes.some((c) => c.id === myLessonContext.lesson?.classId)
+      ? [
+          {
+            value: myLessonContext.lesson.classId,
+            label:
+              (locale === 'ar'
+                ? myLessonContext.lesson.classNameAr || myLessonContext.lesson.className
+                : myLessonContext.lesson.className) || myLessonContext.lesson.classId,
+          },
+        ]
+      : [];
   const classOptions = [
     { value: '', label: locale === 'ar' ? 'اختر الفصل' : 'Select class' },
     ...classes.map((c) => ({
       value: c.id,
       label: locale === 'ar' ? (c.nameAr || c.name) : c.name,
     })),
+    ...lessonClassOption,
   ];
 
   const selectedClass = classes.find((item) => item.id === classId);
@@ -210,10 +270,10 @@ export function AttendanceBulkMarking({ role, manualEntryHref }: AttendanceBulkM
 
   const rosterQuery = useQuery({
     queryKey: ['attendance-roster', classId],
-    enabled: role === 'admin' && !!classId,
+    enabled: !!classId && (role === 'admin' || isTeacherRosterError),
     queryFn: async () => {
       let page = 1;
-      const limit = 100;
+      const limit = 50;
       let totalPages = 1;
       const all: StudentEntity[] = [];
 
@@ -239,7 +299,7 @@ export function AttendanceBulkMarking({ role, manualEntryHref }: AttendanceBulkM
       const all = [];
       let page = 1;
       let totalPages = 1;
-      const limit = 100;
+      const limit = 50;
 
       do {
         const response = await attendanceApi.getAll({
@@ -264,7 +324,14 @@ export function AttendanceBulkMarking({ role, manualEntryHref }: AttendanceBulkM
     },
   });
 
-  const students = role === 'teacher' ? teacherRosterData?.data ?? [] : rosterQuery.data ?? [];
+  const students = useMemo(
+    () =>
+      role === 'teacher' && !isTeacherRosterError
+        ? teacherRosterData?.data ?? []
+        : rosterQuery.data ?? [],
+    [role, isTeacherRosterError, teacherRosterData?.data, rosterQuery.data],
+  );
+  const studentIdsKey = students.map((student) => student.id).join(',');
 
   const existingAttendanceMap = useMemo<Record<string, BulkStatus>>(() => {
     const existingRecords = existingAttendanceQuery.data ?? [];
@@ -291,16 +358,65 @@ export function AttendanceBulkMarking({ role, manualEntryHref }: AttendanceBulkM
     return map;
   }, [existingAttendanceQuery.data, sessionId]);
 
+  // Open on «حصتي الآن» for a teacher (timetable or dated cover), else
+  // the last class/session used on this device.
+  useEffect(() => {
+    if (contextPrefilledRef.current || classId) return;
+    if (role === 'teacher' && isMyLessonLoading) return;
+    if (isClassesLoading) return;
+
+    const lesson = role === 'teacher' ? myLessonContext?.lesson : null;
+    if (lesson?.classId) {
+      contextPrefilledRef.current = true;
+      setClassId(lesson.classId);
+      setSessionId(lesson.id);
+      setContextSource('current-lesson');
+      return;
+    }
+
+    const lastUsed = readLastUsedContext(role);
+    if (lastUsed && classOptions.some((option) => option.value === lastUsed.classId)) {
+      contextPrefilledRef.current = true;
+      setClassId(lastUsed.classId);
+      setSessionId(lastUsed.sessionId);
+      setContextSource('last-used');
+    }
+    // classOptions is derived each render; the ref guards single prefill.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role, classId, isMyLessonLoading, isClassesLoading, myLessonContext]);
+
+  useEffect(() => {
+    if (classId) saveLastUsedContext(role, classId, sessionId);
+  }, [role, classId, sessionId]);
+
   useEffect(() => {
     if (!classId) return;
     if (existingAttendanceQuery.isLoading) return;
 
     startTransition(() => {
-      setAttendance(existingAttendanceMap);
+      if (Object.keys(existingAttendanceMap).length > 0) {
+        setAttendance(existingAttendanceMap);
+      } else {
+        // New capture: everyone starts Present — mark exceptions only.
+        const allPresent: Record<string, BulkStatus> = {};
+        for (const student of students) {
+          allPresent[student.id] = AttendanceStatus.Present;
+        }
+        setAttendance(allPresent);
+      }
       setBaselineAttendance(existingAttendanceMap);
       setHasSaved(false);
     });
-  }, [classId, selectedDate, sessionId, existingAttendanceMap, existingAttendanceQuery.isLoading]);
+    // students identity changes per render in some paths; key on ids.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    classId,
+    selectedDate,
+    sessionId,
+    existingAttendanceMap,
+    existingAttendanceQuery.isLoading,
+    studentIdsKey,
+  ]);
 
   const visibleStudents = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -429,6 +545,8 @@ export function AttendanceBulkMarking({ role, manualEntryHref }: AttendanceBulkM
                 options={classOptions}
                 value={classId}
                 onChange={(value) => {
+                  contextPrefilledRef.current = true;
+                  setContextSource('manual');
                   setClassId(value);
                   setSessionId('');
                   setSearchTerm('');
@@ -499,8 +617,38 @@ export function AttendanceBulkMarking({ role, manualEntryHref }: AttendanceBulkM
                       ? 'وضع مراجعة سجل موجود'
                       : 'Revisiting existing attendance'
                     : locale === 'ar'
-                      ? 'وضع تسجيل جديد'
-                      : 'New attendance capture'}
+                      ? 'الكل حاضر افتراضيًا — علّم الاستثناءات فقط'
+                      : 'Everyone Present by default — mark exceptions only'}
+                  {contextSource === 'current-lesson' && myLessonContext?.lesson ? (
+                    <span className="ms-2 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
+                      {locale === 'ar'
+                        ? myLessonContext.relation === 'current'
+                          ? 'حصتي الآن'
+                          : myLessonContext.relation === 'next'
+                            ? 'حصتي التالية اليوم'
+                            : 'آخر حصة لي اليوم'
+                        : myLessonContext.relation === 'current'
+                          ? 'My lesson now'
+                          : myLessonContext.relation === 'next'
+                            ? 'My next lesson today'
+                            : 'My last lesson today'}
+                      {' • '}
+                      {locale === 'ar'
+                        ? myLessonContext.lesson.subjectNameAr || myLessonContext.lesson.subjectName
+                        : myLessonContext.lesson.subjectName}
+                      {' • '}
+                      {myLessonContext.lesson.startTime}–{myLessonContext.lesson.endTime}
+                      {myLessonContext.lesson.isSubstitution
+                        ? locale === 'ar'
+                          ? ' • بديل'
+                          : ' • cover'
+                        : ''}
+                    </span>
+                  ) : contextSource === 'last-used' ? (
+                    <span className="ms-2 rounded-full bg-surface-secondary px-2 py-0.5 font-medium">
+                      {locale === 'ar' ? 'آخر فصل استخدمته' : 'Last class you used'}
+                    </span>
+                  ) : null}
                 </div>
                 {existingAttendanceQuery.isLoading ? (
                   <span className="text-xs text-text-muted">

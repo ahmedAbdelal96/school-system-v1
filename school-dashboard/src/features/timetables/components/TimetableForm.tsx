@@ -4,12 +4,9 @@ import React from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter, useParams } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useMe } from '@/lib/api/hooks/use-auth';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
 import { useCreateTimetable, useUpdateTimetable } from '@/lib/api/hooks/use-timetables';
 import { createTimetableSchema, type CreateTimetableFormValues } from '../utils/validation';
@@ -17,6 +14,8 @@ import Button from '@/components/ui/button/Button';
 import Input from '@/components/form/input/InputField';
 import Label from '@/components/form/Label';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { resolveClassLabel, resolveSubjectLabel, searchClassOptions, searchSubjectOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import type { TimetableEntity } from '@/types/timetable';
 
 interface TimetableFormProps {
@@ -31,6 +30,7 @@ const DAYS_OF_WEEK = [
 
 export function TimetableForm({ mode, initialData, basePath = '' }: TimetableFormProps) {
   const t = useTranslations('timetables');
+  const isAr = useLocale().startsWith('ar');
   const router = useRouter();
   const params = useParams();
   const locale = params.locale as string;
@@ -41,22 +41,10 @@ export function TimetableForm({ mode, initialData, basePath = '' }: TimetableFor
   const createMutation = useCreateTimetable();
   const updateMutation = useUpdateTimetable();
 
-  // Fetch Data for Selects
-  const { data: classesData } = useClassList({ 
-    schoolId 
-  } as any);
   
-  const { data: teachersData } = useTeacherList({ 
-    schoolId 
-  } as any);
 
-  const { data: subjectsData } = useSubjectList({
-    schoolId
-  } as any);
 
-  const { data: academicYearsData } = useAcademicYearList({
-    schoolId
-  } as any);
+  const { data: academicYearsData } = useAllAcademicYears();
   
   // Watch academicYearId to fetch terms
   const {
@@ -142,12 +130,6 @@ export function TimetableForm({ mode, initialData, basePath = '' }: TimetableFor
   };
 
   // Prepare Options
-  const classOptions = classesData?.data?.map(c => ({ value: c.id, label: locale === 'ar' && c.nameAr ? c.nameAr : c.name })) || [];
-  const teacherOptions = teachersData?.data?.map(t => ({ 
-    value: t.userId, 
-    label: locale === 'ar' && t.users?.nameAr ? t.users.nameAr : t.users?.fullName || t.id 
-  })) || [];
-  const subjectOptions = subjectsData?.data?.map(s => ({ value: s.id, label: locale === 'ar' && s.nameAr ? s.nameAr : s.name })) || [];
   const academicYearOptions = academicYearsData?.data?.map(ay => ({ value: ay.id, label: locale === 'ar' && ay.nameAr ? ay.nameAr : ay.name })) || [];
   const termOptions = termsData?.map((term: any) => ({ 
     value: term.id, 
@@ -208,12 +190,14 @@ export function TimetableForm({ mode, initialData, basePath = '' }: TimetableFor
               control={control}
               name="classId"
               render={({ field }) => (
-                <Select
-                  options={classOptions}
+                <AsyncFilterCombobox
                   value={field.value}
-                  onChange={field.onChange}
                   placeholder={t('form.placeholders.selectClass')}
-                  className={errors.classId ? 'border-error-500' : ''}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchClassOptions(search, isAr, { schoolId })}
+                  resolveLabel={(id) => resolveClassLabel(id, isAr)}
+                  onChange={field.onChange}
                 />
               )}
             />
@@ -227,12 +211,14 @@ export function TimetableForm({ mode, initialData, basePath = '' }: TimetableFor
               control={control}
               name="subjectId"
               render={({ field }) => (
-                <Select
-                  options={subjectOptions}
+                <AsyncFilterCombobox
                   value={field.value}
-                  onChange={field.onChange}
                   placeholder={t('form.placeholders.selectSubject')}
-                  className={errors.subjectId ? 'border-error-500' : ''}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchSubjectOptions(search, isAr, { schoolId })}
+                  resolveLabel={(id) => resolveSubjectLabel(id, isAr)}
+                  onChange={field.onChange}
                 />
               )}
             />
@@ -246,11 +232,14 @@ export function TimetableForm({ mode, initialData, basePath = '' }: TimetableFor
               control={control}
               name="teacherId"
               render={({ field }) => (
-                <Select
-                  options={teacherOptions}
+                <AsyncFilterCombobox
                   value={field.value}
-                  onChange={field.onChange}
                   placeholder={t('form.placeholders.selectTeacher')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchTeacherOptions(search, isAr, { schoolId, valueField: 'userId' })}
+                  valueLabel={initialData?.teacherName}
+                  onChange={field.onChange}
                 />
               )}
             />

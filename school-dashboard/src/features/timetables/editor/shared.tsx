@@ -13,10 +13,11 @@ import { SearchableCombobox } from '@/components/ui/searchable-combobox';
 import Button from '@/components/ui/button/Button';
 import {
   useAcademicTerms,
-  useAcademicYearList,
+  useAllAcademicYears,
   useCurrentAcademicYear,
 } from '@/lib/api/hooks/use-academic-years';
-import { useClassList } from '@/lib/api/hooks/use-classes';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { resolveClassLabel, searchClassOptions } from '@/lib/api/entity-lookups';
 import { localizedName } from '@/features/curriculum/components/YearGradeSelectors';
 import {
   WEEK_DAYS,
@@ -114,10 +115,9 @@ export function YearTermSectionSelectors({
 }) {
   const t = useTranslations('timetables');
   const locale = useLocale();
-  const yearsQuery = useAcademicYearList({ limit: 100 });
+  const yearsQuery = useAllAcademicYears();
   const currentYearQuery = useCurrentAcademicYear();
   const termsQuery = useAcademicTerms(selection.academicYearId || undefined);
-  const classesQuery = useClassList({ limit: 100 } as never);
 
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -129,12 +129,6 @@ export function YearTermSectionSelectors({
     nameAr?: string | null;
     status?: string | null;
   }>;
-  const classes = [...(classesQuery.data?.data ?? [])].sort((a, b) =>
-    localizedName(locale, a.name, a.nameAr).localeCompare(
-      localizedName(locale, b.name, b.nameAr),
-      locale,
-    ),
-  );
 
   useEffect(() => {
     if (selection.academicYearId || years.length === 0) return;
@@ -196,29 +190,21 @@ export function YearTermSectionSelectors({
       </div>
       {showSection ? (
         <div className="w-full sm:w-64">
-          <PickerCombobox
+          <AsyncFilterCombobox
             label={t('editor.section')}
-            options={classes.map((cls) => ({
-              value: cls.id,
-              label: [
-                localizedName(locale, cls.gradeLevels?.name, cls.gradeLevels?.nameAr),
-                localizedName(locale, cls.name, cls.nameAr),
-              ]
-                .filter(Boolean)
-                .join(' — '),
-            }))}
             value={selection.sectionId}
-            onChange={(value) => guard({ ...selection, sectionId: value })}
             placeholder={t('editor.selectSection')}
-            disabled={classesQuery.isLoading || classes.length === 0}
+            searchPlaceholder={t('editor.searchPlaceholder')}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, locale.startsWith('ar'))}
+            resolveLabel={(id) => resolveClassLabel(id, locale.startsWith('ar'))}
+            onChange={(value) => guard({ ...selection, sectionId: value })}
+            allowClear={false}
           />
         </div>
       ) : null}
       {!yearsQuery.isLoading && years.length === 0 ? (
         <p className="text-sm text-warning-600">{t('editor.noYears')}</p>
-      ) : null}
-      {showSection && !classesQuery.isLoading && classes.length === 0 ? (
-        <p className="text-sm text-warning-600">{t('editor.noSections')}</p>
       ) : null}
     </div>
   );

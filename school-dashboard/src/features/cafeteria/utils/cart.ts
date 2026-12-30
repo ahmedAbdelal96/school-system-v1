@@ -1,7 +1,7 @@
 import type {
   CafeteriaCartItem,
   CafeteriaItemEntity,
-  CafeteriaNfcCheckoutDto,
+  CafeteriaPosCheckoutDto,
 } from '@/types/cafeteria';
 
 export function createCheckoutAttemptIdempotencyKey(prefix = 'cafeteria-pos'): string {
@@ -76,7 +76,7 @@ export function getCartItemCount(cart: CafeteriaCartItem[]): number {
   return cart.reduce((sum, entry) => sum + entry.quantity, 0);
 }
 
-export function toCafeteriaCheckoutItems(cart: CafeteriaCartItem[]): CafeteriaNfcCheckoutDto['items'] {
+export function toCafeteriaCheckoutItems(cart: CafeteriaCartItem[]): CafeteriaPosCheckoutDto['items'] {
   return cart.map((entry) => ({
     itemId: entry.item.id,
     quantity: entry.quantity,

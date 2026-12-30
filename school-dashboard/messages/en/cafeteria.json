@@ -32,20 +32,18 @@
     "lineTotal": "Line total"
   },
   "checkout": {
-    "title": "NFC Checkout",
-    "description": "Enter the POS terminal credentials, tap the student card, and complete payment.",
+    "title": "Complete sale",
+    "description": "Tap the student card or pick the student from search; the wallet is charged.",
     "itemsCount": "{count} items ready",
     "estimatedSubtotal": "Estimated subtotal",
     "backendTotalNote": "The backend recalculates the final total from the selected items.",
-    "eventId": "NFC Event ID",
-    "eventIdPlaceholder": "Paste the NFC scan event ID",
-    "deviceUid": "Device UID",
-    "deviceUidPlaceholder": "cafeteria-pos-01",
-    "deviceSecret": "Device Secret",
-    "deviceSecretPlaceholder": "Enter the POS device secret",
-    "deviceHint": "The device must be registered as CAFETERIA_POS and belong to this school.",
     "submit": "Complete checkout",
-    "processing": "Processing checkout..."
+    "processing": "Processing checkout...",
+    "scanCard": "Tap student card",
+    "scanCardPlaceholder": "Hold the card near the reader…",
+    "orStudent": "Or pick the student",
+    "studentPlaceholder": "Select a student",
+    "studentSearchPlaceholder": "Search by name or student code"
   },
   "result": {
     "title": "Checkout successful",
@@ -86,11 +84,6 @@
   "errors": {
     "loadItems": "Failed to load cafeteria items",
     "generic": "Checkout could not be completed. Please try again.",
-    "invalidDeviceSecret": "Invalid POS device secret.",
-    "inactiveDevice": "This POS device is inactive.",
-    "wrongSchool": "This device does not belong to the current school.",
-    "deviceMismatch": "The NFC event was captured by a different device.",
-    "invalidNfcEvent": "The NFC event is invalid or could not be resolved.",
     "studentRestricted": "This student is restricted from purchasing one or more items.",
     "inactiveItem": "One of the selected items is unavailable.",
     "itemNotFound": "One or more selected items were not found.",
@@ -98,16 +91,25 @@
     "walletFrozen": "Student wallet is frozen.",
     "insufficientBalance": "Insufficient wallet balance.",
     "duplicateCheckout": "This checkout was already processed.",
-    "emptyCart": "Add at least one item to the cart."
+    "emptyCart": "Add at least one item to the cart.",
+    "studentNotFound": "Student not found in the current school."
   },
   "validation": {
-    "eventIdRequired": "NFC event ID is required",
-    "eventIdInvalid": "Please enter a valid NFC event ID",
-    "deviceUidRequired": "Device UID is required",
-    "deviceUidMin": "Device UID must be at least 2 characters",
-    "deviceUidMax": "Device UID must be 100 characters or less",
-    "deviceSecretRequired": "Device secret is required",
-    "deviceSecretMax": "Device secret must be 255 characters or less",
-    "idempotencyKeyMax": "Idempotency key must be 120 characters or less"
+    "idempotencyKeyMax": "Idempotency key must be 120 characters or less",
+    "studentOrCardRequired": "Tap the student card or pick the student from search",
+    "tagUidMax": "Card code is too long"
+  },
+  "device": {
+    "checking": "Checking the registered cafeteria device…",
+    "statusError": "Could not verify the cafeteria device. Sales are paused until verification succeeds.",
+    "notRegistered": "No active cafeteria device is registered for this school; sales are paused.",
+    "registerHint": "Register the device once here; its secret is stored hashed on the server and never typed at sale time again.",
+    "deviceUid": "Device code",
+    "register": "Register device once",
+    "registered": "Cafeteria device registered",
+    "registeredAs": "Cafeteria device registered and active: {deviceUid}",
+    "secretOnce": "Device secret (shown once only)",
+    "secretHint": "Copy it now to configure the card reader. It will not be shown again and is never typed at sale time.",
+    "registerForbidden": "Only school management can register the device. Ask an admin to register it once."
   }
 }

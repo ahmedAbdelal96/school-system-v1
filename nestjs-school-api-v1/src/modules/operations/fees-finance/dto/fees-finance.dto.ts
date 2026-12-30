@@ -106,6 +106,12 @@ export class QueryFeeStructuresDto {
   @IsString()
   feeType?: string;
 
+  @ApiPropertyOptional({ description: 'Server-side search over title, Arabic title and fee type' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  search?: string;
+
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
   @Type(() => Number)

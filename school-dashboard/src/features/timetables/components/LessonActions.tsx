@@ -23,6 +23,8 @@ import {
 } from '@/components/ui/dialog';
 import Button from '@/components/ui/button/Button';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions, searchSubjectOptions, searchTeacherOptions } from '@/lib/api/entity-lookups';
 import Label from '@/components/form/Label';
 import { timetablesApi } from '@/lib/api/timetables';
 import {
@@ -33,9 +35,6 @@ import {
   useCreateSubstitution,
   useCancelSubstitution,
 } from '@/lib/api/hooks/use-timetables';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
-import { useSubjectList } from '@/lib/api/hooks/use-subjects';
 import type { DatedSubstitution, TimetableEntity } from '@/types/timetable';
 import {
   WEEK_DAYS,
@@ -65,6 +64,7 @@ interface LessonActionsProps {
  */
 export function LessonActions({ lesson, substitution, schoolId, onClose }: LessonActionsProps) {
   const t = useTranslations('timetables');
+  const isAr = useLocale().startsWith('ar');
   const locale = useLocale();
   const isRTL = locale === 'ar';
   const [mode, setMode] = useState<Mode>('menu');
@@ -93,41 +93,7 @@ export function LessonActions({ lesson, substitution, schoolId, onClose }: Lesso
     periodNumber: lesson.periodNumber ? String(lesson.periodNumber) : '',
     location: lesson.location ?? '',
   });
-  const { data: subjectsData } = useSubjectList({ schoolId, limit: 100 } as any);
-  const { data: teachersData } = useTeacherList({ schoolId, limit: 100 } as any);
-  const { data: classesData } = useClassList({ schoolId, limit: 100 } as any);
 
-  const subjectOptions = useMemo(
-    () =>
-      (subjectsData?.data ?? []).map((s: any) => ({
-        value: s.id,
-        label: isRTL && s.nameAr ? s.nameAr : s.name,
-      })),
-    [subjectsData, isRTL],
-  );
-  const teacherOptions = useMemo(
-    () =>
-      (teachersData?.data ?? []).map((teacher: any) => ({
-        value: teacher.userId,
-        label:
-          isRTL && teacher.users?.nameAr
-            ? teacher.users.nameAr
-            : teacher.users?.fullName || teacher.userId,
-      })),
-    [teachersData, isRTL],
-  );
-  const classOptions = useMemo(
-    () => [
-      { value: lesson.classId, label: t('actions.copySameClass', { className }) },
-      ...(classesData?.data ?? [])
-        .filter((c: any) => c.id !== lesson.classId)
-        .map((c: any) => ({
-          value: c.id,
-          label: isRTL && c.nameAr ? c.nameAr : c.name,
-        })),
-    ],
-    [classesData, isRTL, lesson.classId, className, t],
-  );
   const dayOptions = WEEK_DAYS.map((day) => ({ value: day, label: t(`grid.days.${day}`) }));
 
   const saveEdit = async () => {
@@ -378,20 +344,26 @@ export function LessonActions({ lesson, substitution, schoolId, onClose }: Lesso
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label>{t('form.subject')}</Label>
-                <Select
-                  options={subjectOptions}
+                <AsyncFilterCombobox
                   value={edit.subjectId}
-                  onChange={(v) => setEdit({ ...edit, subjectId: v })}
                   placeholder={t('form.placeholders.selectSubject')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchSubjectOptions(search, isAr, { schoolId })}
+                  valueLabel={edit.subjectId === lesson.subjectId ? subjectName : undefined}
+                  onChange={(v) => setEdit({ ...edit, subjectId: v })}
                 />
               </div>
               <div className="space-y-1">
                 <Label>{t('form.teacher')}</Label>
-                <Select
-                  options={teacherOptions}
+                <AsyncFilterCombobox
                   value={edit.teacherId}
-                  onChange={(v) => setEdit({ ...edit, teacherId: v })}
                   placeholder={t('form.placeholders.selectTeacher')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchTeacherOptions(search, isAr, { schoolId, valueField: 'userId' })}
+                  valueLabel={edit.teacherId === lesson.teacherId ? teacherName : undefined}
+                  onChange={(v) => setEdit({ ...edit, teacherId: v })}
                 />
               </div>
               <div className="space-y-1">
@@ -501,9 +473,13 @@ export function LessonActions({ lesson, substitution, schoolId, onClose }: Lesso
               </div>
               <div className="space-y-1">
                 <Label>{t('actions.copyClass')}</Label>
-                <Select
-                  options={classOptions}
+                <AsyncFilterCombobox
                   value={copyClassId}
+                  placeholder={t('actions.copyClass')}
+                  searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+                  minChars={1}
+                  loadOptions={(search) => searchClassOptions(search, isAr, { schoolId })}
+                  valueLabel={copyClassId === lesson.classId ? t('actions.copySameClass', { className }) : undefined}
                   onChange={setCopyClassId}
                 />
               </div>

@@ -5,15 +5,17 @@ import { useTranslations, useLocale } from 'next-intl';
 import { LessonBoard } from './LessonBoard';
 import Button from '@/components/ui/button/Button';
 import { useTeacherTimetable } from '@/lib/api/hooks/use-timetables';
-import { useTeacherList } from '@/lib/api/hooks/use-teachers';
 import { useMe } from '@/lib/api/hooks/use-auth';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useAcademicTerms } from '@/lib/api/hooks/use-academic-terms';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchTeacherOptions } from '@/lib/api/entity-lookups';
 import { Loader2, Calendar } from 'lucide-react';
 
 export function TeacherTimetable() {
   const t = useTranslations('timetables');
+  const isAr = useLocale().startsWith('ar');
   const locale = useLocale();
   const isRTL = locale === 'ar';
   const { data: me } = useMe();
@@ -22,17 +24,9 @@ export function TeacherTimetable() {
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>('');
   const [selectedTermId, setSelectedTermId] = useState<string>('');
 
-  // Fetch teachers
-  const { data: teachersData, isLoading: isLoadingTeachers } = useTeacherList({
-    schoolId: me?.user?.schoolId,
-    limit: 100,
-  } as any);
 
   // Fetch academic years
-  const { data: academicYearsData } = useAcademicYearList({
-    schoolId: me?.user?.schoolId,
-    limit: 10,
-  } as any);
+  const { data: academicYearsData } = useAllAcademicYears();
 
   // Fetch academic terms when academic year changes
   const { data: termsData } = useAcademicTerms(selectedAcademicYearId);
@@ -43,14 +37,6 @@ export function TeacherTimetable() {
     selectedAcademicYearId,
     selectedTermId
   );
-
-  const teacherOptions = [
-    { value: '', label: t('filters.selectTeacher') },
-    ...(teachersData?.data?.map((teacher) => ({
-      value: teacher.userId,
-      label: isRTL && teacher.users?.nameAr ? teacher.users.nameAr : (teacher.users?.fullName || 'Teacher'),
-    })) || []),
-  ];
 
   const academicYearOptions = [
     { value: '', label: t('filters.academicYear') },
@@ -72,11 +58,13 @@ export function TeacherTimetable() {
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row gap-4">
         <div className="w-full md:w-72">
-          <Select
-            options={teacherOptions}
-            onChange={setSelectedTeacherId}
+          <AsyncFilterCombobox
             value={selectedTeacherId}
             placeholder={t('filters.selectTeacher')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchTeacherOptions(search, isAr, { schoolId: me?.user?.schoolId, valueField: 'userId' })}
+            onChange={setSelectedTeacherId}
           />
         </div>
         <div className="w-full md:w-72">

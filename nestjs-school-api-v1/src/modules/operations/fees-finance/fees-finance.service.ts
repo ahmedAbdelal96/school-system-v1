@@ -140,6 +140,15 @@ export class FeesFinanceService {
       ...(query.classId ? { classId: query.classId } : {}),
       ...(query.scope ? { scope: query.scope } : {}),
       ...(query.feeType ? { feeType: { contains: query.feeType, mode: 'insensitive' } } : {}),
+      ...(query.search?.trim()
+        ? {
+            OR: [
+              { title: { contains: query.search.trim(), mode: 'insensitive' } },
+              { titleAr: { contains: query.search.trim(), mode: 'insensitive' } },
+              { feeType: { contains: query.search.trim(), mode: 'insensitive' } },
+            ],
+          }
+        : {}),
     };
     const [total, data] = await Promise.all([
       this.prisma.feeStructures.count({ where }),
@@ -156,6 +165,189 @@ export class FeesFinanceService {
       total,
       totalPages: total === 0 ? 0 : Math.ceil(total / limit),
       data,
+    };
+  }
+
+  async listFeeTypes(user, schoolId) {
+    const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
+    const rows = await this.prisma.feeStructures.groupBy({
+      by: ['feeType'],
+      where: { schoolId: scopedSchoolId, isActive: true },
+      _count: { _all: true },
+      orderBy: { feeType: 'asc' },
+    });
+    return rows
+      .map((row) => ({ feeType: row.feeType, structuresCount: row._count?._all ?? 0 }))
+      .filter((row) => row.feeType?.trim());
+  }
+  /**
+   * Dry-run of generateInvoices with the exact same school-scoped
+   * structure/term/student selection, so the cashier/admin sees
+   * "X فاتورة بإجمالي Y" (new vs already-generated, sibling discount
+   * included) before committing. Writes nothing.
+   */
+  async previewGenerateInvoices(dto, user, schoolId) {
+    const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
+    const selectedStructure = dto.structureId
+      ? await this.prisma.feeStructures.findFirst({
+          where: { id: dto.structureId, schoolId: scopedSchoolId, isActive: true },
+        })
+      : await this.prisma.feeStructures.findFirst({
+          where: {
+            schoolId: scopedSchoolId,
+            isActive: true,
+            ...(dto.academicYearId ? { academicYearId: dto.academicYearId } : {}),
+            ...(dto.classId ? { classId: dto.classId } : {}),
+            ...(dto.gradeLevelId ? { gradeLevelId: dto.gradeLevelId } : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+    if (!selectedStructure) {
+      throw new BadRequestException('لا يوجد هيكل رسوم نشط للنطاق المختار');
+    }
+    const structure = await this.getValidatedStructure(
+      selectedStructure.id,
+      scopedSchoolId,
+      dto.academicYearId,
+    );
+    if (!structure.academicYearId) {
+      throw new BadRequestException('هيكل الرسوم غير مرتبط بسنة دراسية');
+    }
+    const effectiveClassId =
+      dto.classId || (structure.scope === 'Class' ? structure.classId : undefined);
+    const effectiveGradeLevelId =
+      dto.gradeLevelId ||
+      (structure.scope === 'Grade' || structure.scope === 'Class'
+        ? structure.gradeLevelId
+        : undefined);
+    if (dto.classId && structure.scope === 'Class' && dto.classId !== structure.classId) {
+      throw new BadRequestException('الفصل المختار لا يطابق نطاق هيكل الرسوم');
+    }
+    if (dto.gradeLevelId && structure.gradeLevelId && dto.gradeLevelId !== structure.gradeLevelId) {
+      throw new BadRequestException('المرحلة المختارة لا تطابق نطاق هيكل الرسوم');
+    }
+    const selectedTermIds = Array.from(
+      new Set([...(dto.termIds || []), ...(dto.termId ? [dto.termId] : [])]),
+    );
+    const termRows = selectedTermIds.length
+      ? await this.prisma.academicTerms.findMany({
+          where: { id: { in: selectedTermIds }, schoolId: scopedSchoolId, isDeleted: false },
+          orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
+        })
+      : await this.prisma.academicTerms.findMany({
+          where: {
+            schoolId: scopedSchoolId,
+            academicYearId: structure.academicYearId,
+            isDeleted: false,
+          },
+          orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }],
+        });
+    if (selectedTermIds.length && termRows.length !== selectedTermIds.length) {
+      throw new BadRequestException('بعض الفصول الدراسية المختارة غير موجودة في هذه المدرسة');
+    }
+    if (termRows.some((term) => term.academicYearId !== structure.academicYearId)) {
+      throw new BadRequestException('الفصول الدراسية المختارة لا تنتمي لسنة هيكل الرسوم');
+    }
+    const candidateStudents = await this.prisma.students.findMany({
+      where: StudentCurrentPlacementService.billingEligibleStudentWhere(
+        scopedSchoolId,
+        dto.studentIds,
+      ),
+      select: { id: true },
+    });
+    if (dto.studentIds?.length) {
+      const requested = new Set(dto.studentIds);
+      if (requested.size !== dto.studentIds.length || candidateStudents.length !== requested.size) {
+        throw new BadRequestException('بعض الطلاب المختارين خارج نطاق المدرسة');
+      }
+    }
+    const placements = await this.currentPlacementService.getForStudentsInAcademicYear(
+      candidateStudents.map((student) => student.id),
+      scopedSchoolId,
+      structure.academicYearId,
+    );
+    const students = candidateStudents
+      .map((student) => {
+        const placement = placements.get(student.id);
+        return placement ? { ...student, ...placement } : null;
+      })
+      .filter((student): student is NonNullable<typeof student> => {
+        if (!student) return false;
+        if (effectiveClassId && student.classId !== effectiveClassId) return false;
+        if (effectiveGradeLevelId && student.gradeLevelId !== effectiveGradeLevelId) return false;
+        return true;
+      });
+    const amount = this.decimalToNumber(structure.amount);
+    const termTargets = termRows.length ? termRows : [null];
+    const keysByStudent = new Map<string, string[]>();
+    for (const student of students) {
+      keysByStudent.set(
+        student.id,
+        termTargets.map((term) =>
+          this.buildGenerationKey({
+            schoolId: scopedSchoolId,
+            structureId: structure.id,
+            academicYearId: structure.academicYearId,
+            studentId: student.id,
+            termId: term?.id ?? null,
+          }),
+        ),
+      );
+    }
+    const allKeys = [...keysByStudent.values()].flat();
+    const existingRows = allKeys.length
+      ? await this.prisma.feeInvoices.findMany({
+          where: { schoolId: scopedSchoolId, generationKey: { in: allKeys } },
+          select: { generationKey: true },
+        })
+      : [];
+    const existingKeys = new Set(existingRows.map((row) => row.generationKey));
+    const invoiceCount = allKeys.length;
+    const existingCount = existingKeys.size;
+    const newCount = invoiceCount - existingCount;
+    let siblingDiscountTotal = 0;
+    if (dto.applySiblingDiscounts !== false && this.siblingPolicyService && newCount > 0) {
+      for (const student of students) {
+        const newForStudent = (keysByStudent.get(student.id) || []).filter(
+          (key) => !existingKeys.has(key),
+        ).length;
+        if (!newForStudent) continue;
+        const evaluation = await this.siblingPolicyService.evaluateStudentSiblingDiscount({
+          schoolId: scopedSchoolId,
+          studentId: student.id,
+          feeType: structure.feeType,
+          grossAmount: amount,
+          academicYearId: structure.academicYearId,
+        });
+        if (evaluation?.isEligible && evaluation.discountAmount > 0) {
+          siblingDiscountTotal += evaluation.discountAmount * newForStudent;
+        }
+      }
+    }
+    const grossTotal = this.toMoney(amount * newCount);
+    const discountTotal = this.toMoney(Math.min(siblingDiscountTotal, grossTotal));
+    return {
+      structureId: structure.id,
+      structureTitle: structure.titleAr || structure.title,
+      feeType: structure.feeType,
+      academicYearId: structure.academicYearId,
+      currency: await resolveSchoolCurrency(this.prisma, scopedSchoolId),
+      studentCount: students.length,
+      termCount: termTargets.length,
+      invoiceCount,
+      existingCount,
+      newCount,
+      amountPerInvoice: this.toMoney(amount),
+      grossTotal,
+      siblingDiscountTotal: discountTotal,
+      netTotal: this.toMoney(Math.max(0, grossTotal - discountTotal)),
+      canGenerate: newCount > 0,
+      blockedReason:
+        students.length === 0
+          ? 'لا يوجد طلاب مسجلون في النطاق المختار'
+          : newCount === 0
+            ? 'كل الفواتير في هذا النطاق مولّدة بالفعل'
+            : null,
     };
   }
   async deactivateStructure(id, user, schoolId) {
@@ -1229,9 +1421,28 @@ export class FeesFinanceService {
         },
       },
     });
-    if (!payment) throw new NotFoundException('Receipt not found');
-    const studentNameMap = await this.getStudentNameMap([payment.studentId], scopedSchoolId);
+    if (!payment) throw new NotFoundException('الإيصال غير موجود');
+    const [studentNameMap, identityMap, school] = await Promise.all([
+      this.getStudentNameMap([payment.studentId], scopedSchoolId),
+      this.getStudentIdentityMap([payment.studentId], scopedSchoolId),
+      this.prisma.schools.findFirst({
+        where: { id: scopedSchoolId },
+        select: { name: true, nameAr: true, logo: true, phone: true, address: true },
+      }),
+    ]);
+    const identity = identityMap.get(payment.studentId);
     return {
+      schoolName: school?.nameAr || school?.name || null,
+      schoolNameEn: school?.name || null,
+      schoolLogo: school?.logo || null,
+      schoolPhone: school?.phone || null,
+      schoolAddress: school?.address || null,
+      studentCode: identity?.studentCode || null,
+      studentNameAr: identity?.studentNameAr || null,
+      invoiceTitle: payment.invoice.title,
+      invoiceTotalAmount: this.decimalToNumber(payment.invoice.totalAmount),
+      invoicePaidAmount: this.decimalToNumber(payment.invoice.paidAmount),
+      invoiceBalanceAfter: this.decimalToNumber(payment.invoice.balanceAmount),
       paymentId: payment.id,
       receiptNumber: payment.receiptNumber,
       schoolId: payment.schoolId,
@@ -3531,6 +3742,18 @@ export class FeesFinanceService {
     const netMovement = this.toMoney(
       totalPayments - totalReversals + debitAdjustments - creditAdjustments,
     );
+    const byMethodRows = byMethod.map((row) => ({
+      method: row.method,
+      count: row._count._all,
+      total: this.toMoney(this.decimalToNumber(row._sum.amount || 0)),
+      reversedTotal: this.toMoney(this.decimalToNumber(row._sum.reversedAmount || 0)),
+    }));
+    const cashRow = byMethodRows.find((row) => row.method === 'Cash');
+    // What the drawer should hold for this cashier/day: cash received
+    // minus cash payments already reversed. Card/online never touch it.
+    const expectedCashTotal = this.toMoney(
+      Math.max(0, (cashRow?.total || 0) - (cashRow?.reversedTotal || 0)),
+    );
     return {
       date: from.toISOString().slice(0, 10),
       cashierUserId: cashierUserId || null,
@@ -3542,12 +3765,8 @@ export class FeesFinanceService {
       creditAdjustmentsTotal: this.toMoney(creditAdjustments),
       debitAdjustmentsTotal: this.toMoney(debitAdjustments),
       netMovement,
-      byMethod: byMethod.map((row) => ({
-        method: row.method,
-        count: row._count._all,
-        total: this.toMoney(this.decimalToNumber(row._sum.amount || 0)),
-        reversedTotal: this.toMoney(this.decimalToNumber(row._sum.reversedAmount || 0)),
-      })),
+      expectedCashTotal,
+      byMethod: byMethodRows,
     };
   }
   async assertDateNotClosed(date, schoolId, tx = null) {
@@ -3732,6 +3951,9 @@ export class FeesFinanceService {
       studentName: studentName || 'Unknown Student',
       studentCode: identity?.studentCode,
       studentNameAr: identity?.studentNameAr,
+      title: invoice.title,
+      structureId: invoice.structureId || null,
+      academicYearId: invoice.academicYearId || null,
       termId: invoice.termId || null,
       termName: invoice.term?.name || null,
       termNameAr: invoice.term?.nameAr || null,
@@ -3761,9 +3983,14 @@ export class FeesFinanceService {
       payments: (invoice.payments || []).map((p) => ({
         id: p.id,
         amount: this.decimalToNumber(p.amount),
+        reversedAmount: this.decimalToNumber(p.reversedAmount || 0),
         paymentDate: p.paymentDate.toISOString(),
         method: p.method,
         receiptNumber: p.receiptNumber,
+        allocations: (p.allocations || []).map((allocation) => ({
+          installmentId: allocation.installmentId,
+          amount: this.decimalToNumber(allocation.amount),
+        })),
       })),
     };
   }

@@ -7,7 +7,7 @@ import { useParentContext } from "@/features/parent-dashboard/context/ParentCont
 import { ChildSelector } from "@/features/parent-dashboard/components/ChildSelector";
 import { GradesSummary } from "@/features/parent-dashboard/components/grades/GradesSummary";
 import { SubjectGradesList } from "@/features/parent-dashboard/components/grades/SubjectGradesList";
-import { useAcademicTerms, useAcademicYearList } from "@/lib/api/hooks/use-academic-years";
+import { useAcademicTerms, useAllAcademicYears } from "@/lib/api/hooks/use-academic-years";
 import { useChildGradesSummary, useChildGrades, useChildClassRanking } from "@/lib/api/hooks/use-parents";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
@@ -88,7 +88,7 @@ export default function ParentGradesPage() {
   const [academicYearId, setAcademicYearId] = useState<string | undefined>(undefined);
   const [termId, setTermId] = useState<string | undefined>(undefined);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
+  const academicYearsQuery = useAllAcademicYears();
   const academicYears = academicYearsQuery.data?.data ?? [];
   const effectiveAcademicYearId =
     academicYearId && academicYears.some((year) => year.id === academicYearId)
@@ -108,7 +108,6 @@ export default function ParentGradesPage() {
     {
       academicYearId: effectiveAcademicYearId,
       termId,
-      limit: 200,
     },
   );
   const { data: ranking, isLoading: rankingLoading, error: rankingError } = useChildClassRanking(

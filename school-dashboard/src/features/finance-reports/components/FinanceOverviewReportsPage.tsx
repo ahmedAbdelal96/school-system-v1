@@ -6,13 +6,14 @@ import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import ListKpiBar from '@/components/ui/kpi/ListKpiBar';
 import Input from '@/components/ui/input';
 import Select from '@/components/form/Select';
+import AsyncFilterCombobox from '@/components/form/AsyncFilterCombobox';
+import { searchClassOptions } from '@/lib/api/entity-lookups';
 import Button from '@/components/ui/button/Button';
 import Alert from '@/components/ui/alert/Alert';
 import { DataTable } from '@/components/ui/data-table/DataTable';
 import type { ColumnDef } from '@/components/ui/data-table/types';
-import { useAcademicYearList } from '@/lib/api/hooks/use-academic-years';
-import { useClassList } from '@/lib/api/hooks/use-classes';
-import { useGradeLevelList } from '@/lib/api/hooks/use-grade-levels';
+import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import {
   useFinanceAgingBuckets,
   useFinanceAgingTrend,
@@ -130,14 +131,8 @@ export default function FinanceOverviewReportsPage() {
   const [draftFilters, setDraftFilters] = useState<FinanceOverviewQueryDto>(createInitialFilters);
   const [filters, setFilters] = useState<FinanceOverviewQueryDto>(createInitialFilters);
 
-  const academicYearsQuery = useAcademicYearList({ page: 1, limit: 100 });
-  const gradeLevelsQuery = useGradeLevelList({ page: 1, limit: 100 });
-  const classesQuery = useClassList({
-    page: 1,
-    limit: 100,
-    gradeLevelId: draftFilters.gradeLevelId,
-  });
-
+  const academicYearsQuery = useAllAcademicYears();
+  const gradeLevelsQuery = useAllGradeLevels();
   const overviewQuery = useFinanceOverview(filters);
   const trendQuery = useFinanceTrend(filters);
   const breakdownQuery = useFinanceBreakdown(filters);
@@ -286,14 +281,13 @@ export default function FinanceOverviewReportsPage() {
             }
           />
 
-          <Select
+          <AsyncFilterCombobox
             label={t('filters.class')}
-            options={[
-              { value: '', label: t('filters.allClasses') },
-              ...((classesQuery.data?.data || []).map((row) => ({ value: row.id, label: row.name })) ??
-                []),
-            ]}
             value={draftFilters.classId || ''}
+            placeholder={t('filters.allClasses')}
+            searchPlaceholder={isAr ? 'ابحث بالاسم أو الكود...' : 'Search by name or code...'}
+            minChars={1}
+            loadOptions={(search) => searchClassOptions(search, isAr, { gradeLevelId: draftFilters.gradeLevelId })}
             onChange={(value) => setDraftFilters((prev) => ({ ...prev, classId: value || undefined }))}
           />
 

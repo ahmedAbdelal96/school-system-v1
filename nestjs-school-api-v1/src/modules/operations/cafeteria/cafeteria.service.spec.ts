@@ -13,6 +13,7 @@ describe('CafeteriaService', () => {
       schoolSettings: { findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
       students: {
         findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       cafeteriaItems: {
         findMany: jest.fn(),
@@ -36,6 +37,10 @@ describe('CafeteriaService', () => {
       },
       devices: {
         findUnique: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      nfcTags: {
+        findFirst: jest.fn(),
       },
       cardUsageLogs: {
         findUnique: jest.fn(),
@@ -56,6 +61,7 @@ describe('CafeteriaService', () => {
   const createDevicesMock = () => ({
     authenticateDevice: jest.fn(),
     authenticateDeviceForSchool: jest.fn(),
+    createDevice: jest.fn(),
   });
 
   const createNfcMock = () => ({
@@ -762,4 +768,189 @@ describe('CafeteriaService', () => {
     expect(walletMock.deduct).toHaveBeenCalledTimes(1);
     expect(prismaMock.cardUsageLogs.create).toHaveBeenCalledTimes(1);
   });
+  describe('registered POS terminal (register once, no credentials per sale)', () => {
+    const registeredDeviceRow = (overrides: Record<string, unknown> = {}) => ({
+      id: 'device-1',
+      deviceUid: 'cafeteria-pos-01',
+      status: 'active',
+      secretHash: 'hashed-secret',
+      lastSeenAt: null,
+      createdAt: new Date('2026-04-29T00:00:00.000Z'),
+      ...overrides,
+    });
+
+    it('fails closed in Arabic when no terminal is registered for the school', async () => {
+      const { service, prismaMock, walletMock } = createService();
+      prismaMock.devices.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.createPosCheckout('school-1', 'user-1', {
+          studentId: 'student-1',
+          items: [{ itemId: 'item-1', quantity: 1 }],
+        } as any),
+      ).rejects.toThrow(/لا يوجد جهاز كافتيريا مسجل/);
+      expect(prismaMock.devices.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { schoolId: 'school-1', deviceType: 'CAFETERIA_POS' },
+        }),
+      );
+      expect(walletMock.deduct).not.toHaveBeenCalled();
+    });
+
+    it('does not count an inactive or secret-less device as registered', async () => {
+      const { service, prismaMock } = createService();
+      prismaMock.devices.findMany.mockResolvedValue([
+        registeredDeviceRow({ status: 'inactive' }),
+        registeredDeviceRow({ id: 'device-2', secretHash: null }),
+      ]);
+
+      await expect(service.getPosDeviceStatus('school-1')).resolves.toEqual({
+        registered: false,
+        deviceUid: null,
+        status: null,
+        lastSeenAt: null,
+      });
+    });
+
+    it('registers once via DevicesService (hashed secret) and returns the secret once', async () => {
+      const { service, prismaMock, devicesMock } = createService();
+      prismaMock.devices.findUnique.mockResolvedValue(null);
+      devicesMock.createDevice.mockResolvedValue({
+        device: makeDevice({ deviceUid: 'cafeteria-pos-01' }),
+        secret: 'one-time-secret',
+      });
+
+      const result = await service.registerPosDevice('school-1', 'admin-1', ' cafeteria-pos-01 ');
+
+      expect(devicesMock.createDevice).toHaveBeenCalledWith('school-1', 'admin-1', {
+        deviceUid: 'cafeteria-pos-01',
+        deviceType: 'CAFETERIA_POS',
+      });
+      expect(result).toEqual({
+        registered: true,
+        deviceUid: 'cafeteria-pos-01',
+        secret: 'one-time-secret',
+        alreadyRegistered: false,
+      });
+    });
+
+    it('re-registering the same terminal does not re-issue a secret', async () => {
+      const { service, prismaMock, devicesMock } = createService();
+      prismaMock.devices.findUnique.mockResolvedValue({
+        ...registeredDeviceRow(),
+        schoolId: 'school-1',
+        deviceType: 'CAFETERIA_POS',
+      });
+
+      const result = await service.registerPosDevice('school-1', 'admin-1', 'cafeteria-pos-01');
+
+      expect(result.alreadyRegistered).toBe(true);
+      expect(result.secret).toBeNull();
+      expect(devicesMock.createDevice).not.toHaveBeenCalled();
+    });
+
+    it("rejects a device UID owned by another school (tenant isolation)", async () => {
+      const { service, prismaMock, devicesMock } = createService();
+      prismaMock.devices.findUnique.mockResolvedValue({
+        ...registeredDeviceRow(),
+        schoolId: 'school-2',
+        deviceType: 'CAFETERIA_POS',
+      });
+
+      await expect(
+        service.registerPosDevice('school-1', 'admin-1', 'cafeteria-pos-01'),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(devicesMock.createDevice).not.toHaveBeenCalled();
+    });
+
+    it('sells by tapped card UID with the registered device linked, no credentials in the sale', async () => {
+      const { service, prismaMock, walletMock } = createService();
+      prismaMock.devices.findMany.mockResolvedValue([registeredDeviceRow()]);
+      prismaMock.nfcTags.findFirst.mockResolvedValue({ studentId: 'student-1', status: 'ACTIVE' });
+      prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
+      prismaMock.cafeteriaOrders.findFirst.mockResolvedValue(null);
+      prismaMock.cafeteriaItems.findMany.mockResolvedValue([makeItem({ price: 10 })]);
+      prismaMock.studentRestrictions.findMany.mockResolvedValue([]);
+      prismaMock.cafeteriaOrders.create.mockResolvedValue(makeOrder({ totalPrice: 10 }));
+      prismaMock.cafeteriaOrderItems.create.mockResolvedValue(makeOrderItem({ price: 10, quantity: 1 }));
+      prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
+        makeOrder({ totalPrice: 10, deviceId: 'device-1', cafeteriaOrderItems: [makeOrderItem({ price: 10, quantity: 1 })] }),
+      );
+      prismaMock.cafeteriaOrders.update.mockResolvedValue(
+        makeOrder({ totalPrice: 10, status: OrderStatus.Completed, deviceId: 'device-1', walletTransactionId: 'wallet-tx-1' }),
+      );
+      walletMock.getWalletByStudent.mockResolvedValue({ id: 'wallet-1' });
+      walletMock.deduct.mockResolvedValue({ id: 'wallet-tx-1' });
+
+      const order = await service.createPosCheckout('school-1', 'staff-1', {
+        tagUid: 'CARD-1',
+        items: [{ itemId: 'item-1', quantity: 1 }],
+        idempotencyKey: 'pos-1',
+      } as any);
+
+      expect(order.status).toBe(OrderStatus.Completed);
+      expect(order.deviceId).toBe('device-1');
+      expect(prismaMock.nfcTags.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tagUid: 'CARD-1', schoolId: 'school-1' } }),
+      );
+      expect(prismaMock.cafeteriaOrders.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ deviceId: 'device-1', studentId: 'student-1' }) }),
+      );
+    });
+
+
+    it('searches POS students server-side, school-scoped and bounded', async () => {
+      const { service, prismaMock } = createService();
+      prismaMock.students.findMany.mockResolvedValue([
+        {
+          id: 'student-1',
+          studentCode: 'S-100',
+          users: { fullName: 'Omar Adel', nameAr: 'عمر عادل' },
+          classes: { name: '1A', nameAr: '١/أ' },
+        },
+      ]);
+
+      const results = await service.searchPosStudents('school-1', 'عمر');
+
+      expect(results).toEqual([
+        {
+          id: 'student-1',
+          fullName: 'Omar Adel',
+          nameAr: 'عمر عادل',
+          studentCode: 'S-100',
+          className: '1A',
+          classNameAr: '١/أ',
+        },
+      ]);
+      expect(prismaMock.students.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ schoolId: 'school-1', isDeleted: false }),
+          take: 20,
+        }),
+      );
+      await expect(service.searchPosStudents('school-1', 'ع')).resolves.toEqual([]);
+    });
+
+    it('rejects a card from another school and a sale with both card and student', async () => {
+      const { service, prismaMock } = createService();
+      prismaMock.devices.findMany.mockResolvedValue([registeredDeviceRow()]);
+      prismaMock.nfcTags.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.createPosCheckout('school-1', 'staff-1', {
+          tagUid: 'CARD-OTHER-SCHOOL',
+          items: [{ itemId: 'item-1', quantity: 1 }],
+        } as any),
+      ).rejects.toThrow(/غير مسجلة في المدرسة الحالية/);
+
+      await expect(
+        service.createPosCheckout('school-1', 'staff-1', {
+          tagUid: 'CARD-1',
+          studentId: 'student-1',
+          items: [{ itemId: 'item-1', quantity: 1 }],
+        } as any),
+      ).rejects.toThrow(/وليس الاثنين/);
+    });
+  });
+
 });

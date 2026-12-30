@@ -16,12 +16,15 @@
       "teacherId": "معرّف المعلم",
       "note": "الملاحظة",
       "isPrivate": "مستوى الخصوصية",
-      "date": "التاريخ"
+      "date": "التاريخ",
+      "student": "الطالب"
     },
     "placeholders": {
       "studentId": "UUID الطالب",
       "teacherId": "UUID المعلم",
-      "note": "اكتب ملاحظتك أو مشاهدتك عن هذا الطالب..."
+      "note": "اكتب ملاحظتك أو مشاهدتك عن هذا الطالب...",
+      "student": "اختر الطالب",
+      "studentSearch": "ابحث بالاسم أو كود الطالب…"
     },
     "submit": "حفظ الملاحظة",
     "update": "تحديث الملاحظة",
@@ -93,7 +96,7 @@
   },
   "validation": {
     "noteRequired": "محتوى الملاحظة مطلوب",
-    "studentIdInvalid": "يجب أن يكون معرّف الطالب بصيغة UUID صحيحة",
+    "studentIdInvalid": "اختر طالبًا من القائمة",
     "teacherIdInvalid": "يجب أن يكون معرّف المعلم بصيغة UUID صحيحة"
   },
   "breadcrumb": {

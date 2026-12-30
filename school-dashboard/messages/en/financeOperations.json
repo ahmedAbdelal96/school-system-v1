@@ -195,6 +195,21 @@
     "supplier": "Supplier",
     "supplierPlaceholder": "Supplier name",
     "title": "Purchases",
-    "unpaidTotal": "Unpaid"
+    "unpaidTotal": "Unpaid",
+    "supplierSearch": "Search existing suppliers",
+    "supplierQuickAdd": "Add a new supplier",
+    "supplierNewName": "New supplier name",
+    "supplierPhone": "Supplier phone (optional)",
+    "supplierUnpaid": "Unpaid to them: {amount}",
+    "items": "Purchase items",
+    "itemName": "Item name",
+    "quantity": "Quantity",
+    "unitPrice": "Unit price",
+    "lineTotal": "Line total",
+    "addItem": "Add item",
+    "removeItem": "Remove item",
+    "grandTotal": "Purchase total (computed automatically)",
+    "itemsRequired": "Add at least one item with quantity and price",
+    "supplierRequired": "Choose a supplier or add a new one"
   }
 }

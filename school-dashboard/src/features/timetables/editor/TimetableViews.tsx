@@ -19,7 +19,7 @@ import {
 } from '@/lib/api/hooks/use-timetable-editor';
 import {
   useAcademicTerms,
-  useAcademicYearList,
+  useAllAcademicYears,
 } from '@/lib/api/hooks/use-academic-years';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import type { EditorEntry } from '@/types/timetable-editor';
@@ -52,7 +52,7 @@ export default function TimetableViews() {
   const [teacherId, setTeacherId] = useState('');
   const [roomId, setRoomId] = useState('');
 
-  const yearsQuery = useAcademicYearList({ limit: 100 });
+  const yearsQuery = useAllAcademicYears();
   const termsQuery = useAcademicTerms(selection.academicYearId || undefined);
   const meQuery = useMe();
   // Real teacher/room records with UUIDs from the options endpoint;

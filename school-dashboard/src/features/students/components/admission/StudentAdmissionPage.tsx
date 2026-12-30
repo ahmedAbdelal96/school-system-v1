@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, UserPlus, Clock, Check, UserCheck, AlertCircle } from 'lucide-react';
 import { useMe } from '@/lib/api/hooks/use-auth';
-import { useAcademicYearList, useCurrentAcademicYear } from '@/lib/api/hooks/use-academic-years';
+import { useAllAcademicYears, useCurrentAcademicYear } from '@/lib/api/hooks/use-academic-years';
 import { useGradeLevels, useClassesByGrade } from '@/lib/api/hooks/use-academic';
 import { useAdminParentsList } from '@/lib/api/hooks/use-admin-parents';
 import {
@@ -56,7 +56,7 @@ export default function StudentAdmissionPage() {
   const lastSubmission = useRef<CreateStudentAdmissionDto | null>(null);
   const [uncertain, setUncertain] = useState(false);
 
-  const years = useAcademicYearList({ page: 1, limit: 100 });
+  const years = useAllAcademicYears();
   const currentYear = useCurrentAcademicYear();
   const grades = useGradeLevels(schoolId);
   const classes = useClassesByGrade(form.gradeLevelId);

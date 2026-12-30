@@ -1,8 +1,10 @@
 import httpClient from './http-client';
 import type {
-  CafeteriaDeviceCredentials,
   CafeteriaItemEntity,
-  CafeteriaNfcCheckoutDto,
+  CafeteriaPosCheckoutDto,
+  CafeteriaPosDeviceRegistration,
+  CafeteriaPosDeviceStatus,
+  CafeteriaPosStudentOption,
   CafeteriaOrderEntity,
   CafeteriaOrderItemEntity,
   CreateCafeteriaOrderDto,
@@ -20,13 +22,19 @@ export const cafeteriaApi = {
   createOrder: (payload: CreateCafeteriaOrderDto) =>
     httpClient.post<CafeteriaOrderEntity>(`${BASE_URL}/orders`, payload),
 
-  createNfcCheckout: (payload: CafeteriaNfcCheckoutDto, deviceCredentials: CafeteriaDeviceCredentials) =>
-    httpClient.post<CafeteriaOrderEntity>(`${BASE_URL}/pos/nfc-checkout`, payload, {
-      headers: {
-        'x-device-uid': deviceCredentials.deviceUid,
-        'x-device-secret': deviceCredentials.deviceSecret,
-      },
+  getPosDeviceStatus: () =>
+    httpClient.get<CafeteriaPosDeviceStatus>(`${BASE_URL}/pos/device`),
+
+  registerPosDevice: (deviceUid: string) =>
+    httpClient.post<CafeteriaPosDeviceRegistration>(`${BASE_URL}/pos/device`, { deviceUid }),
+
+  searchPosStudents: (search: string) =>
+    httpClient.get<CafeteriaPosStudentOption[]>(`${BASE_URL}/pos/students`, {
+      params: { search },
     }),
+
+  createPosCheckout: (payload: CafeteriaPosCheckoutDto) =>
+    httpClient.post<CafeteriaOrderEntity>(`${BASE_URL}/pos/checkout`, payload),
 
   getOrder: (id: string) => httpClient.get<CafeteriaOrderEntity>(`${BASE_URL}/orders/${id}`),
 

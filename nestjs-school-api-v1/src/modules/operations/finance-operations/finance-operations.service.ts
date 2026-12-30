@@ -20,6 +20,8 @@ import {
   formatDateOnly,
   normalizeMoneyLines,
   normalizePaymentMethod,
+  normalizePurchaseItems,
+  normalizeSupplierName,
   parseDateOnly,
   paymentAccountCode,
   toDecimal,
@@ -28,6 +30,7 @@ import {
 import {
   CreateExpenseDto,
   CreatePurchaseDto,
+  CreateSupplierDto,
   GeneratePayrollRunDto,
   PatchPayrollItemDto,
   PayPayrollRunDto,
@@ -35,6 +38,7 @@ import {
   QueryExpensesDto,
   QueryIncomeStatementDto,
   QueryPurchasesDto,
+  QuerySuppliersDto,
   UpsertSalaryStructureDto,
 } from './finance-operations.dto';
 
@@ -988,7 +992,15 @@ export class FinanceOperationsService {
   private mapPurchase(
     purchase: {
       id: string;
+      supplierId?: string | null;
       supplierName: string;
+      items?: Array<{
+        id: string;
+        name: string;
+        quantity: Prisma.Decimal;
+        unitPrice: Prisma.Decimal;
+        lineTotal: Prisma.Decimal;
+      }>;
       amount: Prisma.Decimal;
       currency: string;
       date: Date;
@@ -1004,7 +1016,15 @@ export class FinanceOperationsService {
   ) {
     return {
       id: purchase.id,
+      supplierId: purchase.supplierId ?? null,
       supplierName: purchase.supplierName,
+      items: (purchase.items ?? []).map((item) => ({
+        id: item.id,
+        name: item.name,
+        quantity: Number(item.quantity),
+        unitPrice: toDecimal(item.unitPrice).toNumber(),
+        lineTotal: toDecimal(item.lineTotal).toNumber(),
+      })),
       amount: toDecimal(purchase.amount).toNumber(),
       currency: purchase.currency,
       date: formatDateOnly(purchase.date),
@@ -1034,6 +1054,7 @@ export class FinanceOperationsService {
       },
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       take: 1000,
+      include: { items: { orderBy: { createdAt: 'asc' } } },
     });
     const names = await this.userNames(
       schoolId,
@@ -1049,10 +1070,126 @@ export class FinanceOperationsService {
     };
   }
 
+  /** Server-side supplier search for the combobox (school-scoped). */
+  async listSuppliers(schoolId: string, query: QuerySuppliersDto) {
+    const search = query.search?.trim();
+    const suppliers = await this.prisma.financeSupplier.findMany({
+      where: {
+        schoolId,
+        isActive: true,
+        ...(search
+          ? {
+              OR: [
+                { name: { contains: search, mode: 'insensitive' as const } },
+                { phone: { contains: search } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: { name: 'asc' },
+      take: 30,
+      include: {
+        purchases: {
+          where: { schoolId },
+          select: { amount: true, status: true },
+        },
+      },
+    });
+    return {
+      items: suppliers.map((supplier) => ({
+        id: supplier.id,
+        name: supplier.name,
+        phone: supplier.phone,
+        purchasesCount: supplier.purchases.length,
+        unpaidTotal: supplier.purchases
+          .filter((purchase) => purchase.status !== 'PAID')
+          .reduce((sum, purchase) => sum.plus(toDecimal(purchase.amount)), new Prisma.Decimal(0))
+          .toNumber(),
+      })),
+    };
+  }
+
+  /** Quick-add: same name in the same school returns the existing supplier. */
+  async createSupplier(schoolId: string, userId: string, dto: CreateSupplierDto) {
+    const name = dto.name.trim().replace(/\s+/g, ' ');
+    if (!name) throw new BadRequestException('اسم المورد مطلوب');
+    const supplier = await this.findOrCreateSupplier(
+      this.prisma,
+      schoolId,
+      userId,
+      name,
+      dto.phone?.trim() || null,
+    );
+    return { id: supplier.id, name: supplier.name, phone: supplier.phone };
+  }
+
+  /**
+   * Find-or-create by normalized name inside one school. (Plain
+   * find/create/update instead of upsert: the tenant extension cannot
+   * scope a compound-unique upsert where.) A concurrent create loses
+   * on the unique index and re-reads the winner.
+   */
+  private async findOrCreateSupplier(
+    db: any,
+    schoolId: string,
+    userId: string,
+    name: string,
+    phone: string | null,
+  ) {
+    const normalizedName = normalizeSupplierName(name);
+    const existing = await db.financeSupplier.findFirst({
+      where: { schoolId, normalizedName },
+    });
+    if (existing) {
+      if (!existing.isActive || (phone && phone !== existing.phone)) {
+        return db.financeSupplier.update({
+          where: { id: existing.id },
+          data: { isActive: true, ...(phone ? { phone } : {}) },
+        });
+      }
+      return existing;
+    }
+    try {
+      return await db.financeSupplier.create({
+        data: { schoolId, name, normalizedName, phone, createdBy: userId },
+      });
+    } catch (error: any) {
+      if (error?.code !== 'P2002') throw error;
+      const winner = await db.financeSupplier.findFirst({
+        where: { schoolId, normalizedName },
+      });
+      if (!winner) throw error;
+      return winner;
+    }
+  }
+
+  private async resolvePurchaseSupplier(
+    tx: Tx,
+    schoolId: string,
+    userId: string,
+    dto: CreatePurchaseDto,
+  ): Promise<{ id: string; name: string }> {
+    if (dto.supplierId) {
+      const supplier = await tx.financeSupplier.findFirst({
+        where: { id: dto.supplierId, schoolId, isActive: true },
+      });
+      if (!supplier) throw new NotFoundException('المورد المختار غير موجود في هذه المدرسة');
+      return { id: supplier.id, name: supplier.name };
+    }
+    const name = (dto.supplierName ?? '').trim().replace(/\s+/g, ' ');
+    if (!name) throw new BadRequestException('اختر موردًا أو اكتب اسم مورد جديد');
+    const supplier = await this.findOrCreateSupplier(tx, schoolId, userId, name, null);
+    return { id: supplier.id, name: supplier.name };
+  }
+
   async createPurchase(schoolId: string, userId: string, dto: CreatePurchaseDto) {
-    const supplierName = dto.supplierName.trim();
-    if (!supplierName) throw new BadRequestException('اسم المورد مطلوب');
-    const amount = assertPositiveAmount(dto.amount, 'مبلغ المشتريات');
+    if (!dto.supplierId && !(dto.supplierName ?? '').trim()) {
+      throw new BadRequestException('اختر موردًا أو اكتب اسم مورد جديد');
+    }
+    // With line items the server computes the total; a client-sent
+    // amount is never trusted over quantity x unit price.
+    const lines = dto.items?.length ? normalizePurchaseItems(dto.items) : null;
+    const amount = lines ? lines.total : assertPositiveAmount(dto.amount ?? 0, 'مبلغ المشتريات');
     const date = parseDateOnly(dto.date, 'تاريخ المشتريات');
     const status = (dto.status?.trim().toUpperCase() || 'ORDERED') as
       | 'ORDERED'
@@ -1066,9 +1203,12 @@ export class FinanceOperationsService {
 
     const purchase = await this.prisma.$transaction(async (tx) => {
       const currency = await resolveSchoolCurrency(tx, schoolId);
+      const supplier = await this.resolvePurchaseSupplier(tx, schoolId, userId, dto);
+      const supplierName = supplier.name;
       const created = await tx.financePurchase.create({
         data: {
           schoolId,
+          supplierId: supplier.id,
           supplierName,
           amount,
           currency,
@@ -1079,7 +1219,21 @@ export class FinanceOperationsService {
           receivedAt: status === 'ORDERED' ? null : new Date(),
           paidDate: status === 'PAID' ? date : null,
           createdBy: userId,
+          ...(lines
+            ? {
+                items: {
+                  create: lines.items.map((item) => ({
+                    schoolId,
+                    name: item.name,
+                    quantity: item.quantity,
+                    unitPrice: item.unitPrice,
+                    lineTotal: item.lineTotal,
+                  })),
+                },
+              }
+            : {}),
         },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
       });
       if (status === 'PAID') {
         // A paid purchase posts exactly one journal here; it is never
@@ -1104,6 +1258,7 @@ export class FinanceOperationsService {
         });
         return tx.financePurchase.findFirstOrThrow({
           where: { id: created.id, schoolId },
+          include: { items: { orderBy: { createdAt: 'asc' } } },
         });
       }
       return created;
@@ -1126,7 +1281,10 @@ export class FinanceOperationsService {
       if (updated.count !== 1) {
         throw new ConflictException('تغيّرت حالة الشراء أثناء الاستلام، حدّث الصفحة وحاول مجددًا');
       }
-      return tx.financePurchase.findFirstOrThrow({ where: { id: purchaseId, schoolId } });
+      return tx.financePurchase.findFirstOrThrow({
+        where: { id: purchaseId, schoolId },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
+      });
     });
     const names = await this.userNames(schoolId, [purchase.createdBy]);
     return this.mapPurchase(purchase, names);

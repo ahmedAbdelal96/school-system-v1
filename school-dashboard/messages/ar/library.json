@@ -29,7 +29,9 @@
       "bookId": "معرّف الكتاب",
       "studentId": "معرّف الطالب (اختياري)",
       "borrowDate": "تاريخ الاستعارة",
-      "returnDate": "تاريخ الإعادة المتوقع"
+      "returnDate": "تاريخ الإعادة المتوقع",
+      "book": "الكتاب",
+      "student": "الطالب (اختياري)"
     },
     "placeholders": {
       "title": "مثال: The Great Gatsby",
@@ -38,7 +40,11 @@
       "authorAr": "مثال: طه حسين",
       "isbn": "مثال: 978-3-16-148410-0",
       "bookId": "UUID الكتاب",
-      "studentId": "UUID الطالب (اتركه فارغاً إذا كان المستخدم الحالي)"
+      "studentId": "UUID الطالب (اتركه فارغاً إذا كان المستخدم الحالي)",
+      "book": "اختر الكتاب المستعار",
+      "bookSearch": "ابحث بعنوان الكتاب أو المؤلف أو ISBN…",
+      "student": "اختر الطالب",
+      "studentSearch": "ابحث بالاسم أو كود الطالب…"
     },
     "hints": {
       "isbn": "يجب أن يكون فريداً داخل المدرسة",
@@ -142,8 +148,8 @@
   "validation": {
     "titleRequired": "العنوان مطلوب",
     "isbnRequired": "رقم ISBN مطلوب",
-    "bookIdInvalid": "معرّف الكتاب يجب أن يكون UUID صحيح",
-    "studentIdInvalid": "معرّف الطالب يجب أن يكون UUID صحيح"
+    "bookIdInvalid": "اختر كتابًا من القائمة",
+    "studentIdInvalid": "اختر طالبًا من القائمة"
   },
   "breadcrumb": {
     "dashboard": "لوحة التحكم"
@@ -176,7 +182,13 @@
         "returnDate": "تاريخ الإعادة",
         "renewCount": "تجديد",
         "createdAt": "تاريخ الإنشاء"
-      }
+      },
+      "student": "الطالب",
+      "book": "الكتاب",
+      "allStudents": "كل الطلاب",
+      "allBooks": "كل الكتب",
+      "studentSearch": "ابحث بالاسم أو كود الطالب…",
+      "bookSearch": "ابحث بعنوان الكتاب أو المؤلف أو ISBN…"
     }
   }
 }

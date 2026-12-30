@@ -4,10 +4,9 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter, useParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useQuery } from '@tanstack/react-query';
 import { useCreateClass, useUpdateClass } from '@/lib/api/hooks/use-classes';
 import { useMe } from '@/lib/api/hooks/use-auth';
-import httpClient from '@/lib/api/http-client';
+import { useAllGradeLevels } from '@/lib/api/hooks/use-grade-levels';
 import { createClassSchema, type CreateClassFormValues } from '../utils/validation';
 import Button from '@/components/ui/button/Button';
 import Input from '@/components/form/input/InputField';
@@ -44,13 +43,10 @@ export function ClassForm({ mode, initialData, basePath = '' }: ClassFormProps) 
   const { data: me } = useMe();
 
   // Fetch grade levels for selection
-  const { data: gradeLevelsData } = useQuery({
-    queryKey: ['grade-levels', me?.user?.schoolId],
-    queryFn: () => httpClient.get<{ data: { id: string; name: string; nameAr: string }[] }>(`/grade-levels`, {
-      params: { schoolId: me?.user?.schoolId, limit: 100 }
-    }).then(res => res.data),
-    enabled: !!me?.user?.schoolId,
-  });
+  const { data: gradeLevelsData } = useAllGradeLevels(
+    { schoolId: me?.user?.schoolId },
+    { enabled: !!me?.user?.schoolId },
+  );
 
   const createMutation = useCreateClass();
   const updateMutation = useUpdateClass();

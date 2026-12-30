@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -27,6 +28,7 @@ import {
 import {
   CreateCafeteriaItemDto,
   CreateCafeteriaOrderDto,
+  PosCafeteriaCheckoutDto,
   QueryCafeteriaItemsDto,
   QueryCafeteriaOrdersDto,
   RefundCafeteriaOrderDto,
@@ -248,6 +250,7 @@ export class CafeteriaService {
     schoolId: string,
     userId: string | undefined,
     dto: CreateCafeteriaOrderDto,
+    options?: { deviceId?: string | null },
   ): Promise<CafeteriaOrderEntity> {
     const student = await this.prisma.students.findFirst({
       where: { id: dto.studentId, schoolId, isDeleted: false },
@@ -322,6 +325,7 @@ export class CafeteriaService {
       total,
       note: dto.note ?? null,
       idempotencyKey,
+      deviceId: options?.deviceId ?? null,
       lineItems,
     });
 
@@ -404,6 +408,225 @@ export class CafeteriaService {
 
     return this.mapOrder(order);
   }
+
+  // =========================================================================
+  // REGISTERED POS TERMINAL (register once, sell without typing credentials)
+  // =========================================================================
+
+  /**
+   * The school's registered cafeteria terminal, if any. A device counts
+   * as registered only when it belongs to this school, is a CAFETERIA_POS,
+   * is active, and has a stored secret hash (set at one-time registration).
+   */
+  async getPosDeviceStatus(schoolId: string): Promise<{
+    registered: boolean;
+    deviceUid: string | null;
+    status: string | null;
+    lastSeenAt: string | null;
+  }> {
+    const device = await this.findRegisteredPosDevice(schoolId);
+    if (!device) {
+      return { registered: false, deviceUid: null, status: null, lastSeenAt: null };
+    }
+    return {
+      registered: true,
+      deviceUid: device.deviceUid,
+      status: 'ACTIVE',
+      lastSeenAt: device.lastSeenAt ? new Date(device.lastSeenAt).toISOString() : null,
+    };
+  }
+
+  /**
+   * One-time registration of the cafeteria terminal for this school.
+   * Delegates to DevicesService, which generates the secret and stores
+   * only its hash; the plaintext secret is returned once here so the
+   * physical reader can be configured and is never typed at sale time.
+   * Re-registering the same terminal is a no-op status reply (no secret
+   * is re-issued); a UID owned by another school/type fails closed.
+   */
+  async registerPosDevice(
+    schoolId: string,
+    userId: string | undefined,
+    deviceUid: string,
+  ): Promise<{
+    registered: boolean;
+    deviceUid: string;
+    secret: string | null;
+    alreadyRegistered: boolean;
+  }> {
+    const uid = deviceUid.trim();
+    if (uid.length < 2) {
+      throw new BadRequestException('أدخل اسمًا/كودًا لجهاز الكافتيريا (حرفان على الأقل)');
+    }
+
+    const existing = await this.prisma.devices.findUnique({ where: { deviceUid: uid } });
+    if (existing) {
+      const isOurs =
+        existing.schoolId === schoolId &&
+        (existing.deviceType ?? '').trim().toUpperCase() === 'CAFETERIA_POS';
+      if (!isOurs) {
+        throw new ConflictException(
+          'كود الجهاز هذا مسجل بالفعل لجهاز آخر. اختر كودًا مختلفًا لجهاز الكافتيريا.',
+        );
+      }
+      if (!existing.secretHash || (existing.status ?? 'active').trim().toLowerCase() !== 'active') {
+        throw new ConflictException(
+          'جهاز الكافتيريا مسجل لكنه غير مفعّل. فعّله من إعدادات الأجهزة أو أعد تدوير سرّه.',
+        );
+      }
+      return { registered: true, deviceUid: uid, secret: null, alreadyRegistered: true };
+    }
+
+    const provisioned = await this.devicesService.createDevice(schoolId, userId, {
+      deviceUid: uid,
+      deviceType: 'CAFETERIA_POS',
+    } as Parameters<DevicesService['createDevice']>[2]);
+
+    return {
+      registered: true,
+      deviceUid: uid,
+      secret: provisioned.secret,
+      alreadyRegistered: false,
+    };
+  }
+
+  /**
+   * Staff POS sale: authenticated user + school scope from the session,
+   * terminal verified server-side (registered/active/hashed secret for
+   * this school), student by tapped card UID or combobox selection.
+   * Fails closed with an Arabic message when no terminal is registered.
+   * The public device-event checkout (createNfcCheckout) is unchanged
+   * for readers that push signed scan events themselves.
+   */
+  async createPosCheckout(
+    schoolId: string,
+    userId: string | undefined,
+    dto: PosCafeteriaCheckoutDto,
+  ): Promise<CafeteriaOrderEntity> {
+    const device = await this.findRegisteredPosDevice(schoolId);
+    if (!device) {
+      throw new ForbiddenException(
+        'لا يوجد جهاز كافتيريا مسجل ومفعّل لهذه المدرسة. سجّل الجهاز مرة واحدة من إعدادات نقطة البيع قبل البيع.',
+      );
+    }
+
+    const studentId = dto.studentId?.trim() || null;
+    const tagUid = dto.tagUid?.trim() || null;
+    if (Boolean(studentId) === Boolean(tagUid)) {
+      throw new BadRequestException('مرّر بطاقة الطالب أو اختر الطالب من البحث، وليس الاثنين معًا.');
+    }
+
+    let resolvedStudentId = studentId;
+    if (tagUid) {
+      const tag = await this.prisma.nfcTags.findFirst({
+        where: { tagUid, schoolId },
+        select: { studentId: true, status: true },
+      });
+      if (!tag) {
+        throw new NotFoundException('هذه البطاقة غير مسجلة في المدرسة الحالية.');
+      }
+      if ((tag.status ?? '').trim().toUpperCase() !== 'ACTIVE' || !tag.studentId) {
+        throw new ConflictException('هذه البطاقة غير مفعّلة أو غير مرتبطة بطالب.');
+      }
+      resolvedStudentId = tag.studentId;
+    }
+
+    return this.createOrder(
+      schoolId,
+      userId,
+      {
+        studentId: resolvedStudentId as string,
+        items: dto.items,
+        idempotencyKey: dto.idempotencyKey,
+        note: tagUid
+          ? `POS checkout via ${device.deviceUid} (card tap)`
+          : `POS checkout via ${device.deviceUid} (student search)`,
+      },
+      { deviceId: device.id },
+    );
+  }
+
+
+  /**
+   * Server-side student search for the POS combobox (name or student
+   * code), school-scoped and bounded — the cashier never scrolls a
+   * capped full list. Lives under cafeteria so CafeteriaStaff can use
+   * it without broad student-list access.
+   */
+  async searchPosStudents(
+    schoolId: string,
+    search: string,
+  ): Promise<
+    Array<{
+      id: string;
+      fullName: string | null;
+      nameAr: string | null;
+      studentCode: string;
+      className: string | null;
+      classNameAr: string | null;
+    }>
+  > {
+    const term = search.trim();
+    if (term.length < 2) {
+      return [];
+    }
+    const rows = await this.prisma.students.findMany({
+      where: {
+        schoolId,
+        isDeleted: false,
+        OR: [
+          { studentCode: { contains: term, mode: 'insensitive' } },
+          { users: { fullName: { contains: term, mode: 'insensitive' } } },
+          { users: { nameAr: { contains: term, mode: 'insensitive' } } },
+        ],
+      },
+      select: {
+        id: true,
+        studentCode: true,
+        users: { select: { fullName: true, nameAr: true } },
+        classes: { select: { name: true, nameAr: true } },
+      },
+      orderBy: { studentCode: 'asc' },
+      take: 20,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      fullName: row.users?.fullName ?? null,
+      nameAr: row.users?.nameAr ?? null,
+      studentCode: row.studentCode,
+      className: row.classes?.name ?? null,
+      classNameAr: row.classes?.nameAr ?? null,
+    }));
+  }
+
+  private async findRegisteredPosDevice(schoolId: string): Promise<{
+    id: string;
+    deviceUid: string;
+    lastSeenAt: Date | null;
+  } | null> {
+    const devices = await this.prisma.devices.findMany({
+      where: { schoolId, deviceType: 'CAFETERIA_POS' },
+      select: {
+        id: true,
+        deviceUid: true,
+        status: true,
+        secretHash: true,
+        lastSeenAt: true,
+        createdAt: true,
+      },
+      orderBy: [{ lastSeenAt: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    const active = devices.find(
+      (device) =>
+        Boolean(device.secretHash) &&
+        (device.status ?? 'active').trim().toLowerCase() === 'active',
+    );
+    return active
+      ? { id: active.id, deviceUid: active.deviceUid, lastSeenAt: active.lastSeenAt ?? null }
+      : null;
+  }
+
 
   async createNfcCheckout(
     deviceUid: string,

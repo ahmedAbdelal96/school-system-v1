@@ -118,11 +118,24 @@ export class SubjectMaterialValidationService {
    * Checks if teacher teaches this subject (via TeacherSubjects)
    */
   async validateTeacherTeachesSubject(teacherId: string, subjectId: string, schoolId: string) {
+    // TeacherSubjects.teacherId references Users.id, while callers pass the
+    // Teachers record id — resolve to the user id or no assignment ever matches.
+    const teacher = await this.prisma.teachers.findFirst({
+      where: { id: teacherId, schoolId, isDeleted: false },
+      select: { userId: true },
+    });
+
+    if (!teacher) {
+      throw new ForbiddenException('You can only create materials for subjects you teach');
+    }
+
     const teacherSubject = await this.prisma.teacherSubjects.findFirst({
       where: {
-        teacherId,
+        teacherId: teacher.userId,
         subjectId,
         schoolId,
+        isActive: true,
+        isDeleted: false,
       },
     });
 

@@ -37,6 +37,7 @@ export const feesFinanceKeys = {
   timeline: (invoiceId: string) => [...feesFinanceKeys.all, 'timeline', invoiceId] as const,
   siblingPolicy: () => [...feesFinanceKeys.all, 'sibling-policy'] as const,
   paymentPlans: (filters?: QueryFeePaymentPoliciesDto) => [...feesFinanceKeys.all, 'payment-plans', filters] as const,
+  feeTypes: () => [...feesFinanceKeys.all, 'fee-types'] as const,
 };
 
 export function useFeeStructures(filters: QueryFeeStructuresDto) {
@@ -293,5 +294,12 @@ export function useUpdateSiblingPolicy() {
 export function usePreviewSiblingDiscounts() {
   return useMutation({
     mutationFn: (payload: PreviewSiblingDiscountsDto) => feesFinanceApi.previewSiblingDiscounts(payload).then((res) => res.data),
+  });
+}
+
+export function useFeeTypes() {
+  return useQuery({
+    queryKey: feesFinanceKeys.feeTypes(),
+    queryFn: () => feesFinanceApi.listFeeTypes().then((res) => res.data),
   });
 }

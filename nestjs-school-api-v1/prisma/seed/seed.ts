@@ -206,6 +206,22 @@ async function seedRolesAndPermissions() {
     { name: RoleType.Student, description: 'Student', isSystem: true },
     { name: RoleType.Parent, description: 'Parent/Guardian', isSystem: true },
     { name: RoleType.Partner, description: 'Partner account', isSystem: true },
+    { name: RoleType.ITSupport, description: 'IT Support', isSystem: true },
+    { name: RoleType.ITSchool, description: 'School IT', isSystem: true },
+    { name: RoleType.HR, description: 'Human Resources', isSystem: true },
+    { name: RoleType.Staff, description: 'Staff', isSystem: true },
+    { name: RoleType.Guest, description: 'Guest', isSystem: true },
+    { name: RoleType.Librarian, description: 'Librarian', isSystem: true },
+    { name: RoleType.Accountant, description: 'Accountant', isSystem: true },
+    { name: RoleType.Nurse, description: 'Nurse', isSystem: true },
+    { name: RoleType.CafeteriaStaff, description: 'Cafeteria Staff', isSystem: true },
+    { name: RoleType.BusDriver, description: 'Bus Driver', isSystem: true },
+    { name: RoleType.Counselor, description: 'Counselor', isSystem: true },
+    { name: RoleType.Receptionist, description: 'Receptionist', isSystem: true },
+    { name: RoleType.Security, description: 'Security', isSystem: true },
+    { name: RoleType.Auditor, description: 'Auditor', isSystem: true },
+    { name: RoleType.Developer, description: 'Developer', isSystem: true },
+    { name: RoleType.Other, description: 'Other', isSystem: true },
   ];
 
   const createdRoles: Record<string, any> = {};

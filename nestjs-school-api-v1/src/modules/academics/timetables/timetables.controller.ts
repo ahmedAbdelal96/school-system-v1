@@ -35,6 +35,8 @@ import {
 } from './dto';
 import { Auth } from '../../platform/auth/decorators/auth.decorator';
 import { CurrentSchool } from '../../platform/auth/decorators/current-school.decorator';
+import { CurrentUser } from '../../platform/auth/decorators/current-user.decorator';
+import { AuthUserContext } from '../../platform/auth/interface/auth-user-context.interface';
 
 @ApiTags('Timetables')
 @ApiBearerAuth('JWT-auth')
@@ -121,10 +123,16 @@ export class TimetablesController {
   @ApiQuery({ name: 'termId', required: false, type: String })
   async getClassWeeklyTimetable(
     @Param('classId', ParseUUIDPipe) classId: string,
+    @CurrentUser() user: AuthUserContext,
+    @CurrentSchool() schoolId: string | null,
     @Query('academicYearId') academicYearId?: string,
     @Query('termId') termId?: string,
   ) {
-    return this.queryService.getClassWeeklyTimetable(classId, academicYearId, termId);
+    return this.queryService.getClassWeeklyTimetable(classId, academicYearId, termId, {
+      id: user.sub,
+      schoolId: schoolId ?? user.schoolId,
+      roles: user.roles,
+    });
   }
 
   @Get('teacher/:teacherId/week')

@@ -31,6 +31,7 @@ export const counselorNavigation: NavigationConfig = {
   ],
   academic: [],
   management: [
+    { key: "manageComplaints", icon: <Icons.Announcements />, path: "/admin/complaints/manage" },
     { key: "operationalRequests", icon: <Icons.Calendar />, path: "/staff/requests" },
   ],
   reports: [],

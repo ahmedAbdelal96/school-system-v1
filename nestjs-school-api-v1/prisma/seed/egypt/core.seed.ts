@@ -67,6 +67,15 @@ export async function seedRolesAndPermissions(
     RoleType.Librarian,
     RoleType.ITSchool,
     RoleType.BusDriver,
+    RoleType.HR,
+    RoleType.Guest,
+    RoleType.CafeteriaStaff,
+    RoleType.Counselor,
+    RoleType.Receptionist,
+    RoleType.Security,
+    RoleType.Auditor,
+    RoleType.Developer,
+    RoleType.Other,
   ];
 
   const permissions = [
@@ -216,6 +225,8 @@ export async function seedComplaintPermissionsForUsers(
         userId,
         permissionId: permission.id,
         granted: true,
+        // Role-derived: runtime role sync reconciles these on role change.
+        isRoleDefault: true,
       })),
     ),
     skipDuplicates: true,

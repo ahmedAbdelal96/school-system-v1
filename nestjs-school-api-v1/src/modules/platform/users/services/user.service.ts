@@ -35,6 +35,16 @@ const USER_MANAGEMENT_PERMISSION_NAMES = [
   'DELETE_USERS',
   'MANAGE_USERS',
 ] as const;
+const COMPLAINT_PERMISSION_NAMES = [
+  'complaints:create',
+  'complaints:view-own',
+  'complaints:view',
+  'complaints:manage',
+  'complaints:respond',
+  'complaints:internal-note',
+] as const;
+/** Roles whose holders handle complaints for their school by default. */
+const COMPLAINT_HANDLER_ROLES = new Set(['Counselor', 'Admin', 'Manager']);
 
 /**
  * ============================================================================
@@ -155,6 +165,7 @@ export class UserService {
 
         await this.syncUploadPermissions(tx, created.id, data.roleId, created.schoolId);
         await this.syncUserManagementPermissions(tx, created.id, data.roleId);
+        await this.syncComplaintPermissions(tx, created.id, data.roleId, created.schoolId);
       }
 
       return created;
@@ -543,6 +554,7 @@ export class UserService {
       const updated = await this.repository.assignRole(userId, roleId, tx);
       await this.syncUploadPermissions(tx, userId, roleId, updated.schoolId);
       await this.syncUserManagementPermissions(tx, userId, roleId);
+      await this.syncComplaintPermissions(tx, userId, roleId, updated.schoolId);
       // Invalidate sessions to force re-authentication
       await this.repository.incrementTokenVersion(userId, tx);
       return updated;
@@ -582,6 +594,7 @@ export class UserService {
       const result = await this.repository.assignPermissions(userId, permissionIds, tx);
       await this.persistExplicitUploadDecisions(tx, userId, permissionIds);
       await this.persistExplicitUserManagementDecisions(tx, userId, permissionIds);
+      await this.persistExplicitComplaintDecisions(tx, userId, permissionIds);
       await this.repository.incrementTokenVersion(userId, tx);
       return result;
     });
@@ -710,6 +723,76 @@ export class UserService {
   ): Promise<void> {
     const permissions = await tx.permissions.findMany({
       where: { name: { in: [...USER_MANAGEMENT_PERMISSION_NAMES] } },
+      select: { id: true },
+    });
+    if (!permissions.length) return;
+
+    const grantedIds = new Set(permissionIds);
+    await tx.userPermissions.deleteMany({
+      where: {
+        userId,
+        permissionId: { in: permissions.map((permission: { id: string }) => permission.id) },
+        isRoleDefault: false,
+      },
+    });
+    await tx.userPermissions.createMany({
+      data: permissions.map((permission: { id: string }) => ({
+        userId,
+        permissionId: permission.id,
+        granted: grantedIds.has(permission.id),
+        isRoleDefault: false,
+      })),
+    });
+  }
+
+  /**
+   * Counselors (and school Admin/Manager) handle their school's complaints
+   * by role default. Changing the role away removes only those defaults;
+   * explicit per-user decisions are preserved and still override.
+   */
+  private async syncComplaintPermissions(
+    tx: any,
+    userId: string,
+    roleId?: string | null,
+    schoolId?: string | null,
+  ) {
+    const permissions = await tx.permissions.findMany({
+      where: { name: { in: [...COMPLAINT_PERMISSION_NAMES] } },
+      select: { id: true, name: true },
+    });
+    if (!permissions.length) return;
+
+    await tx.userPermissions.deleteMany({
+      where: {
+        userId,
+        permissionId: { in: permissions.map((permission: { id: string }) => permission.id) },
+        isRoleDefault: true,
+      },
+    });
+
+    if (!schoolId) return;
+    const role = roleId
+      ? await tx.roles.findUnique({ where: { id: roleId }, select: { name: true } })
+      : null;
+    if (!COMPLAINT_HANDLER_ROLES.has(String(role?.name))) return;
+
+    await tx.userPermissions.createMany({
+      data: permissions.map((permission: { id: string }) => ({
+        userId,
+        permissionId: permission.id,
+        granted: true,
+        isRoleDefault: true,
+      })),
+    });
+  }
+
+  private async persistExplicitComplaintDecisions(
+    tx: any,
+    userId: string,
+    permissionIds: string[],
+  ): Promise<void> {
+    const permissions = await tx.permissions.findMany({
+      where: { name: { in: [...COMPLAINT_PERMISSION_NAMES] } },
       select: { id: true },
     });
     if (!permissions.length) return;

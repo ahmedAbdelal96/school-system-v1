@@ -86,6 +86,11 @@ export class StudentSelfService {
     return this.getHomework(student.id, schoolId, query);
   }
 
+  async getTimetableForUser(userId: string, schoolId: string) {
+    const student = await this.resolveStudent(userId, schoolId);
+    return this.getTimetable(student.id, schoolId);
+  }
+
   async getMaterialsForUser(userId: string, schoolId: string, query: StudentSelfQueryDto) {
     const student = await this.resolveStudent(userId, schoolId);
     return this.getMaterials(student.id, schoolId, query);
@@ -656,6 +661,118 @@ export class StudentSelfService {
         feedback: submission.feedback, gradedAt: submission.gradedAt, isLate: submission.isLate,
       } : null,
     };
+  }
+
+  /**
+   * Weekly timetable for the student's own current enrollment only.
+   * Scoped to the authenticated school, the current academic year and the
+   * current term; entries without a term are year-wide and stay visible.
+   * The caller (student self or a validated parent) never supplies a class.
+   */
+  async getTimetable(studentId: string, schoolId: string) {
+    const academicYear = await this.resolveAcademicYear(schoolId);
+    const emptyDays = () =>
+      StudentSelfService.TIMETABLE_DAYS.map((dayOfWeek) => ({ dayOfWeek, entries: [] as any[] }));
+    if (!academicYear) {
+      return { class: null, academicYear: null, term: null, days: emptyDays() };
+    }
+
+    const term = await this.resolveCurrentTerm(schoolId, academicYear.id);
+    const enrollment = await this.prisma.studentAcademicYears.findFirst({
+      where: {
+        studentId,
+        schoolId,
+        academicYearId: academicYear.id,
+        placementStatus: 'assigned',
+        classId: { not: null },
+      },
+      orderBy: { enrolledAt: 'desc' },
+      select: {
+        classId: true,
+        classes: { select: { id: true, name: true, nameAr: true } },
+      },
+    });
+
+    const yearView = {
+      id: academicYear.id,
+      name: academicYear.name,
+      nameAr: academicYear.nameAr ?? null,
+    };
+    const termView = term ? { id: term.id, name: term.name, nameAr: term.nameAr ?? null } : null;
+    if (!enrollment?.classId || !enrollment.classes) {
+      return { class: null, academicYear: yearView, term: termView, days: emptyDays() };
+    }
+
+    const rows = await this.prisma.timetables.findMany({
+      where: {
+        schoolId,
+        classId: enrollment.classId,
+        academicYearId: academicYear.id,
+        status: 'active',
+        ...(term ? { OR: [{ termId: term.id }, { termId: null }] } : { termId: null }),
+      },
+      orderBy: [{ periodNumber: 'asc' }, { startTime: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        dayOfWeek: true,
+        periodNumber: true,
+        startTime: true,
+        endTime: true,
+        location: true,
+        subjects: { select: { id: true, name: true, nameAr: true } },
+        users: { select: { fullName: true, nameAr: true } },
+      },
+    });
+
+    const days = emptyDays();
+    const byDay = new Map<string, any[]>(days.map((day) => [day.dayOfWeek, day.entries]));
+    for (const row of rows) {
+      const entries = row.dayOfWeek ? byDay.get(row.dayOfWeek) : undefined;
+      if (!entries) continue;
+      entries.push({
+        id: row.id,
+        periodNumber: row.periodNumber,
+        startTime: this.formatTime(row.startTime),
+        endTime: this.formatTime(row.endTime),
+        subject: row.subjects
+          ? { id: row.subjects.id, name: row.subjects.name, nameAr: row.subjects.nameAr ?? null }
+          : null,
+        teacherName: row.users?.fullName ?? row.users?.nameAr ?? null,
+        location: row.location ?? null,
+      });
+    }
+    for (const day of days) {
+      day.entries.sort(
+        (a, b) =>
+          (a.periodNumber ?? Number.MAX_SAFE_INTEGER) - (b.periodNumber ?? Number.MAX_SAFE_INTEGER) ||
+          a.startTime.localeCompare(b.startTime),
+      );
+    }
+
+    return {
+      class: {
+        id: enrollment.classes.id,
+        name: enrollment.classes.name,
+        nameAr: enrollment.classes.nameAr ?? null,
+      },
+      academicYear: yearView,
+      term: termView,
+      days,
+    };
+  }
+
+  private static readonly TIMETABLE_DAYS = [
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+  ] as const;
+
+  private formatTime(value: Date): string {
+    return value.toISOString().slice(11, 16);
   }
 
   async getMaterials(studentId: string, schoolId: string, query: StudentSelfQueryDto) {

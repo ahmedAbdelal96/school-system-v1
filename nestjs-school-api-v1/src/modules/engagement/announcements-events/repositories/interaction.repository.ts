@@ -335,11 +335,16 @@ export class AnnouncementReadStatusRepository {
   }
 
   async findUnreadForUser(schoolId: string, userId: string, limit?: number): Promise<any[]> {
+    const now = new Date();
     return this.prisma.announcements.findMany({
       where: {
         schoolId,
         isDeleted: false,
         announcementStatus: 'Published',
+        AND: [
+          { OR: [{ publishAt: null }, { publishAt: { lte: now } }] },
+          { OR: [{ expireAt: null }, { expireAt: { gt: now } }] },
+        ],
         readStatus: {
           none: { userId },
         },

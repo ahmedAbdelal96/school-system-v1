@@ -327,10 +327,15 @@ export class AnnouncementController {
   @ApiOperation({ summary: 'Get announcement comments' })
   async getComments(
     @Param('id') id: string,
+    @CurrentUser() user: any,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
   ) {
-    return this.queryService.getComments(id, page, limit);
+    return this.queryService.getComments(id, page, limit, {
+      id: user.id,
+      schoolId: user.schoolId,
+      roles: user.roles,
+    });
   }
 
   @Post(':id/comments')
@@ -357,8 +362,12 @@ export class AnnouncementController {
     requireSchoolAccess: true,
   })
   @ApiOperation({ summary: 'Get announcement reaction summary' })
-  async getReactions(@Param('id') id: string) {
-    return this.queryService.getReactionSummary(id);
+  async getReactions(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.queryService.getReactionSummary(id, {
+      id: user.id,
+      schoolId: user.schoolId,
+      roles: user.roles,
+    });
   }
 
   @Post(':id/reactions')

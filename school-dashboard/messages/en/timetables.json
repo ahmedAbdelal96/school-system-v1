@@ -80,5 +80,24 @@
     "cancelled": "Cancelled",
     "substituted": "Substituted",
     "rescheduled": "Rescheduled"
+  },
+  "portal": {
+    "studentTitle": "My timetable",
+    "parentTitle": "Student timetable",
+    "subtitle": "Today's lessons first, then the rest of the week.",
+    "loading": "Loading the timetable…",
+    "loadError": "Could not load the timetable. Check your connection and try again.",
+    "retry": "Try again",
+    "empty": "No timetable has been published yet. It will appear here once the school publishes it.",
+    "todayTitle": "Today's lessons ({day})",
+    "todayBadge": "Today",
+    "weekTitle": "Rest of the week",
+    "noLessonsToday": "No lessons today.",
+    "noLessonsDay": "No lessons on this day.",
+    "period": "Period",
+    "noSubject": "Lesson with no subject set",
+    "classLabel": "Class",
+    "academicYear": "Academic year",
+    "term": "Term"
   }
 }

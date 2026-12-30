@@ -25,6 +25,8 @@ export default function ChildProfilePage({ params }: PageProps) {
   const { studentId } = React.use(params);
   const { data: student, isLoading, error } = useChildOverview(studentId);
   const t = useTranslations("parents");
+  const tTimetable = useTranslations("timetables.portal");
+  const tAnnouncements = useTranslations("announcements.portal");
   const locale = useLocale();
 
   const relationshipLabel = student?.relationship
@@ -69,7 +71,11 @@ export default function ChildProfilePage({ params }: PageProps) {
   return (
     <div className="space-y-6 p-6">
       <StudentProfileHeader student={student} />
-      <Link href={`/${locale}/parent/children/${studentId}/homework`} className="inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-elevated px-4 font-semibold text-primary">{locale === "ar" ? "واجبات الطالب" : "Student homework"}</Link>
+      <div className="flex flex-wrap gap-3">
+        <Link href={`/${locale}/parent/children/${studentId}/homework`} className="inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-elevated px-4 font-semibold text-primary">{locale === "ar" ? "واجبات الطالب" : "Student homework"}</Link>
+        <Link href={`/${locale}/parent/children/${studentId}/timetable`} className="inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-elevated px-4 font-semibold text-primary">{tTimetable("parentTitle")}</Link>
+        <Link href={`/${locale}/parent/announcements`} className="inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-elevated px-4 font-semibold text-primary">{tAnnouncements("title")}</Link>
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-1">

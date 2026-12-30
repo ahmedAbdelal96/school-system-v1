@@ -117,7 +117,8 @@
     "issuedBooks": "Issued Books",
     "overdueBooks": "Overdue Books",
     "medicalRecords": "Medical Records",
-    "teacherNotes": "Teacher Notes"
+    "teacherNotes": "Teacher Notes",
+    "myTimetable": "My timetable"
   },
   "management": {
     "title": "Management",
@@ -331,7 +332,11 @@
       "materials": "Learning materials",
       "attendance": "My attendance",
       "library": "Library",
-      "finance": "My fees and wallet"
+      "finance": "My fees and wallet",
+      "grades": "My grades",
+      "timetable": "My timetable",
+      "announcements": "School announcements",
+      "complaints": "Student & parent complaints"
     }
   }
 }

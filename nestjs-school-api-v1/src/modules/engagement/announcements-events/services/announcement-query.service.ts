@@ -103,16 +103,20 @@ export class AnnouncementQueryService {
     const page = this.normalizePage(query.page);
     const limit = this.normalizeLimit(query.limit, 20);
 
+    // Non-management readers only ever see published announcements inside
+    // their publish/expire window. This is forced server-side; a client
+    // asking for drafts (or omitting publishedOnly) cannot widen it.
+    const restricted = !!query.currentUser && !this.isManagement(query.currentUser.roles);
     const filters: AnnouncementFilters = {
       schoolId: query.schoolId,
       announcementType: query.announcementType,
-      announcementStatus: query.announcementStatus,
+      announcementStatus: restricted ? AnnouncementStatus.Published : query.announcementStatus,
       priority: query.priority,
       isPinned: query.isPinned,
       search: query.search,
       createdBy: query.createdBy,
-      includeDeleted: query.includeDeleted,
-      publishedOnly: query.publishedOnly,
+      includeDeleted: restricted ? false : query.includeDeleted,
+      publishedOnly: restricted ? true : query.publishedOnly,
       startDate: query.startDate,
       endDate: query.endDate,
     };
@@ -269,16 +273,17 @@ export class AnnouncementQueryService {
    * @returns Count of matching announcements
    */
   async count(query: Omit<AnnouncementListQuery, 'page' | 'limit'>): Promise<number> {
+    const restricted = !!query.currentUser && !this.isManagement(query.currentUser.roles);
     return this.repository.count({
       schoolId: query.schoolId,
       announcementType: query.announcementType,
-      announcementStatus: query.announcementStatus,
+      announcementStatus: restricted ? AnnouncementStatus.Published : query.announcementStatus,
       priority: query.priority,
       isPinned: query.isPinned,
       search: query.search,
       createdBy: query.createdBy,
-      includeDeleted: query.includeDeleted,
-      publishedOnly: query.publishedOnly,
+      includeDeleted: restricted ? false : query.includeDeleted,
+      publishedOnly: restricted ? true : query.publishedOnly,
       startDate: query.startDate,
       endDate: query.endDate,
     });
@@ -380,8 +385,19 @@ export class AnnouncementQueryService {
    * @param limit - Items per page
    * @returns Paginated list of comments
    */
-  async getComments(announcementId: string, page = 1, limit = 20): Promise<PaginatedResult<any>> {
-    const announcement = await this.validationService.validateExists(announcementId);
+  async getComments(
+    announcementId: string,
+    page = 1,
+    limit = 20,
+    currentUser?: { id: string; schoolId: string; roles?: string[] },
+  ): Promise<PaginatedResult<any>> {
+    const announcement = await this.validationService.validateExists(
+      announcementId,
+      currentUser?.schoolId,
+    );
+    if (!(await this.canUserAccessAnnouncement(announcement, currentUser))) {
+      throw new ForbiddenException('You do not have access to this announcement');
+    }
     const safePage = this.normalizePage(page);
     const safeLimit = this.normalizeLimit(limit, 20);
     const { data, total } = await this.commentRepository.findByAnnouncement(
@@ -412,8 +428,17 @@ export class AnnouncementQueryService {
    * @param announcementId - Announcement UUID
    * @returns Reaction counts by type
    */
-  async getReactionSummary(announcementId: string): Promise<Record<string, number>> {
-    const announcement = await this.validationService.validateExists(announcementId);
+  async getReactionSummary(
+    announcementId: string,
+    currentUser?: { id: string; schoolId: string; roles?: string[] },
+  ): Promise<Record<string, number>> {
+    const announcement = await this.validationService.validateExists(
+      announcementId,
+      currentUser?.schoolId,
+    );
+    if (!(await this.canUserAccessAnnouncement(announcement, currentUser))) {
+      throw new ForbiddenException('You do not have access to this announcement');
+    }
     return this.reactionRepository.countByType(announcement.schoolId, announcementId);
   }
 
@@ -462,12 +487,15 @@ export class AnnouncementQueryService {
     const normalizedRoles = new Set((currentUser.roles || []).map((role) => role.toLowerCase()));
 
     // Privileged management roles can always access school announcements.
-    if (
-      normalizedRoles.has('superadmin') ||
-      normalizedRoles.has('itsupport') ||
-      normalizedRoles.has('admin')
-    ) {
+    if (this.isManagement(currentUser.roles)) {
       return true;
+    }
+
+    // Everyone else (Student, Parent, Teacher, ...) only sees announcements
+    // that are Published and inside their publish/expire window, whatever
+    // the audience targeting says.
+    if (!this.isPublishedInWindow(announcement)) {
+      return false;
     }
 
     const audienceRaw = announcement?.audience;
@@ -527,6 +555,18 @@ export class AnnouncementQueryService {
     }
 
     return false;
+  }
+
+  private isManagement(roles?: string[]): boolean {
+    const normalized = new Set((roles || []).map((role) => role.toLowerCase()));
+    return normalized.has('superadmin') || normalized.has('itsupport') || normalized.has('admin');
+  }
+
+  private isPublishedInWindow(announcement: any, now = new Date()): boolean {
+    if (announcement?.announcementStatus !== AnnouncementStatus.Published) return false;
+    if (announcement.publishAt && new Date(announcement.publishAt) > now) return false;
+    if (announcement.expireAt && new Date(announcement.expireAt) <= now) return false;
+    return true;
   }
 
   private hasAudienceConstraints(audience: any): boolean {

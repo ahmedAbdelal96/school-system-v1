@@ -117,7 +117,8 @@
     "issuedBooks": "الكتب المعارة",
     "overdueBooks": "كتب متأخرة",
     "medicalRecords": "السجلات الطبية",
-    "teacherNotes": "ملاحظات المعلمين"
+    "teacherNotes": "ملاحظات المعلمين",
+    "myTimetable": "جدولي الدراسي"
   },
   "management": {
     "title": "الإدارة",
@@ -331,7 +332,11 @@
       "materials": "المواد التعليمية",
       "attendance": "حضوري",
       "library": "المكتبة",
-      "finance": "رسومي ومحفظتي"
+      "finance": "رسومي ومحفظتي",
+      "grades": "درجاتي",
+      "timetable": "جدولي الدراسي",
+      "announcements": "إعلانات المدرسة",
+      "complaints": "شكاوى الطلاب وأولياء الأمور"
     }
   }
 }

@@ -241,12 +241,17 @@ export class AnnouncementRepository {
    * Get pinned announcements
    */
   async findPinned(schoolId: string, limit: number = 5): Promise<any[]> {
+    const now = new Date();
     return this.prisma.announcements.findMany({
       where: {
         schoolId,
         isPinned: true,
         isDeleted: false,
         announcementStatus: AnnouncementStatus.Published,
+        AND: [
+          { OR: [{ publishAt: null }, { publishAt: { lte: now } }] },
+          { OR: [{ expireAt: null }, { expireAt: { gt: now } }] },
+        ],
       },
       take: limit,
       orderBy: { pinnedAt: 'desc' },
@@ -423,14 +428,14 @@ export class AnnouncementRepository {
       where.createdBy = filters.createdBy;
     }
 
+    // Compose with AND so search cannot overwrite the published window
+    // (previously both wrote where.OR and search silently dropped it).
+    const and: any[] = [];
     if (filters.publishedOnly) {
+      const now = new Date();
       where.announcementStatus = AnnouncementStatus.Published;
-      where.OR = [{ publishAt: null }, { publishAt: { lte: new Date() } }];
-      where.AND = [
-        {
-          OR: [{ expireAt: null }, { expireAt: { gt: new Date() } }],
-        },
-      ];
+      and.push({ OR: [{ publishAt: null }, { publishAt: { lte: now } }] });
+      and.push({ OR: [{ expireAt: null }, { expireAt: { gt: now } }] });
     }
 
     if (filters.startDate || filters.endDate) {
@@ -444,12 +449,18 @@ export class AnnouncementRepository {
     }
 
     if (filters.search) {
-      where.OR = [
-        { title: { contains: filters.search, mode: 'insensitive' } },
-        { titleAr: { contains: filters.search, mode: 'insensitive' } },
-        { content: { contains: filters.search, mode: 'insensitive' } },
-        { contentAr: { contains: filters.search, mode: 'insensitive' } },
-      ];
+      and.push({
+        OR: [
+          { title: { contains: filters.search, mode: 'insensitive' } },
+          { titleAr: { contains: filters.search, mode: 'insensitive' } },
+          { content: { contains: filters.search, mode: 'insensitive' } },
+          { contentAr: { contains: filters.search, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    if (and.length) {
+      where.AND = and;
     }
 
     return where;

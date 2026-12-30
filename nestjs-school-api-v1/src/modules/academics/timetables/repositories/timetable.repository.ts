@@ -159,10 +159,16 @@ export class TimetableRepository {
   // WEEKLY TIMETABLE QUERIES
   // =========================================================================
 
-  async findClassWeekly(classId: string, academicYearId?: string, termId?: string) {
+  async findClassWeekly(
+    classId: string,
+    academicYearId?: string,
+    termId?: string,
+    schoolId?: string,
+  ) {
     const where: Prisma.TimetablesWhereInput = {
       classId,
       status: 'active',
+      ...(schoolId && { schoolId }),
       ...(academicYearId && { academicYearId }),
       ...(termId && { termId }),
     };
@@ -172,6 +178,64 @@ export class TimetableRepository {
       include: this.defaultIncludes(),
       orderBy: [{ dayOfWeek: 'asc' }, { startTime: 'asc' }],
     });
+  }
+
+  /** Student profile ids owned by this user inside one school. */
+  async findStudentIdsByUserId(userId: string, schoolId: string): Promise<string[]> {
+    const rows = await this.prisma.students.findMany({
+      where: { userId, schoolId, isDeleted: false },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
+  }
+
+  /** Student profile ids linked to this parent user inside one school. */
+  async findChildStudentIdsByParentUserId(
+    parentUserId: string,
+    schoolId: string,
+  ): Promise<string[]> {
+    const rows = await this.prisma.parentStudents.findMany({
+      where: { parentId: parentUserId, schoolId, studentId: { not: null } },
+      select: { studentId: true },
+    });
+    return rows.map((row) => row.studentId as string);
+  }
+
+  /** The school's current academic year id, or null outside any active year. */
+  async findCurrentAcademicYearId(schoolId: string): Promise<string | null> {
+    const now = new Date();
+    const year = await this.prisma.academicYears.findFirst({
+      where: {
+        schoolId,
+        status: 'active',
+        deletedAt: null,
+        startDate: { lte: now },
+        endDate: { gte: now },
+      },
+      orderBy: [{ startDate: 'desc' }, { id: 'asc' }],
+      select: { id: true },
+    });
+    return year?.id ?? null;
+  }
+
+  /** Class ids these students are assigned to in the given year and school. */
+  async findAssignedClassIds(
+    studentIds: string[],
+    schoolId: string,
+    academicYearId: string,
+  ): Promise<string[]> {
+    if (!studentIds.length) return [];
+    const rows = await this.prisma.studentAcademicYears.findMany({
+      where: {
+        studentId: { in: studentIds },
+        schoolId,
+        academicYearId,
+        placementStatus: 'assigned',
+        classId: { not: null },
+      },
+      select: { classId: true },
+    });
+    return [...new Set(rows.map((row) => row.classId as string))];
   }
 
   async findTeacherWeekly(teacherId: string, academicYearId?: string, termId?: string) {

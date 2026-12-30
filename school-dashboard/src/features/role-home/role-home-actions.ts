@@ -42,7 +42,8 @@ export const ROLE_HOME_ACTIONS: Record<string, RoleHomeAction[]> = {
     { key: "notifications", path: "/notifications" },
   ],
   Counselor: [
-    { key: "students", path: "/admin/students", primary: true },
+    { key: "complaints", path: "/admin/complaints/manage", primary: true },
+    { key: "students", path: "/admin/students" },
     { key: "requests", path: "/staff/requests" },
     { key: "notifications", path: "/notifications" },
   ],
@@ -70,7 +71,10 @@ export const ROLE_HOME_ACTIONS: Record<string, RoleHomeAction[]> = {
   ],
   Student: [
     { key: "homework", path: "/student/homework", primary: true },
+    { key: "timetable", path: "/student/timetable" },
+    { key: "grades", path: "/student/grades" },
     { key: "exams", path: "/student/exams" },
+    { key: "announcements", path: "/student/announcements" },
     { key: "materials", path: "/student/subject-materials" },
     { key: "attendance", path: "/student/reports/attendance" },
     { key: "library", path: "/student/library" },

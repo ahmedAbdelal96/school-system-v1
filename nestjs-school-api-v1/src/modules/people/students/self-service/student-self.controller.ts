@@ -72,6 +72,11 @@ export class StudentSelfController {
     return this.single(this.service.getPerformanceForUser(userId, schoolId, query));
   }
 
+  @Get('timetable')
+  timetable(@CurrentUser('sub') userId: string, @CurrentSchool() schoolId: string) {
+    return this.single(this.service.getTimetableForUser(userId, schoolId));
+  }
+
   @Get('exams')
   exams(
     @CurrentUser('sub') userId: string,

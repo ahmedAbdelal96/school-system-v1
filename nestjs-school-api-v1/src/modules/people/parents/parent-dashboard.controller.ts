@@ -83,6 +83,19 @@ export class ParentDashboardController {
     return this.studentSelfService.getHomework(studentId, schoolId, query);
   }
 
+  @Get('children/:studentId/timetable')
+  @Auth({ roles: ['PARENT'], requireSchoolAccess: true })
+  @ApiOperation({ summary: 'Get weekly timetable for a linked child' })
+  @ApiResponse({ status: 403, description: 'No access to this student' })
+  async getChildTimetable(
+    @Param('studentId', ParseUUIDPipe) studentId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentSchool() schoolId: string,
+  ) {
+    await this.parentValidationService.validateParentHasChild(userId, studentId, schoolId);
+    return { data: await this.studentSelfService.getTimetable(studentId, schoolId) };
+  }
+
   // ==================== GRADES ====================
 
   @Get('children/:studentId/grades')

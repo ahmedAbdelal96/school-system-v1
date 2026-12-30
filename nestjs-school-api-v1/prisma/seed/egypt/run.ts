@@ -70,7 +70,7 @@ export async function runEgyptLargeSeed(): Promise<void> {
     const complaintAccessUsers = await prisma.users.findMany({
       where: {
         roles: {
-          name: { in: ['Superadmin', 'ITSupport', 'Admin', 'Manager'] },
+          name: { in: ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'Counselor'] },
         },
       },
       select: { id: true },

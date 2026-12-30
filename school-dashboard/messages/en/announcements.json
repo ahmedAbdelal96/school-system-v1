@@ -85,5 +85,20 @@
       "Published": "Published",
       "Archived": "Archived"
     }
+  },
+  "portal": {
+    "title": "School announcements",
+    "subtitle": "The school's latest announcements, with pinned ones first.",
+    "loading": "Loading announcements…",
+    "loadError": "Could not load announcements. Check your connection and try again.",
+    "retry": "Try again",
+    "empty": "There are no published announcements right now.",
+    "pinned": "Pinned",
+    "priorityLabel": "Priority: {priority}",
+    "showMore": "Show more",
+    "showLess": "Show less",
+    "pagesLabel": "Announcements pages",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

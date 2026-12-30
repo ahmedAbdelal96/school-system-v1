@@ -1,4 +1,4 @@
-import { Injectable, Inject, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, Inject, Optional } from '@nestjs/common';
 import { TenantContextService } from '../../../../common/tenant/tenant-context.service';
 import { resolveCacheSchoolScope } from '../../../../cache/tenant-cache-scope';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
@@ -111,16 +111,65 @@ export class TimetableQueryService {
     classId: string,
     academicYearId?: string,
     termId?: string,
+    actor?: { id: string; schoolId?: string | null; roles?: string[] },
   ): Promise<TimetableEntity[]> {
-    const cacheKey = `timetable:class-week:${this.cacheScope()}:${classId}:${academicYearId || 'current'}:${termId || 'current'}`;
+    const schoolId = await this.assertClassWeekAccess(classId, academicYearId, actor);
+    const cacheKey = `timetable:class-week:${this.cacheScope(schoolId)}:${classId}:${academicYearId || 'current'}:${termId || 'current'}`;
     const cached = await this.cacheManager.get<TimetableEntity[]>(cacheKey);
     if (cached) return cached;
 
-    const timetables = await this.repository.findClassWeekly(classId, academicYearId, termId);
+    const timetables = await this.repository.findClassWeekly(
+      classId,
+      academicYearId,
+      termId,
+      schoolId ?? undefined,
+    );
     const entities = timetables.map((t) => this.mapToEntity(t));
 
     await this.cacheManager.set(cacheKey, entities, this.CACHE_TTL.WEEKLY);
     return entities;
+  }
+
+  /**
+   * Class-week access: platform operators may read any class; school
+   * administration and teachers are confined to their own school; students
+   * and parents may only read the class they (or their child) are currently
+   * assigned to. Returns the school scope to apply to the query, or null
+   * for platform operators. Fails closed without an actor.
+   */
+  private async assertClassWeekAccess(
+    classId: string,
+    academicYearId: string | undefined,
+    actor?: { id: string; schoolId?: string | null; roles?: string[] },
+  ): Promise<string | null> {
+    if (!actor?.id) {
+      throw new ForbiddenException('Authenticated school context is required');
+    }
+    const roles = new Set((actor.roles ?? []).map((role) => role.toLowerCase()));
+    if (roles.has('superadmin') || roles.has('itsupport')) {
+      return actor.schoolId ?? null;
+    }
+    if (!actor.schoolId) {
+      throw new ForbiddenException('Authenticated school context is required');
+    }
+    if (roles.has('admin') || roles.has('manager') || roles.has('teacher')) {
+      return actor.schoolId;
+    }
+    if (roles.has('student') || roles.has('parent')) {
+      const studentIds = roles.has('student')
+        ? await this.repository.findStudentIdsByUserId(actor.id, actor.schoolId)
+        : await this.repository.findChildStudentIdsByParentUserId(actor.id, actor.schoolId);
+      const yearId =
+        academicYearId ?? (await this.repository.findCurrentAcademicYearId(actor.schoolId));
+      const classIds = yearId
+        ? await this.repository.findAssignedClassIds(studentIds, actor.schoolId, yearId)
+        : [];
+      if (!classIds.includes(classId)) {
+        throw new ForbiddenException('You do not have access to this class timetable');
+      }
+      return actor.schoolId;
+    }
+    throw new ForbiddenException('You do not have access to this class timetable');
   }
 
   async getTeacherWeeklyTimetable(

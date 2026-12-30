@@ -102,6 +102,25 @@ describe('ComplaintsService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('keeps counselor management reads inside their own school', async () => {
+    prisma.complaints.findFirst.mockResolvedValue(null);
+    await expect(service.getManagementDetail('other-school-complaint', schoolId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(prisma.complaints.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'other-school-complaint', schoolId } }),
+    );
+
+    prisma.complaints.findMany.mockResolvedValue([]);
+    prisma.complaints.count.mockResolvedValue(0);
+    prisma.$transaction.mockResolvedValue([[], 0]);
+    await service.listManagement({}, schoolId);
+    expect(prisma.complaints.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { schoolId } }),
+    );
+    expect(prisma.complaints.count).toHaveBeenCalledWith({ where: { schoolId } });
+  });
+
   it('rejects a parent complaint for an unrelated student in the same school', async () => {
     prisma.$queryRaw.mockResolvedValueOnce([{ id: 'category-1' }]);
     prisma.students.findFirst.mockResolvedValue({ id: 'student-2' });

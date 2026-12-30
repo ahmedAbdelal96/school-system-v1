@@ -166,5 +166,23 @@
     "maxPoints": "Max: {max}",
     "noStudentsFound": "No students found in this class.",
     "batchSaveFailed": "Failed to save some grades. Please review errors."
+  },
+  "studentPortal": {
+    "title": "My grades",
+    "subtitle": "Your performance summary and grades in every subject, in one place.",
+    "loading": "Loading your grades…",
+    "loadError": "Could not load your grades. Check your connection and try again.",
+    "retry": "Try again",
+    "empty": "No grades recorded for you yet. They will appear here once the school publishes them.",
+    "summaryTitle": "Performance summary",
+    "overallAverage": "Overall average",
+    "overallGpa": "Overall GPA",
+    "totalGrades": "Recorded grades",
+    "subjectAverages": "Average by subject",
+    "unknownSubject": "Unspecified subject",
+    "unknownExam": "Assessment",
+    "pagesLabel": "Grades pages",
+    "previous": "Previous",
+    "next": "Next"
   }
 }

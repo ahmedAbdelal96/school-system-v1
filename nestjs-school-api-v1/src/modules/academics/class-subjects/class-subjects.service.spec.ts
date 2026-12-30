@@ -12,16 +12,30 @@ describe('ClassSubjectsService', () => {
         findUnique: jest.fn().mockResolvedValue({ id: 'school-a', isDeleted: false }),
       },
       classes: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'class-1', schoolId: 'school-a', isDeleted: false }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'class-1', schoolId: 'school-a', isDeleted: false }),
+        findFirst: jest.fn().mockResolvedValue({ gradeLevelId: 'grade-1' }),
       },
       subjects: {
-        findUnique: jest.fn().mockResolvedValue({ id: 'subject-1', schoolId: 'school-a', isDeleted: false }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 'subject-1', schoolId: 'school-a', isDeleted: false }),
       },
       users: {
         findUnique: jest.fn().mockResolvedValue({ id: 'teacher-1', isDeleted: false }),
       },
       teachers: {
         findFirst: jest.fn().mockResolvedValue({ userId: 'teacher-1' }),
+      },
+      academicYears: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'year-1' }),
+      },
+      academicTerms: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'term-1' }),
+      },
+      gradeLevelCurriculum: {
+        findFirst: jest.fn().mockResolvedValue(null),
       },
       classSubjects: {
         findFirst: jest.fn().mockResolvedValue(null),

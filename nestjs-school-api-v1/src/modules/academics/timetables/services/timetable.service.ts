@@ -115,7 +115,7 @@ export class TimetableService {
     );
 
     // Validate each entry and check it against the stored timetable.
-    const errors: Array<{ index: number; message: string }> = [];
+    const errors: Array<{ index: number; message: string; code?: string }> = [];
     const candidates: Array<{ index: number; data: any; slot: any }> = [];
 
     for (let i = 0; i < dto.entries.length; i++) {
@@ -177,7 +177,11 @@ export class TimetableService {
           },
         });
       } catch (error: any) {
-        errors.push({ index: i, message: error.message });
+        errors.push({
+          index: i,
+          message: error?.response?.message ?? error.message,
+          ...(error?.response?.code ? { code: error.response.code } : {}),
+        });
       }
     }
 
@@ -265,8 +269,7 @@ export class TimetableService {
       created: result.count,
       failed: errors.length,
       total: dto.entries.length,
-      errors:
-        errors.length > 0 ? errors.sort((a, b) => a.index - b.index) : undefined,
+      errors: errors.length > 0 ? errors.sort((a, b) => a.index - b.index) : undefined,
     };
   }
 
@@ -306,6 +309,23 @@ export class TimetableService {
       }
     }
 
+    // Teaching-assignment gate on identity change: moving the session
+    // to another class/subject/term requires that subject to be
+    // assigned to the resulting class in the entry's year/term.
+    if (dto.classId || dto.subjectId || dto.termId !== undefined) {
+      const resultClassId = dto.classId || existing.classId;
+      const resultSubjectId = dto.subjectId || existing.subjectId;
+      if (schoolId && resultClassId && resultSubjectId) {
+        await this.validation.assertSubjectAssignedToClass({
+          schoolId,
+          classId: resultClassId,
+          subjectId: resultSubjectId,
+          academicYearId: existing.academicYearId,
+          termId: dto.termId !== undefined ? dto.termId : existing.termId,
+        });
+      }
+    }
+
     // A term change alone can create a conflict (term entry vs no-term
     // entry), so it counts as a schedule change.
     const scheduleChanged =
@@ -339,8 +359,7 @@ export class TimetableService {
             classId: dto.classId || existing.classId || undefined,
             teacherId:
               dto.teacherId !== undefined ? dto.teacherId : existing.teacherId || undefined,
-            location:
-              dto.location !== undefined ? dto.location : existing.location || undefined,
+            location: dto.location !== undefined ? dto.location : existing.location || undefined,
             dayOfWeek: dto.dayOfWeek || existing.dayOfWeek || '',
             startTime,
             endTime,
@@ -610,11 +629,23 @@ export class TimetableService {
     });
 
     await this.queryService.clearCache(schoolId);
+    const unassigned = await this.validation.findUnassignedClassSubjects(
+      schoolId,
+      targetAcademicYearId,
+      clonedData,
+    );
     return {
       message: `Cloned ${result.count} timetable entries to new academic year`,
       cloned: result.count,
       sourceAcademicYearId,
       targetAcademicYearId,
+      warnings: unassigned.map((pair) => ({
+        code: 'SUBJECT_NOT_ASSIGNED_TO_CLASS',
+        message:
+          'مادة في الجدول المنسوخ غير مسندة لشعبتها في السنة الجديدة — انسخ إسناد التدريس أو أسندها من شاشة «إسناد التدريس»',
+        classId: pair.classId,
+        subjectId: pair.subjectId,
+      })),
     };
   }
 }

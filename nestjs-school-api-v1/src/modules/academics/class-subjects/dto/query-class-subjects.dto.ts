@@ -85,4 +85,14 @@ export class QueryClassSubjectsDto {
   @IsEnum(SortOrder)
   @IsOptional()
   sortOrder?: SortOrder = SortOrder.DESC;
+
+  @ApiPropertyOptional({ description: 'Academic year ID filter (dated assignments)' })
+  @IsUUID()
+  @IsOptional()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ description: 'Term ID filter' })
+  @IsUUID()
+  @IsOptional()
+  termId?: string;
 }

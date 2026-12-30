@@ -376,6 +376,90 @@ export class TimetableValidationService {
   }
 
   // =========================================================================
+  // TEACHING-ASSIGNMENT GATE (phase 1 decision: reject, with the fix)
+  // =========================================================================
+
+  /**
+   * A timetable session may only carry a subject that is assigned to the
+   * class (teaching assignment) for the session's year/term. Decision:
+   * REJECT with an Arabic message naming the fix, instead of silently
+   * scheduling an unassigned subject. Covering assignment = same
+   * school/class/subject and (year matches or legacy undated row) and
+   * (year-wide row, or term matches the session term). A term-specific
+   * assignment does not cover a year-wide (no-term) session. When the
+   * session has no resolved academic year (school without an active
+   * year), any assignment for the class subject covers it, because the
+   * session itself is undated.
+   */
+  async assertSubjectAssignedToClass(params: {
+    schoolId: string;
+    classId: string;
+    subjectId: string;
+    academicYearId?: string | null;
+    termId?: string | null;
+  }): Promise<void> {
+    const covering = await this.prisma.classSubjects.findFirst({
+      where: {
+        schoolId: params.schoolId,
+        classId: params.classId,
+        subjectId: params.subjectId,
+        ...(params.academicYearId
+          ? {
+              OR: [{ academicYearId: params.academicYearId }, { academicYearId: null }],
+            }
+          : {}),
+        AND: [
+          {
+            OR: params.termId ? [{ termId: null }, { termId: params.termId }] : [{ termId: null }],
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!covering) {
+      throw new BadRequestException({
+        code: 'SUBJECT_NOT_ASSIGNED_TO_CLASS',
+        message:
+          'المادة غير مسندة لهذه الشعبة في السنة/الترم المحدد — أسند المادة للشعبة أولًا من شاشة «إسناد التدريس» ثم أضف الحصة للجدول',
+      });
+    }
+  }
+
+  /**
+   * Class/subject pairs with no year-wide (or legacy undated) assignment
+   * in the given year. Used by timetable clone, which intentionally
+   * does not hard-reject (the source year was valid; the admin copies
+   * assignments next) but must report the gap explicitly.
+   */
+  async findUnassignedClassSubjects(
+    schoolId: string,
+    academicYearId: string,
+    pairs: Array<{ classId: string | null; subjectId: string | null }>,
+  ): Promise<Array<{ classId: string; subjectId: string }>> {
+    const unique = new Map<string, { classId: string; subjectId: string }>();
+    for (const pair of pairs) {
+      if (pair.classId && pair.subjectId) {
+        unique.set(`${pair.classId}:${pair.subjectId}`, {
+          classId: pair.classId,
+          subjectId: pair.subjectId,
+        });
+      }
+    }
+    if (unique.size === 0) return [];
+    const assignments = await this.prisma.classSubjects.findMany({
+      where: {
+        schoolId,
+        termId: null,
+        OR: [{ academicYearId }, { academicYearId: null }],
+        classId: { in: [...new Set([...unique.values()].map((p) => p.classId))] },
+      },
+      select: { classId: true, subjectId: true },
+    });
+    const covered = new Set(assignments.map((a) => `${a.classId}:${a.subjectId}`));
+    return [...unique.entries()].filter(([key]) => !covered.has(key)).map(([, pair]) => pair);
+  }
+
+  // =========================================================================
   // COMPOSITE VALIDATIONS (for create/update)
   // =========================================================================
 
@@ -424,6 +508,15 @@ export class TimetableValidationService {
         dto.termId,
       );
     }
+
+    // The subject must be assigned to this class for the year/term.
+    await this.assertSubjectAssignedToClass({
+      schoolId: dto.schoolId,
+      classId: dto.classId,
+      subjectId: dto.subjectId,
+      academicYearId: resolvedAcademicYearId,
+      termId: resolvedTermId,
+    });
 
     return { resolvedAcademicYearId, resolvedTermId };
   }

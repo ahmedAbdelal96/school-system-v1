@@ -120,7 +120,10 @@
     "teacherNotes": "Teacher Notes",
     "myTimetable": "My timetable",
     "classSubjects": "Subject Assignments",
-    "teacherSubjects": "Teacher Specializations"
+    "teacherSubjects": "Teacher Specializations",
+    "gradeCurriculum": "Grade Curriculum",
+    "teachingAssignments": "Teaching Assignments",
+    "gradeReview": "Grade Approval Review"
   },
   "management": {
     "title": "Management",

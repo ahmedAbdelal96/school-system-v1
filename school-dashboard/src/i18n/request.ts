@@ -78,6 +78,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     paymentPlans,
     dataTransfer,
     financeOperations,
+    curriculum,
   ] = await Promise.all([
     import(`../../messages/${locale}/common.json`).then((m) => m.default).catch(() => ({})),
     import(`../../messages/${locale}/dashboard.json`).then((m) => m.default).catch(() => ({})),
@@ -143,6 +144,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     import(`../../messages/${locale}/paymentPlans.json`).then((m) => m.default).catch(() => ({})),
     import(`../../messages/${locale}/dataTransfer.json`).then((m) => m.default).catch(() => ({})),
     import(`../../messages/${locale}/financeOperations.json`).then((m) => m.default).catch(() => ({})),
+    import(`../../messages/${locale}/curriculum.json`).then((m) => m.default).catch(() => ({})),
   ]);
 
   // Merge all messages
@@ -207,6 +209,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     paymentPlans,
     dataTransfer,
     financeOperations,
+    curriculum,
   };
 
   return {

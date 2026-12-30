@@ -1,5 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class UpdateClassSubjectDto {
   @ApiProperty({
@@ -9,4 +18,21 @@ export class UpdateClassSubjectDto {
   @IsUUID()
   @IsNotEmpty()
   teacherId: string;
+
+  @ApiPropertyOptional({ description: 'Assigned weekly periods' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(60)
+  weeklyPeriods?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Assistant teacher user IDs (replaces the set)',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  assistantTeacherIds?: string[];
 }

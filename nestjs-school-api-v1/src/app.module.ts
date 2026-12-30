@@ -19,6 +19,7 @@ import { ClassesModule } from './modules/academics/classes/classes.module';
 import { TeachersModule } from './modules/people/teachers/teachers.module';
 import { ParentsModule } from './modules/people/parents/parents.module';
 import { ClassSubjectsModule } from './modules/academics/class-subjects/class-subjects.module';
+import { CurriculumModule } from './modules/academics/curriculum/curriculum.module';
 import { TeacherSubjectsModule } from './modules/academics/teacher-subjects/teacher-subjects.module';
 import { TimetablesModule } from './modules/academics/timetables/timetables.module';
 import { GradingScalesModule } from './modules/academics/grading-scales/grading-scales.module';
@@ -154,6 +155,8 @@ import { OperationalGovernanceModule } from './modules/platform/operational-gove
     ParentsModule,
 
     ClassSubjectsModule,
+
+    CurriculumModule,
 
     TeacherSubjectsModule,
 

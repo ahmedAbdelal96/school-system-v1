@@ -44,6 +44,95 @@ export class ClassSubjectsService {
   }
 
   /**
+   * Dated teaching-assignment scope: an explicit academic year wins,
+   * otherwise the school's current active year; a school with no year
+   * yet keeps the legacy undated row (academicYearId null). termId null
+   * means the assignment spans the whole year.
+   */
+  private async resolveDatedScope(
+    schoolId: string,
+    academicYearId?: string,
+    termId?: string | null,
+  ): Promise<{ academicYearId: string | null; termId: string | null }> {
+    let yearId: string | null = academicYearId ?? null;
+    if (yearId) {
+      const year = await this.prisma.academicYears.findFirst({
+        where: { id: yearId, schoolId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!year) {
+        throw new NotFoundException('السنة الدراسية غير موجودة في هذه المدرسة');
+      }
+    } else {
+      const current = await this.prisma.academicYears.findFirst({
+        where: { schoolId, status: 'active', deletedAt: null },
+        orderBy: { startDate: 'desc' },
+        select: { id: true },
+      });
+      yearId = current?.id ?? null;
+    }
+    if (termId) {
+      if (!yearId) {
+        throw new BadRequestException('لا يمكن تحديد ترم بلا سنة دراسية');
+      }
+      const term = await this.prisma.academicTerms.findFirst({
+        where: { id: termId, schoolId, academicYearId: yearId, isDeleted: false },
+        select: { id: true },
+      });
+      if (!term) {
+        throw new NotFoundException('الترم غير موجود في هذه المدرسة أو لا يتبع السنة المحددة');
+      }
+    }
+    return { academicYearId: yearId, termId: termId ?? null };
+  }
+
+  /** Weekly periods default from the grade curriculum, when defined. */
+  private async curriculumDefaultPeriods(
+    schoolId: string,
+    classId: string,
+    subjectId: string,
+    academicYearId: string | null,
+  ): Promise<number | null> {
+    if (!academicYearId) return null;
+    const cls = await this.prisma.classes.findFirst({
+      where: { id: classId, schoolId },
+      select: { gradeLevelId: true },
+    });
+    if (!cls) return null;
+    const curriculum = await this.prisma.gradeLevelCurriculum.findFirst({
+      where: { schoolId, gradeLevelId: cls.gradeLevelId, academicYearId, subjectId },
+      select: { weeklyPeriods: true },
+    });
+    return curriculum?.weeklyPeriods ?? null;
+  }
+
+  private async ensureAssistantsExist(
+    schoolId: string,
+    assistantTeacherIds?: string[],
+  ): Promise<void> {
+    for (const teacherId of assistantTeacherIds ?? []) {
+      await this.ensureTeacherExists(teacherId, schoolId);
+    }
+  }
+
+  private async syncAssistants(
+    tx: any,
+    schoolId: string,
+    classSubjectId: string,
+    primaryTeacherId: string,
+    assistantTeacherIds?: string[],
+  ): Promise<void> {
+    if (assistantTeacherIds === undefined) return;
+    const assistants = [...new Set(assistantTeacherIds)].filter((id) => id !== primaryTeacherId);
+    await tx.classSubjectAssistants.deleteMany({ where: { classSubjectId } });
+    if (assistants.length) {
+      await tx.classSubjectAssistants.createMany({
+        data: assistants.map((teacherId) => ({ schoolId, classSubjectId, teacherId })),
+      });
+    }
+  }
+
+  /**
    * Create a single class-subject assignment
    */
   async create(
@@ -57,52 +146,105 @@ export class ClassSubjectsService {
     await this.ensureClassExists(dto.classId, effectiveSchoolId);
     await this.ensureSubjectExists(dto.subjectId, effectiveSchoolId);
     await this.ensureTeacherExists(dto.teacherId, effectiveSchoolId);
+    await this.ensureAssistantsExist(effectiveSchoolId, dto.assistantTeacherIds);
 
-    // Check for duplicate assignment
-    await this.ensureDuplicateNotExists(dto.classId, dto.subjectId);
+    const dated = await this.resolveDatedScope(effectiveSchoolId, dto.academicYearId, dto.termId);
+    const weeklyPeriods =
+      dto.weeklyPeriods !== undefined
+        ? dto.weeklyPeriods
+        : await this.curriculumDefaultPeriods(
+            effectiveSchoolId,
+            dto.classId,
+            dto.subjectId,
+            dated.academicYearId,
+          );
+
+    // Check for duplicate assignment in the same year/term scope
+    await this.ensureDuplicateNotExists(dto.classId, dto.subjectId, dated);
 
     const classSubject = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.classSubjects.create({
-        data: {
-          classId: dto.classId,
-          schoolId: effectiveSchoolId,
-          subjectId: dto.subjectId,
-          teacherId: dto.teacherId,
-        },
-        include: {
-          classes: {
-            select: {
-              id: true,
-              name: true,
-              nameAr: true,
+      // Adopt a legacy undated row into the current year instead of
+      // leaving two covering assignments behind.
+      const legacy =
+        dated.academicYearId && !dated.termId
+          ? await tx.classSubjects.findFirst({
+              where: {
+                classId: dto.classId,
+                subjectId: dto.subjectId,
+                academicYearId: null,
+                termId: null,
+              },
+            })
+          : null;
+      const created = legacy
+        ? await tx.classSubjects.update({
+            where: { id: legacy.id },
+            data: {
+              teacherId: dto.teacherId,
+              academicYearId: dated.academicYearId,
+              termId: null,
+              weeklyPeriods,
             },
-          },
-          subjects: {
-            select: {
-              id: true,
-              name: true,
-              nameAr: true,
-              code: true,
+            include: {
+              classes: { select: { id: true, name: true, nameAr: true } },
+              subjects: { select: { id: true, name: true, nameAr: true, code: true } },
+              users: { select: { id: true, fullName: true, nameAr: true, email: true } },
             },
-          },
-          users: {
-            select: {
-              id: true,
-              fullName: true,
-              nameAr: true,
-              email: true,
+          })
+        : await tx.classSubjects.create({
+            data: {
+              classId: dto.classId,
+              schoolId: effectiveSchoolId,
+              subjectId: dto.subjectId,
+              teacherId: dto.teacherId,
+              academicYearId: dated.academicYearId,
+              termId: dated.termId,
+              weeklyPeriods,
             },
-          },
-        },
-      });
+            include: {
+              classes: {
+                select: {
+                  id: true,
+                  name: true,
+                  nameAr: true,
+                },
+              },
+              subjects: {
+                select: {
+                  id: true,
+                  name: true,
+                  nameAr: true,
+                  code: true,
+                },
+              },
+              users: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  nameAr: true,
+                  email: true,
+                },
+              },
+            },
+          });
 
-      await this.countersService.incrementCounters(
+      await this.syncAssistants(
+        tx,
         effectiveSchoolId,
-        'class-subjects',
-        { total: 1 },
-        'list',
-        tx as any,
+        created.id,
+        dto.teacherId,
+        dto.assistantTeacherIds,
       );
+
+      if (!legacy) {
+        await this.countersService.incrementCounters(
+          effectiveSchoolId,
+          'class-subjects',
+          { total: 1 },
+          'list',
+          tx as any,
+        );
+      }
 
       return created;
     });
@@ -122,6 +264,7 @@ export class ClassSubjectsService {
     // Verify class and school exist
     await this.ensureSchoolExists(effectiveSchoolId);
     await this.ensureClassExists(dto.classId, effectiveSchoolId);
+    const dated = await this.resolveDatedScope(effectiveSchoolId, dto.academicYearId, dto.termId);
 
     const created: ClassSubjectWithRelationsEntity[] = [];
     const skipped: Array<{ subjectId: string; teacherId: string; reason: string }> = [];
@@ -134,11 +277,15 @@ export class ClassSubjectsService {
         // Check if teacher exists
         await this.ensureTeacherExists(assignment.teacherId, effectiveSchoolId);
 
-        // Check if assignment already exists
+        await this.ensureAssistantsExist(effectiveSchoolId, assignment.assistantTeacherIds);
+
+        // Check if assignment already exists in this year/term scope
         const existing = await this.prisma.classSubjects.findFirst({
           where: {
             classId: dto.classId,
             subjectId: assignment.subjectId,
+            academicYearId: dated.academicYearId,
+            termId: dated.termId,
           },
         });
 
@@ -151,40 +298,89 @@ export class ClassSubjectsService {
           continue;
         }
 
-        // Create the assignment
-        const classSubject = await this.prisma.classSubjects.create({
-          data: {
-            classId: dto.classId,
-            schoolId: effectiveSchoolId,
-            subjectId: assignment.subjectId,
-            teacherId: assignment.teacherId,
-          },
-          include: {
-            classes: {
-              select: {
-                id: true,
-                name: true,
-                nameAr: true,
+        const weeklyPeriods =
+          assignment.weeklyPeriods !== undefined
+            ? assignment.weeklyPeriods
+            : await this.curriculumDefaultPeriods(
+                effectiveSchoolId,
+                dto.classId,
+                assignment.subjectId,
+                dated.academicYearId,
+              );
+
+        // Adopt a legacy undated row into the year when year-wide.
+        const legacy =
+          dated.academicYearId && !dated.termId
+            ? await this.prisma.classSubjects.findFirst({
+                where: {
+                  classId: dto.classId,
+                  subjectId: assignment.subjectId,
+                  academicYearId: null,
+                  termId: null,
+                },
+              })
+            : null;
+
+        // Create (or adopt) the assignment
+        const classSubject = legacy
+          ? await this.prisma.classSubjects.update({
+              where: { id: legacy.id },
+              data: {
+                teacherId: assignment.teacherId,
+                academicYearId: dated.academicYearId,
+                termId: null,
+                weeklyPeriods,
               },
-            },
-            subjects: {
-              select: {
-                id: true,
-                name: true,
-                nameAr: true,
-                code: true,
+              include: {
+                classes: { select: { id: true, name: true, nameAr: true } },
+                subjects: { select: { id: true, name: true, nameAr: true, code: true } },
+                users: { select: { id: true, fullName: true, nameAr: true, email: true } },
               },
-            },
-            users: {
-              select: {
-                id: true,
-                fullName: true,
-                nameAr: true,
-                email: true,
+            })
+          : await this.prisma.classSubjects.create({
+              data: {
+                classId: dto.classId,
+                schoolId: effectiveSchoolId,
+                subjectId: assignment.subjectId,
+                teacherId: assignment.teacherId,
+                academicYearId: dated.academicYearId,
+                termId: dated.termId,
+                weeklyPeriods,
               },
-            },
-          },
-        });
+              include: {
+                classes: {
+                  select: {
+                    id: true,
+                    name: true,
+                    nameAr: true,
+                  },
+                },
+                subjects: {
+                  select: {
+                    id: true,
+                    name: true,
+                    nameAr: true,
+                    code: true,
+                  },
+                },
+                users: {
+                  select: {
+                    id: true,
+                    fullName: true,
+                    nameAr: true,
+                    email: true,
+                  },
+                },
+              },
+            });
+
+        await this.syncAssistants(
+          this.prisma,
+          effectiveSchoolId,
+          classSubject.id,
+          assignment.teacherId,
+          assignment.assistantTeacherIds,
+        );
 
         created.push(classSubject as ClassSubjectWithRelationsEntity);
       } catch (error) {
@@ -224,6 +420,8 @@ export class ClassSubjectsService {
       classId,
       subjectId,
       teacherId,
+      academicYearId,
+      termId,
       page = 1,
       limit = 10,
       sortBy,
@@ -251,6 +449,14 @@ export class ClassSubjectsService {
 
     if (teacherId) {
       where.teacherId = teacherId;
+    }
+
+    if (academicYearId) {
+      where.academicYearId = academicYearId;
+    }
+
+    if (termId) {
+      where.termId = termId;
     }
 
     // Build orderBy clause
@@ -364,12 +570,18 @@ export class ClassSubjectsService {
 
     // Verify new teacher exists and belongs to school
     await this.ensureTeacherExists(dto.teacherId, existing.schoolId);
+    await this.ensureAssistantsExist(existing.schoolId, dto.assistantTeacherIds);
 
-    const updated = await this.prisma.classSubjects.update({
-      where: { id },
-      data: {
-        teacherId: dto.teacherId,
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.classSubjects.update({
+        where: { id },
+        data: {
+          teacherId: dto.teacherId,
+          ...(dto.weeklyPeriods !== undefined ? { weeklyPeriods: dto.weeklyPeriods } : {}),
+        },
+      });
+      await this.syncAssistants(tx, existing.schoolId, id, dto.teacherId, dto.assistantTeacherIds);
+      return row;
     });
 
     return updated;
@@ -702,16 +914,24 @@ export class ClassSubjectsService {
   /**
    * Ensure no duplicate class-subject assignment exists
    */
-  private async ensureDuplicateNotExists(classId: string, subjectId: string): Promise<void> {
+  private async ensureDuplicateNotExists(
+    classId: string,
+    subjectId: string,
+    dated: { academicYearId: string | null; termId: string | null },
+  ): Promise<void> {
     const existing = await this.prisma.classSubjects.findFirst({
       where: {
         classId,
         subjectId,
+        academicYearId: dated.academicYearId,
+        termId: dated.termId,
       },
     });
 
     if (existing) {
-      throw new ConflictException(`Subject is already assigned to this class`);
+      throw new ConflictException(
+        'هذه المادة مسندة بالفعل لهذه الشعبة في نفس السنة/الترم — عدّل الإسناد الموجود بدل إضافته مرة أخرى',
+      );
     }
   }
 }

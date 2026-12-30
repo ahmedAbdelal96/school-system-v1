@@ -3,6 +3,14 @@
 -- the weekly "timetables" row is never mutated, so the original session
 -- stays visible to conflict checks and the original teacher is preserved.
 
+-- The legacy substitution columns on "timetables" exist in the Prisma
+-- schema but no earlier migration created them, so a fresh database
+-- lacks them; add them idempotently before the repair below reads them.
+ALTER TABLE "timetables" ADD COLUMN IF NOT EXISTS "status" VARCHAR(20) DEFAULT 'active';
+ALTER TABLE "timetables" ADD COLUMN IF NOT EXISTS "originalTeacherId" UUID;
+ALTER TABLE "timetables" ADD COLUMN IF NOT EXISTS "substitutionDate" DATE;
+ALTER TABLE "timetables" ADD COLUMN IF NOT EXISTS "substitutionReason" VARCHAR(255);
+
 -- CreateTable
 CREATE TABLE "timetableSubstitutions" (
     "_id" UUID NOT NULL,

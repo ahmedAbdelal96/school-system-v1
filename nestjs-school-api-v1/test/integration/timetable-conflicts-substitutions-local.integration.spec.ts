@@ -212,6 +212,21 @@ run('Timetable conflicts + dated substitutions (wave 0)', () => {
         { schoolId: schoolA, teacherId: teacherUnqualified, subjectId: subjectArabic },
       ],
     });
+
+    // Phase 1 gate: a session's subject must be assigned to its class
+    // for the year, so the fixture assigns both subjects year-wide.
+    await raw.classSubjects.createMany({
+      data: [classA1, classA2, classA3].flatMap((classId) =>
+        [subjectMath, subjectArabic].map((subjectId) => ({
+          schoolId: schoolA,
+          classId,
+          subjectId,
+          teacherId: teacherOriginal,
+          academicYearId: yearA,
+          termId: null,
+        })),
+      ),
+    });
   });
 
   afterAll(async () => {

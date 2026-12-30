@@ -1,6 +1,17 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsNotEmpty, IsUUID, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsUUID,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 class SubjectTeacherAssignment {
   @ApiProperty({
@@ -18,6 +29,22 @@ class SubjectTeacherAssignment {
   @IsUUID()
   @IsNotEmpty()
   teacherId: string;
+
+  @ApiPropertyOptional({
+    description: 'Assigned weekly periods; omitted = grade curriculum default',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(60)
+  weeklyPeriods?: number | null;
+
+  @ApiPropertyOptional({ description: 'Assistant teacher user IDs', type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  assistantTeacherIds?: string[];
 }
 
 export class BulkAssignSubjectsDto {
@@ -50,4 +77,16 @@ export class BulkAssignSubjectsDto {
   @Type(() => SubjectTeacherAssignment)
   @ArrayMinSize(1)
   assignments: SubjectTeacherAssignment[];
+
+  @ApiPropertyOptional({
+    description: 'Academic year ID; omitted = the school current active year (dated assignment)',
+  })
+  @IsOptional()
+  @IsUUID()
+  academicYearId?: string;
+
+  @ApiPropertyOptional({ description: 'Term ID; omitted/null = year-wide assignments' })
+  @IsOptional()
+  @IsUUID()
+  termId?: string | null;
 }

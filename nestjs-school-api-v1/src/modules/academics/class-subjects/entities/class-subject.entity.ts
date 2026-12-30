@@ -31,6 +31,24 @@ export class ClassSubjectEntity {
   })
   teacherId: string;
 
+  @ApiPropertyOptional({
+    description: 'Academic year ID of the dated teaching assignment (null = legacy undated)',
+    nullable: true,
+  })
+  academicYearId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Term ID (null = year-wide assignment)',
+    nullable: true,
+  })
+  termId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Assigned weekly periods',
+    nullable: true,
+  })
+  weeklyPeriods?: number | null;
+
   @ApiProperty({
     description: 'Creation timestamp',
     example: '2024-01-01T00:00:00Z',

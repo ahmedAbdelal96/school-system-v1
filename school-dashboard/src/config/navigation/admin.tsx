@@ -59,6 +59,8 @@ export const adminNavigation: NavigationConfig = {
       subItems: [
         { key: "allSubjects", path: "/academics/subjects" },
         { key: "addSubject", path: "/academics/subjects/new" },
+        { key: "gradeCurriculum", path: "/academics/curriculum" },
+        { key: "teachingAssignments", path: "/academics/teaching-assignments" },
         { key: "classSubjects", path: "/academics/class-subjects" },
         { key: "teacherSubjects", path: "/academics/teacher-subjects" },
       ],
@@ -84,6 +86,7 @@ export const adminNavigation: NavigationConfig = {
       key: "grades",
       icon: <Icons.Grades />,
       subItems: [
+        { key: "gradeReview", path: "/grades/review" },
         { key: "viewGrades", path: "/grades/reports" },
         { key: "gradingScales", path: "/grades/scales" },
       ],

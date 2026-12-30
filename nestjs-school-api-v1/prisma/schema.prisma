@@ -778,6 +778,11 @@ model Schools {
   teachers                  Teachers[]
   timetables                Timetables[]
   timetableSubstitutions    TimetableSubstitutions[]
+  timetableDayStructures    TimetableDayStructures[]
+  timetableDayPeriods       TimetableDayPeriods[]
+  timetableRooms            TimetableRooms[]
+  timetableVersions         TimetableVersions[]
+  timetableVersionEntries   TimetableVersionEntries[]
   gradeLevelCurriculum      GradeLevelCurriculum[]
   classSubjectAssistants    ClassSubjectAssistants[]
   users                     Users[]
@@ -1324,6 +1329,7 @@ model AcademicYears {
   attendanceSnapshots     Attendance[]             @relation("AttendanceAcademicYear")
   gradeLevelCurriculum    GradeLevelCurriculum[]
   classSubjects           ClassSubjects[]
+  timetableVersions       TimetableVersions[]
 
   @@index([schoolId, status], map: "idx_academic_years_school_status")
   @@index([schoolId, startDate, endDate], map: "idx_academic_years_school_dates")
@@ -1392,6 +1398,7 @@ model Classes {
   feePaymentPolicies       FeePaymentPolicies[]
   students                 Students[]
   timetables               Timetables[]
+  timetableVersions        TimetableVersions[]
   exams                    Exams[]
   homework                 Homework[]
   grades                   Grades[]
@@ -1430,6 +1437,7 @@ model ClassSubjects {
   academicYears  AcademicYears?           @relation(fields: [academicYearId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   academicTerms  AcademicTerms?           @relation(fields: [termId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   assistants     ClassSubjectAssistants[]
+  timetableVersionEntries TimetableVersionEntries[]
 
   @@index([classId], map: "idx_class_subjects_class")
   @@index([teacherId], map: "idx_class_subjects_teacher")
@@ -1642,6 +1650,10 @@ model Timetables {
   users             Users?            @relation(fields: [teacherId], references: [id], onUpdate: NoAction)
   academicTerms     AcademicTerms?    @relation(fields: [termId], references: [id], onUpdate: NoAction)
   substitutions     TimetableSubstitutions[]
+  // Set when this live row was materialized by publishing a timetable
+  // version entry (grid editor); null for manually created rows.
+  versionEntryId    String?   @unique @db.Uuid
+  versionEntry      TimetableVersionEntries? @relation(fields: [versionEntryId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
   @@index([classId, dayOfWeek], map: "idx_timetables_class_day")
   @@index([teacherId, dayOfWeek], map: "idx_timetables_teacher_day")
@@ -1685,6 +1697,146 @@ model TimetableSubstitutions {
   @@index([schoolId, substituteTeacherId, startDate, endDate], map: "idx_tt_subs_substitute_dates")
   @@index([schoolId, status], map: "idx_tt_subs_school_status")
   @@map("timetableSubstitutions")
+}
+
+// ===============================================
+// TIMETABLE GRID EDITOR (محرر الجدول الشبكي)
+// Day structure (هيكل اليوم) + versioned section timetables:
+// draft -> approved -> published; a published version is immutable and
+// editing it copies it into a new draft. Publishing materializes the
+// entries into the live Timetables rows (versionEntryId link) so
+// attendance, substitutions and existing views keep working on the
+// published grid, and archives the superseded live rows instead of
+// deleting them (recorded attendance is never broken).
+// ===============================================
+
+// School day structure: working days + ordered periods/breaks with
+// times, optionally scoped to a stage (GradeLevels.stage enum value).
+model TimetableDayStructures {
+  id          String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId    String   @db.Uuid
+  name        String   @db.VarChar(100)
+  stage       StageType?
+  workingDays String[] @default([])
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamp(6)
+  updatedAt   DateTime @updatedAt @db.Timestamp(6)
+
+  schools  Schools               @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  periods  TimetableDayPeriods[]
+  versions TimetableVersions[]
+
+  @@index([schoolId, stage], map: "idx_tt_day_structures_school_stage")
+  @@map("timetableDayStructures")
+}
+
+model TimetableDayPeriods {
+  id             String  @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId       String  @db.Uuid
+  dayStructureId String  @db.Uuid
+  order          Int
+  label          String? @db.VarChar(100)
+  // "HH:MM" 24h wall-clock in the school timezone (validated in service).
+  startTime      String  @db.VarChar(5)
+  endTime        String  @db.VarChar(5)
+  isBreak        Boolean @default(false)
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime @updatedAt @db.Timestamp(6)
+
+  schools       Schools                 @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  dayStructures TimetableDayStructures  @relation(fields: [dayStructureId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([dayStructureId, order], map: "uq_tt_day_period_structure_order")
+  @@index([schoolId, dayStructureId], map: "idx_tt_day_periods_school_structure")
+  @@map("timetableDayPeriods")
+}
+
+// A bookable room/space (قاعة). The legacy timetable only had a free
+// text location; publishing copies the room name into Timetables.location
+// so existing room views/conflict checks keep matching.
+model TimetableRooms {
+  id        String    @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId  String    @db.Uuid
+  name      String    @db.VarChar(100)
+  nameAr    String?   @default("") @db.VarChar(100)
+  capacity  Int?
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime? @db.Timestamp(6)
+  createdAt DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt DateTime  @updatedAt @db.Timestamp(6)
+
+  schools Schools                   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  entries TimetableVersionEntries[]
+
+  @@unique([schoolId, name], map: "uq_tt_rooms_school_name")
+  @@index([schoolId, isDeleted], map: "idx_tt_rooms_school_active")
+  @@map("timetableRooms")
+}
+
+// One version of a section timetable for a year (and optionally a term;
+// termId null = whole year). status: draft | approved | published |
+// archived. At most one published version per scope (partial unique
+// indexes in the migration). Actor ids are plain uuids (no FK) so the
+// history survives user deletion.
+model TimetableVersions {
+  id               String    @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId         String    @db.Uuid
+  classId          String    @db.Uuid
+  academicYearId   String    @db.Uuid
+  termId           String?   @db.Uuid
+  dayStructureId   String    @db.Uuid
+  status           String    @default("draft") @db.VarChar(20)
+  versionNumber    Int
+  basedOnVersionId String?   @db.Uuid
+  createdBy        String?   @db.Uuid
+  approvedBy       String?   @db.Uuid
+  approvedAt       DateTime? @db.Timestamp(6)
+  publishedBy      String?   @db.Uuid
+  publishedAt      DateTime? @db.Timestamp(6)
+  supersededAt     DateTime? @db.Timestamp(6)
+  createdAt        DateTime  @default(now()) @db.Timestamp(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamp(6)
+
+  schools       Schools                   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  classes       Classes                   @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYears AcademicYears             @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicTerms AcademicTerms?            @relation(fields: [termId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  dayStructures TimetableDayStructures    @relation(fields: [dayStructureId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  basedOn       TimetableVersions?        @relation("TimetableVersionBasedOn", fields: [basedOnVersionId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  derived       TimetableVersions[]       @relation("TimetableVersionBasedOn")
+  entries       TimetableVersionEntries[]
+
+  @@index([schoolId, classId, academicYearId, termId, status], map: "idx_tt_versions_scope_status")
+  @@index([schoolId, status], map: "idx_tt_versions_school_status")
+  @@map("timetableVersions")
+}
+
+// One grid cell. teachingAssignmentId is the ClassSubjects row; subjectId
+// and teacherId are snapshots taken at save time so a published version
+// keeps its meaning even if the assignment later changes teacher.
+model TimetableVersionEntries {
+  id                   String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId             String   @db.Uuid
+  versionId            String   @db.Uuid
+  dayOfWeek            String   @db.VarChar(10)
+  periodOrder          Int
+  teachingAssignmentId String   @db.Uuid
+  subjectId            String   @db.Uuid
+  teacherId            String   @db.Uuid
+  roomId               String?  @db.Uuid
+  createdAt            DateTime @default(now()) @db.Timestamp(6)
+  updatedAt            DateTime @updatedAt @db.Timestamp(6)
+
+  schools           Schools             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  versions          TimetableVersions   @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  teachingAssignments ClassSubjects     @relation(fields: [teachingAssignmentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  rooms             TimetableRooms?     @relation(fields: [roomId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  liveTimetable     Timetables?
+
+  @@unique([versionId, dayOfWeek, periodOrder], map: "uq_tt_version_entry_cell")
+  @@index([schoolId, teacherId], map: "idx_tt_version_entries_school_teacher")
+  @@index([schoolId, roomId], map: "idx_tt_version_entries_school_room")
+  @@map("timetableVersionEntries")
 }
 
 // ===============================================
@@ -4645,6 +4797,7 @@ model AcademicTerms {
   timetables  Timetables[]
   feeInvoices FeeInvoices[]
   classSubjects ClassSubjects[]
+  timetableVersions TimetableVersions[]
 
   school       Schools       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   academicYear AcademicYears @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)

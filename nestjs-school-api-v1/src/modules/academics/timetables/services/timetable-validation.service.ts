@@ -249,7 +249,12 @@ export class TimetableValidationService {
    * Validate a timetable can be deleted (no future attendance linked)
    */
   async validateCanDelete(id: string): Promise<void> {
-    await this.validateTimetableExistsRaw(id);
+    const existing = await this.validateTimetableExistsRaw(id);
+    if (existing.versionEntryId) {
+      throw new ConflictException(
+        'هذه الحصة جزء من نسخة جدول منشورة فلا تُحذف منفردة — عدّل الجدول من محرر الجدول الشبكي (مسودة جديدة ثم اعتماد ونشر)',
+      );
+    }
 
     // Check if there's attendance linked to this timetable
     const attendanceCount = await this.prisma.attendance.count({
@@ -342,6 +347,11 @@ export class TimetableValidationService {
     }
     if (timetable.status === 'cancelled') {
       throw new BadRequestException('Cannot substitute a cancelled timetable entry');
+    }
+    if (timetable.status === 'archived') {
+      throw new BadRequestException(
+        'هذه الحصة من نسخة جدول سابقة مؤرشفة — البديل يكون على حصة الجدول المنشور الحالي',
+      );
     }
     if (!timetable.dayOfWeek) {
       throw new BadRequestException('Timetable entry has no day of week');

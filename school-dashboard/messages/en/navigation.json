@@ -123,7 +123,10 @@
     "teacherSubjects": "Teacher Specializations",
     "gradeCurriculum": "Grade Curriculum",
     "teachingAssignments": "Teaching Assignments",
-    "gradeReview": "Grade Approval Review"
+    "gradeReview": "Grade Approval Review",
+    "timetableEditor": "Timetable grid editor",
+    "dayStructures": "School day structure",
+    "timetableViews": "View & print timetables"
   },
   "management": {
     "title": "Management",

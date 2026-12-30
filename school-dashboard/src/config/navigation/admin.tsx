@@ -69,6 +69,9 @@ export const adminNavigation: NavigationConfig = {
       key: "timetables",
       icon: <Icons.Timetable />,
       subItems: [
+        { key: "timetableEditor", path: "/timetables/editor" },
+        { key: "dayStructures", path: "/timetables/day-structures" },
+        { key: "timetableViews", path: "/timetables/views" },
         { key: "classTimetables", path: "/timetables/classes" },
         { key: "teacherTimetables", path: "/timetables/teachers" },
         { key: "createTimetable", path: "/timetables/new" },

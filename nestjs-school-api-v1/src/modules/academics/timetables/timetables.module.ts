@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CacheModule } from '@nestjs/cache-manager';
 import { TimetablesController } from './timetables.controller';
+import { TimetableEditorController } from './timetable-editor.controller';
 import { TimetableRepository } from './repositories/timetable.repository';
 import { TimetableSubstitutionRepository } from './repositories/timetable-substitution.repository';
 import { TimetableValidationService } from './services/timetable-validation.service';
@@ -9,6 +10,9 @@ import { TimetableService } from './services/timetable.service';
 import { TimetableQueryService } from './services/timetable-query.service';
 import { TimetableStatisticsService } from './services/timetable-statistics.service';
 import { TimetableSubstitutionService } from './services/timetable-substitution.service';
+import { DayStructureService } from './services/day-structure.service';
+import { TimetableEditorService } from './services/timetable-editor.service';
+import { CurriculumModule } from '../curriculum/curriculum.module';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { CountersModule } from '../../platform/counters/counters.module';
 import { AcademicYearsModule } from '../academic-years/academic-years.module';
@@ -43,13 +47,16 @@ import { AcademicYearsModule } from '../academic-years/academic-years.module';
     PrismaModule,
     CountersModule,
     AcademicYearsModule,
+    CurriculumModule,
     CacheModule.register({
       ttl: 300, // Default TTL: 5 minutes (in seconds)
       max: 500, // Max 500 items in cache
     }),
   ],
 
-  controllers: [TimetablesController],
+  // Editor controller first: its literal routes (day-structures, editor,
+  // versions, views, rooms) must win over TimetablesController's `:id`.
+  controllers: [TimetableEditorController, TimetablesController],
 
   providers: [
     // Repository Layer
@@ -65,6 +72,8 @@ import { AcademicYearsModule } from '../academic-years/academic-years.module';
     TimetableQueryService,
     TimetableStatisticsService,
     TimetableSubstitutionService,
+    DayStructureService,
+    TimetableEditorService,
   ],
 
   exports: [
@@ -73,6 +82,8 @@ import { AcademicYearsModule } from '../academic-years/academic-years.module';
     TimetableStatisticsService,
     TimetableSubstitutionService,
     TimetableRepository,
+    DayStructureService,
+    TimetableEditorService,
   ],
 })
 export class TimetablesModule {}

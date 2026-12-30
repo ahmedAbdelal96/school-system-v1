@@ -279,6 +279,11 @@ export class TimetableService {
 
   async update(id: string, dto: UpdateTimetableDto) {
     const existing = await this.validation.validateTimetableExistsRaw(id);
+    if (existing.versionEntryId) {
+      throw new ConflictException(
+        'هذه الحصة جزء من نسخة جدول منشورة فلا تُعدَّل منفردة — عدّل الجدول من محرر الجدول الشبكي (مسودة جديدة ثم اعتماد ونشر)',
+      );
+    }
     const schoolId = dto.schoolId || existing.schoolId || '';
 
     // Validate time range if changed

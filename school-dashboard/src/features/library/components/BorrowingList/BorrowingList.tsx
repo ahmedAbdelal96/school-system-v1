@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations, useLocale } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { format } from "date-fns";
 import {
   UserCircle,
@@ -19,7 +20,7 @@ import { BorrowingActions } from "./BorrowingActions";
 import { BorrowForm } from "../BorrowForm";
 import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import AsyncFilterCombobox from "@/components/form/AsyncFilterCombobox";
-import { searchBookOptions, searchStudentOptions } from "@/lib/api/entity-lookups";
+import { resolveStudentLabel, searchBookOptions, searchStudentOptions } from "@/lib/api/entity-lookups";
 import type { ColumnDef } from "@/components/ui/data-table/types";
 import type {
   BorrowRecordEntity,
@@ -35,15 +36,36 @@ export function BorrowingList() {
   const locale = useLocale();
   const isAr = locale === "ar";
 
+  // Seed filters from the URL so "school day" cards land on a filtered list.
+  const searchParams = useSearchParams();
+  const seededStatus = searchParams.get("status");
+  const seededStudentId = searchParams.get("studentId") || undefined;
   const [filters, setFilters] = useState<QueryBorrowRecordsDto>({
     page: 1,
     limit: 10,
     sortBy: "borrowDate",
     sortOrder: "desc",
+    status: (["borrowed", "returned", "overdue"] as string[]).includes(seededStatus ?? "")
+      ? (seededStatus as BorrowStatus)
+      : undefined,
+    studentId: seededStudentId,
   });
   const [showBorrowForm, setShowBorrowForm] = useState(false);
   const [studentLabel, setStudentLabel] = useState("");
   const [bookLabel, setBookLabel] = useState("");
+
+  useEffect(() => {
+    if (!seededStudentId) return;
+    let cancelled = false;
+    resolveStudentLabel(seededStudentId, isAr)
+      .then((label) => {
+        if (!cancelled && label) setStudentLabel(label);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [seededStudentId, isAr]);
 
   const loadStudentOptions = useCallback(
     (search: string) => searchStudentOptions(search, isAr),

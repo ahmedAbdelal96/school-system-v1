@@ -201,5 +201,104 @@
     "description": "School operations overview, decision cockpit, and key actions",
     "heading": "Executive Dashboard",
     "subheading": "Track school health, performance trends, and critical operational priorities"
+  },
+  "today": {
+    "title": "School Day",
+    "subtitle": "Today's numbers computed from the data; every card or name opens the filtered list directly",
+    "roleSubtitle": "Today's numbers for your work, computed from the data",
+    "error": "Could not load today's numbers",
+    "retry": "Retry",
+    "noSections": "No sections are available for your role in today's overview",
+    "openList": "Open list",
+    "sections": {
+      "attendance": "Today's Attendance",
+      "finance": "Finance & Collection",
+      "timetable": "Timetable Completeness",
+      "results": "Results & Grades",
+      "upcoming": "Coming Up",
+      "clinic": "Clinic",
+      "library": "Library",
+      "complaints": "Open Complaints",
+      "admission": "Admission & Placement",
+      "messaging": "Undelivered Messages"
+    },
+    "attendance": {
+      "rate": "Attendance rate",
+      "present": "Present",
+      "absent": "Absent",
+      "late": "Late",
+      "excused": "Excused",
+      "unrecorded": "Sections that have not recorded attendance yet",
+      "unexcusedAbsent": "Unexcused absences today",
+      "allRecorded": "Every section has recorded attendance"
+    },
+    "finance": {
+      "todayCollected": "Collected today",
+      "monthCollected": "Collected this month",
+      "overdue": "Overdue amounts",
+      "overdueCount": "{count} overdue invoices",
+      "dueThisWeek": "Due this week",
+      "monthExpenses": "Expenses this month",
+      "monthPayroll": "Payroll this month",
+      "monthNet": "Net this month",
+      "topOverdue": "Largest overdue amounts",
+      "dueOn": "Due {date}"
+    },
+    "timetable": {
+      "complete": "{complete} of {total} sections with a complete timetable",
+      "incomplete": "Sections missing periods",
+      "missingPeriods": "{count} missing periods",
+      "overloaded": "Teachers over the cap",
+      "periodsOfCap": "{periods} periods of a {cap} cap",
+      "subjectsWithoutTeacher": "Subjects without a teacher",
+      "allComplete": "Every timetable is complete"
+    },
+    "results": {
+      "weakestSubjects": "Weakest subjects",
+      "weakestSections": "Weakest sections",
+      "average": "Average {percent}%",
+      "studentsCount": "{count} students",
+      "missingGrades": "Missing grades",
+      "belowPass": "Students below the pass mark"
+    },
+    "upcoming": {
+      "registered": "{registered} registered",
+      "registeredOf": "{registered} of {capacity} registered",
+      "empty": "No upcoming events or activities"
+    },
+    "clinic": {
+      "todayVisits": "Clinic visits today",
+      "openFollowUps": "Open follow-ups",
+      "noFollowUps": "No open follow-ups"
+    },
+    "library": {
+      "overdueLoans": "Overdue loans",
+      "dueToday": "Due back today",
+      "longestOverdue": "Longest overdue {days} days",
+      "topOverdue": "Most overdue",
+      "daysLate": "{days} days late"
+    },
+    "complaints": {
+      "open": "Open complaints",
+      "urgentUnassigned": "Urgent without an owner",
+      "oldest": "Oldest still open",
+      "ageDays": "{days} days old"
+    },
+    "admission": {
+      "pendingPlacement": "Awaiting placement",
+      "seatsAvailable": "Seats available",
+      "byGrade": "Seats by grade",
+      "gradeSeats": "{available} available of {capacity} ({enrolled} enrolled)"
+    },
+    "messaging": {
+      "failedLast7Days": "Messages failed in the last 7 days",
+      "recentFailed": "Most recent failed messages"
+    }
+  },
+  "omnibox": {
+    "noPermission": "Unified search is not available for your role",
+    "noPermissionHint": "Contact the school administration if you need access",
+    "searchError": "Search is unavailable right now",
+    "retry": "Retry"
   }
 }

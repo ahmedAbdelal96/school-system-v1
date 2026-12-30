@@ -4,6 +4,7 @@ import { DashboardController } from './dashboard.controller';
 import { IntelligenceActionController } from './intelligence-action.controller';
 import { IntelligenceOutcomeController } from './intelligence-outcome.controller';
 import { DashboardService } from './dashboard.service';
+import { SchoolTodayService } from './school-today.service';
 import { OperationalIntelligenceService } from './services/operational-intelligence.service';
 import { ManagementIntelligenceReadModelService } from './services/management-intelligence-read-model.service';
 import { InterventionEngineService } from './services/intervention-engine.service';
@@ -27,6 +28,7 @@ import { AcademicYearsModule } from '../../academics/academic-years/academic-yea
   controllers: [DashboardController, IntelligenceActionController, IntelligenceOutcomeController],
   providers: [
     DashboardService,
+    SchoolTodayService,
     OperationalIntelligenceService,
     ManagementIntelligenceReadModelService,
     InterventionEngineService,
@@ -36,6 +38,7 @@ import { AcademicYearsModule } from '../../academics/academic-years/academic-yea
   ],
   exports: [
     DashboardService,
+    SchoolTodayService,
     OperationalIntelligenceService,
     ManagementIntelligenceReadModelService,
     InterventionEngineService,

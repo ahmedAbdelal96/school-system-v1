@@ -53,13 +53,15 @@ export default function DashboardLayout({
       
       {/* Main Content Area */}
       <div
-        className={`flex-1 transition-all duration-300 ease-in-out ${mainContentMargin}`}
+        className={`flex-1 transition-all duration-300 ease-in-out print:!m-0 ${mainContentMargin}`}
       >
         {/* Header */}
-        <AppHeader />
-        
+        <div className="print:hidden">
+          <AppHeader />
+        </div>
+
         {/* Page Content */}
-        <div className="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6 lg:p-7 page-shell">
+        <div className="p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6 lg:p-7 page-shell print:p-0">
           {children}
         </div>
       </div>

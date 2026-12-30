@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   Users,
@@ -35,9 +36,11 @@ export default function BulkPlacementWorkspacePage() {
   const { data: me } = useMe();
   const schoolId = me?.user?.schoolId;
 
-  // 1. Cascading Filters State
+  // 1. Cascading Filters State (grade may be seeded from the URL by the
+  // "school day" admission card)
+  const searchParams = useSearchParams();
   const [selectedYearId, setSelectedYearId] = useState('');
-  const [selectedGradeId, setSelectedGradeId] = useState('');
+  const [selectedGradeId, setSelectedGradeId] = useState(searchParams.get('gradeLevelId') || '');
   const [selectedClassId, setSelectedClassId] = useState('');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [pendingPage, setPendingPage] = useState(1);

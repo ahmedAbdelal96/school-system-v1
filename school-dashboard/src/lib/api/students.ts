@@ -29,6 +29,13 @@ import type {
   StudentSelfResponse,
 } from '@/types/finance-surfaces';
 
+import type {
+  StudentHealthProfile,
+  StudentProfile360,
+  StudentTimelineV2Page,
+  UpdateStudentHealthProfileDto,
+} from '@/types/student-profile';
+
 const BASE_URL = '/students';
 
 export const studentsApi = {
@@ -63,6 +70,28 @@ export const studentsApi = {
   // STUDENT 360 TIMELINE
   getTimeline: (id: string, params?: StudentTimelineQueryParams) =>
     httpClient.get<{ success: boolean; data: StudentTimelineResponse }>(`${BASE_URL}/${id}/timeline`, { params }),
+
+  // STUDENT FILE FROM DAY ONE (profile360 + timeline v2 + permanent health profile)
+  getProfile360: (id: string, academicYearId?: string) =>
+    httpClient.get<{ success: boolean; data: StudentProfile360 } | StudentProfile360>(
+      `${BASE_URL}/${id}/profile360`,
+      { params: academicYearId ? { academicYearId } : undefined },
+    ),
+
+  getTimelineV2: (
+    id: string,
+    params?: { cursor?: string; limit?: number; domain?: string; academicYearId?: string },
+  ) =>
+    httpClient.get<{ success: boolean; data: StudentTimelineV2Page } | StudentTimelineV2Page>(
+      `${BASE_URL}/${id}/timeline-v2`,
+      { params },
+    ),
+
+  updateHealthProfile: (id: string, data: UpdateStudentHealthProfileDto) =>
+    httpClient.put<{ success: boolean; data: StudentHealthProfile } | StudentHealthProfile>(
+      `${BASE_URL}/${id}/health-profile`,
+      data,
+    ),
 
   // STUDENT FINANCE (READ-ONLY)
   getMyFinanceSummary: () =>

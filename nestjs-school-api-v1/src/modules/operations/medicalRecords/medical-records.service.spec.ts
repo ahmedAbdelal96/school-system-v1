@@ -17,6 +17,9 @@ describe('MedicalRecordsService parent-child authorization', () => {
     parentStudents: {
       findFirst: jest.fn(),
     },
+    studentHealthProfiles: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     medicalRecords: {
       findMany: jest.fn(),
       create: jest.fn(),
@@ -39,6 +42,27 @@ describe('MedicalRecordsService parent-child authorization', () => {
     expect(summary).toMatchObject({ totalRecords: 3, lastVisitDate: date, chronicConditions: null, currentMedications: null, emergencyInfo: null });
     expect(prismaMock.medicalRecords.count).toHaveBeenCalledWith({ where: { studentId: 'student-1', schoolId: 'school-1' } });
     expect(prismaMock.medicalRecords.findMany).not.toHaveBeenCalled();
+  });
+
+  it('reads confirmed blood type/allergies/conditions from the permanent health profile', async () => {
+    const prismaMock = createPrismaMock();
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', users: { fullName: 'Student' } });
+    prismaMock.medicalRecords.count.mockResolvedValue(1);
+    prismaMock.medicalRecords.findFirst.mockResolvedValue(null);
+    prismaMock.studentHealthProfiles.findFirst.mockResolvedValue({
+      bloodType: 'O+',
+      allergies: 'Penicillin',
+      chronicConditions: 'Asthma',
+      medications: 'Ventolin inhaler',
+    });
+    const service = new MedicalRecordsService(prismaMock as any, loggerMock as any);
+    const summary = await service.getStudentMedicalSummary('student-1', 'school-1');
+    expect(summary.chronicConditions).toEqual(['Asthma']);
+    expect(summary.currentMedications).toEqual(['Ventolin inhaler']);
+    expect(summary.emergencyInfo).toEqual({ bloodType: 'O+', allergies: ['Penicillin'] });
+    expect(prismaMock.studentHealthProfiles.findFirst).toHaveBeenCalledWith({
+      where: { studentId: 'student-1', schoolId: 'school-1' },
+    });
   });
 
   it('does not claim zero emergency cases when emergency data is unavailable', async () => {

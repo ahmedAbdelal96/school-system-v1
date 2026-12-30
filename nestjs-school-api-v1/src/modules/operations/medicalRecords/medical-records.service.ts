@@ -386,9 +386,13 @@ export class MedicalRecordsService {
     const student = await this.resolveStudentInSchool(studentId, schoolId, true);
 
     const where = { studentId: student.id, schoolId };
-    const [totalRecords, lastVisit] = await Promise.all([
+    const [totalRecords, lastVisit, healthProfile] = await Promise.all([
       this.prisma.medicalRecords.count({ where }),
       this.prisma.medicalRecords.findFirst({ where: { ...where, date: { not: null } }, orderBy: { date: 'desc' }, select: { date: true } }),
+      // The permanent health profile is the confirmed source for blood type,
+      // allergies, chronic conditions and medications. Visit free text alone
+      // still does not establish any of them.
+      this.prisma.studentHealthProfiles.findFirst({ where: { studentId: student.id, schoolId } }),
     ]);
 
     return {
@@ -396,10 +400,17 @@ export class MedicalRecordsService {
       studentName: student.users?.fullName || 'Unknown',
       totalRecords,
       lastVisitDate: lastVisit?.date ?? undefined,
-      // Historical free text does not establish a current diagnosis or medication.
-      chronicConditions: null,
-      currentMedications: null,
-      emergencyInfo: null,
+      chronicConditions: healthProfile?.chronicConditions
+        ? [healthProfile.chronicConditions]
+        : null,
+      currentMedications: healthProfile?.medications ? [healthProfile.medications] : null,
+      emergencyInfo:
+        healthProfile && (healthProfile.bloodType || healthProfile.allergies)
+          ? {
+              bloodType: healthProfile.bloodType ?? undefined,
+              allergies: healthProfile.allergies ? [healthProfile.allergies] : undefined,
+            }
+          : null,
     };
   }
 

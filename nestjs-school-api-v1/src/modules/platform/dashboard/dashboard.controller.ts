@@ -1,6 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiOkResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { DashboardService, OmniboxResponse } from './dashboard.service';
+import { SchoolTodayService, SchoolTodayResponse } from './school-today.service';
 import { OperationalIntelligenceService } from './services/operational-intelligence.service';
 import { DashboardSummaryDto, ExecutiveDashboardDto } from './dto/dashboard-summary.dto';
 import { OperationalIntelligenceResponseDto } from './dto/operational-intelligence.dto';
@@ -15,6 +16,7 @@ export class DashboardController {
   constructor(
     private readonly dashboardService: DashboardService,
     private readonly operationalIntelligenceService: OperationalIntelligenceService,
+    private readonly schoolTodayService: SchoolTodayService,
   ) {}
 
   @Get('summary')
@@ -43,8 +45,23 @@ export class DashboardController {
     return this.operationalIntelligenceService.getOperationalIntelligence(user);
   }
 
+  @Get('today')
+  @Auth({
+    schoolScoped: true,
+    roles: ['Admin', 'Manager', 'Accountant', 'Librarian', 'Nurse', 'Counselor', 'HR', 'Receptionist'],
+  })
+  @ApiOperation({
+    summary: 'School day overview: computed attendance, finance, timetable, results, clinic, library, complaints, admission and messaging sections; sections the role may not see are null',
+  })
+  async getToday(@CurrentUser() user: AuthUserContext): Promise<SchoolTodayResponse> {
+    return this.schoolTodayService.getToday(user);
+  }
+
   @Get('omnibox')
-  @Auth({ schoolScoped: true, roles: ['Admin', 'Manager'] })
+  @Auth({
+    schoolScoped: true,
+    roles: ['Admin', 'Manager', 'Accountant', 'Receptionist', 'Counselor', 'Librarian', 'Nurse'],
+  })
   @ApiOperation({ summary: 'Universal Omnibox global entity search (Ctrl+K)' })
   @ApiQuery({ name: 'q', required: true, description: 'Search query string' })
   async searchOmnibox(

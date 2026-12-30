@@ -14,6 +14,7 @@ import type {
   ExecutiveDashboardData,
 } from '@/types/dashboard';
 import type { OperationalIntelligenceResponse, InterventionTask } from '@/types/operational-intelligence';
+import type { DashboardToday } from '@/types/school-day';
 
 const DASHBOARD_URL = '/dashboard';
 const SCHOOLS_URL = '/schools';
@@ -26,6 +27,10 @@ export const dashboardApi = {
 
   getExecutiveDashboard: () =>
     httpClient.get<ExecutiveDashboardData>(`${DASHBOARD_URL}/executive`),
+
+  /** "School day" overview; sections the role may not see come back null. */
+  getToday: () =>
+    httpClient.get<{ success: boolean; data: DashboardToday } | DashboardToday>(`${DASHBOARD_URL}/today`),
 
   getOperationalIntelligence: () =>
     httpClient.get<OperationalIntelligenceResponse>(`${DASHBOARD_URL}/intelligence`),

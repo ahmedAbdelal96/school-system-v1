@@ -1066,3 +1066,30 @@ select:-webkit-autofill {
   transition: background-color 9999s ease-out 0s;
 }
 
+
+/* ============================================
+   Print: clean student file, no app chrome
+   ============================================ */
+@media print {
+  aside,
+  header {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .student-print-view {
+    display: block !important;
+    color: #000;
+  }
+
+  .student-print-view table {
+    page-break-inside: auto;
+  }
+
+  .student-print-view tr {
+    page-break-inside: avoid;
+  }
+}

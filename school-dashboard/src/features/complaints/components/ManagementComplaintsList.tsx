@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useLocale } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import { Link } from '@/i18n/navigation';
 import { Search, Filter, Calendar, ShieldAlert, ChevronLeft, ChevronRight, Eye, RefreshCw } from 'lucide-react';
 import Button from '@/components/ui/button/Button';
@@ -17,8 +18,15 @@ export function ManagementComplaintsList() {
   const locale = useLocale();
   const isAr = locale === 'ar';
 
+  // Seed the status filter from the URL ("school day" complaints card).
+  const searchParams = useSearchParams();
+  const seededStatus = searchParams.get('status');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<ComplaintStatus | ''>('');
+  const [statusFilter, setStatusFilter] = useState<ComplaintStatus | ''>(
+    (['SUBMITTED', 'UNDER_REVIEW', 'RESOLVED', 'REJECTED'] as string[]).includes(seededStatus ?? '')
+      ? (seededStatus as ComplaintStatus)
+      : '',
+  );
   const [categoryFilter, setCategoryFilter] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');

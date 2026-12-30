@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import {
   Search,
@@ -112,7 +112,7 @@ const STATIC_ACTIONS: StaticNavAction[] = [
     titleEn: 'Class & Teacher Timetables',
     subtitleAr: 'جداول الحصص والمعلمين والقاعات',
     subtitleEn: 'Class schedules, teacher periods, and rooms',
-    url: '/admin/timetables',
+    url: '/admin/timetables/classes',
     category: 'navigation',
     keywords: ['جدول', 'حصص', 'مواعيد', 'timetables', 'schedules', 'classes'],
   },
@@ -132,7 +132,7 @@ const STATIC_ACTIONS: StaticNavAction[] = [
     titleEn: 'Transport & Bus Fleet Management',
     subtitleAr: 'خطوط السير، المشرفين، وحضور الركوب',
     subtitleEn: 'Bus routes, supervisors, and boarding logs',
-    url: '/admin/transport',
+    url: '/admin/transport/buses',
     category: 'navigation',
     keywords: ['باص', 'حافلات', 'نقل', 'مواصلات', 'bus', 'transport', 'routes'],
   },
@@ -142,7 +142,7 @@ const STATIC_ACTIONS: StaticNavAction[] = [
     titleEn: 'School Library & Book Loans',
     subtitleAr: 'فهرس الكتب وعمليات الاستعارة والإرجاع',
     subtitleEn: 'Book catalog, borrowings, and returns',
-    url: '/admin/library',
+    url: '/admin/library/books',
     category: 'navigation',
     keywords: ['مكتبة', 'كتب', 'استعارة', 'library', 'books', 'borrowing'],
   },
@@ -158,9 +158,21 @@ const STATIC_ACTIONS: StaticNavAction[] = [
   },
 ];
 
+/** Index routes that do not exist as pages; land on the real list instead. */
+const DEAD_URL_REDIRECTS: Record<string, string> = {
+  '/admin/timetables': '/admin/timetables/classes',
+  '/admin/library': '/admin/library/books',
+  '/admin/transport': '/admin/transport/buses',
+};
+
+function normalizeItemUrl(url: string): string {
+  return DEAD_URL_REDIRECTS[url] ?? url;
+}
+
 export function UniversalOmniboxModal({ isOpen, onClose }: UniversalOmniboxModalProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const t = useTranslations('dashboard.omnibox');
   const router = useRouter();
 
   const [query, setQuery] = useState('');
@@ -168,7 +180,14 @@ export function UniversalOmniboxModal({ isOpen, onClose }: UniversalOmniboxModal
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const { data: serverResults, isLoading: isServerLoading } = useOmniboxSearch(query);
+  const {
+    data: serverResults,
+    isLoading: isServerLoading,
+    isError: isServerError,
+    error: serverError,
+    refetch: refetchSearch,
+  } = useOmniboxSearch(query);
+  const isForbidden = (serverError as { response?: { status?: number } } | null)?.response?.status === 403;
 
   // Focus input when modal opens
   useEffect(() => {
@@ -212,20 +231,23 @@ export function UniversalOmniboxModal({ isOpen, onClose }: UniversalOmniboxModal
     }));
   }, [query, isAr]);
 
-  // Combine and flatten all items for unified keyboard navigation
+  // Combine and flatten all items for unified keyboard navigation.
+  // People first (student, parent, teacher, invoice), quick actions last;
+  // with no query the quick actions are the whole list.
   const flattenedItems = useMemo<OmniboxItem[]>(() => {
-    const items: OmniboxItem[] = [...matchingStaticActions];
-
+    const serverItems: OmniboxItem[] = [];
     if (serverResults) {
-      if (serverResults.students?.length) items.push(...serverResults.students);
-      if (serverResults.teachers?.length) items.push(...serverResults.teachers);
-      if (serverResults.parents?.length) items.push(...serverResults.parents);
-      if (serverResults.classes?.length) items.push(...serverResults.classes);
-      if (serverResults.invoices?.length) items.push(...serverResults.invoices);
+      const categories = ['students', 'parents', 'teachers', 'invoices', 'classes'] as const;
+      for (const category of categories) {
+        for (const item of serverResults[category] ?? []) {
+          serverItems.push({ ...item, category, url: normalizeItemUrl(item.url) });
+        }
+      }
     }
-
-    return items;
-  }, [matchingStaticActions, serverResults]);
+    return query.trim().length >= 2
+      ? [...serverItems, ...matchingStaticActions]
+      : [...matchingStaticActions, ...serverItems];
+  }, [matchingStaticActions, serverResults, query]);
 
   // Reset selected index when results change
   useEffect(() => {
@@ -353,7 +375,26 @@ export function UniversalOmniboxModal({ isOpen, onClose }: UniversalOmniboxModal
 
         {/* Results Body */}
         <div ref={listRef} className="max-h-[60vh] overflow-y-auto p-2 divide-y divide-border-light/50">
-          {flattenedItems.length === 0 ? (
+          {isServerError && query.trim().length >= 2 ? (
+            <div className="py-12 px-6 text-center space-y-2">
+              <Sparkles className="h-8 w-8 text-text-muted mx-auto opacity-40" />
+              <p className="text-xs font-semibold text-text-primary">
+                {isForbidden ? t('noPermission') : t('searchError')}
+              </p>
+              <p className="text-[11px] text-text-secondary">
+                {isForbidden ? t('noPermissionHint') : ''}
+              </p>
+              {!isForbidden && (
+                <button
+                  type="button"
+                  onClick={() => void refetchSearch()}
+                  className="mt-2 min-h-11 rounded-xl border border-border-light px-4 text-xs font-semibold text-text-primary transition-colors hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                >
+                  {t('retry')}
+                </button>
+              )}
+            </div>
+          ) : flattenedItems.length === 0 ? (
             <div className="py-12 px-6 text-center space-y-2">
               <Sparkles className="h-8 w-8 text-text-muted mx-auto opacity-40" />
               <p className="text-xs font-semibold text-text-primary">

@@ -6,6 +6,21 @@ import { ArrowLeft, ArrowRight, Bell, Inbox } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/auth-store";
 import { roleHomeActions } from "./role-home-actions";
+import { SchoolDaySection } from "@/features/dashboard/components/SchoolDaySection";
+import type { SchoolDaySectionKey } from "@/types/school-day";
+
+/**
+ * Today's computed numbers for the roles whose work has a section in
+ * GET /dashboard/today. The backend still nulls anything the role may
+ * not see, so this map only chooses what to ask for.
+ */
+const ROLE_TODAY_SECTIONS: Record<string, SchoolDaySectionKey[]> = {
+  Accountant: ["finance"],
+  Librarian: ["library"],
+  Nurse: ["clinic"],
+  Counselor: ["complaints", "attendance"],
+  Receptionist: ["attendance", "admission"],
+};
 
 /**
  * Role home: the landing page for specialized staff and students.
@@ -56,6 +71,10 @@ export default function RoleHome({ fixedRole }: { fixedRole?: string }) {
         </div>
         <p className="mt-2 text-sm text-text-muted">{t("subtitle")}</p>
       </header>
+
+      {role && ROLE_TODAY_SECTIONS[role] && (
+        <SchoolDaySection variant="role" sections={ROLE_TODAY_SECTIONS[role]} />
+      )}
 
       {actions.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-border-light bg-surface-secondary p-8 text-center">

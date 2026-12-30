@@ -13,6 +13,7 @@ import { OperationalTelemetryCard } from '@/features/dashboard/components/Operat
 import CalendarWidget from '@/features/dashboard/components/CalendarWidget';
 import { ManagementIntelligenceCard } from '@/features/dashboard/components/ManagementIntelligenceCard';
 import { DashboardFailureState } from '@/features/dashboard/components/DashboardFailureState';
+import { SchoolDaySection } from '@/features/dashboard/components/SchoolDaySection';
 
 export default function DashboardPage() {
   const { data: me } = useMe();
@@ -40,6 +41,9 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* 0. School day: today's computed numbers first, one click to each filtered list */}
+      <SchoolDaySection />
+
       {/* 1. Executive Header & Quick Command Center */}
       <ExecutiveHeader
         header={executiveData?.schoolHeader}

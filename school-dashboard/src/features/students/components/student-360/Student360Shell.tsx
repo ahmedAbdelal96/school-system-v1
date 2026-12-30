@@ -1,14 +1,19 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLocale } from 'next-intl';
-import { useStudent } from '@/lib/api/hooks/use-students';
+import {
+  useStudent,
+  useStudentProfile360,
+  useStudentTimelineV2,
+} from '@/lib/api/hooks/use-students';
 import { useAllAcademicYears } from '@/lib/api/hooks/use-academic-years';
 import { useStudentEnrollment } from '@/lib/api/hooks/use-student-placement';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import { Student360Header } from './Student360Header';
 import { Student360Tabs, Student360TabKey } from './Student360Tabs';
+import { StudentPrintView } from './StudentPrintView';
 
 import OverviewTab from './tabs/OverviewTab';
 import ProfileTab from './tabs/ProfileTab';
@@ -26,6 +31,8 @@ interface Student360ShellProps {
   studentId: string;
 }
 
+const ADMIN_ROLES = ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'SUPERADMIN', 'ADMIN', 'MANAGER', 'ITSUPPORT'];
+
 export function Student360Shell({ studentId }: Student360ShellProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -38,7 +45,10 @@ export function Student360Shell({ studentId }: Student360ShellProps) {
   const rolesArray = Array.isArray(userRoles) ? userRoles : [userRoles];
 
   const canViewFees = rolesArray.some((r: string) =>
-    ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager', 'SUPERADMIN', 'ADMIN', 'ACCOUNTANT'].includes(r)
+    [...ADMIN_ROLES, 'Accountant', 'ACCOUNTANT'].includes(r)
+  );
+  const canEditHealthProfile = rolesArray.some((r: string) =>
+    [...ADMIN_ROLES, 'Nurse', 'NURSE'].includes(r)
   );
 
   // 2. Tab URL State Synchronization
@@ -51,6 +61,12 @@ export function Student360Shell({ studentId }: Student360ShellProps) {
     router.replace(`?${params.toString()}`, { scroll: false });
   };
 
+  const handleSwitchStudent = (nextStudentId: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    const query = params.toString();
+    router.push(`/admin/students/${nextStudentId}${query ? `?${query}` : ''}`);
+  };
+
   // 3. Core Data Queries
   const studentQuery = useStudent(studentId);
   const yearsQuery = useAllAcademicYears();
@@ -61,15 +77,38 @@ export function Student360Shell({ studentId }: Student360ShellProps) {
     [yearsQuery.data]
   );
 
-  // Academic Year Context State
-  const [selectedYearId, setSelectedYearId] = useState<string>('');
+  // 4. Year scope: 'all' (whole history from day one) or one academic year.
+  // It feeds the profile360 cards and the timeline; tabs that need a single
+  // concrete year fall back to the current year while 'all' is selected.
+  const [scopeYearId, setScopeYearId] = useState<string>('all');
+  const [timelineDomain, setTimelineDomain] = useState('');
 
-  const effectiveYearId = selectedYearId || academicYears[0]?.id || '';
+  const profileQuery = useStudentProfile360(
+    studentId,
+    scopeYearId === 'all' ? undefined : scopeYearId,
+  );
+  const profile = profileQuery.data;
+
+  const currentYearId =
+    profile?.years.find((year) => year.isCurrent)?.id || academicYears[0]?.id || '';
+  const effectiveYearId = scopeYearId === 'all' ? currentYearId : scopeYearId;
   const selectedAcademicYear = academicYears.find((year) => year.id === effectiveYearId);
 
   // Selected-year enrollment query for Header & Overview
   const enrollmentQuery = useStudentEnrollment(studentId, effectiveYearId);
   const enrollment = enrollmentQuery.data || null;
+
+  // Timeline v2 lives in the shell so loaded pages survive tab switches
+  // and the one-click print can include exactly what was loaded.
+  const timelineQuery = useStudentTimelineV2(studentId, {
+    domain: timelineDomain || undefined,
+    academicYearId: scopeYearId === 'all' ? undefined : scopeYearId,
+  });
+  const timelineItems = useMemo(
+    () => timelineQuery.data?.pages.flatMap((page) => page.items) ?? [],
+    [timelineQuery.data],
+  );
+  const timelineTotal = timelineQuery.data?.pages[0]?.total ?? 0;
 
   if (studentQuery.isLoading || yearsQuery.isLoading) {
     return (
@@ -93,80 +132,116 @@ export function Student360Shell({ studentId }: Student360ShellProps) {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-16 w-full max-w-full">
-      {/* 1. Persistent Student 360 Header */}
-      <Student360Header
-        student={student}
-        academicYears={academicYears}
-        selectedYearId={effectiveYearId}
-        onYearChange={setSelectedYearId}
-        enrollment={enrollment}
-        isEnrollmentLoading={enrollmentQuery.isLoading}
-        onEditProfile={() => handleTabChange('profile')}
-      />
+      {/* Print-only clean file (header, cards, health, alerts, loaded timeline) */}
+      <StudentPrintView profile={profile} timelineItems={timelineItems} />
 
-      {/* 2. URL-based Navigation Tabs */}
-      <Student360Tabs
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        canViewFees={canViewFees}
-      />
+      <div className="space-y-6 print:hidden">
+        {/* 1. Persistent Student 360 Header */}
+        <Student360Header
+          student={student}
+          academicYears={academicYears}
+          selectedYearId={scopeYearId}
+          onYearChange={setScopeYearId}
+          enrollment={enrollment}
+          isEnrollmentLoading={enrollmentQuery.isLoading}
+          onEditProfile={() => handleTabChange('profile')}
+          profile={profile}
+          onSwitchStudent={handleSwitchStudent}
+          onPrint={() => window.print()}
+        />
 
-      {/* 3. Lazy Tab View Switching */}
-      <div className="pt-2">
-        {activeTab === 'overview' && (
-          <OverviewTab
-            student={student}
-            enrollment={enrollment}
-            onNavigateTab={handleTabChange}
-            canViewFees={canViewFees}
-          />
-        )}
+        {/* 2. URL-based Navigation Tabs */}
+        <Student360Tabs
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          canViewFees={canViewFees}
+        />
 
-        {activeTab === 'profile' && <ProfileTab student={student} />}
+        {/* 3. Lazy Tab View Switching */}
+        <div className="pt-2">
+          {activeTab === 'overview' && (
+            <OverviewTab
+              student={student}
+              enrollment={enrollment}
+              onNavigateTab={handleTabChange}
+              canViewFees={canViewFees}
+              profile={profile}
+              isProfileLoading={profileQuery.isLoading}
+              isProfileError={profileQuery.isError}
+              onRetryProfile={() => void profileQuery.refetch()}
+            />
+          )}
 
-        {activeTab === 'academic' && (
-          <AcademicEnrollmentTab student={student} academicYears={academicYears} />
-        )}
+          {activeTab === 'profile' && <ProfileTab student={student} />}
 
-        {activeTab === 'placement' && (
-          <PlacementTab
-            studentId={studentId}
-          />
-        )}
+          {activeTab === 'academic' && (
+            <AcademicEnrollmentTab student={student} academicYears={academicYears} />
+          )}
 
-        {activeTab === 'attendance' && (
-          <AttendanceTab
-            studentId={studentId}
-            selectedYearId={effectiveYearId}
-            academicYearStartDate={selectedAcademicYear?.startDate}
-            academicYearEndDate={selectedAcademicYear?.endDate}
-          />
-        )}
+          {activeTab === 'placement' && (
+            <PlacementTab
+              studentId={studentId}
+            />
+          )}
 
-        {activeTab === 'grades' && (
-          <GradesExamsTab
-            studentId={studentId}
-            selectedYearId={effectiveYearId}
-            academicYearStartDate={selectedAcademicYear?.startDate}
-            academicYearEndDate={selectedAcademicYear?.endDate}
-          />
-        )}
+          {activeTab === 'attendance' && (
+            <AttendanceTab
+              studentId={studentId}
+              selectedYearId={effectiveYearId}
+              academicYearStartDate={selectedAcademicYear?.startDate}
+              academicYearEndDate={selectedAcademicYear?.endDate}
+            />
+          )}
 
-        {activeTab === 'fees' && (
-          <FeesAccountTab
-            studentId={studentId}
-            selectedYearId={effectiveYearId}
-            canViewFees={canViewFees}
-          />
-        )}
+          {activeTab === 'grades' && (
+            <GradesExamsTab
+              studentId={studentId}
+              selectedYearId={effectiveYearId}
+              academicYearStartDate={selectedAcademicYear?.startDate}
+              academicYearEndDate={selectedAcademicYear?.endDate}
+            />
+          )}
 
-        {activeTab === 'guardians' && <GuardiansFamilyTab student={student} />}
+          {activeTab === 'fees' && (
+            <FeesAccountTab
+              studentId={studentId}
+              selectedYearId={effectiveYearId}
+              canViewFees={canViewFees}
+            />
+          )}
 
-        {activeTab === 'health' && <HealthTab student={student} />}
+          {activeTab === 'guardians' && <GuardiansFamilyTab student={student} />}
 
-        {activeTab === 'notes' && <NotesTab student={student} />}
+          {activeTab === 'health' && (
+            <HealthTab
+              student={student}
+              canManageHealth={canEditHealthProfile}
+              healthProfile={profile?.healthProfile ?? null}
+              healthProfileLoaded={!profileQuery.isLoading}
+              canEditHealthProfile={canEditHealthProfile}
+            />
+          )}
 
-        {activeTab === 'timeline' && <TimelineTab studentId={studentId} />}
+          {activeTab === 'notes' && <NotesTab student={student} />}
+
+          {activeTab === 'timeline' && (
+            <TimelineTab
+              items={timelineItems}
+              total={timelineTotal}
+              isLoading={timelineQuery.isLoading}
+              isError={timelineQuery.isError}
+              onRetry={() => void timelineQuery.refetch()}
+              hasNextPage={Boolean(timelineQuery.hasNextPage)}
+              isFetchingNextPage={timelineQuery.isFetchingNextPage}
+              onLoadMore={() => void timelineQuery.fetchNextPage()}
+              domain={timelineDomain}
+              onDomainChange={setTimelineDomain}
+              selectedYearId={scopeYearId}
+              onYearChange={setScopeYearId}
+              years={profile?.years ?? []}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

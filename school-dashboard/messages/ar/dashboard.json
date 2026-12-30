@@ -201,5 +201,104 @@
     "description": "نظرة تشغيلية وتنفيذية على المدرسة والإجراءات الأساسية",
     "heading": "لوحة التحكم التنفيذية",
     "subheading": "متابعة صحة المدرسة، مؤشرات الأداء، والأولويات التشغيلية الحرجة"
+  },
+  "today": {
+    "title": "يوم المدرسة",
+    "subtitle": "أرقام اليوم محسوبة من البيانات، وكل بطاقة أو اسم يفتح القائمة المفلترة مباشرة",
+    "roleSubtitle": "أرقام اليوم الخاصة بعملك، محسوبة من البيانات",
+    "error": "تعذّر تحميل أرقام اليوم",
+    "retry": "إعادة المحاولة",
+    "noSections": "لا توجد أقسام متاحة لدورك في نظرة اليوم",
+    "openList": "فتح القائمة",
+    "sections": {
+      "attendance": "حضور اليوم",
+      "finance": "المالية والتحصيل",
+      "timetable": "اكتمال الجداول",
+      "results": "النتائج والدرجات",
+      "upcoming": "القادم قريبًا",
+      "clinic": "العيادة",
+      "library": "المكتبة",
+      "complaints": "الشكاوى المفتوحة",
+      "admission": "القبول والتسكين",
+      "messaging": "رسائل لم تصل"
+    },
+    "attendance": {
+      "rate": "نسبة الحضور",
+      "present": "حاضر",
+      "absent": "غائب",
+      "late": "متأخر",
+      "excused": "بعذر",
+      "unrecorded": "فصول لم تُسجّل الحضور بعد",
+      "unexcusedAbsent": "غياب بدون عذر اليوم",
+      "allRecorded": "كل الفصول سجّلت الحضور"
+    },
+    "finance": {
+      "todayCollected": "تحصيل اليوم",
+      "monthCollected": "تحصيل الشهر",
+      "overdue": "متأخرات مستحقة",
+      "overdueCount": "{count} فاتورة متأخرة",
+      "dueThisWeek": "يستحق هذا الأسبوع",
+      "monthExpenses": "مصروفات الشهر",
+      "monthPayroll": "رواتب الشهر",
+      "monthNet": "صافي الشهر",
+      "topOverdue": "أعلى المتأخرات",
+      "dueOn": "استحق {date}"
+    },
+    "timetable": {
+      "complete": "{complete} من {total} فصل مكتمل الجدول",
+      "incomplete": "فصول ناقصة الحصص",
+      "missingPeriods": "{count} حصة ناقصة",
+      "overloaded": "معلمون فوق الحد",
+      "periodsOfCap": "{periods} حصة من حد {cap}",
+      "subjectsWithoutTeacher": "مواد بلا معلم",
+      "allComplete": "كل الجداول مكتملة"
+    },
+    "results": {
+      "weakestSubjects": "أضعف المواد",
+      "weakestSections": "أضعف الفصول",
+      "average": "المتوسط {percent}٪",
+      "studentsCount": "{count} طالب",
+      "missingGrades": "درجات ناقصة",
+      "belowPass": "طلاب دون حد النجاح"
+    },
+    "upcoming": {
+      "registered": "{registered} مسجل",
+      "registeredOf": "{registered} من {capacity} مسجل",
+      "empty": "لا فعاليات أو أنشطة قادمة"
+    },
+    "clinic": {
+      "todayVisits": "زيارات العيادة اليوم",
+      "openFollowUps": "متابعات مفتوحة",
+      "noFollowUps": "لا متابعات مفتوحة"
+    },
+    "library": {
+      "overdueLoans": "استعارات متأخرة",
+      "dueToday": "تستحق الإرجاع اليوم",
+      "longestOverdue": "أطول تأخير {days} يوم",
+      "topOverdue": "الأكثر تأخيرًا",
+      "daysLate": "متأخر {days} يوم"
+    },
+    "complaints": {
+      "open": "شكاوى مفتوحة",
+      "urgentUnassigned": "عاجلة بلا مسؤول",
+      "oldest": "الأقدم بلا إغلاق",
+      "ageDays": "منذ {days} يوم"
+    },
+    "admission": {
+      "pendingPlacement": "بانتظار التسكين",
+      "seatsAvailable": "مقاعد متاحة",
+      "byGrade": "المقاعد حسب المرحلة",
+      "gradeSeats": "{available} متاح من {capacity} ({enrolled} مقيد)"
+    },
+    "messaging": {
+      "failedLast7Days": "رسائل فشلت آخر 7 أيام",
+      "recentFailed": "آخر الرسائل الفاشلة"
+    }
+  },
+  "omnibox": {
+    "noPermission": "البحث الموحد غير متاح لدورك",
+    "noPermissionHint": "تواصل مع إدارة المدرسة إذا كنت تحتاج الوصول إليه",
+    "searchError": "تعذّر البحث الآن",
+    "retry": "إعادة المحاولة"
   }
 }

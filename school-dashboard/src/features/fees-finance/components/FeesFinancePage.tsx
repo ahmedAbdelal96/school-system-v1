@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
+import { resolveStudentLabel } from '@/lib/api/entity-lookups';
 import { StudentNameWithCode } from '@/components/common/StudentNameWithCode';
 import { Link } from '@/i18n/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -110,12 +112,24 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
     gradeLevelId: '',
     classId: '',
   });
+  // Seed invoice filters from the URL so "school day" finance names land
+  // on this student's overdue invoices in one click.
+  const searchParams = useSearchParams();
+  const seededInvoiceStatus = searchParams.get('status');
+  const seededInvoiceStudentId = searchParams.get('studentId') || '';
   const [invoiceFilters, setInvoiceFilters] = useState<{ page: number; limit: number; status: '' | FeeInvoiceStatus }>({
     page: 1,
     limit: 20,
-    status: '',
+    status: (['Open', 'Partial', 'Paid', 'Overdue'] as string[]).includes(seededInvoiceStatus ?? '')
+      ? (seededInvoiceStatus as FeeInvoiceStatus)
+      : '',
   });
-  const [invoiceStudentFilter, setInvoiceStudentFilter] = useState('');
+  const [invoiceStudentFilter, setInvoiceStudentFilter] = useState(seededInvoiceStudentId);
+  // Omnibox invoice results land here with ?search=<invoice number>.
+  const seededInvoiceSearch = searchParams.get('search') || '';
+  useEffect(() => {
+    if (seededInvoiceSearch) setInvoiceSearch(seededInvoiceSearch);
+  }, [seededInvoiceSearch]);
   const [generateForm, setGenerateForm] = useState({
     structureId: '',
     classId: '',
@@ -152,6 +166,19 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
   const [ledgerStudentLabel, setLedgerStudentLabel] = useState('');
   const [invoiceStudentLabel, setInvoiceStudentLabel] = useState('');
   const [reallocateRows, setReallocateRows] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!seededInvoiceStudentId) return;
+    let cancelled = false;
+    resolveStudentLabel(seededInvoiceStudentId, locale === 'ar')
+      .then((label) => {
+        if (!cancelled && label) setInvoiceStudentLabel(label);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [seededInvoiceStudentId, locale]);
 
   useEffect(() => {
     setPendingReversal(null);

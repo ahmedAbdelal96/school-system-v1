@@ -773,6 +773,7 @@ model Schools {
   studentAcademicYears      StudentAcademicYears[]
   studentPlacementHistory   StudentPlacementHistory[]
   studentBusRoutes          StudentBusRoutes[]
+  studentHealthProfiles     StudentHealthProfiles[]
   studentFees               StudentFees[]
   studentSubjects           StudentSubjects[]
   studentWallets            StudentWallets[]
@@ -1252,6 +1253,11 @@ model Students {
   certificates            Certificates[]
   controlEntries          ControlEntries[]
   gradeChangeLogs         GradeChangeLogs[]
+  studentHealthProfiles   StudentHealthProfiles?
+  feeInvoices             FeeInvoices[]
+  feePayments             FeePayments[]
+  feeAdjustments          FeeAdjustments[]
+  feePaymentReversals     FeePaymentReversals[]
 
   @@index([schoolId, classId], map: "idx_students_school_class")
   @@index([status], map: "idx_students_status")
@@ -1558,7 +1564,7 @@ model StudentAcademicYears {
   gradeLevels     GradeLevels    @relation(fields: [gradeLevelId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   classes         Classes?       @relation(fields: [classId], references: [id], onUpdate: NoAction)
   schools         Schools?       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students        Students?      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students        Students?      @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([studentId, academicYearId], map: "unique_student_year")
   @@index([studentId, academicYearId], map: "idx_student_academic_years_student_year")
@@ -1580,7 +1586,7 @@ model StudentPlacementHistory {
   actorId         String?  @db.Uuid
   createdAt       DateTime @default(now()) @db.Timestamp(6)
 
-  students        Students      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students        Students      @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   schools         Schools       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   academicYears   AcademicYears @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   gradeLevels     GradeLevels   @relation(fields: [gradeLevelId], references: [id], onDelete: Restrict, onUpdate: NoAction)
@@ -1912,7 +1918,7 @@ model Attendance {
 
   // Relations
   schools    Schools?    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students   Students?   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students   Students?   @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   devices    Devices?    @relation(fields: [deviceId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   timetables Timetables? @relation("AttendanceTimetable", fields: [timetableId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   academicYears AcademicYears? @relation("AttendanceAcademicYear", fields: [academicYearId], references: [id], onDelete: SetNull, onUpdate: NoAction)
@@ -2674,8 +2680,8 @@ model HomeworkSubmissions {
   updatedAt     DateTime  @updatedAt @db.Timestamp(6)
 
   school   Schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  homework Homework @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
-  student  Students @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  homework Homework @relation(fields: [homeworkId], references: [id], onDelete: Restrict)
+  student  Students @relation(fields: [studentId], references: [id], onDelete: Restrict)
   grader   Users?   @relation("HomeworkGrader", fields: [gradedBy], references: [id])
 
   @@unique([homeworkId, studentId], map: "unique_homework_student")
@@ -2735,11 +2741,11 @@ model Grades {
   updatedAt       DateTime       @updatedAt @db.Timestamp(6)
   academicYears   AcademicYears? @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   schools         Schools?       @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students        Students?      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students        Students?      @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   subjects        Subjects?      @relation(fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   users           Users?         @relation(fields: [teacherId], references: [id], onUpdate: NoAction)
   classes         Classes?       @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  exams           Exams?         @relation(fields: [examId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  exams           Exams?         @relation(fields: [examId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   gradingScales   GradingScales? @relation(fields: [gradingScaleId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   academicTerms   AcademicTerms? @relation(fields: [termId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   classSubjects   ClassSubjects? @relation(fields: [classSubjectId], references: [id], onDelete: SetNull, onUpdate: NoAction)
@@ -2889,7 +2895,7 @@ model Complaints {
 
   school          Schools                    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   creator         Users                      @relation("ComplaintCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  relatedStudent  Students?                  @relation(fields: [relatedStudentId], references: [id], onDelete: SetNull)
+  relatedStudent  Students?                  @relation(fields: [relatedStudentId], references: [id], onDelete: Restrict)
   category        ComplaintCategories        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   history         ComplaintHistory[]
   publicResponses ComplaintPublicResponses[]
@@ -3015,7 +3021,7 @@ model TeacherNotes {
   updatedAt DateTime @updatedAt @db.Timestamp(6)
 
   school  Schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  student Students @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student Students @relation(fields: [studentId], references: [id], onDelete: Restrict)
   teacher Teachers @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 
   @@index([studentId, date(sort: Desc)], map: "idx_note_student_date")
@@ -3445,6 +3451,7 @@ model FeeInvoices {
 
   term AcademicTerms? @relation(fields: [termId], references: [id], onDelete: SetNull, onUpdate: NoAction)
 
+  students Students @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@index([schoolId, studentId, status], map: "idx_fee_invoices_student_status")
   @@index([schoolId, dueDate, status], map: "idx_fee_invoices_due_status")
   @@index([schoolId, academicYearId], map: "idx_fee_invoices_year")
@@ -3503,6 +3510,7 @@ model FeePayments {
   reversals      FeePaymentReversals[]
   paymentIntents FeePaymentIntents[]     @relation("FeePaymentIntentConfirmedPayment")
 
+  students Students @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@unique([schoolId, idempotencyKey], map: "uniq_fee_payments_idempotency")
   @@unique([schoolId, receiptNumber], map: "uniq_fee_payments_receipt")
   @@index([schoolId, studentId, paymentDate(sort: Desc)], map: "idx_fee_payments_student_date")
@@ -3580,6 +3588,7 @@ model FeeAdjustments {
 
   invoice FeeInvoices @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
+  students Students @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@index([schoolId, studentId, effectiveDate(sort: Desc)], map: "idx_fee_adjustments_student_date")
   @@index([invoiceId], map: "idx_fee_adjustments_invoice")
   @@map("fee_adjustments")
@@ -3600,6 +3609,7 @@ model FeePaymentReversals {
 
   payment FeePayments @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 
+  students Students @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   @@index([schoolId, createdAt(sort: Desc)], map: "idx_fee_payment_reversals_date")
   @@index([paymentId], map: "idx_fee_payment_reversals_payment")
   @@index([invoiceId], map: "idx_fee_payment_reversals_invoice")
@@ -4181,7 +4191,7 @@ model StudentBusRoutes {
   // Relations
   busRoutes      BusRoutes? @relation(fields: [busRouteId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   schools        Schools?   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students       Students?  @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students       Students?  @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([studentId, busRouteId], map: "unique_student_bus_route")
   @@index([schoolId, studentId], map: "idx_student_bus_routes_school_student")
@@ -4344,7 +4354,7 @@ model BorrowRecords {
   updatedAt          DateTime?     @default(now()) @db.Timestamp(6)
   libraryBooks       LibraryBooks? @relation(fields: [bookId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   schools            Schools?      @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students           Students?     @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students           Students?     @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([bookId], map: "idx_borrow_records_book")
   @@index([status, borrowDate], map: "idx_borrow_records_status_date")
@@ -4391,7 +4401,7 @@ model MedicalRecords {
   createdAt    DateTime? @default(now()) @db.Timestamp(6)
   updatedAt    DateTime? @default(now()) @db.Timestamp(6)
   schools      Schools?  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students     Students? @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students     Students? @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([studentId, date(sort: Desc)], map: "idx_medical_records_student_date")
   @@map("medicalRecords")
@@ -4439,7 +4449,7 @@ model ActivityAttendance {
   updatedAt  DateTime?         @default(now()) @db.Timestamp(6)
   activities Activities?       @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   schools    Schools?          @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students   Students?         @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students   Students?         @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([activityId, date], map: "idx_activity_attendance_activity_date")
   @@index([studentId], map: "idx_activity_attendance_student")
@@ -4477,7 +4487,7 @@ model ActivityRegistrations {
   updatedAt    DateTime?   @default(now()) @db.Timestamp(6)
   activities   Activities? @relation(fields: [activityId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   schools      Schools?    @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students     Students?   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students     Students?   @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([activityId, studentId], map: "unique_student_activity")
   @@index([studentId], map: "idx_activity_registrations_student")
@@ -5195,7 +5205,7 @@ model Certificates {
   updatedAt      DateTime  @updatedAt @db.Timestamp(6)
 
   schools       Schools             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  students      Students            @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students      Students            @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   classes       Classes             @relation(fields: [classId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   gradeLevels   GradeLevels         @relation(fields: [gradeLevelId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   academicYears AcademicYears       @relation(fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
@@ -5277,4 +5287,28 @@ model ControlEntries {
   @@unique([batchId, studentId], map: "uq_control_entry_batch_student")
   @@index([schoolId, batchId, secretNumber], map: "idx_control_entries_batch_secret")
   @@map("controlEntries")
+}
+
+// Permanent student health profile (one per student). Distinct from
+// MedicalRecords visit history: this is the current confirmed blood type,
+// allergies, chronic conditions and medications the clinic maintains.
+// Deleting a student who has a health profile is restricted so the
+// medical history can never be silently erased.
+model StudentHealthProfiles {
+  id                String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId          String   @db.Uuid
+  studentId         String   @unique @db.Uuid
+  bloodType         String?  @db.VarChar(5)
+  allergies         String?  @db.Text
+  chronicConditions String?  @db.Text
+  medications       String?  @db.Text
+  notes             String?  @db.Text
+  updatedBy         String?  @db.Uuid
+  createdAt         DateTime @default(now()) @db.Timestamp(6)
+  updatedAt         DateTime @updatedAt @db.Timestamp(6)
+  schools           Schools  @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  students          Students @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([schoolId], map: "idx_student_health_profiles_school")
+  @@map("studentHealthProfiles")
 }

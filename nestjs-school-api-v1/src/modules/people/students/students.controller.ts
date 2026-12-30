@@ -6,6 +6,7 @@ import {
   Post,
   Body,
   Patch,
+  Put,
   Param,
   Delete,
   Query,
@@ -20,6 +21,12 @@ import { StudentQueryService } from './services/student-query.service';
 import { StudentBulkService } from './services/student-bulk.service';
 import { StudentStatisticsService } from './services/student-statistics.service';
 import { StudentIntelligenceService } from './services/student-intelligence.service';
+import { StudentProfile360Service } from './services/student-profile360.service';
+import {
+  StudentProfile360QueryDto,
+  StudentTimelineV2QueryDto,
+  UpsertStudentHealthProfileDto,
+} from './dto/student-profile360.dto';
 import { UpdateStudentDto, QueryStudentsDto } from './dto';
 import { StudentTimelineQueryDto } from './dto/student-statistics.dto';
 import { canViewStudentFinance } from './utils/student-data-access';
@@ -86,6 +93,7 @@ export class StudentsController {
     private readonly bulkService: StudentBulkService,
     private readonly statisticsService: StudentStatisticsService,
     private readonly intelligenceService: StudentIntelligenceService,
+    private readonly profile360Service: StudentProfile360Service,
     private readonly feesFinanceService: FeesFinanceService,
   ) {}
 
@@ -355,6 +363,79 @@ export class StudentsController {
       success: true,
       data: result,
       message: 'Student timeline retrieved successfully',
+    };
+  }
+
+  @Get(':id/profile360')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    permissions: ['VIEW_STUDENTS'],
+    schoolScoped: true,
+  })
+  @ApiOperation({
+    summary:
+      'Student file from day one: identity, years, computed cards and alerts; finance/health facts are null without access',
+  })
+  async getStudentProfile360(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: StudentProfile360QueryDto,
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const result = await this.profile360Service.getProfile360(id, schoolId as string, user, query);
+    return {
+      success: true,
+      data: result,
+      message: 'Student profile retrieved successfully',
+    };
+  }
+
+  @Get(':id/timeline-v2')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Teacher', 'Superadmin'],
+    permissions: ['VIEW_STUDENTS'],
+    schoolScoped: true,
+  })
+  @ApiOperation({
+    summary:
+      'Full-history student timeline with server cursor; finance/clinic domains are omitted without access',
+  })
+  async getStudentTimelineV2(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: StudentTimelineV2QueryDto,
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const result = await this.profile360Service.getTimelineV2(id, schoolId as string, user, query);
+    return {
+      success: true,
+      data: result,
+      message: 'Student timeline retrieved successfully',
+    };
+  }
+
+  @Put(':id/health-profile')
+  @Auth({
+    roles: ['Admin', 'Manager', 'Nurse'],
+    schoolScoped: true,
+  })
+  @ApiOperation({ summary: 'Create or update the permanent student health profile' })
+  async upsertStudentHealthProfile(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpsertStudentHealthProfileDto,
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const result = await this.profile360Service.upsertHealthProfile(
+      id,
+      schoolId as string,
+      user,
+      dto,
+    );
+    return {
+      success: true,
+      data: result,
+      message: 'Student health profile saved successfully',
     };
   }
 

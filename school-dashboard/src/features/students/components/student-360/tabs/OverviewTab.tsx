@@ -23,12 +23,18 @@ import { Student360TabKey } from '../Student360Tabs';
 import { StudentIntelligenceRadar } from '../StudentIntelligenceRadar';
 import { StudentAlertsBanner } from '../StudentAlertsBanner';
 import { FamilySiblingsCard } from '../FamilySiblingsCard';
+import { StudentProfileCards } from '../StudentProfileCards';
+import type { StudentProfile360 } from '@/types/student-profile';
 
 interface OverviewTabProps {
   student: Student;
   enrollment: StudentEnrollmentDetails | null;
   onNavigateTab: (tab: Student360TabKey) => void;
   canViewFees?: boolean;
+  profile?: StudentProfile360;
+  isProfileLoading?: boolean;
+  isProfileError?: boolean;
+  onRetryProfile?: () => void;
 }
 
 export function OverviewTab({
@@ -36,6 +42,10 @@ export function OverviewTab({
   enrollment,
   onNavigateTab,
   canViewFees = true,
+  profile,
+  isProfileLoading = false,
+  isProfileError = false,
+  onRetryProfile,
 }: OverviewTabProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
@@ -54,6 +64,16 @@ export function OverviewTab({
 
   return (
     <div className="space-y-6">
+      {/* 0. Day-one overview cards + open alerts (profile360, year-scoped) */}
+      <StudentProfileCards
+        profile={profile}
+        isLoading={isProfileLoading}
+        isError={isProfileError}
+        onRetry={() => onRetryProfile?.()}
+        onNavigateTab={onNavigateTab}
+        canViewFees={canViewFees}
+      />
+
       {/* 1. Cross-Domain Actionable Alerts Banner */}
       {intelligence?.alerts && intelligence.alerts.length > 0 && (
         <StudentAlertsBanner

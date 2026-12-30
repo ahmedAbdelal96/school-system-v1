@@ -2,7 +2,7 @@
  * Students React Query Hooks
  */
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { studentsApi } from '../students';
 import { fetchAllStudents } from '../entity-lookups';
 import { toast } from 'sonner';
@@ -29,7 +29,15 @@ export const studentsKeys = {
   intelligence: (id: string) => [...studentsKeys.details(), id, 'intelligence'] as const,
   timeline: (id: string, params?: StudentTimelineQueryParams) =>
     [...studentsKeys.details(), id, 'timeline', params] as const,
+  profile360: (id: string, academicYearId?: string) =>
+    [...studentsKeys.details(), id, 'profile360', academicYearId ?? 'all'] as const,
+  timelineV2: (id: string, domain?: string, academicYearId?: string) =>
+    [...studentsKeys.details(), id, 'timeline-v2', domain ?? 'all', academicYearId ?? 'all'] as const,
 };
+
+function unwrap<T>(payload: { data?: T } | T): T {
+  return ((payload as { data?: T })?.data ?? payload) as T;
+}
 
 // ============================================================================
 // QUERIES
@@ -97,6 +105,62 @@ export function useStudentTimeline(id: string, params?: StudentTimelineQueryPara
     queryKey: studentsKeys.timeline(id, params),
     queryFn: () => studentsApi.getTimeline(id, params).then((res) => res.data.data),
     enabled: !!id,
+  });
+}
+
+/**
+ * Student file from day one: header facts, overview cards, open alerts and
+ * the permanent health profile. Omit academicYearId for the whole history.
+ */
+export function useStudentProfile360(id: string, academicYearId?: string) {
+  return useQuery({
+    queryKey: studentsKeys.profile360(id, academicYearId),
+    queryFn: () =>
+      studentsApi
+        .getProfile360(id, academicYearId)
+        .then((res) => unwrap<import('@/types/student-profile').StudentProfile360>(res.data)),
+    enabled: !!id,
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
+ * Cursor-paged timeline across every domain, back to the student's first
+ * day. "Load more" follows nextCursor until it comes back null.
+ */
+export function useStudentTimelineV2(
+  id: string,
+  params?: { domain?: string; academicYearId?: string },
+) {
+  return useInfiniteQuery({
+    queryKey: studentsKeys.timelineV2(id, params?.domain, params?.academicYearId),
+    queryFn: ({ pageParam }) =>
+      studentsApi
+        .getTimelineV2(id, {
+          cursor: pageParam || undefined,
+          limit: 50,
+          domain: params?.domain,
+          academicYearId: params?.academicYearId,
+        })
+        .then((res) => unwrap<import('@/types/student-profile').StudentTimelineV2Page>(res.data)),
+    initialPageParam: '' as string,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: !!id,
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Save the permanent health profile, then refresh every profile360 scope. */
+export function useUpdateStudentHealthProfile(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: import('@/types/student-profile').UpdateStudentHealthProfileDto) =>
+      studentsApi.updateHealthProfile(id, data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: [...studentsKeys.details(), id, 'profile360'],
+      });
+    },
   });
 }
 

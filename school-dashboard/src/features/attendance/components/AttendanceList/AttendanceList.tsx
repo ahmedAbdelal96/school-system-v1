@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Plus, Filter, X } from 'lucide-react';
 import { useAttendanceList } from '@/lib/api/hooks/use-attendance';
@@ -26,11 +27,22 @@ export default function AttendanceList({ locale }: AttendanceListProps) {
   const t = useTranslations('attendance');
   const tCommon = useTranslations('common');
 
+  // Seed filters from the URL so "school day" cards land on a filtered list.
+  const searchParams = useSearchParams();
+  const seededStatus = searchParams.get('status');
   const [filters, setFilters] = useState<AttendanceQueryDto>({
     page: 1,
     limit: 10,
+    status: (Object.values(AttendanceStatus) as string[]).includes(seededStatus ?? '')
+      ? (seededStatus as AttendanceStatus)
+      : undefined,
+    studentId: searchParams.get('studentId') || undefined,
+    dateFrom: searchParams.get('dateFrom') || undefined,
+    dateTo: searchParams.get('dateTo') || undefined,
   });
-  const [showFilters, setShowFilters] = useState(false);
+  const [showFilters, setShowFilters] = useState(
+    Boolean(seededStatus || searchParams.get('dateFrom') || searchParams.get('dateTo')),
+  );
 
   const { data, isLoading } = useAttendanceList(filters);
   const { data: countersSummary } = useModuleCounters('attendance');

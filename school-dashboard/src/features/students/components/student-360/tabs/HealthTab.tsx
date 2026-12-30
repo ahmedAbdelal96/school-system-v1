@@ -1,24 +1,80 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { HeartPulse, Plus, ShieldAlert, AlertCircle, FileText } from 'lucide-react';
+import { HeartPulse, Plus, ShieldAlert, AlertCircle, FileText, Pencil } from 'lucide-react';
 import Button from '@/components/ui/button/Button';
 import Input from '@/components/ui/input';
 import NativeSelect from '@/components/ui/native-select';
 import { Modal } from '@/components/ui/modal';
 import httpClient from '@/lib/api/http-client';
+import { useUpdateStudentHealthProfile } from '@/lib/api/hooks/use-students';
 import { Student } from '@/types/students';
+import type { StudentHealthProfile } from '@/types/student-profile';
 
 interface HealthTabProps {
   student: Student;
   canManageHealth?: boolean;
+  /** Permanent health profile from profile360; null = none recorded / no access */
+  healthProfile?: StudentHealthProfile | null;
+  healthProfileLoaded?: boolean;
+  canEditHealthProfile?: boolean;
 }
 
-export function HealthTab({ student, canManageHealth = true }: HealthTabProps) {
+const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+
+export function HealthTab({
+  student,
+  canManageHealth = true,
+  healthProfile,
+  healthProfileLoaded = false,
+  canEditHealthProfile = false,
+}: HealthTabProps) {
   const locale = useLocale();
   const isAr = locale === 'ar';
+  const t = useTranslations('students.profile360');
+  const updateHealthProfile = useUpdateStudentHealthProfile(student.id);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    bloodType: '',
+    allergies: '',
+    chronicConditions: '',
+    medications: '',
+    notes: '',
+  });
+
+  const openProfileEditor = () => {
+    setProfileForm({
+      bloodType: healthProfile?.bloodType ?? '',
+      allergies: healthProfile?.allergies ?? '',
+      chronicConditions: healthProfile?.chronicConditions ?? '',
+      medications: healthProfile?.medications ?? '',
+      notes: healthProfile?.notes ?? '',
+    });
+    setIsEditingProfile(true);
+  };
+
+  const handleSaveHealthProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await updateHealthProfile.mutateAsync({
+        bloodType: profileForm.bloodType || null,
+        allergies: profileForm.allergies.trim() || null,
+        chronicConditions: profileForm.chronicConditions.trim() || null,
+        medications: profileForm.medications.trim() || null,
+        notes: profileForm.notes.trim() || null,
+      });
+      toast.success(t('healthSaved'));
+      setIsEditingProfile(false);
+    } catch (err: any) {
+      toast.error(
+        err?.response?.status === 403
+          ? t('healthForbidden')
+          : err?.response?.data?.message || t('healthSaveError'),
+      );
+    }
+  };
 
   const [records, setRecords] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>(null);
@@ -110,6 +166,135 @@ export function HealthTab({ student, canManageHealth = true }: HealthTabProps) {
           </Button>
         )}
       </div>
+
+      {/* Permanent health profile (follows the student across years) */}
+      <section
+        aria-label={t('healthProfileTitle')}
+        className="rounded-2xl border border-rose-200 bg-rose-50/50 p-5 shadow-theme-xs dark:border-rose-950 dark:bg-rose-950/20"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-bold text-text-primary">
+              <HeartPulse className="h-4 w-4 text-rose-600" aria-hidden />
+              {t('healthProfileTitle')}
+            </h3>
+            <p className="mt-0.5 text-xs text-text-secondary">{t('healthProfileSubtitle')}</p>
+          </div>
+          {canEditHealthProfile && !isEditingProfile && (
+            <Button variant="outline" size="sm" onClick={openProfileEditor} startIcon={<Pencil className="h-3.5 w-3.5" />}>
+              {t('editHealthProfile')}
+            </Button>
+          )}
+        </div>
+
+        {!healthProfileLoaded ? (
+          <div className="mt-4 h-20 animate-pulse rounded-xl bg-surface-tertiary" aria-busy="true" />
+        ) : isEditingProfile ? (
+          <form onSubmit={handleSaveHealthProfile} className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold" htmlFor="health-blood-type">
+                {t('bloodType')}
+              </label>
+              <NativeSelect
+                id="health-blood-type"
+                value={profileForm.bloodType}
+                onChange={(e) => setProfileForm((p) => ({ ...p, bloodType: e.target.value }))}
+              >
+                <option value="">{t('notRecorded')}</option>
+                {BLOOD_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" htmlFor="health-allergies">
+                {t('allergies')}
+              </label>
+              <Input
+                id="health-allergies"
+                value={profileForm.allergies}
+                onChange={(e) => setProfileForm((p) => ({ ...p, allergies: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" htmlFor="health-chronic">
+                {t('chronicConditions')}
+              </label>
+              <Input
+                id="health-chronic"
+                value={profileForm.chronicConditions}
+                onChange={(e) => setProfileForm((p) => ({ ...p, chronicConditions: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" htmlFor="health-medications">
+                {t('medications')}
+              </label>
+              <Input
+                id="health-medications"
+                value={profileForm.medications}
+                onChange={(e) => setProfileForm((p) => ({ ...p, medications: e.target.value }))}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold" htmlFor="health-notes">
+                {t('healthNotes')}
+              </label>
+              <Input
+                id="health-notes"
+                value={profileForm.notes}
+                onChange={(e) => setProfileForm((p) => ({ ...p, notes: e.target.value }))}
+              />
+            </div>
+            <div className="flex justify-end gap-3 sm:col-span-2">
+              <Button variant="ghost" type="button" onClick={() => setIsEditingProfile(false)}>
+                {t('cancel')}
+              </Button>
+              <Button variant="primary" type="submit" disabled={updateHealthProfile.isPending}>
+                {t('saveHealthProfile')}
+              </Button>
+            </div>
+          </form>
+        ) : !healthProfile ? (
+          <p className="mt-4 text-xs font-medium text-text-secondary">
+            {canEditHealthProfile ? t('healthProfileEmpty') : t('healthProfileNoPermission')}
+          </p>
+        ) : (
+          <>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {(
+                [
+                  [t('bloodType'), healthProfile.bloodType],
+                  [t('allergies'), healthProfile.allergies],
+                  [t('chronicConditions'), healthProfile.chronicConditions],
+                  [t('medications'), healthProfile.medications],
+                  [t('healthNotes'), healthProfile.notes],
+                ] as Array<[string, string | null]>
+              ).map(([label, value]) => (
+                <div key={label} className="rounded-xl bg-surface-primary px-3 py-2.5">
+                  <dt className="text-[11px] font-medium text-text-muted">{label}</dt>
+                  <dd className="mt-0.5 text-sm font-bold text-text-primary">
+                    {value ? <bdi>{value}</bdi> : <span className="font-medium text-text-muted">{t('notRecorded')}</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {healthProfile.updatedAt && (
+              <p className="mt-3 text-[11px] text-text-muted">
+                {t('healthUpdatedAt', {
+                  date: new Date(healthProfile.updatedAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  }),
+                })}
+              </p>
+            )}
+          </>
+        )}
+      </section>
 
       {/* Medical Summary Cards */}
       {summary && (

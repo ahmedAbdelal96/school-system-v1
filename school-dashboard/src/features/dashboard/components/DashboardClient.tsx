@@ -7,6 +7,7 @@ import CalendarWidget from '@/features/dashboard/components/CalendarWidget';
 import { useMe } from '@/lib/api/hooks/use-auth';
 import { useExecutiveDashboard } from '@/lib/api/hooks/use-dashboard';
 import { DashboardFailureState } from '@/features/dashboard/components/DashboardFailureState';
+import { SchoolDaySection } from '@/features/dashboard/components/SchoolDaySection';
 import { Link } from '@/i18n/navigation';
 import { CalendarClock, Megaphone, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,9 @@ export function DashboardClient() {
           </Link>
         </div>
       </div>
+
+      {/* School day: today's computed numbers first */}
+      <SchoolDaySection />
 
       {/* Stats Cards */}
       {meQuery.isError || dashboardQuery.isError ? (

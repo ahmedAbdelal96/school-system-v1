@@ -310,6 +310,7 @@ describe('DashboardService', () => {
       expect(res.students.length).toBe(1);
       expect(res.students[0].title).toBe('Omar Khalid');
       expect(res.students[0].category).toBe('students');
+      expect(res.students[0].url).toBe('/admin/students/s1');
       expect(res.students[0].subtitle).toContain('ST-000123');
       const studentQuery = prismaMock.students.findMany.mock.calls[0][0];
       expect(studentQuery.where.OR).toEqual(expect.arrayContaining([
@@ -319,12 +320,14 @@ describe('DashboardService', () => {
 
     it('only queries categories permitted to the caller', async () => {
       prismaMock.students.findMany.mockResolvedValue([]);
+      prismaMock.parents.findMany.mockResolvedValue([]);
       const result = await service.searchOmnibox('name', {
         schoolId: 'school-1', roles: ['Manager'], permissions: ['VIEW_STUDENTS'],
       } as any);
       expect(prismaMock.students.findMany).toHaveBeenCalledTimes(1);
       expect(prismaMock.teachers.findMany).not.toHaveBeenCalled();
-      expect(prismaMock.parents.findMany).not.toHaveBeenCalled();
+      // Managers may search parents (front-desk/finance roles too).
+      expect(prismaMock.parents.findMany).toHaveBeenCalledTimes(1);
       expect(prismaMock.classes.findMany).not.toHaveBeenCalled();
       expect(prismaMock.feeInvoices.findMany).not.toHaveBeenCalled();
       expect(result.invoices).toEqual([]);

@@ -444,8 +444,10 @@ export class DashboardService {
         },
       }) : Promise.resolve([]),
 
-      // 3. Parents Search
-      (companyOperator || roles.includes('ADMIN')) ? this.prisma.parents.findMany({
+      // 3. Parents Search (front desk and finance need parent contact too)
+      (companyOperator ||
+        roles.some((role) => ['ADMIN', 'MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'].includes(role)) ||
+        can('VIEW_PARENTS')) ? this.prisma.parents.findMany({
         where: {
           schoolId,
           isDeleted: false,
@@ -505,7 +507,7 @@ export class DashboardService {
         id: s.id,
         title: s.users?.fullName || 'Unknown Student',
         subtitle: [s.studentCode, s.gradeLevels?.name, s.classes?.name].filter(Boolean).join(' • '),
-        url: `/students/${s.id}?tab=overview`,
+        url: `/admin/students/${s.id}`,
         category: 'students' as const,
       })),
       teachers: teachersRaw.map((t) => ({
@@ -533,7 +535,7 @@ export class DashboardService {
         id: inv.id,
         title: `#${inv.invoiceNumber} - ${inv.title}`,
         subtitle: inv.status,
-        url: `/admin/fees/invoices?search=${encodeURIComponent(inv.invoiceNumber)}`,
+        url: `/admin/fees-finance?search=${encodeURIComponent(inv.invoiceNumber)}`,
         category: 'invoices' as const,
       })),
     };
@@ -663,7 +665,7 @@ export class DashboardService {
         titleAr: 'تراكم رسوم متأخرة تجاوزت 60 يوماً',
         message: `${data.financeAggregate.overdueAging.over60Days.toLocaleString()} ${data.financeAggregate.currency} in tuition balances overdue > 60 days`,
         messageAr: `يوجد ${data.financeAggregate.overdueAging.over60Days.toLocaleString()} ${data.financeAggregate.currency} رسوم متأخرة تجاوزت 60 يوماً`,
-        actionUrl: '/admin/fees/invoices',
+        actionUrl: '/admin/fees-finance',
         actionLabel: 'Review Invoices',
         actionLabelAr: 'مراجعة الفواتير',
       });

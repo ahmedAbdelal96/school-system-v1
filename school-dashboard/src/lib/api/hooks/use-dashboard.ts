@@ -17,6 +17,7 @@ import { useMe } from './use-auth';
 // Query Keys
 export const dashboardKeys = {
   executive: (authScope?: string) => ['dashboard', 'executive', authScope ?? 'anonymous'] as const,
+  today: (authScope?: string) => ['dashboard', 'today', authScope ?? 'anonymous'] as const,
   intelligence: (authScope?: string) => ['dashboard', 'intelligence', authScope ?? 'anonymous'] as const,
   interventions: (scope?: string, params?: Record<string, any>) => ['dashboard', 'interventions', scope, params] as const,
   outcomes: (scope?: string, params?: Record<string, any>) => ['dashboard', 'outcomes', scope, params] as const,
@@ -60,6 +61,29 @@ export function useOperationalIntelligence(authScope?: string) {
   });
 }
 
+
+/**
+ * "School day" overview (GET /dashboard/today). The backend nulls the
+ * sections the caller's role may not see, so one hook serves the admin
+ * dashboard and every role home.
+ */
+export function useDashboardToday() {
+  const user = useMe().data?.user;
+  const authScope = user
+    ? `${user.id}:${user.schoolId ?? 'global'}:${(user.roles ?? []).slice().sort().join(',')}:${(user.permissions ?? []).slice().sort().join(',')}`
+    : undefined;
+  return useQuery({
+    queryKey: dashboardKeys.today(authScope),
+    queryFn: () =>
+      dashboardApi.getToday().then((res) => {
+        const payload = res.data as { data?: unknown } | unknown;
+        return ((payload as { data?: unknown })?.data ?? payload) as import('@/types/school-day').DashboardToday;
+      }),
+    enabled: Boolean(authScope),
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
+  });
+}
 
 function useInterventionScope() {
   const user = useMe().data?.user;

@@ -6,6 +6,7 @@ import { StudentQueryService } from './services/student-query.service';
 import { StudentBulkService } from './services/student-bulk.service';
 import { StudentStatisticsService } from './services/student-statistics.service';
 import { StudentIntelligenceService } from './services/student-intelligence.service';
+import { StudentProfile360Service } from './services/student-profile360.service';
 import { StudentValidationService } from './services/student-validation.service';
 import { StudentRepository } from './repositories/student.repository';
 import { UploadsModule } from '../../operations/uploads/uploads.module';
@@ -96,6 +97,7 @@ import { AcademicYearsModule } from '../../academics/academic-years/academic-yea
     StudentBulkService, // Bulk operations
     StudentStatisticsService, // Analytics
     StudentIntelligenceService, // Student 360 Intelligence
+    StudentProfile360Service, // Student file from day one + full timeline
     StudentPlacementService,
     StudentCurrentPlacementService,
   ],
@@ -106,6 +108,7 @@ import { AcademicYearsModule } from '../../academics/academic-years/academic-yea
     StudentBulkService,
     StudentStatisticsService,
     StudentIntelligenceService,
+    StudentProfile360Service,
     StudentRepository,
     StudentValidationService,
     StudentPlacementService,

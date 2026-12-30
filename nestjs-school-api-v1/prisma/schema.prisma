@@ -4537,3 +4537,140 @@ model AcademicTerms {
   @@index([isDeleted], map: "idx_academic_terms_deleted")
   @@map("academicTerms")
 }
+
+// ===============================================
+// FINANCE OPERATIONS: expenses, salary structures,
+// payroll runs and purchases. Every row is school-scoped
+// (schoolId is mandatory) so the central tenant enforcement
+// covers these models automatically. Amounts are Decimal and
+// currency is the school currency snapshot at creation time.
+// ===============================================
+
+enum FinanceExpenseStatus {
+  PENDING
+  POSTED
+  REJECTED
+}
+
+enum FinancePurchaseStatus {
+  ORDERED
+  RECEIVED
+  PAID
+}
+
+enum PayrollRunStatus {
+  DRAFT
+  APPROVED
+  PAID
+}
+
+model FinanceExpense {
+  id               String               @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId         String               @db.Uuid
+  category         String               @db.VarChar(80)
+  amount           Decimal              @db.Decimal(12, 2)
+  currency         String               @db.VarChar(3)
+  date             DateTime             @db.Date
+  paymentMethod    String               @db.VarChar(30)
+  status           FinanceExpenseStatus @default(PENDING)
+  description      String?
+  attachmentUrl    String?              @db.VarChar(1000)
+  requiresApproval Boolean              @default(false)
+  journalId        String?              @db.Uuid
+  createdBy        String?              @db.Uuid
+  approvedBy       String?              @db.Uuid
+  approvedAt       DateTime?            @db.Timestamp(6)
+  createdAt        DateTime             @default(now()) @db.Timestamp(6)
+  updatedAt        DateTime             @updatedAt @db.Timestamp(6)
+
+  @@index([schoolId, date(sort: Desc)], map: "idx_finance_expenses_school_date")
+  @@index([schoolId, status, date(sort: Desc)], map: "idx_finance_expenses_school_status_date")
+  @@index([schoolId, category], map: "idx_finance_expenses_school_category")
+  @@map("finance_expenses")
+}
+
+model SalaryStructure {
+  id             String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId       String   @db.Uuid
+  employeeUserId String   @db.Uuid
+  baseSalary     Decimal  @db.Decimal(12, 2)
+  allowances     Json     @default("[]")
+  deductions     Json     @default("[]")
+  currency       String   @db.VarChar(3)
+  isActive       Boolean  @default(true)
+  createdBy      String?  @db.Uuid
+  updatedBy      String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime @updatedAt @db.Timestamp(6)
+
+  @@unique([schoolId, employeeUserId], map: "uniq_salary_structures_school_employee")
+  @@index([schoolId, isActive], map: "idx_salary_structures_school_active")
+  @@map("salary_structures")
+}
+
+model PayrollRun {
+  id            String           @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId      String           @db.Uuid
+  year          Int
+  month         Int
+  status        PayrollRunStatus @default(DRAFT)
+  currency      String           @db.VarChar(3)
+  totalNet      Decimal          @default(0) @db.Decimal(12, 2)
+  paymentMethod String?          @db.VarChar(30)
+  paidDate      DateTime?        @db.Date
+  journalId     String?          @db.Uuid
+  createdBy     String?          @db.Uuid
+  approvedBy    String?          @db.Uuid
+  approvedAt    DateTime?        @db.Timestamp(6)
+  createdAt     DateTime         @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime         @updatedAt @db.Timestamp(6)
+
+  items PayrollRunItem[]
+
+  @@unique([schoolId, year, month], map: "uniq_payroll_runs_school_period")
+  @@index([schoolId, status], map: "idx_payroll_runs_school_status")
+  @@map("payroll_runs")
+}
+
+model PayrollRunItem {
+  id               String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId         String   @db.Uuid
+  runId            String   @db.Uuid
+  employeeUserId   String   @db.Uuid
+  baseSalary       Decimal  @db.Decimal(12, 2)
+  allowances       Json     @default("[]")
+  deductions       Json     @default("[]")
+  absenceDeduction Decimal  @default(0) @db.Decimal(12, 2)
+  netPay           Decimal  @db.Decimal(12, 2)
+  note             String?
+  createdAt        DateTime @default(now()) @db.Timestamp(6)
+  updatedAt        DateTime @updatedAt @db.Timestamp(6)
+
+  run PayrollRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, employeeUserId], map: "uniq_payroll_items_run_employee")
+  @@index([schoolId, employeeUserId], map: "idx_payroll_items_school_employee")
+  @@map("payroll_run_items")
+}
+
+model FinancePurchase {
+  id            String                @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId      String                @db.Uuid
+  supplierName  String                @db.VarChar(255)
+  amount        Decimal               @db.Decimal(12, 2)
+  currency      String                @db.VarChar(3)
+  date          DateTime              @db.Date
+  description   String?
+  status        FinancePurchaseStatus @default(ORDERED)
+  paymentMethod String?               @db.VarChar(30)
+  receivedAt    DateTime?             @db.Timestamp(6)
+  paidDate      DateTime?             @db.Date
+  journalId     String?               @db.Uuid
+  createdBy     String?               @db.Uuid
+  createdAt     DateTime              @default(now()) @db.Timestamp(6)
+  updatedAt     DateTime              @updatedAt @db.Timestamp(6)
+
+  @@index([schoolId, date(sort: Desc)], map: "idx_finance_purchases_school_date")
+  @@index([schoolId, status, date(sort: Desc)], map: "idx_finance_purchases_school_status_date")
+  @@map("finance_purchases")
+}

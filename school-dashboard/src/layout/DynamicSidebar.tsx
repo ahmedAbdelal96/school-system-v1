@@ -27,6 +27,15 @@ const DynamicSidebar: React.FC<DynamicSidebarProps> = ({
   const pathname = usePathname();
   const locale = useLocale();
   const t = useTranslations("navigation");
+  // Finance-operations screens ship their nav labels in their own namespace
+  // (financeOperations.nav.*) so navigation.json stays untouched.
+  const tFinanceOps = useTranslations("financeOperations");
+  const navLabel = (namespace: string, key: string) =>
+    t.has(`${namespace}.${key}`)
+      ? t(`${namespace}.${key}`)
+      : tFinanceOps.has(`nav.${key}`)
+        ? tFinanceOps(`nav.${key}`)
+        : t(`${namespace}.${key}`);
   const isRTL = locale === "ar";
 
   // Remove locale prefix from pathname for matching
@@ -135,7 +144,7 @@ const DynamicSidebar: React.FC<DynamicSidebarProps> = ({
                 {nav.icon}
               </span>
               {(isExpanded || isHovered || isMobileOpen) && (
-                <span className={`menu-item-text`}>{t(`${namespace}.${nav.key}`)}</span>
+                <span className={`menu-item-text`}>{navLabel(namespace, nav.key)}</span>
               )}
               {(isExpanded || isHovered || isMobileOpen) && (
                 <ChevronDownIcon
@@ -166,7 +175,7 @@ const DynamicSidebar: React.FC<DynamicSidebarProps> = ({
                   {nav.icon}
                 </span>
                 {(isExpanded || isHovered || isMobileOpen) && (
-                  <span className={`menu-item-text`}>{t(`${namespace}.${nav.key}`)}</span>
+                  <span className={`menu-item-text`}>{navLabel(namespace, nav.key)}</span>
                 )}
               </Link>
             )
@@ -193,7 +202,7 @@ const DynamicSidebar: React.FC<DynamicSidebarProps> = ({
                           : "menu-dropdown-item-inactive"
                       }`}
                     >
-                      {t(`${namespace}.${subItem.key}`)}
+                      {navLabel(namespace, subItem.key)}
                       <span className={`flex items-center gap-1 ${isRTL ? "mr-auto" : "ml-auto"}`}>
                         {subItem.new && (
                           <span

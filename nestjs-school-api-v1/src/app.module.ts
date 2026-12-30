@@ -64,6 +64,7 @@ import { MedicalRecordsModule } from './modules/operations/medicalRecords/medica
 import { FeesFinanceModule } from './modules/operations/fees-finance/fees-finance.module';
 import { FinanceReportsModule } from './modules/operations/finance-reports/finance-reports.module';
 import { LedgerModule } from './modules/operations/ledger/ledger.module';
+import { FinanceOperationsModule } from './modules/operations/finance-operations/finance-operations.module';
 import { DevicesModule } from './modules/operations/devices/devices.module';
 import { NfcModule } from './modules/operations/nfc/nfc.module';
 import { WalletModule } from './modules/operations/wallet/wallet.module';
@@ -204,6 +205,7 @@ import { OperationalGovernanceModule } from './modules/platform/operational-gove
     FeesFinanceModule,
     FinanceReportsModule,
     LedgerModule,
+    FinanceOperationsModule,
     DevicesModule,
     NfcModule,
     WalletModule,

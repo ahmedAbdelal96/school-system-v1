@@ -21,6 +21,16 @@ export const accountantNavigation: NavigationConfig = {
   academic: [],
   management: [
     {
+      // Labels live in financeOperations.nav.* (see DynamicSidebar fallback).
+      key: "financeExpenses",
+      icon: <Icons.Money />,
+      subItems: [
+        { key: "financeExpenses", path: "/admin/finance-expenses" },
+        { key: "financePurchases", path: "/admin/finance-purchases" },
+        { key: "payroll", path: "/admin/payroll" },
+      ],
+    },
+    {
       key: "wallet",
       icon: <Icons.Payments />,
       subItems: [
@@ -43,10 +53,14 @@ export const accountantNavigation: NavigationConfig = {
     {
       key: "financialReports",
       icon: <Icons.Reports />,
-      subItems: [{ key: "financialReports", path: "/admin/reports/finance" }],
+      subItems: [
+        { key: "financialReports", path: "/admin/reports/finance" },
+        { key: "incomeStatement", path: "/admin/income-statement" },
+      ],
     },
   ],
   settings: [
+    { key: "myPayslips", icon: <Icons.Money />, path: "/staff/my-payslips" },
     { key: "notifications", icon: <Icons.Notifications />, path: "/notifications" },
     { key: "profile", icon: <Icons.Profile />, path: "/profile" },
   ],

@@ -298,7 +298,10 @@
     "security": "Security",
     "emailTemplates": "Email Templates",
     "systemHealth": "System Health",
-    "announcements": "Announcements"
+    "announcements": "Announcements",
+    "yearClose": "Close year & promotion",
+    "countryTemplate": "Country template setup",
+    "taxSettings": "Tax settings"
   },
   "roleHome": {
     "greeting": "Hello {name}",

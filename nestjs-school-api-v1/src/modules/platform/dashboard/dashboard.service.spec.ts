@@ -264,7 +264,7 @@ describe('DashboardService', () => {
       const pending = await service.getExecutiveDashboard({ schoolId: 'school-1', roles: ['Admin'] } as any);
       expect(pending.kpis.students.pendingPlacement).toBe(3);
       expect(prismaMock.studentAcademicYears.count).toHaveBeenCalledWith({
-        where: { schoolId: 'school-1', academicYearId: 'year-1', placementStatus: 'pending', classId: null, students: { isDeleted: false } },
+        where: { schoolId: 'school-1', academicYearId: 'year-1', placementStatus: { in: ['pending', 'second_round'] }, classId: null, students: { isDeleted: false } },
       });
     });
 

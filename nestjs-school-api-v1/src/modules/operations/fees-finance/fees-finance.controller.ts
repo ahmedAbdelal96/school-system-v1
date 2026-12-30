@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Auth, CurrentSchool, CurrentUser, Public } from '../../platform/auth/decorators';
 import { FeesFinanceService } from './fees-finance.service';
@@ -7,6 +18,7 @@ import { DigitalTuitionCheckoutService } from './services/digital-tuition-checko
 import { PaymentPlanService } from './services/payment-plan.service';
 import { PaymentChannelsService } from './services/payment-channels.service';
 import { CollectionOverviewService } from './services/collection-overview.service';
+import { TaxService } from '../../platform/printing/services/tax.service';
 import {
   CreateAdjustmentDto,
   CloseDayDto,
@@ -52,6 +64,7 @@ export class FeesFinanceController {
     private readonly paymentPlanService: PaymentPlanService,
     private readonly paymentChannelsService: PaymentChannelsService,
     private readonly collectionOverviewService: CollectionOverviewService,
+    private readonly taxService: TaxService,
   ) {}
 
   @Get('sibling-policy')
@@ -223,6 +236,20 @@ export class FeesFinanceController {
     @CurrentSchool() schoolId?: string,
   ) {
     return this.service.getInvoice(id, user, schoolId);
+  }
+
+  @Get('invoices/:id/tax-invoice')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], requireSchoolAccess: true })
+  @ApiOperation({ summary: 'فاتورة ضريبية مبسطة مع QR ZATCA ومستند ETA الداخلي' })
+  getTaxInvoice(
+    @Param('id') id: string,
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
+    const roles: string[] =
+      user?.roles ?? (user?.role ? [user.role] : user?.activePersona ? [user.activePersona] : []);
+    return this.taxService.taxInvoice(scopedSchoolId, { userId: user?.id ?? user?.sub, roles }, id);
   }
 
   @Post('invoices/:id/lock')
@@ -458,10 +485,7 @@ export class FeesFinanceController {
     @CurrentSchool() schoolId?: string,
   ) {
     const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
-    return this.paymentChannelsService.updateEnabled(
-      scopedSchoolId,
-      dto?.enabledChannels ?? [],
-    );
+    return this.paymentChannelsService.updateEnabled(scopedSchoolId, dto?.enabledChannels ?? []);
   }
 
   @Get('collection-overview')

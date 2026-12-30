@@ -252,6 +252,16 @@ export default function SchoolSetupPage() {
   };
 
   return (
+    <>
+    <div className="mb-4 flex justify-end">
+      <button
+        type="button"
+        onClick={() => router.push(`/${locale}/admin/school-setup/country-template`)}
+        className="inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-primary px-4 text-sm font-medium text-primary hover:bg-surface-tertiary"
+      >
+        {t('template.openAction')}
+      </button>
+    </div>
     <WizardContainer
       title={t('title')}
       description={t('description')}
@@ -330,5 +340,6 @@ export default function SchoolSetupPage() {
         />
       )}
     </WizardContainer>
+    </>
   );
 }

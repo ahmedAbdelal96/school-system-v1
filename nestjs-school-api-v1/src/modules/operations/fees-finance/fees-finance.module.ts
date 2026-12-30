@@ -11,9 +11,17 @@ import { PaymentChannelsService } from './services/payment-channels.service';
 import { CollectionOverviewService } from './services/collection-overview.service';
 import { StudentsModule } from '../../people/students/students.module';
 import { WalletFundingModule } from '../wallet-funding/wallet-funding.module';
+import { PrintingModule } from '../../platform/printing/printing.module';
 
 @Module({
-  imports: [PrismaModule, LoggerModule, LedgerModule, WalletFundingModule, forwardRef(() => StudentsModule)],
+  imports: [
+    PrismaModule,
+    LoggerModule,
+    LedgerModule,
+    WalletFundingModule,
+    PrintingModule,
+    forwardRef(() => StudentsModule),
+  ],
   controllers: [FeesFinanceController],
   providers: [
     FeesFinanceService,

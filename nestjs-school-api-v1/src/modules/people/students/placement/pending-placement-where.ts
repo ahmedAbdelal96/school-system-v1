@@ -10,7 +10,9 @@ export function pendingPlacementWhere(
     schoolId,
     academicYearId,
     ...(gradeLevelId ? { gradeLevelId } : {}),
-    placementStatus: 'pending',
+    // 'second_round' enrollments (دور ثانٍ pending from year close) sit
+    // in the same placement queue once their result is known.
+    placementStatus: { in: ['pending', 'second_round'] },
     classId: null,
     students: { isDeleted: false },
   };

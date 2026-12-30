@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import IdentitySettingsPage from '@/features/printing/components/IdentitySettingsPage';
 import PageBreadcrumb from '@/components/common/PageBreadCrumb';
+import { Link } from '@/i18n/navigation';
 
 export async function generateMetadata({
   params,
@@ -27,7 +28,15 @@ export default async function AdminPrintIdentityPage({
   return (
     <div className="p-6">
       <PageBreadcrumb pageTitle={t('identity.title')} />
-      <p className="mb-5 text-sm text-text-muted">{t('identity.description')}</p>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-text-muted">{t('identity.description')}</p>
+        <Link
+          href="/admin/printing/tax-settings"
+          className="inline-flex min-h-11 items-center rounded-xl border border-border-light bg-surface-primary px-4 text-sm font-medium text-primary hover:bg-surface-tertiary"
+        >
+          {t('tax.openAction')}
+        </Link>
+      </div>
       <IdentitySettingsPage />
     </div>
   );

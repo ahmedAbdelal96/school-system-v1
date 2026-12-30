@@ -255,8 +255,23 @@ export const adminNavigation: NavigationConfig = {
       icon: <Icons.Gear />,
       subItems: [
         { key: "schoolSetup", path: "/school-setup" },
+        {
+          key: "countryTemplate",
+          path: "/school-setup/country-template",
+          roles: ["Admin", "ITSchool", "Developer"],
+        },
         { key: "printingIdentity", path: "/printing/identity" },
+        {
+          key: "taxSettings",
+          path: "/printing/tax-settings",
+          roles: ["Admin", "ITSchool", "Developer"],
+        },
         { key: "academicYear", path: "/academic-years" },
+        {
+          key: "yearClose",
+          path: "/academic-years/close",
+          roles: ["Admin", "Manager", "Developer"],
+        },
         { key: "departments", path: "/grade-levels" },
         { key: "schoolProfile", path: "/academic-calendar" },
         { key: "messages", path: "/messaging" },

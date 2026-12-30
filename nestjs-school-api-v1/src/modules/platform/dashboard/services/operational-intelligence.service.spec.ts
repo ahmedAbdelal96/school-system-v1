@@ -117,7 +117,7 @@ describe('OperationalIntelligenceService', () => {
 
       const res = await service.getOperationalIntelligence(user);
       expect(prisma.studentAcademicYears.count).toHaveBeenCalledWith({ where: {
-        schoolId: mockSchoolId, academicYearId: 'year-1', placementStatus: 'pending', classId: null, students: { isDeleted: false },
+        schoolId: mockSchoolId, academicYearId: 'year-1', placementStatus: { in: ['pending', 'second_round'] }, classId: null, students: { isDeleted: false },
       } });
 
       expect(res).toBeDefined();

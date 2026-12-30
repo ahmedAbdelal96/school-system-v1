@@ -298,7 +298,10 @@
     "security": "الأمان",
     "emailTemplates": "قوالب البريد",
     "systemHealth": "حالة النظام",
-    "announcements": "الإعلانات"
+    "announcements": "الإعلانات",
+    "yearClose": "إغلاق السنة والترحيل",
+    "countryTemplate": "إعداد بقالب بلد",
+    "taxSettings": "الإعدادات الضريبية"
   },
   "roleHome": {
     "greeting": "أهلًا {name}",

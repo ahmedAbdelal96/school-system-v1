@@ -826,6 +826,8 @@ model Schools {
   printSettings             SchoolPrintSettings?
   printLogs                 PrintLogs[]
   govExportColumnSettings   GovExportColumnSettings[]
+  yearCloseRecords          AcademicYearCloseRecords[]
+  taxSettings               SchoolTaxSettings?
   mediaFiles                MediaFiles[]
   notificationTemplates     NotificationTemplates[]
   uploads                   Uploads[] // Files uploaded within this school context
@@ -1089,6 +1091,7 @@ model Users {
   eventPhotosUploaded                                    EventPhotos[]
 
   printLogs                                         PrintLogs[]                @relation("PrintLogPrinter")
+  yearCloses AcademicYearCloseRecords[] @relation("YearCloseCloser")
 
   @@index([email], map: "idx_users_email")
   @@index([fullName], map: "idx_users_fullName")
@@ -1354,6 +1357,8 @@ model AcademicYears {
   assessmentPolicies      AssessmentPolicies[]
   certificates            Certificates[]
   controlBatches          ControlBatches[]
+  closeRecord             AcademicYearCloseRecords? @relation("YearCloseSource")
+  closeTargetOf           AcademicYearCloseRecords[] @relation("YearCloseTarget")
 
   @@index([schoolId, status], map: "idx_academic_years_school_status")
   @@index([schoolId, startDate, endDate], map: "idx_academic_years_school_dates")
@@ -5375,4 +5380,67 @@ model GovExportColumnSettings {
   @@unique([schoolId, template], map: "uq_gov_export_columns_school_template")
   @@index([schoolId], map: "idx_gov_export_columns_school")
   @@map("govExportColumnSettings")
+}
+
+// ===============================================
+// YEAR CLOSE, COUNTRY TEMPLATES & TAX (إغلاق سنة وقوالب بلد وضرائب)
+// The close record is the auditable proof of a year-end close: who
+// closed, when, the decision counts, the documented exceptions, what
+// was copied, and the checks snapshot at close time. One record per
+// academic year (unique) makes re-closing idempotent. Tax settings are
+// per-school configuration data (country, VAT number/rate, Saudi vs
+// non-Saudi treatment, ETA identity) — activating ZATCA/ETA accounts
+// later needs no code change, and nothing here claims official
+// accreditation or submission. Every row carries a mandatory schoolId
+// so central tenant enforcement covers it.
+// ===============================================
+
+model AcademicYearCloseRecords {
+  id                   String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId             String   @db.Uuid
+  academicYearId       String   @unique @db.Uuid
+  targetAcademicYearId String?  @db.Uuid
+  closedBy             String?  @db.Uuid
+  closedAt             DateTime @default(now()) @db.Timestamp(6)
+  // Decision counts {promoted, secondRound, repeat, graduated, incomplete, total}
+  counts               Json     @default("{}")
+  // Documented admin exceptions [{studentId, decision, reasonAr}]
+  exceptions           Json     @default("[]")
+  // What the optional copy created {curriculum, assignments, ...}
+  copyCounts           Json     @default("{}")
+  // Close-checks snapshot at close time (proof of what was reviewed)
+  checksSnapshot       Json     @default("[]")
+  confirmIncomplete    Boolean  @default(false)
+  createdAt            DateTime @default(now()) @db.Timestamp(6)
+  updatedAt            DateTime @updatedAt @db.Timestamp(6)
+
+  schools       Schools        @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  academicYears AcademicYears  @relation("YearCloseSource", fields: [academicYearId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  targetYear    AcademicYears? @relation("YearCloseTarget", fields: [targetAcademicYearId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  closer        Users?         @relation("YearCloseCloser", fields: [closedBy], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([schoolId, closedAt], map: "idx_year_close_records_school_closed")
+  @@map("academicYearCloseRecords")
+}
+
+model SchoolTaxSettings {
+  id                 String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId           String   @unique @db.Uuid
+  country            String   @default("OTHER") @db.VarChar(10) // SA | EG | OTHER
+  vatNumber          String?  @db.VarChar(50)
+  vatRate            Decimal  @default(0) @db.Decimal(5, 2)
+  saudiTreatment     String   @default("exempt") @db.VarChar(20) // exempt | zero | standard
+  nonSaudiTreatment  String   @default("standard") @db.VarChar(20) // exempt | zero | standard
+  etaSellerTaxId     String?  @db.VarChar(50)
+  etaSellerNameAr    String?  @db.VarChar(255)
+  etaActivityCode    String?  @db.VarChar(50)
+  etaBranchCode      String?  @db.VarChar(50)
+  etaEnabled         Boolean  @default(false)
+  updatedBy          String?  @db.Uuid
+  createdAt          DateTime @default(now()) @db.Timestamp(6)
+  updatedAt          DateTime @updatedAt @db.Timestamp(6)
+
+  schools Schools @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("schoolTaxSettings")
 }

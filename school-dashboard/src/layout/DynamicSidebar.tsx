@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 import Image from "next/image";
 import { useSidebar } from "@/stores";
+import { useAuthStore } from "@/stores/auth-store";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDownIcon } from "../icons/index";
 import SidebarWidget from "./SidebarWidget";
@@ -19,11 +20,38 @@ interface DynamicSidebarProps {
  * Dynamic Sidebar Component
  * Sidebar ديناميكي يستقبل محتوى القوائم كـ props
  */
-const DynamicSidebar: React.FC<DynamicSidebarProps> = ({ 
-  navigation,
+const DynamicSidebar: React.FC<DynamicSidebarProps> = ({
+  navigation: navigationProp,
   basePathPrefix = ""
 }) => {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered, toggleSidebar } = useSidebar();
+  const { user } = useAuthStore();
+  // Items may declare `roles`; hide those the signed-in role cannot
+  // use (e.g. year close, tax settings). Unknown role (still loading)
+  // shows everything — the server remains the authority and screens
+  // render an honest no-permission state on 403.
+  const navigation = useMemo<NavigationConfig>(() => {
+    const roles = user?.roles ?? [];
+    if (roles.length === 0) return navigationProp;
+    const canSee = (itemRoles?: string[]) =>
+      !itemRoles || itemRoles.length === 0 || itemRoles.some((role) => roles.includes(role));
+    const filterSection = (items: NavItem[] = []) =>
+      items
+        .filter((item) => canSee(item.roles))
+        .map((item) =>
+          item.subItems
+            ? { ...item, subItems: item.subItems.filter((sub) => canSee(sub.roles)) }
+            : item,
+        )
+        .filter((item) => !item.subItems || item.subItems.length > 0);
+    return {
+      main: filterSection(navigationProp.main),
+      academic: filterSection(navigationProp.academic),
+      management: filterSection(navigationProp.management),
+      reports: filterSection(navigationProp.reports),
+      settings: filterSection(navigationProp.settings),
+    };
+  }, [navigationProp, user?.roles]);
   const pathname = usePathname();
   const locale = useLocale();
   const t = useTranslations("navigation");

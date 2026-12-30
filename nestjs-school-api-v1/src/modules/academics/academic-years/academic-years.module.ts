@@ -7,6 +7,7 @@ import { AcademicYearQueryService } from './services/academic-year-query.service
 import { AcademicYearValidationService } from './services/academic-year-validation.service';
 import { AcademicYearBulkService } from './services/academic-year-bulk.service';
 import { AcademicContextService } from './services/academic-context.service';
+import { YearCloseService } from './services/year-close.service';
 import { CountersModule } from '../../platform/counters/counters.module';
 
 /**
@@ -71,6 +72,7 @@ import { CountersModule } from '../../platform/counters/counters.module';
     AcademicYearValidationService, // Business rule validation
     AcademicYearBulkService, // Bulk operations (create multiple, delete multiple, rollover)
     AcademicContextService,
+    YearCloseService,
 
     // For forwardRef circular dependency resolution
     {

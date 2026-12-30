@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   Query,
+  Request,
   HttpCode,
   HttpStatus,
   ForbiddenException,
@@ -14,7 +15,14 @@ import {
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { AcademicYearService } from './services/academic-year.service';
 import { AcademicYearQueryService } from './services/academic-year-query.service';
-import { CreateAcademicYearDto, UpdateAcademicYearDto, QueryAcademicYearsDto } from './dto';
+import {
+  CreateAcademicYearDto,
+  UpdateAcademicYearDto,
+  QueryAcademicYearsDto,
+  CloseAcademicYearDto,
+} from './dto';
+import { YearCloseService } from './services/year-close.service';
+import { actorFromRequest } from '../assessment/services/assessment-actor';
 import { Auth } from '../../platform/auth/decorators/auth.decorator';
 import { CurrentUser } from '../../platform/auth/decorators/current-user.decorator';
 import { CurrentSchool } from '../../platform/auth/decorators/current-school.decorator';
@@ -57,6 +65,7 @@ export class AcademicYearsController {
   constructor(
     private readonly academicYearService: AcademicYearService,
     private readonly queryService: AcademicYearQueryService,
+    private readonly yearCloseService: YearCloseService,
   ) {}
 
   /**
@@ -156,5 +165,61 @@ export class AcademicYearsController {
   @HttpCode(HttpStatus.OK)
   restore(@Param('id') id: string, @CurrentSchool() schoolId?: string) {
     return this.academicYearService.restore(id, schoolId);
+  }
+
+  // ---- Year close + promotion (إغلاق سنة وترحيل) ---------------------
+  // Admin-only, school-scoped; Arabic errors. Route order matters:
+  // these literal sub-routes sit before ':id' handlers below them in
+  // Nest matching only by path shape, so they never clash with GET :id.
+
+  @Get(':id/close-checks')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], requireSchoolAccess: true })
+  closeChecks(@Param('id') id: string, @CurrentSchool() schoolId: string, @Request() req: any) {
+    return this.yearCloseService.closeChecks(
+      this.yearCloseService.requireSchool(schoolId),
+      actorFromRequest(req),
+      id,
+    );
+  }
+
+  @Get(':id/promotion-preview')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], requireSchoolAccess: true })
+  promotionPreview(
+    @Param('id') id: string,
+    @CurrentSchool() schoolId: string,
+    @Request() req: any,
+  ) {
+    return this.yearCloseService.promotionPreview(
+      this.yearCloseService.requireSchool(schoolId),
+      actorFromRequest(req),
+      id,
+    );
+  }
+
+  @Post(':id/close')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], requireSchoolAccess: true })
+  @HttpCode(HttpStatus.OK)
+  closeYear(
+    @Param('id') id: string,
+    @Body() dto: CloseAcademicYearDto,
+    @CurrentSchool() schoolId: string,
+    @Request() req: any,
+  ) {
+    return this.yearCloseService.close(
+      this.yearCloseService.requireSchool(schoolId),
+      actorFromRequest(req),
+      id,
+      dto,
+    );
+  }
+
+  @Get(':id/close-record')
+  @Auth({ roles: ['Superadmin', 'ITSupport', 'Admin', 'Manager'], requireSchoolAccess: true })
+  closeRecord(@Param('id') id: string, @CurrentSchool() schoolId: string, @Request() req: any) {
+    return this.yearCloseService.closeRecord(
+      this.yearCloseService.requireSchool(schoolId),
+      actorFromRequest(req),
+      id,
+    );
   }
 }

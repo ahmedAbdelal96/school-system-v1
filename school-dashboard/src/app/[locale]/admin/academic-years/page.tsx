@@ -39,12 +39,20 @@ export default function AcademicYearsPage() {
       <PageHeader
         title={t("title")}
         actions={
-          <Button
-            onClick={() => router.push(`/${locale}/admin/academic-years/new`)}
-            startIcon={<PlusIcon className="h-5 w-5" />}
-          >
-            {t("new")}
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              onClick={() => router.push(`/${locale}/admin/academic-years/close`)}
+            >
+              {t("close.openAction")}
+            </Button>
+            <Button
+              onClick={() => router.push(`/${locale}/admin/academic-years/new`)}
+              startIcon={<PlusIcon className="h-5 w-5" />}
+            >
+              {t("new")}
+            </Button>
+          </>
         }
       />
 

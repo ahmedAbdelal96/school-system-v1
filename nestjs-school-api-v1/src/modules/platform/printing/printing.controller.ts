@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Patch, Post, Query, Request, StreamableFile } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Request,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Auth } from '../auth/decorators';
 import { CurrentSchool } from '../auth/decorators/current-school.decorator';
@@ -16,6 +26,8 @@ import {
   printingActorFromRequest,
 } from './services/printing-actor';
 import { PrintingService } from './services/printing.service';
+import { TaxService } from './services/tax.service';
+import { UpdateTaxSettingsDto } from './dto/tax.dto';
 
 const ADMIN = { roles: PRINT_ADMIN_ROLES, requireSchoolAccess: true };
 const STAFF = { roles: PRINT_STAFF_ROLES, requireSchoolAccess: true };
@@ -33,6 +45,7 @@ export class PrintingController {
   constructor(
     private readonly printing: PrintingService,
     private readonly govExport: GovExportService,
+    private readonly tax: TaxService,
   ) {}
 
   @Get('identity')
@@ -151,5 +164,32 @@ export class PrintingController {
       disposition: `attachment; filename="${file.fileName}"`,
       length: file.content.length,
     });
+  }
+
+  // ---- Tax settings (إعدادات الضريبة ZATCA/ETA) ---------------------
+
+  @Get('tax-settings')
+  @Auth(ADMIN)
+  @ApiOperation({ summary: 'Per-school tax settings (admin)' })
+  taxSettings(@CurrentSchool() schoolId: string, @Request() req: any) {
+    return this.tax.getSettings(
+      this.printing.requireSchool(schoolId),
+      printingActorFromRequest(req),
+    );
+  }
+
+  @Put('tax-settings')
+  @Auth(ADMIN)
+  @ApiOperation({ summary: 'Save per-school tax settings (admin)' })
+  updateTaxSettings(
+    @Body() dto: UpdateTaxSettingsDto,
+    @CurrentSchool() schoolId: string,
+    @Request() req: any,
+  ) {
+    return this.tax.updateSettings(
+      this.printing.requireSchool(schoolId),
+      printingActorFromRequest(req),
+      dto,
+    );
   }
 }

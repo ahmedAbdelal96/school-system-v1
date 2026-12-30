@@ -44,6 +44,7 @@ import { feesFinanceApi } from '@/lib/api/fees-finance';
 import type { FeeInvoiceStatus, ReversePaymentDto } from '@/types/fees-finance';
 import { SiblingPolicyCard } from './SiblingPolicyCard';
 import CashierCollect, { ReceiptCard } from './CashierCollect';
+import TaxInvoicePanel from '@/features/year-close-tax/components/TaxInvoicePanel';
 import { PaymentChannelsPanel } from './PaymentChannelsPanel';
 import {
   formatMoney,
@@ -883,6 +884,7 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
           <Button disabled={!selectedInvoiceId || mutationBusy} onClick={() => selectedInvoiceId && confirmAction(t('slice2.confirm.cancel')) && cancelInvoiceMutation.mutate({ id: selectedInvoiceId, payload: { reason: invoiceActionReason || undefined } }, { onSuccess: () => setWorkspaceSuccess(t('success.invoiceCanceled')) })}>{t('slice2.actions.cancel')}</Button>
           <Button disabled={!selectedInvoiceId || mutationBusy} onClick={() => selectedInvoiceId && confirmAction(t('slice2.confirm.reopen')) && reopenInvoiceMutation.mutate({ id: selectedInvoiceId, payload: { reason: invoiceActionReason || undefined } }, { onSuccess: () => setWorkspaceSuccess(t('success.invoiceReopened')) })}>{t('slice2.actions.reopen')}</Button>
           <Button disabled={!selectedInvoiceId || !waiveAmount || mutationBusy} onClick={() => selectedInvoiceId && confirmAction(t('slice2.confirm.waive')) && waiveInvoiceMutation.mutate({ id: selectedInvoiceId, payload: { amount: Number(waiveAmount), reason: invoiceActionReason || t('success.waiveDefaultReason') } }, { onSuccess: () => setWorkspaceSuccess(t('success.balanceWaived')) })}>{t('slice2.actions.waive')}</Button>
+          <TaxInvoicePanel invoiceId={selectedInvoiceId} disabled={mutationBusy} />
         </div>
         {typeof waiveBalance === 'number' && waiveBalance > 0 ? (
           <p className='mt-2 text-xs text-text-secondary'>{t('lookups.waivePrefilled')}</p>
@@ -1182,6 +1184,9 @@ export default function FeesFinancePage({ initialTab = 'overview' }: FeesFinance
               balance: invoiceDetailsQuery.data.balanceAmount,
             })}
           </p>
+          <div className='mt-3'>
+            <TaxInvoicePanel invoiceId={invoiceDetailsQuery.data.id} />
+          </div>
         </section>
       ) : null}
 

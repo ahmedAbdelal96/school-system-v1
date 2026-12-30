@@ -37,7 +37,8 @@
     "timetableRoom": "Room timetable",
     "timetableSection": "Section timetable",
     "timetableTeacher": "Teacher timetable",
-    "gradeRecords": "Grade records"
+    "gradeRecords": "Grade records",
+    "taxInvoice": "Fee tax invoice"
   },
   "gov": {
     "academicYear": "Academic year",
@@ -125,7 +126,8 @@
   },
   "nav": {
     "govOutputs": "Government outputs",
-    "printingIdentity": "Print identity"
+    "printingIdentity": "Print identity",
+    "taxSettings": "Tax settings"
   },
   "preview": {
     "copies": "Copies",
@@ -163,5 +165,57 @@
     "classesCount": "Classes",
     "male": "Male",
     "female": "Female"
+  },
+  "tax": {
+    "title": "Tax settings",
+    "description": "Tax data shown on fee invoices: ZATCA for Saudi/Gulf, ETA for Egypt. Set once here, next to the print identity.",
+    "openAction": "Tax settings (ZATCA / ETA)",
+    "country": "School tax country",
+    "countryPlaceholder": "Choose the country",
+    "countrySearch": "Search for a country…",
+    "countryEmpty": "No matching country",
+    "countries": {
+      "EG": "Egypt",
+      "SA": "Saudi Arabia",
+      "AE": "UAE",
+      "KW": "Kuwait",
+      "QA": "Qatar",
+      "OM": "Oman",
+      "BH": "Bahrain",
+      "GULF": "Gulf (general)"
+    },
+    "zatcaTitle": "VAT & ZATCA",
+    "zatcaSubtitle": "Used to compute tax on the fee invoice and generate its QR code on the server once configured. Filling this in alone is not official approval from any authority.",
+    "vatNumber": "School VAT number",
+    "vatNumberHint": "As officially registered; shown on the tax invoice.",
+    "vatRate": "VAT rate",
+    "vatRateHint": "As charged in your country, e.g. 15 means 15%.",
+    "saudiTreatment": "Saudi student treatment",
+    "nonSaudiTreatment": "Non-Saudi student treatment",
+    "treatmentPlaceholder": "Choose the treatment",
+    "treatmentSearch": "Search…",
+    "treatmentEmpty": "No matching treatment",
+    "treatments": {
+      "standard": "Standard rate",
+      "zero": "Zero-rated",
+      "exempt": "Exempt"
+    },
+    "treatmentHint": "Applied to fee invoices by the student's nationality as recorded in their file.",
+    "etaTitle": "ETA e-invoice (Egypt)",
+    "etaSubtitle": "Seller data the ETA document needs. Actual submission to the tax authority is not enabled yet.",
+    "etaStatusOff": "Not enabled",
+    "etaStatusOn": "Enabled in settings",
+    "etaNotEnabledTitle": "ETA submission is not enabled yet",
+    "etaNotEnabledBody": "Saving the seller data here prepares the invoice document for JSON export from the fees screen, but sends nothing to the tax authority and is not official approval. Later activation needs official credentials configured on the server by technical administration — no keys or certificates are entered in this interface.",
+    "sellerTaxId": "Seller tax ID",
+    "sellerNameAr": "Seller name (Arabic)",
+    "activityCode": "Activity code",
+    "branchCode": "Branch code",
+    "save": "Save tax settings",
+    "saving": "Saving…",
+    "saved": "Tax settings saved; they will appear on upcoming fee invoices.",
+    "saveError": "Could not save the tax settings.",
+    "unsaved": "You have unsaved changes",
+    "invalidVatRate": "The VAT rate must be a number between 0 and 100."
   }
 }

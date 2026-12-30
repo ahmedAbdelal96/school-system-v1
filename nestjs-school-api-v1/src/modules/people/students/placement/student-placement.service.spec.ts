@@ -114,7 +114,7 @@ describe('StudentPlacementService', () => {
     ).toContain('FOR UPDATE');
   });
 
-  it('reads only pending enrollments without a class assignment', async () => {
+  it('reads only pending/second-round enrollments without a class assignment', async () => {
     const { service, prisma } = makeService();
 
     const result = await service.getPending(schoolId, {
@@ -130,7 +130,7 @@ describe('StudentPlacementService', () => {
           schoolId,
           academicYearId: yearId,
           gradeLevelId: gradeId,
-          placementStatus: 'pending',
+          placementStatus: { in: ['pending', 'second_round'] },
           classId: null,
         }),
         skip: 25,

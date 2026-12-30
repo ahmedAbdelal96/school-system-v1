@@ -264,7 +264,7 @@ export class StudentPlacementService {
       await this.lockStudent(tx, dto.studentId, schoolId);
       const enrollment = await this.lockEnrollment(tx, schoolId, dto.studentId, dto.academicYearId);
       this.assertEnrollment(enrollment, dto.gradeLevelId, 'assign');
-      if (enrollment.placementStatus !== 'pending' || enrollment.classId) {
+      if (!['pending', 'second_round'].includes(enrollment.placementStatus) || enrollment.classId) {
         throw new ConflictException('Student enrollment is already assigned');
       }
       const effectiveDate = this.validateEffectiveDate(dto.effectiveDate, context.year);
@@ -423,7 +423,7 @@ export class StudentPlacementService {
       }
       for (const enrollment of enrollments) {
         this.assertEnrollment(enrollment, dto.gradeLevelId, 'assign');
-        if (enrollment.placementStatus !== 'pending' || enrollment.classId)
+        if (!['pending', 'second_round'].includes(enrollment.placementStatus) || enrollment.classId)
           throw new ConflictException('All students must be pending placement');
       }
       const effectiveDate = this.validateEffectiveDate(dto.effectiveDate, context.year);

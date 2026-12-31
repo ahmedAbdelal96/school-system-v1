@@ -68,6 +68,10 @@ export const feesFinanceApi = {
     httpClient.get<PaymentChannelsResponse>(`${BASE_URL}/payment-channels`),
   updatePaymentChannels: (enabledChannels: string[]) =>
     httpClient.patch<PaymentChannelsResponse>(`${BASE_URL}/payment-channels`, { enabledChannels }),
+  createCheckoutSession: (payload: {
+    studentId: string; invoiceIds: string[]; amount: number;
+    currency?: string; channel?: string; idempotencyKey?: string;
+  }) => httpClient.post(`${BASE_URL}/checkout-session`, payload),
   getCollectionOverview: () =>
     httpClient.get<CollectionOverview>(`${BASE_URL}/collection-overview`),
   createStructure: (payload: CreateFeeStructureDto) =>

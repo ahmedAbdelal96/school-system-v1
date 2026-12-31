@@ -90,7 +90,7 @@ const ROLE_ROUTE_ACCESS: Record<string, string[]> = {
     "/parent",
   ],
   Librarian: ["/staff", "/notifications", "/profile", "/admin/library", "/admin/reports/library"],
-  Accountant: ["/staff", "/notifications", "/profile", "/admin/fees-finance", "/admin/reports/finance"],
+  Accountant: ["/staff", "/notifications", "/profile", "/admin/fees-finance", "/admin/reports/finance", "/admin/finance-expenses", "/admin/finance-purchases", "/admin/income-statement"],
   Nurse: ["/staff", "/notifications", "/profile", "/admin/medical-records", "/admin/students", "/admin/reports/medical"],
   BusDriver: ["/driver", "/staff/requests", "/notifications", "/profile"],
   CafeteriaStaff: ["/staff", "/notifications", "/profile", "/admin/cafeteria"],
@@ -207,6 +207,8 @@ function getRedirectByRole(role: string, locale: string): string {
     case "Guest":
       return `/${locale}/guest`;
     case "Accountant":
+      // مكتب المحاسب: شاشة واحدة هي بيت المحاسب الافتراضي عند الدخول.
+      return `/${locale}/admin/fees-finance/desk`;
     case "HR":
     case "Librarian":
     case "Nurse":
@@ -372,7 +374,7 @@ export default async function middleware(
     // Specialized staff may open only their own slice of the admin screens;
     // the API still enforces role permissions per endpoint.
     const ROLE_ADMIN_PREFIXES: Record<string, string[]> = {
-      Accountant: ['/admin/fees-finance', '/admin/reports/finance'],
+      Accountant: ['/admin/fees-finance', '/admin/reports/finance', '/admin/finance-expenses', '/admin/finance-purchases', '/admin/income-statement'],
       Librarian: ['/admin/library', '/admin/reports/library'],
       Nurse: ['/admin/medical-records', '/admin/students', '/admin/reports/medical'],
       CafeteriaStaff: ['/admin/cafeteria'],

@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
@@ -22,6 +22,8 @@ type AsyncFilterComboboxProps = {
   loadOptions: (search: string) => Promise<ComboboxOption[]>;
   /** Resolve the label for a value set externally (preset / edit form). */
   resolveLabel?: (value: string) => Promise<string | undefined>;
+  autoFocus?: boolean;
+  enterPicksFirst?: boolean;
 };
 
 export default function AsyncFilterCombobox({
@@ -38,6 +40,8 @@ export default function AsyncFilterCombobox({
   onChange,
   loadOptions,
   resolveLabel,
+  autoFocus = false,
+  enterPicksFirst = false,
 }: AsyncFilterComboboxProps) {
   const locale = useLocale();
   const [search, setSearch] = useState('');
@@ -161,6 +165,8 @@ export default function AsyncFilterCombobox({
         searchValue={search}
         allowClear={allowClear}
         disabled={disabled}
+        autoFocus={autoFocus}
+        enterPicksFirst={enterPicksFirst}
       />
     </div>
   );

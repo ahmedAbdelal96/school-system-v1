@@ -5,11 +5,13 @@ import React from "react";
 // Accountant navigation — absolute paths to real, API-backed screens only.
 export const accountantNavigation: NavigationConfig = {
   main: [
+    { key: "feesFinanceDesk", icon: <Icons.Money />, path: "/admin/fees-finance/desk" },
     { key: "dashboard", icon: <Icons.Dashboard />, path: "/staff" },
     {
       key: "feesFinance",
       icon: <Icons.Fees />,
       subItems: [
+        { key: "feesFinanceDesk", path: "/admin/fees-finance/desk" },
         { key: "feesFinanceOverview", path: "/admin/fees-finance" },
         { key: "feesFinancePayments", path: "/admin/fees-finance/payments" },
         { key: "feesFinancePaymentPlans", path: "/admin/fees-finance/payment-plans" },

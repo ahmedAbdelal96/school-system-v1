@@ -13,7 +13,8 @@ export type RoleHomeAction = {
 
 export const ROLE_HOME_ACTIONS: Record<string, RoleHomeAction[]> = {
   Accountant: [
-    { key: "collectFees", path: "/admin/fees-finance/payments", primary: true },
+    { key: "accountantDesk", path: "/admin/fees-finance/desk", primary: true },
+    { key: "collectFees", path: "/admin/fees-finance/payments" },
     { key: "wallet", path: "/admin/fees-finance/wallet" },
     { key: "dayClose", path: "/admin/fees-finance/day-close" },
     { key: "financeReports", path: "/admin/reports/finance" },

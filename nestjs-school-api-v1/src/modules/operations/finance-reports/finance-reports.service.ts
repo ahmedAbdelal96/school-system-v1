@@ -491,7 +491,8 @@ export class FinanceReportsService {
     };
     const totalCreditAdjustments = this.toMoney(
       adjustments
-        .filter((row) => row.type === 'Credit')
+        // Credit-applied is settlement of held money, not a discount.
+        .filter((row) => row.type === 'Credit' && (row.auditMeta as any)?.action !== 'STUDENT_CREDIT_APPLIED')
         .reduce((sum, row) => sum + appliedCredit(row), 0),
     );
     const totalStudentCreditFromAdjustments = this.toMoney(

@@ -55,7 +55,8 @@
     "addMedicalRecord": "Add Record",
     "platformOps": "Selling & Operations",
     "notifications": "Notifications",
-    "profile": "My profile"
+    "profile": "My profile",
+    "feesFinanceDesk": "Accountant desk"
   },
   "academic": {
     "title": "Academics",
@@ -234,7 +235,8 @@
     "finance": "Fees & Wallet",
     "wallet": "Student Wallets",
     "walletReview": "Wallet Top-up Review",
-    "adminOperations": "Daily admin operations"
+    "adminOperations": "Daily admin operations",
+    "feesFinanceDesk": "Accountant desk"
   },
   "reports": {
     "title": "Reports",
@@ -361,7 +363,8 @@
       "complaints": "Student & parent complaints",
       "partnerHome": "Partner home",
       "guestHome": "My home",
-      "auditLogs": "Audit trail — who did what, when"
+      "auditLogs": "Audit trail — who did what, when",
+      "accountantDesk": "Accountant desk — one screen"
     }
   }
 }

@@ -23,7 +23,7 @@ import { PaymentMethod } from '@prisma/client';
 @ApiBearerAuth()
 @Controller('wallet')
 @Auth({
-  roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant'],
+  roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
   requireSchoolAccess: true,
 })
 export class WalletController {

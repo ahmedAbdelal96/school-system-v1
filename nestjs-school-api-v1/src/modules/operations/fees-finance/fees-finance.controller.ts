@@ -18,6 +18,7 @@ import { DigitalTuitionCheckoutService } from './services/digital-tuition-checko
 import { PaymentPlanService } from './services/payment-plan.service';
 import { PaymentChannelsService } from './services/payment-channels.service';
 import { CollectionOverviewService } from './services/collection-overview.service';
+import { AccountantDeskService } from './services/accountant-desk.service';
 import { TaxService } from '../../platform/printing/services/tax.service';
 import {
   CreateAdjustmentDto,
@@ -64,6 +65,7 @@ export class FeesFinanceController {
     private readonly paymentPlanService: PaymentPlanService,
     private readonly paymentChannelsService: PaymentChannelsService,
     private readonly collectionOverviewService: CollectionOverviewService,
+    private readonly accountantDeskService: AccountantDeskService,
     private readonly taxService: TaxService,
   ) {}
 
@@ -499,6 +501,65 @@ export class FeesFinanceController {
     return this.collectionOverviewService.overview(scopedSchoolId);
   }
 
+
+  /** مكتب المحاسب — شاشة واحدة: نظرة اليوم والطابور وإغلاقي. */
+  @Get('desk/today')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({ summary: 'مكتب المحاسب: تحصيل اليوم والمتأخرات ومستحق اليوم ومصاريف اليوم ومتوقع إغلاقي' })
+  getDeskToday(@CurrentUser() user: any, @CurrentSchool() schoolId?: string) {
+    const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
+    return this.accountantDeskService.today(scopedSchoolId, user);
+  }
+
+  @Get('desk/students')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({ summary: 'مكتب المحاسب: بحث طالب بالاسم أو الكود أو الفصل' })
+  searchDeskStudents(
+    @Query('search') search: string,
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
+    return this.accountantDeskService.searchStudents(scopedSchoolId, search || '');
+  }
+
+  @Get('desk/student/:studentId')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({ summary: 'مكتب المحاسب: مستحقات الطالب وفواتيره وأقساطه وإخوته ومحفظته ورصيده الدائن' })
+  getDeskStudent(
+    @Param('studentId') studentId: string,
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
+    return this.accountantDeskService.student(scopedSchoolId, studentId);
+  }
+
+  @Post('desk/student/:studentId/apply-credit')
+  @Auth({
+    roles: ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'],
+    requireSchoolAccess: true,
+  })
+  @ApiOperation({ summary: 'تطبيق رصيد الطالب الدائن على فاتورة بقيد دفتري موثق' })
+  applyDeskCredit(
+    @Param('studentId') studentId: string,
+    @Body() dto: { invoiceId: string; amount?: number; idempotencyKey?: string },
+    @CurrentUser() user: any,
+    @CurrentSchool() schoolId?: string,
+  ) {
+    const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
+    return this.accountantDeskService.applyCredit(scopedSchoolId, studentId, dto, user);
+  }
+
   @Post('checkout-session')
   @ApiOperation({ summary: 'Create 1-click digital checkout session for tuition settlement' })
   createCheckoutSession(
@@ -507,7 +568,7 @@ export class FeesFinanceController {
     @CurrentSchool() schoolId?: string,
   ) {
     const scopedSchoolId = this.service.resolveSchoolScope(user, schoolId);
-    return this.digitalTuitionCheckoutService.createCheckoutSession(user.id, scopedSchoolId, dto);
+    return this.digitalTuitionCheckoutService.createCheckoutSession(user.id, scopedSchoolId, dto, user.roles || []);
   }
 
   @Get('checkout-session/:id')

@@ -3095,6 +3095,173 @@ export class FeesFinanceService {
       };
     });
   }
+
+  /**
+   * تطبيق رصيد الطالب الدائن على فاتورة (مكتب المحاسب).
+   * Consumes open fee_student_credits FIFO (oldest first), settles the
+   * invoice installments earliest-due first, and posts
+   * DEBIT student-credit liability (2150) / CREDIT student receivable
+   * (1400). It is the student's own held money — never a discount and
+   * never silent netting. Idempotent by idempotencyKey when supplied.
+   */
+  async applyStudentCreditToInvoice(schoolId, studentId, dto, user) {
+    const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
+    const roles = this.toRoleList(user);
+    if (
+      !roles.some((role) => [...FINANCE_CONTROL_ROLES, 'Accountant'].includes(role))
+    ) {
+      throw new ForbiddenException('غير مسموح بتطبيق الرصيد الدائن');
+    }
+    if (!dto?.invoiceId) throw new BadRequestException('اختر الفاتورة أولًا');
+    const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
+    const win = await schoolWindowFor(this.prisma, scopedSchoolId);
+    await this.assertDateNotClosed(win.dateOnly, scopedSchoolId, null, user?.id);
+    const idempotencyKey = dto.idempotencyKey?.trim() || null;
+    return this.prisma.$transaction(async (tx) => {
+      if (idempotencyKey) {
+        const prior = await tx.feeAdjustments.findFirst({
+          where: { schoolId: scopedSchoolId, studentId, invoiceId: dto.invoiceId },
+          orderBy: { createdAt: 'desc' },
+        });
+        const meta: any = prior?.auditMeta;
+        if (prior && meta?.action === 'STUDENT_CREDIT_APPLIED' && meta?.idempotencyKey === idempotencyKey) {
+          return {
+            adjustmentId: prior.id,
+            appliedAmount: meta.appliedToInvoiceAmount,
+            invoiceBalanceAfter: meta.invoiceBalanceAfter ?? null,
+            creditRemainingAfter: meta.creditRemainingAfter ?? null,
+            replayed: true,
+          };
+        }
+      }
+      await this.lockInvoiceRow(tx, dto.invoiceId, scopedSchoolId);
+      const invoice = await tx.feeInvoices.findFirst({
+        where: { id: dto.invoiceId, studentId, schoolId: scopedSchoolId },
+      });
+      if (!invoice) throw new NotFoundException('الفاتورة غير موجودة لهذا الطالب');
+      if (invoice.isVoided || invoice.isLocked) {
+        throw new BadRequestException('لا يمكن تطبيق رصيد على فاتورة ملغاة أو مقفلة');
+      }
+      const balance = Math.max(0, this.decimalToNumber(invoice.balanceAmount));
+      if (balance <= 0) throw new BadRequestException('الفاتورة مسددة بالفعل، لا مستحق عليها');
+      const credits = await tx.feeStudentCredits.findMany({
+        where: { schoolId: scopedSchoolId, studentId, remainingAmount: { gt: 0 } },
+        orderBy: { createdAt: 'asc' },
+      });
+      const creditTotal = this.toMoney(
+        credits.reduce((sum, c) => sum + this.decimalToNumber(c.remainingAmount), 0),
+      );
+      if (creditTotal <= 0) throw new BadRequestException('لا يوجد رصيد دائن لهذا الطالب');
+      const requested = dto.amount != null ? this.toMoney(dto.amount) : Math.min(balance, creditTotal);
+      if (!(requested > 0)) throw new BadRequestException('مبلغ التطبيق يجب أن يكون أكبر من صفر');
+      if (requested > balance) {
+        throw new BadRequestException('مبلغ التطبيق أكبر من مستحق الفاتورة');
+      }
+      if (requested > creditTotal) {
+        throw new BadRequestException('مبلغ التطبيق أكبر من الرصيد الدائن المتاح');
+      }
+      // Consume credits FIFO.
+      let remaining = requested;
+      const consumed: Array<{ creditId: string; amount: number }> = [];
+      for (const credit of credits) {
+        if (remaining <= 0) break;
+        const available = this.decimalToNumber(credit.remainingAmount);
+        const take = Math.min(available, remaining);
+        const nextRemaining = this.toMoney(available - take);
+        await tx.feeStudentCredits.update({
+          where: { id: credit.id },
+          data: {
+            remainingAmount: this.toDecimal(nextRemaining),
+            status: nextRemaining <= 0 ? 'APPLIED' : 'PARTIALLY_APPLIED',
+          },
+        });
+        consumed.push({ creditId: credit.id, amount: take });
+        remaining = this.toMoney(remaining - take);
+      }
+      const appliedToInstallments = await this.distributeAdjustmentToInstallments(
+        tx, invoice, 'Credit', requested, win.dateOnly, scopedSchoolId,
+      );
+      const reason = `تطبيق رصيد دائن على الفاتورة ${invoice.invoiceNumber}`;
+      const adjustment = await tx.feeAdjustments.create({
+        data: {
+          schoolId: scopedSchoolId,
+          invoiceId: invoice.id,
+          studentId,
+          type: 'Credit',
+          amount: this.toDecimal(requested),
+          currency,
+          reason,
+          effectiveDate: win.dateOnly,
+          createdBy: user?.id,
+          auditMeta: {
+            action: 'STUDENT_CREDIT_APPLIED',
+            byUserId: user?.id || null,
+            idempotencyKey,
+            appliedToInvoiceAmount: requested,
+            appliedToInstallmentsAmount: appliedToInstallments,
+            consumedCredits: consumed,
+            createdAt: new Date().toISOString(),
+          },
+        },
+      });
+      const creditCode = await this.resolveMappedLedgerCode(
+        tx, scopedSchoolId, 'STUDENT_CREDIT', '2150',
+        `Student credit liability mapping is missing for credit application ${adjustment.id}`,
+      );
+      const receivableCode = await this.resolveMappedLedgerCode(
+        tx, scopedSchoolId, 'STUDENT_RECEIVABLE', '1400',
+        `Student receivable mapping is missing for credit application ${adjustment.id}`,
+      );
+      await this.ensureLedgerAccounts(tx, scopedSchoolId, [creditCode, receivableCode]);
+      try {
+        await this.ledgerService.createJournal(
+          {
+            schoolId: scopedSchoolId,
+            journalDate: win.dateOnly,
+            sourceType: 'FeeStudentCredit',
+            sourceId: adjustment.id,
+            sourceEventType: 'APPLIED',
+            description: reason,
+            sourceIdempotencyKey: `ledger:fee-student-credit-applied:${adjustment.id}`,
+            createdBy: user?.id ?? null,
+            lines: [
+              { accountCode: creditCode, direction: 'DEBIT', amount: requested, studentId, invoiceId: invoice.id, adjustmentId: adjustment.id, memo: reason },
+              { accountCode: receivableCode, direction: 'CREDIT', amount: requested, studentId, invoiceId: invoice.id, adjustmentId: adjustment.id, memo: reason },
+            ],
+          },
+          tx,
+        );
+      } catch (error) {
+        await this.handleLedgerFailure(tx, scopedSchoolId, 'فشل ترحيل قيد تطبيق الرصيد الدائن', error);
+      }
+      await this.recomputeInvoiceState(tx, invoice.id, scopedSchoolId);
+      const updated = await tx.feeInvoices.findFirst({
+        where: { id: invoice.id, schoolId: scopedSchoolId },
+        select: { balanceAmount: true },
+      });
+      const creditRemainingAfter = this.toMoney(creditTotal - requested);
+      await tx.feeAdjustments.updateMany({
+        where: { id: adjustment.id, schoolId: scopedSchoolId },
+        data: {
+          auditMeta: {
+            ...(adjustment.auditMeta as any),
+            invoiceBalanceAfter: updated ? this.decimalToNumber(updated.balanceAmount) : null,
+            creditRemainingAfter,
+          },
+        },
+      });
+      return {
+        adjustmentId: adjustment.id,
+        appliedAmount: requested,
+        appliedToInstallmentsAmount: appliedToInstallments,
+        invoiceBalanceAfter: updated ? this.decimalToNumber(updated.balanceAmount) : null,
+        creditRemainingAfter,
+        consumedCredits: consumed,
+        replayed: false,
+      };
+    });
+  }
+
   async recalculateOverdue(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
@@ -3221,14 +3388,31 @@ export class FeesFinanceService {
       data,
     };
   }
+  /**
+   * Day close: control roles close anyone/school-wide; an Accountant
+   * (the cashier at the desk) closes ONLY their own day.
+   */
+  resolveDayCloseCashier(user, requestedCashierUserId) {
+    const roles = this.toRoleList(user);
+    if (roles.some((role) => FINANCE_CONTROL_ROLES.includes(role))) {
+      return requestedCashierUserId || undefined;
+    }
+    if (roles.includes('Accountant')) {
+      if (requestedCashierUserId && requestedCashierUserId !== user?.id) {
+        throw new ForbiddenException('المحاسب يغلق يومه هو فقط');
+      }
+      return user?.id;
+    }
+    throw new ForbiddenException('You are not allowed to perform finance control actions');
+  }
   async getDayCloseSummary(query, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
-    this.requireControlRole(user);
-    return this.buildDayCloseSummary(scopedSchoolId, query.date, query.cashierUserId);
+    const cashierUserId = this.resolveDayCloseCashier(user, query.cashierUserId);
+    return this.buildDayCloseSummary(scopedSchoolId, query.date, cashierUserId);
   }
   async closeDay(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
-    this.requireControlRole(user);
+    dto = { ...dto, cashierUserId: this.resolveDayCloseCashier(user, dto.cashierUserId) };
     const timeZone = await resolveSchoolTimeZone(this.prisma, scopedSchoolId);
     const win = schoolWindowForDate(String(dto.date).slice(0, 10), timeZone);
     const cashierKey = dto.cashierUserId || '';
@@ -3587,17 +3771,23 @@ export class FeesFinanceService {
           a.type === 'Credit' && typeof meta?.excessCreditAmount === 'number'
             ? new Prisma.Decimal(meta.excessCreditAmount)
             : new Prisma.Decimal(0);
-        invoicedTotal =
-          a.type === 'Credit' ? invoicedTotal.minus(applied) : invoicedTotal.plus(applied);
+        const isCreditApplied = meta?.action === 'STUDENT_CREDIT_APPLIED';
+        // Applying held credit settles the invoice with money already
+        // counted when the credit was created: net statement balance is
+        // unchanged, and it is not a discount on the invoiced total.
+        if (!isCreditApplied) {
+          invoicedTotal =
+            a.type === 'Credit' ? invoicedTotal.minus(applied) : invoicedTotal.plus(applied);
+        }
         if (applied.gt(0)) {
           entries.push({
             id: `adj-${a.id}`,
             date: a.effectiveDate,
-            entryType: 'ADJUSTMENT',
+            entryType: isCreditApplied ? ('STUDENT_CREDIT_APPLIED' as any) : 'ADJUSTMENT',
             direction: a.type === 'Credit' ? 'CREDIT' : 'DEBIT',
             amount: applied,
             balanceAfter: 0,
-            reference: a.type,
+            reference: isCreditApplied ? 'تطبيق رصيد دائن' : a.type,
             note: a.reason,
           });
         }
@@ -3640,10 +3830,12 @@ export class FeesFinanceService {
         note: credit.reason,
       });
     }
-    const order = { INVOICE: 0, ADJUSTMENT: 1, PAYMENT: 2, REVERSAL: 3, STUDENT_CREDIT: 4 };
+    const order = { INVOICE: 0, ADJUSTMENT: 1, PAYMENT: 2, REVERSAL: 3, STUDENT_CREDIT: 4, STUDENT_CREDIT_APPLIED: 5 };
     entries.sort((a, b) => a.date.getTime() - b.date.getTime() || order[a.entryType] - order[b.entryType] || a.id.localeCompare(b.id));
     for (const entry of entries) {
-      runningBalance = entry.direction === 'DEBIT' ? runningBalance.plus(entry.amount) : runningBalance.minus(entry.amount);
+      if ((entry.entryType as string) !== 'STUDENT_CREDIT_APPLIED') {
+        runningBalance = entry.direction === 'DEBIT' ? runningBalance.plus(entry.amount) : runningBalance.minus(entry.amount);
+      }
       entry.balanceAfter = runningBalance.toNumber();
     }
     const filtered = entries
@@ -4672,7 +4864,8 @@ export class FeesFinanceService {
     });
     const creditAdjustments = this.toMoney(
       adjustments
-        .filter((a: any) => a.type === 'Credit')
+        // Applying held student credit is a settlement, not a discount.
+        .filter((a: any) => a.type === 'Credit' && a.auditMeta?.action !== 'STUDENT_CREDIT_APPLIED')
         .reduce((sum: number, a: any) => sum + this.decimalToNumber(a.amount), 0),
     );
     const debitAdjustments = this.toMoney(

@@ -55,7 +55,8 @@
     "addMedicalRecord": "إضافة سجل",
     "platformOps": "منصة البيع والتشغيل",
     "notifications": "الإشعارات",
-    "profile": "ملفي الشخصي"
+    "profile": "ملفي الشخصي",
+    "feesFinanceDesk": "مكتب المحاسب"
   },
   "academic": {
     "title": "الشؤون الأكاديمية",
@@ -234,7 +235,8 @@
     "finance": "الرسوم والمحفظة",
     "wallet": "محافظ الطلاب",
     "walletReview": "مراجعة شحن المحافظ",
-    "adminOperations": "تشغيل الإدارة اليومي"
+    "adminOperations": "تشغيل الإدارة اليومي",
+    "feesFinanceDesk": "مكتب المحاسب"
   },
   "reports": {
     "title": "التقارير",
@@ -361,7 +363,8 @@
       "complaints": "شكاوى الطلاب وأولياء الأمور",
       "partnerHome": "بيت الشريك",
       "guestHome": "صفحتي",
-      "auditLogs": "سجل التدقيق — من فعل ماذا متى"
+      "auditLogs": "سجل التدقيق — من فعل ماذا متى",
+      "accountantDesk": "مكتب المحاسب — شاشة واحدة"
     }
   }
 }

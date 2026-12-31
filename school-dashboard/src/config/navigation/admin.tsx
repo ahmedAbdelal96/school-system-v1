@@ -138,6 +138,7 @@ export const adminNavigation: NavigationConfig = {
       key: "feesFinance",
       icon: <Icons.Fees />,
       subItems: [
+        { key: "feesFinanceDesk", path: "/fees-finance/desk" },
         { key: "feesFinanceOverview", path: "/fees-finance" },
         { key: "feesFinancePaymentPlans", path: "/fees-finance/payment-plans" },
         { key: "feesFinancePayments", path: "/fees-finance/payments" },

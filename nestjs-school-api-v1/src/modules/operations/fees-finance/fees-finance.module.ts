@@ -9,6 +9,7 @@ import { DigitalTuitionCheckoutService } from './services/digital-tuition-checko
 import { PaymentPlanService } from './services/payment-plan.service';
 import { PaymentChannelsService } from './services/payment-channels.service';
 import { CollectionOverviewService } from './services/collection-overview.service';
+import { AccountantDeskService } from './services/accountant-desk.service';
 import { StudentsModule } from '../../people/students/students.module';
 import { WalletFundingModule } from '../wallet-funding/wallet-funding.module';
 import { PrintingModule } from '../../platform/printing/printing.module';
@@ -30,6 +31,7 @@ import { PrintingModule } from '../../platform/printing/printing.module';
     PaymentPlanService,
     PaymentChannelsService,
     CollectionOverviewService,
+    AccountantDeskService,
   ],
   exports: [
     FeesFinanceService,
@@ -38,6 +40,7 @@ import { PrintingModule } from '../../platform/printing/printing.module';
     PaymentPlanService,
     PaymentChannelsService,
     CollectionOverviewService,
+    AccountantDeskService,
   ],
 })
 export class FeesFinanceModule {}

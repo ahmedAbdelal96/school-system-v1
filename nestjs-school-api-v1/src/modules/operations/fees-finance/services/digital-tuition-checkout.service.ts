@@ -76,6 +76,7 @@ export class DigitalTuitionCheckoutService {
     parentUserId: string,
     schoolId: string,
     dto: CreateDigitalCheckoutSessionDto,
+    actorRoles: string[] = [],
   ): Promise<DigitalCheckoutSessionResponseDto> {
     // Country channel first: unconfigured/disabled channels fail closed
     // with a clear Arabic message; no fake checkout button or URL.
@@ -95,7 +96,12 @@ export class DigitalTuitionCheckoutService {
       throw new BadRequestException('اختر فاتورة واحدة على الأقل للسداد');
     }
 
-    await this.feesFinanceService.assertParentChildLink(parentUserId, dto.studentId, schoolId);
+    // Staff at the accountant desk create the link for the parent;
+    // parents must be linked to the child.
+    const staffRoles = ['Superadmin', 'ITSupport', 'Admin', 'Manager', 'Accountant'];
+    if (!actorRoles.some((role) => staffRoles.includes(role))) {
+      await this.feesFinanceService.assertParentChildLink(parentUserId, dto.studentId, schoolId);
+    }
 
     // One live checkout per student+invoice set: a second link for the
     // same invoices is how double electronic payments happen.

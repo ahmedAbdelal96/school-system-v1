@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronsUpDown, X } from 'lucide-react';
@@ -26,6 +26,10 @@ type SearchableComboboxProps = {
   className?: string;
   allowClear?: boolean;
   menuPosition?: 'overlay' | 'inline';
+  /** Open focused on mount (cashier desk search). */
+  autoFocus?: boolean;
+  /** Enter in the search box picks the first result. */
+  enterPicksFirst?: boolean;
 };
 
 export function SearchableCombobox({
@@ -44,8 +48,10 @@ export function SearchableCombobox({
   className,
   allowClear = false,
   menuPosition = 'overlay',
+  autoFocus = false,
+  enterPicksFirst = false,
 }: SearchableComboboxProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(autoFocus);
   const [internalSearch, setInternalSearch] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -148,6 +154,14 @@ export function SearchableCombobox({
               ref={inputRef}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (enterPicksFirst && event.key === 'Enter' && filteredOptions[0]) {
+                  event.preventDefault();
+                  onChange(filteredOptions[0].value, filteredOptions[0]);
+                  setIsOpen(false);
+                }
+                if (event.key === 'Escape') setIsOpen(false);
+              }}
               placeholder={searchPlaceholder}
               className={cn(
                 'h-10 w-full rounded-md border px-3 text-sm',

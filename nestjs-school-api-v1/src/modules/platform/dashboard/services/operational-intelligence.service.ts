@@ -17,6 +17,12 @@ import { AcademicContextService } from '../../../academics/academic-years/servic
 import { pendingPlacementWhere } from '../../../people/students/placement/pending-placement-where';
 import { attendanceRate } from '../attendance-rate';
 import { financePercentage } from '../finance-percentage';
+import {
+  collectedInPeriod,
+  outstandingTotal,
+  overdueAging,
+  schoolWindowFor,
+} from '../../../../common/finance/finance-definitions';
 
 @Injectable()
 export class OperationalIntelligenceService {
@@ -112,32 +118,32 @@ export class OperationalIntelligenceService {
         today,
         tomorrow,
       ),
-      this.prisma.$queryRawUnsafe<
-        Array<{
-          total_billed: string | number | null;
-          total_collected: string | number | null;
-          total_outstanding: string | number | null;
-          overdue_60_plus_amount: string | number | null;
-          delinquent_student_count: string | number | bigint | null;
-        }>
-      >(
-        `SELECT
-           COALESCE(SUM(inv."totalAmount"), 0)::numeric(14,2) AS total_billed,
-           COALESCE(SUM(inv."paidAmount"), 0)::numeric(14,2) AS total_collected,
-           COALESCE(SUM(inv."balanceAmount"), 0)::numeric(14,2) AS total_outstanding,
-           COALESCE(SUM(CASE 
-             WHEN inv."balanceAmount" > 0 AND inv."dueDate" < $2::timestamp 
-              AND (EXTRACT(EPOCH FROM ($2::timestamp - inv."dueDate")) / 86400) > 60 
-             THEN inv."balanceAmount" ELSE 0 END), 0)::numeric(14,2) AS overdue_60_plus_amount,
-           COUNT(DISTINCT CASE 
-             WHEN inv."balanceAmount" > 0 AND inv."dueDate" < $2::timestamp 
-              AND (EXTRACT(EPOCH FROM ($2::timestamp - inv."dueDate")) / 86400) > 60 
-             THEN inv."studentId" END) AS delinquent_student_count
-         FROM "fee_invoices" inv
-         WHERE inv."schoolId" = $1::uuid AND inv."isVoided" = false`,
-        schoolId,
-        now,
-      ),
+      (async () => {
+        const win = await schoolWindowFor(this.prisma, schoolId);
+        const [billedAgg, collected, aging, outstanding] = await Promise.all([
+          this.prisma.feeInvoices.aggregate({
+            where: { schoolId, isVoided: false },
+            _sum: { totalAmount: true, balanceAmount: true },
+          }),
+          collectedInPeriod(
+            this.prisma,
+            schoolId,
+            new Date('2000-01-01T00:00:00.000Z'),
+            win.endUtc,
+          ),
+          overdueAging(this.prisma, { schoolId }, win.dateOnly),
+          outstandingTotal(this.prisma, { schoolId }),
+        ]);
+        return [
+          {
+            total_billed: Number(billedAgg._sum.totalAmount || 0),
+            total_collected: collected.net,
+            total_outstanding: outstanding,
+            overdue_60_plus_amount: aging.over60Days,
+            delinquent_student_count: aging.studentsOver60Days,
+          },
+        ];
+      })(),
       this.prisma.$queryRawUnsafe<
         Array<{
           multi_child_family_count: string | number | bigint | null;

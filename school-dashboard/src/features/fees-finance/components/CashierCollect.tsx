@@ -340,8 +340,29 @@ export function ReceiptCard({ receipt }: { receipt: FeeReceipt }) {
     [t('cashier.invoice'), `${receipt.invoiceTitle || ''} ${receipt.invoiceNumber}`.trim()],
     [t('cashier.method'), t(`payments.methods.${methodKey(receipt.method)}` as never)],
     [t('cashier.paidAmount'), formatMoney(locale, receipt.amount, receipt.currency)],
+    ...(receipt.reversalStatus && receipt.reversalStatus !== 'NONE'
+      ? [
+          [
+            locale.startsWith('ar') ? 'حالة العكس' : 'Reversal status',
+            locale.startsWith('ar')
+              ? receipt.reversalStatusAr || receipt.reversalStatus
+              : receipt.reversalStatus,
+          ] as [string, string],
+          [
+            locale.startsWith('ar') ? 'الصافي الساري من هذه الدفعة' : 'Net valid amount',
+            formatMoney(locale, receipt.netAmount ?? receipt.amount, receipt.currency),
+          ] as [string, string],
+        ]
+      : []),
     ...(receipt.invoiceBalanceAfter != null
-      ? [[t('cashier.balanceAfter'), formatMoney(locale, receipt.invoiceBalanceAfter, receipt.currency)] as [string, string]]
+      ? [
+          [
+            locale.startsWith('ar') && receipt.balanceAfterLabelAr
+              ? receipt.balanceAfterLabelAr
+              : t('cashier.balanceAfter'),
+            formatMoney(locale, receipt.invoiceBalanceAfter, receipt.currency),
+          ] as [string, string],
+        ]
       : []),
   ];
   return (
@@ -363,7 +384,10 @@ export function ReceiptCard({ receipt }: { receipt: FeeReceipt }) {
             ...(receipt.invoiceBalanceAfter != null
               ? [
                   {
-                    label: t('cashier.balanceAfter'),
+                    label:
+                      locale.startsWith('ar') && receipt.balanceAfterLabelAr
+                        ? receipt.balanceAfterLabelAr
+                        : t('cashier.balanceAfter'),
                     value: formatMoney(locale, receipt.invoiceBalanceAfter, receipt.currency),
                   },
                 ]

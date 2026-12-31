@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocale, useTranslations } from 'next-intl';
-import { Check, Plus, Trash2, X } from 'lucide-react';
+import { Check, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import Button from '@/components/ui/button/Button';
 import DatePicker from '@/components/ui/date-picker';
@@ -52,6 +52,8 @@ export default function ExpensesPage() {
   const [category, setCategory] = useState('');
   const [addOpen, setAddOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<Expense | null>(null);
+  const [reverseReason, setReverseReason] = useState('');
 
   const categoriesQuery = useQuery({
     queryKey: [QUERY_KEY, 'categories'],
@@ -73,14 +75,11 @@ export default function ExpensesPage() {
   const paymentLabel = usePaymentMethodLabel();
 
   const totals = expensesQuery.data?.totals;
-  const periodTotal = totals?.total ?? totals?.grandTotal ?? items.reduce((s, i) => s + toNumber(i.amount), 0);
-  const pendingTotal =
-    totals?.pendingTotal ?? items.filter(isPending).reduce((s, i) => s + toNumber(i.amount), 0);
-  const approvedTotal =
-    totals?.approvedTotal ??
-    items
-      .filter((i) => i.status?.toUpperCase() === 'APPROVED')
-      .reduce((s, i) => s + toNumber(i.amount), 0);
+  // Backend aggregate over the whole filtered range: posted only.
+  // Pending/reversed never enter the spent total.
+  const periodTotal = totals?.postedTotal ?? totals?.total ?? 0;
+  const pendingTotal = totals?.pendingTotal ?? 0;
+  const reversedTotal = totals?.reversedTotal ?? 0;
 
   const categoryLabel = (expense: Expense) => {
     if (locale === 'ar' && expense.categoryLabelAr) return expense.categoryLabelAr;
@@ -108,7 +107,21 @@ export default function ExpensesPage() {
     onSuccess: () => { toast.success(tc('deleted')); setDeleteTarget(null); invalidate(); },
     onError,
   });
-  const busy = approveMutation.isPending || rejectMutation.isPending || deleteMutation.isPending;
+  const reverseMutation = useMutation({
+    mutationFn: () => financeOperationsApi.reverseExpense(reverseTarget!.id, reverseReason.trim()),
+    onSuccess: () => {
+      toast.success(tc('reversed'));
+      setReverseTarget(null);
+      setReverseReason('');
+      invalidate();
+    },
+    onError,
+  });
+  const busy =
+    approveMutation.isPending ||
+    rejectMutation.isPending ||
+    deleteMutation.isPending ||
+    reverseMutation.isPending;
 
   return (
     <div className="space-y-6">
@@ -122,7 +135,7 @@ export default function ExpensesPage() {
               contextLines={[`${range.from} — ${range.to}`]}
               overview={[
                 { label: t('periodTotal'), value: money(periodTotal) },
-                { label: t('approvedTotal'), value: money(approvedTotal) },
+                { label: t('reversedTotal'), value: money(reversedTotal) },
                 { label: t('pendingTotal'), value: money(pendingTotal) },
                 { label: t('count'), value: formatNumber(totals?.count ?? items.length) },
               ]}
@@ -214,7 +227,7 @@ export default function ExpensesPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label={t('periodTotal')} value={money(periodTotal)} />
             <StatCard label={t('pendingTotal')} value={money(pendingTotal)} tone="warning" />
-            <StatCard label={t('approvedTotal')} value={money(approvedTotal)} tone="success" />
+            <StatCard label={t('reversedTotal')} value={money(reversedTotal)} tone="error" />
             <StatCard label={t('count')} value={formatNumber(totals?.count ?? items.length)} />
           </div>
 
@@ -247,7 +260,19 @@ export default function ExpensesPage() {
                     <tr key={expense.id} className="border-b border-border-light last:border-0">
                       <td className={tdClass}>{formatDate(expense.date)}</td>
                       <td className={tdClass}>{categoryLabel(expense)}</td>
-                      <td className={`${tdClass} text-text-secondary`}>{expense.description || '—'}</td>
+                      <td className={`${tdClass} text-text-secondary`}>
+                        {expense.description || '—'}
+                        {expense.warningAr ? (
+                          <span className="mt-1 block text-xs font-medium text-warning-700 dark:text-warning-400">
+                            {expense.warningAr}
+                          </span>
+                        ) : null}
+                        {expense.reversalReason ? (
+                          <span className="mt-1 block text-xs">
+                            {tc('reason')}: {expense.reversalReason}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className={tdClass}>{paymentLabel(expense.paymentMethod)}</td>
                       <td className={`${tdClass} font-semibold`}>{money(expense.amount, expense.currency)}</td>
                       <td className={tdClass}>
@@ -276,16 +301,29 @@ export default function ExpensesPage() {
                               </Button>
                             </>
                           ) : null}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={busy}
-                            onClick={() => setDeleteTarget(expense)}
-                            aria-label={tc('delete')}
-                            startIcon={<Trash2 className="h-4 w-4" />}
-                          >
-                            {tc('delete')}
-                          </Button>
+                          {expense.status?.toUpperCase() === 'POSTED' ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => setReverseTarget(expense)}
+                              startIcon={<RotateCcw className="h-4 w-4" />}
+                            >
+                              {tc('reverse')}
+                            </Button>
+                          ) : null}
+                          {isPending(expense) ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => setDeleteTarget(expense)}
+                              aria-label={tc('delete')}
+                              startIcon={<Trash2 className="h-4 w-4" />}
+                            >
+                              {tc('delete')}
+                            </Button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>
@@ -304,6 +342,39 @@ export default function ExpensesPage() {
         categoriesError={categoriesQuery.error}
         onCreated={invalidate}
       />
+      <Modal
+        isOpen={Boolean(reverseTarget)}
+        onClose={() => setReverseTarget(null)}
+        title={t('reverseConfirmTitle')}
+        className="max-w-lg p-6"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-text-secondary">{t('reverseConfirmMessage')}</p>
+          <label className="block space-y-1.5 text-sm">
+            <span className="form-label">{tc('reason')}</span>
+            <Input
+              value={reverseReason}
+              onChange={(e) => setReverseReason(e.target.value)}
+              autoFocus
+            />
+          </label>
+          {reverseReason.trim().length > 0 && reverseReason.trim().length < 3 ? (
+            <p className="text-sm font-medium text-error-600">{tc('reasonRequired')}</p>
+          ) : null}
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={() => setReverseTarget(null)} disabled={reverseMutation.isPending}>
+              {tc('cancel')}
+            </Button>
+            <Button
+              onClick={() => reverseMutation.mutate()}
+              isLoading={reverseMutation.isPending}
+              disabled={reverseReason.trim().length < 3}
+            >
+              {t('reverseExpense')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
       <ConfirmModal
         isOpen={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
@@ -342,6 +413,7 @@ function AddExpenseModal({
   const [description, setDescription] = useState('');
   const [requiresApproval, setRequiresApproval] = useState(false);
   const [formError, setFormError] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -352,9 +424,12 @@ function AddExpenseModal({
         paymentMethod,
         description: description.trim() || undefined,
         requiresApproval,
+        idempotencyKey,
       }),
-    onSuccess: () => {
+    onSuccess: (response) => {
       toast.success(t('created'));
+      if (response.data?.warningAr) toast.warning(response.data.warningAr);
+      setIdempotencyKey(crypto.randomUUID());
       setAmount('');
       setDescription('');
       setRequiresApproval(false);
@@ -374,7 +449,15 @@ function AddExpenseModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={t('addExpense')} className="max-w-lg p-6">
+    <Modal
+      isOpen={isOpen}
+      onClose={() => {
+        setIdempotencyKey(crypto.randomUUID());
+        onClose();
+      }}
+      title={t('addExpense')}
+      className="max-w-lg p-6"
+    >
       <div className="space-y-4">
         {categoriesError ? (
           <p className="rounded-xl border border-error-500 bg-error-50 p-3 text-sm text-text-primary dark:border-error-500/30 dark:bg-error-500/15">

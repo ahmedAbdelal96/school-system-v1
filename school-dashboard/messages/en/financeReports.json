@@ -2,11 +2,14 @@
   "title": "Finance Overview Reports",
   "description": "School-level finance visibility for invoicing, collections, and overdue follow-up.",
   "kpis": {
-    "totalInvoiced": "Total Invoiced",
-    "totalCollected": "Total Collected (Net)",
-    "outstandingBalance": "Outstanding Balance",
-    "collectionRate": "Collection Rate",
-    "overdueRate": "Overdue Rate"
+    "totalInvoiced": "Invoiced in period (by issue date)",
+    "totalCollected": "Net collected in period (reversals by reversal date)",
+    "outstandingBalance": "Current outstanding (all unpaid invoices)",
+    "collectionRate": "Net collected / invoiced in period",
+    "overdueRate": "Overdue invoices / currently open invoices",
+    "overdueTotal": "Overdue before today",
+    "dueTodayTotal": "Due today",
+    "studentCreditTotal": "Student credit balances held"
   },
   "filters": {
     "title": "Filters",
@@ -110,8 +113,9 @@
     "ageBucket": "Age Bucket",
     "severity": "Severity",
     "daysOverdue": "Days Overdue",
-    "balance": "Balance",
-    "pagination": "Page {page} of {totalPages} ({total} records)"
+    "balance": "Whole invoice balance",
+    "pagination": "Page {page} of {totalPages} ({total} records)",
+    "overdueAmount": "Overdue before today"
   },
   "operations": {
     "title": "Collections Operations Performance",
@@ -132,8 +136,9 @@
     "student": "Student",
     "dueDate": "Due Date",
     "daysOverdue": "Days Overdue",
-    "balance": "Balance",
-    "pagination": "Page {page} of {totalPages} ({total} records)"
+    "balance": "Whole invoice balance",
+    "pagination": "Page {page} of {totalPages} ({total} records)",
+    "overdueAmount": "Overdue before today"
   },
   "states": {
     "errorTitle": "Unable to load finance reports",

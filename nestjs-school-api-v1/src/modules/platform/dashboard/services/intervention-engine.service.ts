@@ -4,6 +4,11 @@ import { Cache } from 'cache-manager';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { OutboxService } from '../../../engagement/notifications/services/outbox.service';
+import { Prisma } from '@prisma/client';
+import {
+  obligationsSql,
+  schoolWindowFor,
+} from '../../../../common/finance/finance-definitions';
 import {
   InterventionTaskDto,
   InterventionStatus,
@@ -189,16 +194,31 @@ export class InterventionEngineService {
     const tasks: InterventionTaskDto[] = [];
     const now = new Date();
 
-    // 1. Fetch overdue invoices (>60 days overdue)
-    const overdueInvoices = await this.prisma.feeInvoices.findMany({
-      where: {
-        schoolId,
-        balanceAmount: { gt: 0 },
-        isVoided: false,
-        dueDate: { lt: new Date(Date.now() - 60 * 24 * 60 * 60 * 1000) },
-      },
-      take: 10,
-    });
+    // 1. Overdue obligations (>60 days) from the shared definition:
+    // the amount is the overdue part only, not the whole invoice balance.
+    const win = await schoolWindowFor(this.prisma, schoolId);
+    const obligationRows: any[] = await this.prisma.$queryRaw(Prisma.sql`
+      SELECT o."invoiceId", o."studentId", SUM(o.amount) AS overdue_amount,
+             MIN(o."dueDate") AS earliest_due
+      FROM (${obligationsSql({ schoolId })}) o
+      WHERE (${win.dateOnly}::date - o."dueDate") > 60
+      GROUP BY o."invoiceId", o."studentId"
+      ORDER BY overdue_amount DESC LIMIT 10`);
+    const invoiceRows = obligationRows.length
+      ? await this.prisma.feeInvoices.findMany({
+          where: { id: { in: obligationRows.map((r) => r.invoiceId) }, schoolId },
+          select: { id: true, invoiceNumber: true, balanceAmount: true },
+        })
+      : [];
+    const invoiceById = new Map(invoiceRows.map((i: any) => [i.id, i]));
+    const overdueInvoices = obligationRows.map((r) => ({
+      id: r.invoiceId,
+      studentId: r.studentId,
+      invoiceNumber: invoiceById.get(r.invoiceId)?.invoiceNumber ?? '',
+      balanceAmount: Number(r.overdue_amount),
+      invoiceBalanceAmount: Number(invoiceById.get(r.invoiceId)?.balanceAmount ?? 0),
+      dueDate: new Date(r.earliest_due),
+    }));
 
     const studentIds = overdueInvoices
       .map((inv) => inv.studentId)
@@ -228,8 +248,8 @@ export class InterventionEngineService {
         domain: 'FINANCE',
         title: `Tuition Delinquency (>60 Days): ${studentName}`,
         titleAr: `متابعة متأخرات رسوم دراسية تتجاوز 60 يوماً: ${studentInfo.nameAr || studentName}`,
-        description: `Invoice #${inv.invoiceNumber} has an outstanding balance of ${Number(inv.balanceAmount).toLocaleString()} overdue for >60 days. Initiate financial settlement workflow.`,
-        descriptionAr: `الفاتورة #${inv.invoiceNumber} عليها رصيد مستحق بقيمة ${Number(inv.balanceAmount).toLocaleString()} متأخرة لأكثر من 60 يوماً. يتطلب بدء خطة تسوية مالية.`,
+        description: `Invoice #${inv.invoiceNumber} has overdue obligations of ${Number(inv.balanceAmount).toLocaleString()} (invoice balance ${Number((inv as any).invoiceBalanceAmount).toLocaleString()}) overdue for >60 days. Initiate financial settlement workflow.`,
+        descriptionAr: `الفاتورة #${inv.invoiceNumber} عليها متأخرات مستحقة قبل اليوم بقيمة ${Number(inv.balanceAmount).toLocaleString()} (رصيد الفاتورة الكلي ${Number((inv as any).invoiceBalanceAmount).toLocaleString()}) متأخرة لأكثر من 60 يوماً. يتطلب بدء خطة تسوية مالية.`,
         actionType: 'FEE_RECONCILIATION',
         assignedRole: 'Finance Officer',
         priority: 'CRITICAL',

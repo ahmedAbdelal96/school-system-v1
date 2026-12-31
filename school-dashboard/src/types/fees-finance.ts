@@ -298,6 +298,13 @@ export interface FeeReceipt {
   invoiceTotalAmount?: number;
   invoicePaidAmount?: number;
   invoiceBalanceAfter?: number;
+  balanceAfterLabelAr?: string;
+  invoiceBalanceNow?: number;
+  invoiceBalanceNowLabelAr?: string;
+  reversedAmount?: number;
+  netAmount?: number;
+  reversalStatus?: 'NONE' | 'PARTIALLY_REVERSED' | 'FULLY_REVERSED';
+  reversalStatusAr?: string;
   receiptNumber: string;
   invoiceId: string;
   invoiceNumber: string;

@@ -184,6 +184,34 @@ export default function FinanceOverviewReportsPage() {
         value: formatPercent(summary.overdueRate),
         tone: summary.overdueRate <= 20 ? ('success' as const) : ('warning' as const),
       },
+      ...(summary.overdueTotal != null
+        ? [
+            {
+              key: 'overdueTotal',
+              label: summary.overdueLabelAr || t('kpis.overdueTotal'),
+              value: formatCurrency(summary.overdueTotal),
+              tone: summary.overdueTotal > 0 ? ('warning' as const) : ('success' as const),
+            },
+          ]
+        : []),
+      ...(summary.dueTodayTotal != null
+        ? [
+            {
+              key: 'dueTodayTotal',
+              label: summary.dueTodayLabelAr || t('kpis.dueTodayTotal'),
+              value: formatCurrency(summary.dueTodayTotal),
+            },
+          ]
+        : []),
+      ...(summary.studentCreditTotal != null
+        ? [
+            {
+              key: 'studentCreditTotal',
+              label: summary.studentCreditLabelAr || t('kpis.studentCreditTotal'),
+              value: formatCurrency(summary.studentCreditTotal),
+            },
+          ]
+        : []),
     ];
   }, [summary, t, formatCurrency]);
 
@@ -529,6 +557,7 @@ export default function FinanceOverviewReportsPage() {
               { id: 'ageBucket', header: t('followUp.ageBucket'), accessor: (row) => t(bucketLabelKey(row.ageBucket)) },
               { id: 'severity', header: t('followUp.severity'), accessor: (row) => t(`severity.${row.severity}`) },
               { id: 'daysOverdue', header: t('followUp.daysOverdue'), accessor: (row) => row.daysOverdue },
+              { id: 'overdueAmount', header: t('followUp.overdueAmount'), accessor: (row) => formatCurrency(row.overdueAmount ?? row.balanceAmount) },
               { id: 'balanceAmount', header: t('followUp.balance'), accessor: (row) => formatCurrency(row.balanceAmount) },
             ] as ColumnDef<(typeof followUpQuery.data.rows)[number]>[]}
             getRowId={(row) => row.invoiceId}
@@ -619,6 +648,7 @@ export default function FinanceOverviewReportsPage() {
                 { id: 'studentName', header: t('overdue.student'), accessor: (row) => isAr ? row.studentNameAr || row.studentName : row.studentName, cell: (row) => <StudentNameWithCode name={isAr ? row.studentNameAr || row.studentName : row.studentName} code={row.studentCode} /> },
                 { id: 'dueDate', header: t('overdue.dueDate'), accessor: (row) => row.dueDate },
                 { id: 'daysOverdue', header: t('overdue.daysOverdue'), accessor: (row) => row.daysOverdue },
+                { id: 'overdueAmount', header: t('overdue.overdueAmount'), accessor: (row) => formatCurrency(row.overdueAmount ?? row.balanceAmount) },
                 { id: 'balanceAmount', header: t('overdue.balance'), accessor: (row) => formatCurrency(row.balanceAmount) },
               ] as ColumnDef<(typeof overdueQuery.data.rows)[number]>[]}
               getRowId={(row) => row.invoiceId}

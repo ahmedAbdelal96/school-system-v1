@@ -24,6 +24,8 @@ import {
   QueryIncomeStatementDto,
   QueryPurchasesDto,
   QuerySuppliersDto,
+  ReturnPurchaseDto,
+  ReverseFinanceDto,
   UpsertSalaryStructureDto,
 } from './finance-operations.dto';
 import { FinanceOperationsService } from './finance-operations.service';
@@ -96,6 +98,18 @@ export class FinanceOperationsController {
       this.requireUserId(user),
       id,
     );
+  }
+
+  @Post('expenses/:id/reverse')
+  @Auth({ roles: FINANCE_ROLES, requireSchoolAccess: true })
+  @ApiOperation({ summary: 'Reverse a posted expense with a documented reversal journal' })
+  reverseExpense(
+    @Param('id') id: string,
+    @Body() dto: ReverseFinanceDto,
+    @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: { id?: string; sub?: string },
+  ) {
+    return this.finance.reverseExpense(this.requireSchoolId(schoolId), this.requireUserId(user), id, dto);
   }
 
   @Post('expenses/:id/reject')
@@ -200,6 +214,18 @@ export class FinanceOperationsController {
     );
   }
 
+  @Post('payroll-runs/:id/reverse')
+  @Auth({ roles: PAYROLL_ROLES, requireSchoolAccess: true })
+  @ApiOperation({ summary: 'Reverse an approved or paid payroll run' })
+  reversePayrollRun(
+    @Param('id') id: string,
+    @Body() dto: ReverseFinanceDto,
+    @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: { id?: string; sub?: string },
+  ) {
+    return this.finance.reversePayrollRun(this.requireSchoolId(schoolId), this.requireUserId(user), id, dto);
+  }
+
   @Post('payroll-runs/:id/pay')
   @Auth({ roles: PAYROLL_ROLES, requireSchoolAccess: true })
   @ApiOperation({ summary: 'Pay an approved payroll run and post its journal' })
@@ -292,8 +318,48 @@ export class FinanceOperationsController {
   @Post('purchases/:id/receive')
   @Auth({ roles: FINANCE_ROLES, requireSchoolAccess: true })
   @ApiOperation({ summary: 'Mark a purchase as received' })
-  receivePurchase(@Param('id') id: string, @CurrentSchool() schoolId?: string) {
-    return this.finance.receivePurchase(this.requireSchoolId(schoolId), id);
+  receivePurchase(
+    @Param('id') id: string,
+    @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: { id?: string; sub?: string },
+  ) {
+    return this.finance.receivePurchase(this.requireSchoolId(schoolId), id, this.requireUserId(user));
+  }
+
+  @Post('purchases/:id/cancel')
+  @Auth({ roles: FINANCE_ROLES, requireSchoolAccess: true })
+  @ApiOperation({ summary: 'Cancel a purchase before receipt or unpaid after receipt' })
+  cancelPurchase(
+    @Param('id') id: string,
+    @Body() dto: ReverseFinanceDto,
+    @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: { id?: string; sub?: string },
+  ) {
+    return this.finance.cancelPurchase(this.requireSchoolId(schoolId), this.requireUserId(user), id, dto);
+  }
+
+  @Post('purchases/:id/return')
+  @Auth({ roles: FINANCE_ROLES, requireSchoolAccess: true })
+  @ApiOperation({ summary: 'Return a purchase (full or partial) after receipt' })
+  returnPurchase(
+    @Param('id') id: string,
+    @Body() dto: ReturnPurchaseDto,
+    @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: { id?: string; sub?: string },
+  ) {
+    return this.finance.returnPurchase(this.requireSchoolId(schoolId), this.requireUserId(user), id, dto);
+  }
+
+  @Post('purchases/:id/reverse')
+  @Auth({ roles: FINANCE_ROLES, requireSchoolAccess: true })
+  @ApiOperation({ summary: 'Reverse a paid purchase (documented full return)' })
+  reversePurchase(
+    @Param('id') id: string,
+    @Body() dto: ReverseFinanceDto,
+    @CurrentSchool() schoolId?: string,
+    @CurrentUser() user?: { id?: string; sub?: string },
+  ) {
+    return this.finance.reversePurchase(this.requireSchoolId(schoolId), this.requireUserId(user), id, dto);
   }
 
   @Post('purchases/:id/pay')

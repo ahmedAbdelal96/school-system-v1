@@ -43,6 +43,7 @@ describe('DashboardService', () => {
     },
     feeInvoices: {
       findMany: jest.fn(),
+      aggregate: jest.fn().mockResolvedValue({ _sum: { totalAmount: 1000000 } }),
     },
     feeDayCloseSnapshots: {
       findFirst: jest.fn(),
@@ -50,6 +51,7 @@ describe('DashboardService', () => {
     academicCalendar: {
       findMany: jest.fn(),
     },
+    $queryRaw: jest.fn().mockResolvedValue([{ total: 100000.23, gross: 900000, payments_count: 1, reversals: 0, reversals_count: 0, overdue_total: 100000.33, overdue_obligations: 1, overdue_invoices: 1, overdue_students: 1, due_today_total: 0, obligations_total: 100000.23, under_30: 0.1, between_30_60: 100000.2, over_60: 0.03, students_over_60: 0, method: 'Cash', channel: 'cashier', count: 1, billed: 1000000, collected: 900000, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() }]),
     $queryRawUnsafe: jest.fn(),
   } as any;
 
@@ -61,6 +63,8 @@ describe('DashboardService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prismaMock.$queryRaw.mockResolvedValue([{ total: 100000.23, gross: 900000, payments_count: 1, reversals: 0, reversals_count: 0, overdue_total: 100000.33, overdue_obligations: 1, overdue_invoices: 1, overdue_students: 1, due_today_total: 0, obligations_total: 100000.23, under_30: 0.1, between_30_60: 100000.2, over_60: 0.03, students_over_60: 0.03, method: 'Cash', channel: 'cashier', count: 1, billed: 1000000, collected: 900000, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() }]);
+    prismaMock.feeInvoices.aggregate.mockResolvedValue({ _sum: { totalAmount: 1000000 } });
     prismaMock.schoolSettings.findUnique.mockResolvedValue({ currency: 'SAR' });
     service = new DashboardService(userQueryServiceMock, prismaMock, cacheManagerMock);
   });
@@ -238,6 +242,8 @@ describe('DashboardService', () => {
 
       prismaMock.classes.count.mockResolvedValue(0);
       prismaMock.teachers.count.mockResolvedValue(0);
+      prismaMock.$queryRaw.mockResolvedValue([]);
+      prismaMock.feeInvoices.aggregate.mockResolvedValue({ _sum: { totalAmount: 0 } });
       const admin = await service.getExecutiveDashboard({ schoolId: 'school-1', roles: ['Admin'], permissions: ['finance:reports:read'] } as any);
       expect(admin.financialIntelligence.billedVsCollectedMonthly).toEqual([]);
       expect(admin.kpis.finance.collectionRate).toBeNull();

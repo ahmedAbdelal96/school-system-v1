@@ -1,5 +1,8 @@
 import {
+  assertMoneyAmount,
   computeNetPay,
+  computePayrollBreakdown,
+  expenseCategoryWarningAr,
   normalizeMoneyLines,
   normalizePurchaseItems,
   normalizeSupplierName,
@@ -52,13 +55,23 @@ describe('finance-operations calc', () => {
       expect(() => computeNetPay({ baseSalary: -1, allowances: [], deductions: [] })).toThrow();
     });
 
-    it('rounds to 2 decimals half-up', () => {
-      const net = computeNetPay({
-        baseSalary: '1000.005',
+    it('rejects money with more than 2 decimals instead of silently rounding input', () => {
+      expect(() =>
+        computeNetPay({ baseSalary: '1000.005', allowances: [], deductions: [] }),
+      ).toThrow();
+      expect(() => assertMoneyAmount('1000000000.00')).toThrow();
+    });
+
+    it('excess deduction is visible, never silently lost', () => {
+      const breakdown = computePayrollBreakdown({
+        baseSalary: 1000,
         allowances: [],
-        deductions: [],
+        deductions: [{ label: 'سلفة', amount: 1500 }],
       });
-      expect(net.toNumber()).toBe(1000.01);
+      expect(breakdown.grossPay.toNumber()).toBe(1000);
+      expect(breakdown.totalDeductions.toNumber()).toBe(1500);
+      expect(breakdown.excessDeduction.toNumber()).toBe(500);
+      expect(breakdown.netPay.toNumber()).toBe(0);
     });
   });
 
@@ -98,10 +111,17 @@ describe('finance-operations calc', () => {
       expect(() => normalizePaymentMethod('cheque')).toThrow();
     });
 
-    it('cash credits the drawer, everything else credits the bank', () => {
+    it('cash credits the drawer, bank transfer the bank, card/online card clearing', () => {
       expect(paymentAccountCode('Cash')).toBe('1100');
       expect(paymentAccountCode('BankTransfer')).toBe('1200');
-      expect(paymentAccountCode('Card')).toBe('1200');
+      expect(paymentAccountCode('Card')).toBe('5100');
+      expect(paymentAccountCode('Online')).toBe('5100');
+    });
+
+    it('warns when a free-text expense category duplicates payroll or suppliers', () => {
+      expect(expenseCategoryWarningAr('رواتب إضافية')).toContain('مسير الرواتب');
+      expect(expenseCategoryWarningAr('مشتريات مورد')).toContain('المشتريات');
+      expect(expenseCategoryWarningAr('utilities')).toBeNull();
     });
   });
 
@@ -144,5 +164,15 @@ describe('purchase items and suppliers', () => {
   it('normalizes supplier names so the same supplier is not duplicated', () => {
     expect(normalizeSupplierName('  مكتبة   النور ')).toBe(normalizeSupplierName('مكتبة النور'));
     expect(normalizeSupplierName('Al Noor  Co')).toBe('al noor co');
+  });
+
+  describe('normalizePurchaseItems', () => {
+    it('does not round a 4-decimal unit price before multiplying', () => {
+      const { items, total } = normalizePurchaseItems([
+        { name: 'ورق', quantity: 1000, unitPrice: 0.3333 },
+      ]);
+      expect(items[0].unitPrice.toString()).toBe('0.3333');
+      expect(total.toNumber()).toBe(333.3);
+    });
   });
 });

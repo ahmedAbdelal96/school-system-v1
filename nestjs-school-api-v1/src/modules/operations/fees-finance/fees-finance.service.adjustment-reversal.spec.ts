@@ -115,8 +115,19 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
 
   it('posts a manually created adjustment to the ledger in the same transaction', async () => {
     const adjustment = { id: 'adj-1', invoiceId: 'invoice-1', studentId: 'student-1', type: 'Credit', amount: 10, reason: 'Correction' };
-    const invoice = { id: 'invoice-1', studentId: 'student-1' };
-    const tx = { $queryRaw: jest.fn(), feeInvoices: { findFirst: jest.fn().mockResolvedValue(invoice) }, feeAdjustments: { create: jest.fn().mockResolvedValue(adjustment) } };
+    const invoice = { id: 'invoice-1', studentId: 'student-1', balanceAmount: 100, currency: 'EGP' };
+    const tx = {
+      $queryRaw: jest.fn(),
+      feeInvoices: { findFirst: jest.fn().mockResolvedValue(invoice) },
+      feeInstallments: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'inst-1', amount: 100, paidAmount: 0, balance: 100, dueDate: new Date('2026-01-01'), sequenceNo: 1 },
+        ]),
+        update: jest.fn().mockResolvedValue({}),
+        create: jest.fn(),
+      },
+      feeAdjustments: { create: jest.fn().mockResolvedValue(adjustment) },
+    };
     const prisma: any = {
       schoolSettings: { findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
       $transaction: jest.fn(async (callback) => callback(tx)),
@@ -125,7 +136,7 @@ describe('FeesFinanceService adjustment and reversal ledger write-through', () =
     jest.spyOn(service as any, 'assertDateNotClosed').mockResolvedValue(undefined);
     jest.spyOn(service as any, 'ensureInvoiceWritable').mockReturnValue(undefined);
     const writeJournal = jest.spyOn(service as any, 'tryCreateAdjustmentLedgerJournal').mockResolvedValue(undefined);
-    const recompute = jest.spyOn(service, 'recomputeInvoiceState').mockResolvedValue(undefined);
+    const recompute = jest.spyOn(service, 'recomputeInvoiceState').mockResolvedValue({ balanceAmount: 90 } as any);
     const user = { id: 'admin', schoolId: 'school-1', roles: ['Admin'] };
     await service.createAdjustment({ invoiceId: 'invoice-1', studentId: 'student-1', type: 'Credit', amount: 10, reason: 'Correction' } as any, user, 'school-1');
     expect(writeJournal).toHaveBeenCalledWith(tx, { adjustment, invoice, user, schoolId: 'school-1' });

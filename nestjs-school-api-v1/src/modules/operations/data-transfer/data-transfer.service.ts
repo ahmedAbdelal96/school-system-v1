@@ -1,11 +1,21 @@
 import {
   BadRequestException,
   ForbiddenException,
+  forwardRef,
+  Inject,
   Injectable,
   Optional,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
+import { Prisma } from '@prisma/client';
+import { FeesFinanceService } from '../fees-finance/fees-finance.service';
+import { resolveSchoolCurrency } from '../../../common/finance/school-currency';
+import {
+  FINANCE_DEFINITIONS,
+  obligationsSql,
+  schoolWindowFor,
+} from '../../../common/finance/finance-definitions';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { SubscriptionService } from '../../platform/platform-ops/subscription.service';
 import {
@@ -65,6 +75,9 @@ export class DataTransferService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly subscriptions?: SubscriptionService,
+    @Optional()
+    @Inject(forwardRef(() => FeesFinanceService))
+    private readonly feesFinance?: FeesFinanceService,
   ) {}
 
   private requireSchool(schoolId?: string | null): string {
@@ -133,7 +146,12 @@ export class DataTransferService {
         return this.createOpeningBalances(tx, school, userId, accepted);
       });
     }
-    return { ...summary, created, skipped: failedRows.length, failedRows };
+    return {
+      ...summary,
+      created,
+      skipped: failedRows.length + Math.max(0, accepted.length - created),
+      failedRows,
+    };
   }
 
   private summarize(type: ImportType, rows: RowIssue[]): PreviewResult {
@@ -315,10 +333,11 @@ export class DataTransferService {
       const studentIds = [...new Set(byKey.values())];
       const openInvoices = studentIds.length
         ? await this.prisma.feeInvoices.findMany({
-            where: { schoolId, studentId: { in: studentIds }, isVoided: false, balanceAmount: { gt: 0 } },
-            select: { studentId: true, title: true, totalAmount: true },
+            where: { schoolId, studentId: { in: studentIds }, isVoided: false },
+            select: { studentId: true, title: true, totalAmount: true, generationKey: true },
           })
         : [];
+      const seenInFile = new Set<string>();
       validated.forEach((row, i) => {
         if (issues[i].status === 'invalid') return;
         const key = str(row, 'studentKey') as string;
@@ -330,13 +349,20 @@ export class DataTransferService {
         row.data._studentId = studentId;
         const title = str(row, 'title') ?? 'رصيد افتتاحي';
         const amount = Number(row.data.amount);
-        const dup = openInvoices.some(
-          (inv) =>
-            inv.studentId === studentId &&
-            inv.title === title &&
-            Number(inv.totalAmount) === amount,
-        );
-        if (dup) markDuplicate(i, 'يوجد رصيد مفتوح بنفس البيان والمبلغ لهذا الطالب أصلًا');
+        const dueDateStr = str(row, 'dueDate') ?? '';
+        const generationKey = this.openingGenerationKey(studentId, title, amount, dueDateStr);
+        row.data._generationKey = generationKey;
+        const dup =
+          seenInFile.has(generationKey) ||
+          openInvoices.some(
+            (inv) =>
+              inv.generationKey === generationKey ||
+              (inv.studentId === studentId &&
+                inv.title === title &&
+                Number(inv.totalAmount) === amount),
+          );
+        seenInFile.add(generationKey);
+        if (dup) markDuplicate(i, 'يوجد رصيد افتتاحي بنفس البيان والمبلغ وتاريخ الاستحقاق لهذا الطالب أصلًا');
       });
     }
 
@@ -481,27 +507,54 @@ export class DataTransferService {
     return created;
   }
 
+  private openingGenerationKey(
+    studentId: string,
+    title: string,
+    amount: number,
+    dueDateStr: string,
+  ): string {
+    const hash = createHash('sha256')
+      .update(`${studentId}|${title.trim()}|${amount.toFixed(2)}|${dueDateStr}`)
+      .digest('hex')
+      .slice(0, 32);
+    return `opening:${hash}`;
+  }
+
   private async createOpeningBalances(
     tx: any,
     schoolId: string,
     createdBy: string,
     rows: ValidatedRow[],
   ): Promise<number> {
-    const school = await tx.schools.findFirst({
-      where: { id: schoolId },
-      select: { currency: true },
-    });
-    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    if (!this.feesFinance) {
+      throw new BadRequestException('خدمة المالية غير متاحة لاستيراد الأرصدة الافتتاحية');
+    }
+    const currency = await resolveSchoolCurrency(tx, schoolId);
+    const win = await schoolWindowFor(tx, schoolId);
+    const stamp = win.date.replace(/-/g, '');
     let created = 0;
     for (const row of rows) {
       const amount = Number(row.data.amount);
-      const dueDate = str(row, 'dueDate')
-        ? new Date(str(row, 'dueDate') as string)
-        : new Date();
-      // Invoice numbers are unique per school; derive a collision-free one.
+      const studentId = str(row, '_studentId') as string;
+      const title = str(row, 'title') ?? 'رصيد افتتاحي';
+      const dueDateStr = str(row, 'dueDate') ?? '';
+      const dueDate = dueDateStr
+        ? new Date(`${dueDateStr.slice(0, 10)}T00:00:00.000Z`)
+        : win.dateOnly;
+      const generationKey =
+        str(row, '_generationKey') ??
+        this.openingGenerationKey(studentId, title, amount, dueDateStr);
+      // Duplicate protection inside the commit transaction: serialize on
+      // the deterministic key, then re-check before creating anything.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`opening-import:${schoolId}:${generationKey}`}))`;
+      const existing = await tx.feeInvoices.findFirst({
+        where: { schoolId, generationKey },
+        select: { id: true },
+      });
+      if (existing) continue;
       let invoiceNumber = '';
       for (let attempt = 0; attempt < 20; attempt += 1) {
-        const candidate = `OPEN-${stamp}-${randomUUID().slice(0, 8).toUpperCase()}`;
+        const candidate = `OPEN-${stamp}-${generationKey.slice(8, 16).toUpperCase()}${attempt ? `-${attempt}` : ''}`;
         const clash = await tx.feeInvoices.findFirst({
           where: { schoolId, invoiceNumber: candidate },
           select: { id: true },
@@ -512,21 +565,50 @@ export class DataTransferService {
         }
       }
       if (!invoiceNumber) throw new BadRequestException('تعذر توليد رقم فاتورة فريد');
-      await tx.feeInvoices.create({
+      const academicYearId = await this.feesFinance.resolveStudentAcademicYearId(
+        tx,
+        schoolId,
+        studentId,
+        dueDate,
+      );
+      const invoice = await tx.feeInvoices.create({
         data: {
           schoolId,
-          studentId: str(row, '_studentId'),
+          studentId,
+          academicYearId,
+          generationKey,
           invoiceNumber,
-          currency: school?.currency ?? 'EGP',
-          title: str(row, 'title') ?? 'رصيد افتتاحي',
+          currency,
+          title,
           totalAmount: amount,
           paidAmount: 0,
           balanceAmount: amount,
-          status: 'Open',
-          issueDate: new Date(),
+          status: dueDate < win.dateOnly ? 'Overdue' : 'Open',
+          issueDate: win.dateOnly,
           dueDate,
           createdBy,
+          financialIdentitySnapshot: {
+            grossAmount: amount,
+            source: 'opening-balance-import',
+          },
         },
+      });
+      await tx.feeInstallments.create({
+        data: {
+          schoolId,
+          invoiceId: invoice.id,
+          sequenceNo: 1,
+          amount,
+          balance: amount,
+          dueDate,
+        },
+      });
+      await this.feesFinance.postInvoiceCreatedJournal(tx, {
+        invoice,
+        user: { id: createdBy },
+        schoolId,
+        revenueMappingKey: 'OPENING_BALANCE_EQUITY',
+        revenueFallbackCode: '6100',
       });
       created += 1;
     }
@@ -648,17 +730,30 @@ export class DataTransferService {
     }
 
     if (type === 'fees') {
+      const win = await schoolWindowFor(this.prisma, school);
+      const overdueRows: any[] = await this.prisma.$queryRaw(Prisma.sql`
+        SELECT o."invoiceId", SUM(o.amount) AS overdue_amount, MIN(o."dueDate") AS earliest_due
+        FROM (${obligationsSql({ schoolId: school })}) o
+        WHERE o."dueDate" < ${win.dateOnly}::date
+        GROUP BY o."invoiceId"`);
+      const overdueByInvoice = new Map(
+        overdueRows.map((row) => [
+          row.invoiceId,
+          { amount: Number(row.overdue_amount), earliestDue: new Date(row.earliest_due) },
+        ]),
+      );
       const invoices = await this.prisma.feeInvoices.findMany({
         where: {
           schoolId: school,
           isVoided: false,
           ...(filters.overdueOnly
-            ? { balanceAmount: { gt: 0 }, dueDate: { lt: new Date() } }
+            ? { id: { in: [...overdueByInvoice.keys()] } }
             : {}),
         },
         orderBy: { dueDate: 'asc' },
         take: EXPORT_LIMIT + 1,
         select: {
+          id: true,
           invoiceNumber: true,
           title: true,
           totalAmount: true,
@@ -690,7 +785,7 @@ export class DataTransferService {
       const byId = new Map(students.map((s) => [s.id, s]));
       return finish(
         filters.overdueOnly ? 'fees-overdue' : 'fees',
-        ['رقم الفاتورة', 'كود الطالب', 'اسم الطالب', 'الفصل', 'البيان', 'الإجمالي', 'المدفوع', 'المتبقي', 'العملة', 'تاريخ الاستحقاق', 'ولي الأمر', 'هاتف ولي الأمر', 'الحالة'],
+        ['رقم الفاتورة', 'كود الطالب', 'اسم الطالب', 'الفصل', 'البيان', 'الإجمالي بعد التسويات', 'المدفوع صافيًا', 'المتبقي على الفاتورة', FINANCE_DEFINITIONS.overdue.labelAr, 'العملة', 'تاريخ استحقاق الفاتورة', 'أقدم استحقاق متأخر', 'ولي الأمر', 'هاتف ولي الأمر', 'الحالة'],
         invoices.map((inv) => {
           const s = byId.get(inv.studentId);
           return [
@@ -701,9 +796,11 @@ export class DataTransferService {
             inv.title,
             Number(inv.totalAmount),
             Number(inv.paidAmount),
-            Number(inv.balanceAmount),
+            Math.max(0, Number(inv.balanceAmount)),
+            overdueByInvoice.get(inv.id)?.amount ?? 0,
             inv.currency,
             inv.dueDate.toISOString().slice(0, 10),
+            overdueByInvoice.get(inv.id)?.earliestDue.toISOString().slice(0, 10) ?? null,
             s?.parentStudents[0]?.users?.fullName ?? '',
             s?.parentStudents[0]?.users?.phone ?? '',
             inv.status,

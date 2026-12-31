@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
+import { FeesFinanceModule } from '../fees-finance/fees-finance.module';
 import { DataTransferController } from './data-transfer.controller';
 import { DataTransferService } from './data-transfer.service';
 
@@ -8,6 +9,7 @@ import { DataTransferService } from './data-transfer.service';
  * feature lands without touching app.module.ts.
  */
 @Module({
+  imports: [forwardRef(() => FeesFinanceModule)],
   controllers: [DataTransferController],
   providers: [DataTransferService],
   exports: [DataTransferService],

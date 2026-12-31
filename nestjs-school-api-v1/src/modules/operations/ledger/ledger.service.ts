@@ -13,7 +13,10 @@ import {
   LedgerNormalBalance,
   Prisma,
 } from '@prisma/client';
+import { createHash } from 'crypto';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { FINANCE_DEFINITIONS, schoolWindowFor } from '../../../common/finance/finance-definitions';
+import { detectSaudiNationality, splitVatInclusive, TaxTreatment } from '../../platform/printing/services/tax-calc';
 import { originalInvoiceAmount } from '../fees-finance/finance-invoice-amount';
 import {
   assertCurrencyMatches,
@@ -109,7 +112,47 @@ export const FINANCE_MAPPING_KEYS = [
   'PARTNER_SETTLEMENT_RECEIPT',
   'OPENING_BALANCE_EQUITY',
   'RETAINED_EARNINGS',
+  'STUDENT_CREDIT',
+  'ACTIVITY_REVENUE',
+  'CAFETERIA_REVENUE',
+  'VAT_PAYABLE',
+  'SUPPLIER_PAYABLE',
+  'PAYROLL_PAYABLE',
+  'PAYROLL_DEDUCTIONS_PAYABLE',
+  'OPERATING_EXPENSE',
+  'SALARIES_EXPENSE',
+  'PURCHASES_EXPENSE',
+  'CARD_CLEARING',
 ] as const;
+
+/** Account type each mapping key must point at (checked when mapping). */
+export const FINANCE_MAPPING_ACCOUNT_TYPES: Record<string, LedgerAccountType[]> = {
+  STUDENT_RECEIVABLE: [LedgerAccountType.RECEIVABLE, LedgerAccountType.ASSET],
+  TUITION_REVENUE: [LedgerAccountType.REVENUE],
+  CASH: [LedgerAccountType.ASSET],
+  BANK: [LedgerAccountType.ASSET],
+  PAYMENT_CLEARING: [LedgerAccountType.CLEARING, LedgerAccountType.ASSET],
+  DISCOUNTS_WAIVERS: [LedgerAccountType.EXPENSE],
+  WALLET_LIABILITY: [LedgerAccountType.LIABILITY],
+  WALLET_CLEARING: [LedgerAccountType.CLEARING],
+  PARTNER_PAYABLE: [LedgerAccountType.LIABILITY],
+  PARTNER_PAYMENT: [LedgerAccountType.ASSET, LedgerAccountType.CLEARING],
+  PARTNER_RECEIVABLE: [LedgerAccountType.RECEIVABLE, LedgerAccountType.ASSET],
+  PARTNER_SETTLEMENT_RECEIPT: [LedgerAccountType.ASSET, LedgerAccountType.CLEARING],
+  OPENING_BALANCE_EQUITY: [LedgerAccountType.EQUITY],
+  RETAINED_EARNINGS: [LedgerAccountType.EQUITY],
+  STUDENT_CREDIT: [LedgerAccountType.LIABILITY],
+  ACTIVITY_REVENUE: [LedgerAccountType.REVENUE],
+  CAFETERIA_REVENUE: [LedgerAccountType.REVENUE],
+  VAT_PAYABLE: [LedgerAccountType.LIABILITY],
+  SUPPLIER_PAYABLE: [LedgerAccountType.LIABILITY],
+  PAYROLL_PAYABLE: [LedgerAccountType.LIABILITY],
+  PAYROLL_DEDUCTIONS_PAYABLE: [LedgerAccountType.LIABILITY],
+  OPERATING_EXPENSE: [LedgerAccountType.EXPENSE],
+  SALARIES_EXPENSE: [LedgerAccountType.EXPENSE],
+  PURCHASES_EXPENSE: [LedgerAccountType.EXPENSE],
+  CARD_CLEARING: [LedgerAccountType.CLEARING, LedgerAccountType.ASSET],
+};
 export type FinanceMappingKey = (typeof FINANCE_MAPPING_KEYS)[number];
 
 export type ReverseLedgerJournalOptions = {
@@ -210,6 +253,46 @@ export class LedgerService {
         normalBalance: 'CREDIT',
         parentCode: '2000',
       },
+      {
+        code: '2150',
+        name: 'Student Credit Balances',
+        nameAr: 'أرصدة الطلاب الدائنة',
+        type: 'LIABILITY',
+        normalBalance: 'CREDIT',
+        parentCode: '2000',
+      },
+      {
+        code: '2200',
+        name: 'VAT Payable',
+        nameAr: 'ضريبة القيمة المضافة المستحقة',
+        type: 'LIABILITY',
+        normalBalance: 'CREDIT',
+        parentCode: '2000',
+      },
+      {
+        code: '2250',
+        name: 'Supplier Payables',
+        nameAr: 'مستحقات الموردين',
+        type: 'LIABILITY',
+        normalBalance: 'CREDIT',
+        parentCode: '2000',
+      },
+      {
+        code: '2260',
+        name: 'Payroll Payable',
+        nameAr: 'رواتب مستحقة للموظفين',
+        type: 'LIABILITY',
+        normalBalance: 'CREDIT',
+        parentCode: '2000',
+      },
+      {
+        code: '2270',
+        name: 'Payroll Deductions Payable',
+        nameAr: 'استقطاعات رواتب مستحقة',
+        type: 'LIABILITY',
+        normalBalance: 'CREDIT',
+        parentCode: '2000',
+      },
       { code: '3000', name: 'Revenue', nameAr: 'الإيرادات', type: 'REVENUE', normalBalance: 'CREDIT' },
       {
         code: '3100',
@@ -235,6 +318,14 @@ export class LedgerService {
         type: 'EQUITY',
         normalBalance: 'CREDIT',
         parentCode: '6000',
+      },
+      {
+        code: '3300',
+        name: 'Activity Revenue',
+        nameAr: 'إيراد الأنشطة',
+        type: 'REVENUE',
+        normalBalance: 'CREDIT',
+        parentCode: '3000',
       },
       {
         code: '3200',
@@ -265,6 +356,30 @@ export class LedgerService {
         code: '4300',
         name: 'Gateway Fees',
         nameAr: 'رسوم بوابة الدفع',
+        type: 'EXPENSE',
+        normalBalance: 'DEBIT',
+        parentCode: '4000',
+      },
+      {
+        code: '4400',
+        name: 'Operating Expenses',
+        nameAr: 'مصروفات تشغيلية',
+        type: 'EXPENSE',
+        normalBalance: 'DEBIT',
+        parentCode: '4000',
+      },
+      {
+        code: '4500',
+        name: 'Salaries and Wages',
+        nameAr: 'رواتب وأجور',
+        type: 'EXPENSE',
+        normalBalance: 'DEBIT',
+        parentCode: '4000',
+      },
+      {
+        code: '4600',
+        name: 'Purchases',
+        nameAr: 'مشتريات',
         type: 'EXPENSE',
         normalBalance: 'DEBIT',
         parentCode: '4000',
@@ -363,6 +478,11 @@ export class LedgerService {
       classId = structure?.classId ?? null;
     }
 
+    const gross = originalInvoiceAmount(context.invoice);
+    const split = await this.invoiceVatSplit(tx, context.schoolId, context.invoice.studentId, gross);
+    if (split.vatAmount > 0) {
+      await this.ensureBlueprintAccounts(tx, context.schoolId, ['2200']);
+    }
     return this.createJournal(
       {
         schoolId: context.schoolId,
@@ -377,7 +497,7 @@ export class LedgerService {
           {
             accountCode: codes.receivable,
             direction: 'DEBIT',
-            amount: originalInvoiceAmount(context.invoice).toNumber(),
+            amount: gross.toNumber(),
             studentId: context.invoice.studentId,
             invoiceId: context.invoice.id,
             termId: context.invoice.termId ?? null,
@@ -387,13 +507,25 @@ export class LedgerService {
           {
             accountCode: codes.revenue,
             direction: 'CREDIT',
-            amount: originalInvoiceAmount(context.invoice).toNumber(),
+            amount: split.subtotal,
             studentId: context.invoice.studentId,
             invoiceId: context.invoice.id,
             termId: context.invoice.termId ?? null,
             classId,
-            memo: `Invoice ${context.invoice.invoiceNumber}`,
+            memo: `Invoice ${context.invoice.invoiceNumber} (إيراد صافي من الضريبة)`,
           },
+          ...(split.vatAmount > 0
+            ? [{
+                accountCode: '2200',
+                direction: 'CREDIT' as const,
+                amount: split.vatAmount,
+                studentId: context.invoice.studentId,
+                invoiceId: context.invoice.id,
+                termId: context.invoice.termId ?? null,
+                classId,
+                memo: `Invoice ${context.invoice.invoiceNumber} (ضريبة قيمة مضافة مستحقة)`,
+              }]
+            : []),
         ],
       },
       tx,
@@ -722,6 +854,95 @@ export class LedgerService {
     );
   }
 
+  /**
+   * VAT split of a VAT-inclusive fee total by the student's nationality
+   * treatment. Revenue is recognised net; the tax part is a liability
+   * (2200), never revenue. No tax settings -> no split (rate 0).
+   */
+  async invoiceVatSplit(
+    client: LedgerDbClient,
+    schoolId: string,
+    studentId: string,
+    gross: Prisma.Decimal,
+  ): Promise<{ subtotal: number; vatAmount: number; vatRate: number; treatment: TaxTreatment; isSaudi: boolean | null }> {
+    const db = client as any;
+    const settings = await db.schoolTaxSettings?.findFirst?.({ where: { schoolId } });
+    if (!settings || !(Number(settings.vatRate) > 0)) {
+      return { subtotal: gross.toNumber(), vatAmount: 0, vatRate: 0, treatment: 'exempt', isSaudi: null };
+    }
+    const student = await db.students?.findFirst?.({
+      where: { id: studentId, schoolId },
+      select: { nationality: true },
+    });
+    const detected = detectSaudiNationality(student?.nationality);
+    const isSaudi = detected ?? settings.country === 'SA';
+    const treatment = (isSaudi ? settings.saudiTreatment : settings.nonSaudiTreatment) as TaxTreatment;
+    const split = splitVatInclusive(gross.toNumber(), treatment, Number(settings.vatRate));
+    return { ...split, treatment, isSaudi: detected };
+  }
+
+  /** Create missing default-blueprint accounts inside the transaction. */
+  async ensureBlueprintAccounts(client: LedgerDbClient, schoolId: string, codes: string[]): Promise<void> {
+    const blueprints = new Map(this.getDefaultAccountBlueprints().map((b) => [b.code, b]));
+    const ordered: string[] = [];
+    const visit = (code: string) => {
+      const bp = blueprints.get(code);
+      if (!bp || ordered.includes(code)) return;
+      if (bp.parentCode) visit(bp.parentCode);
+      ordered.push(code);
+    };
+    codes.forEach(visit);
+    if (!ordered.length) return;
+    const existing = await client.ledgerAccount.findMany({
+      where: { schoolId, code: { in: ordered } },
+      select: { id: true, code: true, type: true, isActive: true },
+    });
+    const byCode = new Map(existing.map((a) => [a.code, a]));
+    const idByCode = new Map(existing.map((a) => [a.code, a.id]));
+    for (const code of ordered) {
+      const bp = blueprints.get(code)!;
+      const account = byCode.get(code);
+      if (account) {
+        if (account.type !== bp.type || !account.isActive) {
+          throw new ConflictException(
+            `حساب الأستاذ ${code} (${bp.nameAr ?? bp.name}) موجود بنوع مختلف أو موقوف، صحّحه من شجرة الحسابات قبل المتابعة`,
+          );
+        }
+        continue;
+      }
+      const created = await client.ledgerAccount.create({
+        data: {
+          schoolId, code: bp.code, name: bp.name, nameAr: bp.nameAr ?? null,
+          type: bp.type, normalBalance: bp.normalBalance,
+          parentAccountId: bp.parentCode ? (idByCode.get(bp.parentCode) ?? null) : null,
+          isActive: true,
+        },
+        select: { id: true, code: true },
+      });
+      idByCode.set(created.code, created.id);
+    }
+  }
+
+  /** Mapped account code for a key, type-checked; fallback when unmapped. */
+  async resolveMappedCode(
+    client: LedgerDbClient,
+    schoolId: string,
+    mappingKey: string,
+    fallbackCode: string,
+  ): Promise<string> {
+    const mapping = await (client as any).financeAccountMappings?.findFirst?.({
+      where: { schoolId, mappingKey, isActive: true },
+      include: { account: true },
+    });
+    if (!mapping) return fallbackCode;
+    const allowed = FINANCE_MAPPING_ACCOUNT_TYPES[mappingKey];
+    if (!mapping.account?.isActive || mapping.account.schoolId !== schoolId ||
+        (allowed && !allowed.includes(mapping.account.type))) {
+      throw new ConflictException(`ربط الحساب ${mappingKey} غير صالح (نوع الحساب أو حالته)، صحّحه من ربط الحسابات`);
+    }
+    return mapping.account.code;
+  }
+
   async seedDefaultAccountsForSchool(
     schoolId: string,
     userId?: string,
@@ -912,9 +1133,12 @@ export class LedgerService {
     input: { name: string; startDate: string; endDate: string },
     userId?: string,
   ) {
-    const startDate = new Date(input.startDate);
-    const endDate = new Date(input.endDate);
+    const startDate = this.dateOnlyUtc(new Date(input.startDate));
+    const endDate = this.dateOnlyUtc(new Date(input.endDate));
     this.assertValidDateRange(startDate, endDate);
+    if (endDate.getTime() - startDate.getTime() > 5 * 366 * 86400000) {
+      throw new BadRequestException('الفترة المالية أطول من خمس سنوات — قسّمها إلى فترات سنوية');
+    }
     const overlap = await this.prisma.financialPeriods.findFirst({
       where: {
         schoolId,
@@ -987,7 +1211,20 @@ export class LedgerService {
     });
   }
 
+  private async assertJournalDateReasonable(schoolId: string, journalDate: Date): Promise<void> {
+    if (Number.isNaN(journalDate.getTime())) throw new BadRequestException('تاريخ القيد غير صالح');
+    const win = await schoolWindowFor(this.prisma, schoolId);
+    const d = this.dateOnlyUtc(journalDate);
+    if (d.getTime() > win.dateOnly.getTime()) {
+      throw new BadRequestException('تاريخ القيد في المستقبل بتوقيت المدرسة — القيود اليدوية والافتتاحية لا تُرحَّل بتاريخ قادم');
+    }
+    if (d.getTime() < win.dateOnly.getTime() - 10 * 366 * 86400000) {
+      throw new BadRequestException('تاريخ القيد أقدم من عشر سنوات — راجع التاريخ قبل الترحيل');
+    }
+  }
+
   async postManualJournal(schoolId: string, input: CreateManualJournalDto, userId?: string) {
+    await this.assertJournalDateReasonable(schoolId, new Date(input.journalDate));
     const settings = await this.prisma.schoolSettings.findUnique({
       where: { schoolId },
       select: { financeMode: true },
@@ -1035,6 +1272,7 @@ export class LedgerService {
   }
 
   async postOpeningBalance(schoolId: string, input: CreateOpeningBalanceDto, userId?: string) {
+    await this.assertJournalDateReasonable(schoolId, new Date(input.journalDate));
     const settings = await this.prisma.schoolSettings.findUnique({
       where: { schoolId },
       select: { financeMode: true },
@@ -1102,9 +1340,12 @@ export class LedgerService {
       currency: await resolveSchoolCurrency(this.prisma, schoolId),
       dateFrom: query.dateFrom ?? null,
       dateTo: query.dateTo ?? null,
+      basis: 'ACCRUAL_LEDGER' as const,
+      basisLabelAr: FINANCE_DEFINITIONS.accrualLedgerNet.labelAr,
       revenue,
       expenses,
       netProfitLoss: revenue - expenses,
+      netProfitLossLabelAr: FINANCE_DEFINITIONS.accrualLedgerNet.labelAr,
       balancedTrialBalance: Math.abs(trialBalance.summary.difference) < 0.005,
       rows: trialBalance.rows.filter((row) => row.type === LedgerAccountType.REVENUE || row.type === LedgerAccountType.EXPENSE),
     };
@@ -1112,8 +1353,10 @@ export class LedgerService {
 
   async getBalanceSheet(schoolId: string, query: QueryLedgerDto) {
     const trialBalance = await this.getTrialBalance(schoolId, query);
+    // CLEARING accounts (gateway/card/wallet settlement) are assets in
+    // substance: excluding them unbalanced the sheet by their balance.
     const assets = trialBalance.rows
-      .filter((row) => row.type === LedgerAccountType.ASSET || row.type === LedgerAccountType.RECEIVABLE)
+      .filter((row) => row.type === LedgerAccountType.ASSET || row.type === LedgerAccountType.RECEIVABLE || row.type === LedgerAccountType.CLEARING)
       .reduce((sum, row) => sum + row.debitTotal - row.creditTotal, 0);
     const liabilities = trialBalance.rows
       .filter((row) => row.type === LedgerAccountType.LIABILITY)
@@ -1131,7 +1374,9 @@ export class LedgerService {
     const totalEquity = explicitEquity + currentPeriodResult;
     return {
       currency: await resolveSchoolCurrency(this.prisma, schoolId),
-      asOfDate: query.dateTo ?? new Date().toISOString().slice(0, 10),
+      basis: 'ACCRUAL_LEDGER' as const,
+      basisLabelAr: 'ميزانية استحقاقية دفترية (تشمل حسابات المقاصة ضمن الأصول)',
+      asOfDate: query.dateTo ?? (await schoolWindowFor(this.prisma, schoolId)).date,
       assets,
       liabilities,
       equity: explicitEquity,
@@ -1143,6 +1388,7 @@ export class LedgerService {
         new Set<LedgerAccountType>([
           LedgerAccountType.ASSET,
           LedgerAccountType.RECEIVABLE,
+          LedgerAccountType.CLEARING,
           LedgerAccountType.LIABILITY,
           LedgerAccountType.EQUITY,
         ]).has(row.type as LedgerAccountType),
@@ -1162,10 +1408,30 @@ export class LedgerService {
     const account = await this.prisma.ledgerAccount.findFirst({ where: { id: accountId, schoolId } });
     if (!account) throw new NotFoundException('Ledger account not found in this school');
     this.assertAccountClassification(account.type, account.normalBalance);
-    return this.prisma.financeAccountMappings.upsert({
-      where: { schoolId_mappingKey: { schoolId, mappingKey } },
-      create: { schoolId, mappingKey, accountId, createdBy: userId ?? null, updatedBy: userId ?? null },
-      update: { accountId, isActive: true, updatedBy: userId ?? null },
+    const allowedTypes = FINANCE_MAPPING_ACCOUNT_TYPES[mappingKey];
+    if (allowedTypes && !allowedTypes.includes(account.type)) {
+      throw new BadRequestException(
+        `حساب الربط ${mappingKey} يجب أن يكون من نوع ${allowedTypes.join(' أو ')}، والحساب المختار من نوع ${account.type}`,
+      );
+    }
+    if (!account.isActive) {
+      throw new BadRequestException('لا يمكن ربط حساب موقوف — فعّل الحساب أولًا');
+    }
+    const existing = await this.prisma.financeAccountMappings.findFirst({
+      where: { schoolId, mappingKey },
+    });
+    if (existing) {
+      await this.prisma.financeAccountMappings.updateMany({
+        where: { id: existing.id, schoolId },
+        data: { accountId, isActive: true, updatedBy: userId ?? null },
+      });
+    } else {
+      await this.prisma.financeAccountMappings.create({
+        data: { schoolId, mappingKey, accountId, createdBy: userId ?? null, updatedBy: userId ?? null },
+      });
+    }
+    return this.prisma.financeAccountMappings.findFirstOrThrow({
+      where: { schoolId, mappingKey },
       include: { account: true },
     });
   }
@@ -1554,9 +1820,12 @@ export class LedgerService {
       orderBy: [{ code: 'asc' }, { name: 'asc' }],
     });
 
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId).catch(() => null);
     const postings = await this.prisma.ledgerPosting.findMany({
       where: {
         schoolId,
+        // Never sum mixed currencies into one trial balance.
+        ...(currency ? { currency } : {}),
         ...(query.accountId ? { accountId: query.accountId } : {}),
         ...(query.studentId ? { studentId: query.studentId } : {}),
         ...(journalIds ? { journalId: { in: journalIds } } : {}),
@@ -1568,35 +1837,28 @@ export class LedgerService {
 
     const totalsByAccount = new Map<
       string,
-      { debitTotal: number; creditTotal: number; account: LedgerAccountEntity }
+      { debitTotal: Prisma.Decimal; creditTotal: Prisma.Decimal; account: LedgerAccountEntity }
     >();
-
     for (const account of accounts) {
       totalsByAccount.set(account.id, {
-        debitTotal: 0,
-        creditTotal: 0,
+        debitTotal: new Prisma.Decimal(0),
+        creditTotal: new Prisma.Decimal(0),
         account: this.mapAccount(account),
       });
     }
-
     for (const posting of postings) {
       const bucket =
         totalsByAccount.get(posting.accountId) ??
         (() => {
           const account = this.mapAccount(posting.account);
-          const fresh = { debitTotal: 0, creditTotal: 0, account };
+          const fresh = { debitTotal: new Prisma.Decimal(0), creditTotal: new Prisma.Decimal(0), account };
           totalsByAccount.set(posting.accountId, fresh);
           return fresh;
         })();
-
-      const amount = this.toNumber(posting.amount);
-      if (posting.direction === 'DEBIT') {
-        bucket.debitTotal += amount;
-      } else {
-        bucket.creditTotal += amount;
-      }
+      const amount = new Prisma.Decimal(posting.amount);
+      if (posting.direction === 'DEBIT') bucket.debitTotal = bucket.debitTotal.plus(amount);
+      else bucket.creditTotal = bucket.creditTotal.plus(amount);
     }
-
     const rows: LedgerTrialBalanceRowEntity[] = Array.from(totalsByAccount.values()).map(
       ({ account, debitTotal, creditTotal }) => ({
         accountId: account.id,
@@ -1604,14 +1866,13 @@ export class LedgerService {
         name: account.name,
         type: account.type,
         normalBalance: account.normalBalance,
-        debitTotal,
-        creditTotal,
-        balance: debitTotal - creditTotal,
+        debitTotal: debitTotal.toNumber(),
+        creditTotal: creditTotal.toNumber(),
+        balance: debitTotal.minus(creditTotal).toNumber(),
       }),
     );
-
-    const totalDebit = rows.reduce((sum, row) => sum + row.debitTotal, 0);
-    const totalCredit = rows.reduce((sum, row) => sum + row.creditTotal, 0);
+    const totalDebit = rows.reduce((sum, row) => sum.plus(row.debitTotal), new Prisma.Decimal(0)).toNumber();
+    const totalCredit = rows.reduce((sum, row) => sum.plus(row.creditTotal), new Prisma.Decimal(0)).toNumber();
 
     const summary: LedgerTrialBalanceSummaryEntity = {
       totalDebit,
@@ -1622,9 +1883,10 @@ export class LedgerService {
     return {
       dateFrom: query.dateFrom ?? null,
       dateTo: query.dateTo ?? null,
+      currency,
       summary,
       rows,
-    };
+    } as LedgerTrialBalanceResponseEntity;
   }
 
   async getReconciliationSummary(
@@ -1646,7 +1908,9 @@ export class LedgerService {
 
     const [invoices, payments, adjustments, reversals, journals] = await Promise.all([
       this.prisma.feeInvoices.findMany({
-        where: { schoolId, ...buildDateWhere('issueDate') },
+        // Voided invoices are not revenue and never enter reconciliation
+        // or backfill (their adjustments are excluded below too).
+        where: { schoolId, isVoided: false, ...buildDateWhere('issueDate') },
         select: { id: true, totalAmount: true, issueDate: true, financialIdentitySnapshot: true, adjustments: { where: { schoolId }, select: { type: true, amount: true } } },
       }),
       this.prisma.feePayments.findMany({
@@ -1654,7 +1918,7 @@ export class LedgerService {
         select: { id: true, amount: true, paymentDate: true },
       }),
       this.prisma.feeAdjustments.findMany({
-        where: { schoolId, ...buildDateWhere('effectiveDate') },
+        where: { schoolId, invoice: { isVoided: false }, ...buildDateWhere('effectiveDate') },
         select: { id: true, amount: true, effectiveDate: true, type: true },
       }),
       this.prisma.feePaymentReversals.findMany({
@@ -1714,27 +1978,34 @@ export class LedgerService {
         }
       }
 
+      const includedIds = new Set(sourceRows.map((row) => row.id));
       for (const journal of journals) {
         if (
           journal.sourceType === sourceType &&
-          sourceEventTypes.includes(journal.sourceEventType)
+          sourceEventTypes.includes(journal.sourceEventType) &&
+          journal.sourceId && includedIds.has(journal.sourceId)
         ) {
           ledgerTotal += this.toNumber(journal.totalDebit);
         }
       }
-
+      const difference = Math.round((sourceTotal - ledgerTotal) * 100) / 100;
       return {
         sourceCount: sourceRows.length,
         ledgerCount: journals.filter(
           (journal) =>
             journal.sourceType === sourceType &&
-            sourceEventTypes.includes(journal.sourceEventType),
+            sourceEventTypes.includes(journal.sourceEventType) &&
+            journal.sourceId && includedIds.has(journal.sourceId),
         ).length,
         sourceTotal,
         ledgerTotal,
+        difference,
+        // Matched means counts AND net amounts agree; a matching count
+        // with a wrong net is never reported as matched.
+        matched: missingJournalCount === 0 && duplicateJournalCount === 0 && Math.abs(difference) < 0.005,
         missingJournalCount,
         duplicateJournalCount,
-      };
+      } as LedgerReconciliationBucketEntity;
     };
 
     const invoiceSourceRows: Array<{ id: string; amount: PrismaDecimalLike }> = invoices.map(
@@ -1762,7 +2033,10 @@ export class LedgerService {
         paymentBucket.duplicateJournalCount +
         adjustmentBucket.duplicateJournalCount +
         reversalBucket.duplicateJournalCount,
-    };
+      matched:
+        (invoiceBucket as any).matched && (paymentBucket as any).matched &&
+        (adjustmentBucket as any).matched && (reversalBucket as any).matched,
+    } as LedgerReconciliationSummaryEntity;
   }
 
   async getHistoricalCurrencyDryRun(
@@ -1918,6 +2192,7 @@ export class LedgerService {
       this.prisma.feeInvoices.findMany({
         where: {
           schoolId,
+          isVoided: false,
           ...buildDateWhere('issueDate'),
           ...(query.studentId ? { studentId: query.studentId } : {}),
           ...(query.invoiceId ? { id: query.invoiceId } : {}),
@@ -1961,6 +2236,7 @@ export class LedgerService {
       this.prisma.feeAdjustments.findMany({
         where: {
           schoolId,
+          invoice: { isVoided: false },
           ...buildDateWhere('effectiveDate'),
           ...(query.studentId ? { studentId: query.studentId } : {}),
           ...(query.invoiceId ? { invoiceId: query.invoiceId } : {}),
@@ -2377,6 +2653,7 @@ export class LedgerService {
       this.prisma.feeInvoices.findMany({
         where: {
           schoolId,
+          isVoided: false,
           ...buildDateWhere('issueDate'),
           ...(body.studentId ? { studentId: body.studentId } : {}),
           ...(body.invoiceId ? { id: body.invoiceId } : {}),
@@ -2421,6 +2698,7 @@ export class LedgerService {
       this.prisma.feeAdjustments.findMany({
         where: {
           schoolId,
+          invoice: { isVoided: false },
           ...buildDateWhere('effectiveDate'),
           ...(body.studentId ? { studentId: body.studentId } : {}),
           ...(body.invoiceId ? { invoiceId: body.invoiceId } : {}),
@@ -2823,61 +3101,145 @@ export class LedgerService {
     };
   }
 
+  private dateOnlyUtc(date: Date): Date {
+    const d = new Date(date);
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  }
+
+  /**
+   * Payload fingerprint for idempotency: same key + same payload replays,
+   * same key + different amount/lines is a conflict, never a silent
+   * return of the first journal. Account identity is canonicalised to
+   * accountId so code-vs-id retries match.
+   */
+  private journalFingerprint(
+    input: CreateLedgerJournalInput,
+    accountMap: Map<string, any>,
+  ): string {
+    const lines = input.lines
+      .map((line) => ({
+        accountId: accountMap.get(this.lineAccountKey(line))?.id ?? line.accountId ?? line.accountCode,
+        direction: line.direction,
+        amount: new Prisma.Decimal(line.amount).toFixed(2),
+        studentId: line.studentId ?? null,
+        invoiceId: line.invoiceId ?? null,
+        walletId: line.walletId ?? null,
+        cafeteriaOrderId: line.cafeteriaOrderId ?? null,
+      }))
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+    const payload: Record<string, unknown> = {
+      sourceType: input.sourceType,
+      sourceId: input.sourceId ?? null,
+      sourceEventType: input.sourceEventType,
+      currency: input.currency,
+      reversalOfJournalId: input.reversalOfJournalId ?? null,
+      lines,
+    };
+    // Manual/opening journals have no source row: their date and
+    // description are part of the payload identity.
+    if (!input.sourceId) {
+      payload.journalDate = this.dateOnlyUtc(input.journalDate).toISOString().slice(0, 10);
+      payload.description = (input.description ?? '').trim();
+    }
+    return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  }
+
+  private async assertSameJournalPayload(
+    client: LedgerDbClient,
+    existing: any,
+    fingerprint: string,
+    input: CreateLedgerJournalInput,
+  ): Promise<void> {
+    if (existing.requestHash) {
+      if (existing.requestHash !== fingerprint) {
+        throw new ConflictException(
+          'مفتاح عدم التكرار استُخدم من قبل بحمولة مختلفة (مبلغ أو بنود مختلفة) — استخدم مفتاحًا جديدًا لعملية جديدة',
+        );
+      }
+      return;
+    }
+    // Legacy journal without a fingerprint: compare totals and lines.
+    const postings = await client.ledgerPosting.findMany({
+      where: { journalId: existing.id },
+      select: { accountId: true, direction: true, amount: true },
+    });
+    const existingLines = postings
+      .map((l: any) => `${l.accountId}|${l.direction}|${new Prisma.Decimal(l.amount).toFixed(2)}`)
+      .sort();
+    const newLines = input.lines
+      .map((l) => `${l.accountId ?? l.accountCode}|${l.direction}|${new Prisma.Decimal(l.amount).toFixed(2)}`)
+      .sort();
+    const sameAccounts = existingLines.every((l: string, i: number) => {
+      const [acc, dir, amt] = l.split('|');
+      const [nAcc, nDir, nAmt] = (newLines[i] ?? '').split('|');
+      return dir === nDir && amt === nAmt && (acc === nAcc || !input.lines[i]?.accountId);
+    });
+    if (existingLines.length !== newLines.length || !sameAccounts) {
+      throw new ConflictException(
+        'مفتاح عدم التكرار استُخدم من قبل بحمولة مختلفة (مبلغ أو بنود مختلفة) — استخدم مفتاحًا جديدًا لعملية جديدة',
+      );
+    }
+  }
+
   private async createJournalWithClient(
     client: LedgerDbClient,
     input: CreateLedgerJournalInput,
   ): Promise<LedgerJournalEntity> {
     this.validateJournalInput(input);
-    const financialPeriodId = await this.resolvePostingPeriod(client, input.schoolId, input.journalDate);
+    const journalDate = this.dateOnlyUtc(input.journalDate);
+    const financialPeriodId = await this.resolvePostingPeriod(client, input.schoolId, journalDate);
 
     // The same school-level critical section covers the idempotency lookup and
     // journal-number generation. Otherwise two retries can both pass the
     // lookup before either transaction commits.
     await this.lockJournalNumberGeneration(client, input.schoolId);
 
-    const duplicateWhere = {
-      schoolId: input.schoolId,
-      sourceType: input.sourceType,
-      sourceId: input.sourceId ?? null,
-      sourceEventType: input.sourceEventType,
-    };
-
-    const existing = await client.ledgerJournal.findFirst({
-      where: duplicateWhere,
-      include: { _count: { select: { postings: true } } },
-    });
-
-    if (existing) {
-      return this.mapJournal(existing);
-    }
-
-    const existingByIdempotencyKey = input.sourceIdempotencyKey
-      ? await client.ledgerJournal.findFirst({
-          where: { schoolId: input.schoolId, sourceIdempotencyKey: input.sourceIdempotencyKey },
-          include: { _count: { select: { postings: true } } },
-        })
-      : null;
-
-    if (existingByIdempotencyKey) {
-      return this.mapJournal(existingByIdempotencyKey);
-    }
-
-
     const accountMap = await this.resolveAccountsForLines(client, input.schoolId, input.lines);
+    const fingerprint = input.requestHash ?? this.journalFingerprint(input, accountMap);
+
+    // Dedupe ONLY by a real identity: (sourceType, sourceId, event) when
+    // sourceId exists, or the idempotency key. A null sourceId must never
+    // match another manual/opening journal (the old bug: the second
+    // manual journal silently returned the first and never posted).
+    if (input.sourceId) {
+      const existing = await client.ledgerJournal.findFirst({
+        where: {
+          schoolId: input.schoolId,
+          sourceType: input.sourceType,
+          sourceId: input.sourceId,
+          sourceEventType: input.sourceEventType,
+        },
+        include: { _count: { select: { postings: true } } },
+      });
+      if (existing) {
+        await this.assertSameJournalPayload(client, existing, fingerprint, input);
+        return this.mapJournal(existing);
+      }
+    }
+    if (input.sourceIdempotencyKey) {
+      const existingByKey = await client.ledgerJournal.findFirst({
+        where: { schoolId: input.schoolId, sourceIdempotencyKey: input.sourceIdempotencyKey },
+        include: { _count: { select: { postings: true } } },
+      });
+      if (existingByKey) {
+        await this.assertSameJournalPayload(client, existingByKey, fingerprint, input);
+        return this.mapJournal(existingByKey);
+      }
+    }
+
     const totalDebit = this.sumDirection(input.lines, 'DEBIT');
     const totalCredit = this.sumDirection(input.lines, 'CREDIT');
-
-    if (totalDebit !== totalCredit) {
+    if (!totalDebit.eq(totalCredit)) {
       throw new BadRequestException('Ledger journal is not balanced');
     }
 
-    const journalNo = await this.generateJournalNo(client, input.schoolId, input.journalDate);
+    const journalNo = await this.generateJournalNo(client, input.schoolId, journalDate);
 
     const journal = await client.ledgerJournal.create({
       data: {
         schoolId: input.schoolId,
         journalNo,
-        journalDate: input.journalDate,
+        journalDate,
         sourceType: input.sourceType,
         sourceId: input.sourceId ?? null,
         sourceEventType: input.sourceEventType,
@@ -2887,7 +3249,7 @@ export class LedgerService {
         totalDebit,
         totalCredit,
         sourceIdempotencyKey: input.sourceIdempotencyKey ?? null,
-        requestHash: input.requestHash ?? null,
+        requestHash: fingerprint,
         reversalOfJournalId: input.reversalOfJournalId ?? null,
         financialPeriodId: input.financialPeriodId ?? financialPeriodId,
         createdBy: input.createdBy ?? null,
@@ -2899,14 +3261,13 @@ export class LedgerService {
       if (!account) {
         throw new BadRequestException('Ledger account resolution failed');
       }
-
       return {
         schoolId: input.schoolId,
         journalId: journal.id,
         lineNo: index + 1,
         accountId: account.id,
         direction: line.direction,
-        amount: line.amount,
+        amount: new Prisma.Decimal(line.amount),
         currency: input.currency!,
         studentId: line.studentId ?? null,
         invoiceId: line.invoiceId ?? null,
@@ -2922,19 +3283,15 @@ export class LedgerService {
       };
     });
 
-    await client.ledgerPosting.createMany({
-      data: postingsData,
-    });
+    await client.ledgerPosting.createMany({ data: postingsData });
 
     const created = await client.ledgerJournal.findFirst({
       where: { id: journal.id, schoolId: input.schoolId },
       include: { _count: { select: { postings: true } } },
     });
-
     if (!created) {
       throw new NotFoundException('Ledger journal not found after creation');
     }
-
     return this.mapJournal(created);
   }
 
@@ -3089,11 +3446,14 @@ export class LedgerService {
       where: { schoolId },
       select: { financeMode: true },
     });
+    // Period bounds are calendar dates: a journal on the last day of the
+    // period (any time of day) belongs to it.
+    const day = this.dateOnlyUtc(journalDate);
     const period = await db.financialPeriods?.findFirst({
       where: {
         schoolId,
-        startDate: { lte: journalDate },
-        endDate: { gte: journalDate },
+        startDate: { lte: day },
+        endDate: { gte: day },
       },
       orderBy: { startDate: 'desc' },
     });
@@ -3243,12 +3603,18 @@ export class LedgerService {
     if (!Array.isArray(input.lines) || input.lines.length < 2) {
       throw new BadRequestException('Ledger journal requires at least 2 lines');
     }
+    for (const line of input.lines) {
+      const amount = new Prisma.Decimal(line.amount as never);
+      if (!amount.isFinite() || amount.lte(0) || amount.decimalPlaces() > 2 || amount.gt('999999999.99')) {
+        throw new BadRequestException('مبلغ بند القيد يجب أن يكون موجبًا بمنزلتين عشريتين كحد أقصى وضمن الحد المسموح');
+      }
+    }
   }
 
-  private sumDirection(lines: LedgerJournalLineInput[], direction: 'DEBIT' | 'CREDIT'): number {
+  private sumDirection(lines: LedgerJournalLineInput[], direction: 'DEBIT' | 'CREDIT'): Prisma.Decimal {
     return lines
       .filter((line) => line.direction === direction)
-      .reduce((sum, line) => sum + this.toNumber(line.amount), 0);
+      .reduce((sum, line) => sum.plus(new Prisma.Decimal(line.amount)), new Prisma.Decimal(0));
   }
 
   private lineAccountKey(line: LedgerJournalLineInput): string {
@@ -3277,9 +3643,15 @@ export class LedgerService {
     const where: Record<string, unknown> = { schoolId };
 
     if (query.dateFrom || query.dateTo) {
+      // Date-only bounds are inclusive calendar days: dateTo covers the
+      // whole last day, never just its midnight instant.
+      const from = query.dateFrom ? this.dateOnlyUtc(new Date(query.dateFrom)) : null;
+      const toExclusive = query.dateTo
+        ? new Date(this.dateOnlyUtc(new Date(query.dateTo)).getTime() + 86400000)
+        : null;
       where.journalDate = {
-        ...(query.dateFrom ? { gte: new Date(query.dateFrom) } : {}),
-        ...(query.dateTo ? { lte: new Date(query.dateTo) } : {}),
+        ...(from ? { gte: from } : {}),
+        ...(toExclusive ? { lt: toExclusive } : {}),
       };
     }
 

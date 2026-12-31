@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import {
@@ -13,6 +13,7 @@ import {
   FeedbackWithRelations,
 } from '../repositories';
 import { ActivityValidationService } from './activity-validation.service';
+import { FeesFinanceService } from '../../../operations/fees-finance/fees-finance.service';
 import {
   CreateActivityRegistrationDto,
   CreateActivitySupervisorDto,
@@ -37,6 +38,7 @@ export class ActivityEnrollmentService {
     private readonly attendanceRepository: ActivityAttendanceRepository,
     private readonly feedbackRepository: ActivityFeedbackRepository,
     private readonly validationService: ActivityValidationService,
+    @Optional() private readonly feesFinance?: FeesFinanceService,
   ) {
     this.logger.setContext(ActivityEnrollmentService.name);
   }
@@ -76,15 +78,35 @@ export class ActivityEnrollmentService {
       registrationDto.studentId,
     );
 
-    // Create registration with transaction
+    // Create registration with transaction; a paid activity issues its
+    // journal-backed fee invoice in the same transaction.
     const registration = await this.prisma.$transaction(async (tx) => {
+      const activityRow = await tx.activities.findFirst({
+        where: { id: activityId, schoolId },
+      });
+      let feeInvoiceId: string | null = null;
+      if (activityRow && Number(activityRow.feeAmount) > 0) {
+        if (!this.feesFinance) {
+          throw new BadRequestException('خدمة المالية غير متاحة لإصدار فاتورة النشاط');
+        }
+        if (!activityRow.requiresParentConsent) {
+          feeInvoiceId = await this.feesFinance.ensureActivityFeeInvoice(
+            tx,
+            schoolId,
+            activityRow,
+            registrationDto.studentId,
+          );
+        }
+      }
       const reg = await this.registrationRepository.create(
         {
           activityId,
           schoolId,
           studentId: registrationDto.studentId,
           status: 'registered',
-        },
+          consentStatus: activityRow?.requiresParentConsent ? 'pending' : 'not_required',
+          feeInvoiceId,
+        } as any,
         tx,
       );
 
@@ -122,8 +144,33 @@ export class ActivityEnrollmentService {
       schoolId,
     );
 
-    // Update status to cancelled with transaction
+    // Cancel: void the fee invoice (paid amount becomes student credit)
+    let studentCredit: any = null;
     await this.prisma.$transaction(async (tx) => {
+      const reg = await tx.activityRegistrations.findFirst({
+        where: { id: registrationId, schoolId },
+      });
+      if (reg?.feeInvoiceId) {
+        if (!this.feesFinance) {
+          throw new BadRequestException('خدمة المالية غير متاحة لإلغاء فاتورة النشاط');
+        }
+        const result = await this.feesFinance.voidInvoiceWithStudentCredit(tx, {
+          invoiceId: reg.feeInvoiceId,
+          schoolId,
+          reason: 'إلغاء تسجيل الطالب في النشاط فأُلغيت فاتورة الرسوم',
+          sourceType: 'ACTIVITY_CANCELLATION',
+        });
+        studentCredit = result.studentCredit
+          ? {
+              studentCreditId: result.studentCredit.id,
+              studentCreditAmount: Number(result.studentCredit.amount),
+            }
+          : null;
+        await tx.activityRegistrations.update({
+          where: { id: registrationId },
+          data: { feeInvoiceId: null },
+        });
+      }
       await this.registrationRepository.updateStatus(registrationId, 'cancelled', tx);
 
       // Decrement participants count
@@ -135,7 +182,7 @@ export class ActivityEnrollmentService {
       'unregisterStudent',
     );
 
-    return { message: 'Student unregistered successfully' };
+    return { message: 'Student unregistered successfully', studentCredit } as any;
   }
 
   // ===============================

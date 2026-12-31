@@ -20,6 +20,7 @@ describe('CafeteriaService', () => {
         findFirst: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       studentRestrictions: {
         findMany: jest.fn(),
@@ -30,6 +31,7 @@ describe('CafeteriaService', () => {
         findMany: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       cafeteriaOrderItems: {
         findMany: jest.fn(),
@@ -49,11 +51,13 @@ describe('CafeteriaService', () => {
     };
 
     prismaMock.$transaction = jest.fn(async (callback: any) => callback(prismaMock));
+    prismaMock.$queryRaw = jest.fn().mockResolvedValue([]);
     return prismaMock;
   };
 
   const createWalletMock = () => ({
     getWalletByStudent: jest.fn(),
+    ensureWalletForStudent: jest.fn().mockResolvedValue({ id: 'wallet-1' }),
     deduct: jest.fn(),
     refundTransaction: jest.fn(),
   });
@@ -227,7 +231,7 @@ describe('CafeteriaService', () => {
         cafeteriaOrderItems: [makeOrderItem({ price: 15, quantity: 1 })],
       }),
     );
-    prismaMock.cafeteriaOrders.update.mockResolvedValue(
+    prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
       makeOrder({
         totalPrice: 15,
         status: OrderStatus.Completed,
@@ -254,6 +258,13 @@ describe('CafeteriaService', () => {
       'wallet-1',
       expect.objectContaining({ amount: 15 }),
       'user-1',
+      expect.objectContaining({ referenceType: 'CAFETERIA_ORDER', referenceId: 'order-1' }),
+    );
+    expect(prismaMock.cafeteriaItems.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ stock: { gte: 1 } }),
+        data: { stock: { decrement: 1 } },
+      }),
     );
     expect(order.totalPrice).toBe(15);
   });
@@ -273,7 +284,7 @@ describe('CafeteriaService', () => {
         cafeteriaOrderItems: [makeOrderItem({ price: 8, quantity: 1 })],
       }),
     );
-    prismaMock.cafeteriaOrders.update.mockResolvedValue(
+    prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
       makeOrder({
         totalPrice: 8,
         status: OrderStatus.Completed,
@@ -298,7 +309,7 @@ describe('CafeteriaService', () => {
     expect(walletMock.deduct).toHaveBeenCalledTimes(1);
   });
 
-  it('fails an order when wallet balance is insufficient', async () => {
+  it('rolls the whole sale back when wallet balance is insufficient (no paid-pending order)', async () => {
     const { service, prismaMock, walletMock } = createService();
 
     prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
@@ -313,7 +324,7 @@ describe('CafeteriaService', () => {
         cafeteriaOrderItems: [makeOrderItem({ price: 100, quantity: 1 })],
       }),
     );
-    prismaMock.cafeteriaOrders.update.mockResolvedValue(
+    prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
       makeOrder({
         totalPrice: 100,
         status: OrderStatus.Failed,
@@ -335,11 +346,59 @@ describe('CafeteriaService', () => {
       ),
     ).rejects.toBeInstanceOf(ConflictException);
 
-    expect(prismaMock.cafeteriaOrders.update).toHaveBeenCalledWith(
+    // Atomic checkout: completion never happened, so no Failed/pending
+    // paid order is left behind for a later saga to clean up.
+    expect(prismaMock.cafeteriaOrders.update).not.toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ status: OrderStatus.Failed }),
+        data: expect.objectContaining({ status: OrderStatus.Completed }),
       }),
     );
+  });
+
+  it('sells 0.10 x 3 for exactly 0.30 (Decimal total)', async () => {
+    const { service, prismaMock, walletMock } = createService();
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
+    prismaMock.cafeteriaOrders.findFirst.mockResolvedValue(null);
+    prismaMock.cafeteriaItems.findMany.mockResolvedValue([makeItem({ price: '0.10' })]);
+    prismaMock.studentRestrictions.findMany.mockResolvedValue([]);
+    prismaMock.cafeteriaOrders.create.mockResolvedValue(makeOrder({ totalPrice: '0.30' }));
+    prismaMock.cafeteriaOrderItems.create.mockResolvedValue(makeOrderItem({ price: '0.10', quantity: 3 }));
+    prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
+      makeOrder({ totalPrice: '0.30', status: OrderStatus.Completed, walletTransactionId: 'wallet-tx-1' }),
+    );
+    walletMock.deduct.mockResolvedValue({ id: 'wallet-tx-1' });
+
+    const order = await service.createOrder('school-1', 'user-1', {
+      studentId: 'student-1',
+      items: [{ itemId: 'item-1', quantity: 3 }],
+    } as any);
+
+    expect(order.totalPrice).toBe(0.3);
+    expect(walletMock.deduct).toHaveBeenCalledWith(
+      'school-1',
+      'wallet-1',
+      expect.objectContaining({ amount: 0.3 }),
+      'user-1',
+      expect.anything(),
+    );
+  });
+
+  it('rejects a sale when tracked stock is insufficient', async () => {
+    const { service, prismaMock, walletMock } = createService();
+    prismaMock.students.findFirst.mockResolvedValue({ id: 'student-1', schoolId: 'school-1' });
+    prismaMock.cafeteriaOrders.findFirst.mockResolvedValue(null);
+    prismaMock.cafeteriaItems.findMany.mockResolvedValue([makeItem({ price: 10, stock: 1 })]);
+    prismaMock.studentRestrictions.findMany.mockResolvedValue([]);
+    prismaMock.cafeteriaItems.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      service.createOrder('school-1', 'user-1', {
+        studentId: 'student-1',
+        items: [{ itemId: 'item-1', quantity: 2 }],
+      } as any),
+    ).rejects.toThrow(/المخزون غير كافٍ/);
+    expect(walletMock.deduct).not.toHaveBeenCalled();
+    expect(prismaMock.cafeteriaOrders.create).not.toHaveBeenCalled();
   });
 
   it('returns the existing order for a duplicate idempotency key', async () => {
@@ -379,7 +438,7 @@ describe('CafeteriaService', () => {
       }),
     );
     walletMock.refundTransaction.mockResolvedValue({ id: 'wallet-refund-1' });
-    prismaMock.cafeteriaOrders.update.mockResolvedValue(
+    prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
       makeOrder({
         totalPrice: 10,
         status: OrderStatus.Refunded,
@@ -397,10 +456,11 @@ describe('CafeteriaService', () => {
       'wallet-tx-1',
       expect.objectContaining({ reason: 'void' }),
       'user-1',
+      expect.objectContaining({ tx: expect.anything() }),
     );
   });
 
-  it('compensates the wallet if refund finalization fails', async () => {
+  it('refund is atomic: finalization failure rolls back without compensation saga', async () => {
     const { service, prismaMock, walletMock } = createService();
 
     prismaMock.cafeteriaOrders.findFirst.mockResolvedValue(
@@ -408,65 +468,22 @@ describe('CafeteriaService', () => {
         status: OrderStatus.Completed,
         totalPrice: 10,
         walletTransactionId: 'wallet-tx-1',
+        stockReservedAt: new Date('2026-04-29T00:00:00.000Z'),
         cafeteriaOrderItems: [makeOrderItem({ price: 10, quantity: 1 })],
       }),
     );
     walletMock.refundTransaction.mockResolvedValue({ id: 'wallet-refund-1' });
-    walletMock.getWalletByStudent.mockResolvedValue({ id: 'wallet-1' });
-    walletMock.deduct.mockResolvedValue({ id: 'wallet-compensation-1' });
-    prismaMock.cafeteriaOrders.update.mockRejectedValue(new Error('database unavailable'));
+    prismaMock.cafeteriaOrders.updateMany.mockRejectedValue(new Error('database unavailable'));
 
     await expect(service.refundOrder('school-1', 'order-1', 'user-1', { reason: 'void' })).rejects.toBeInstanceOf(
       Error,
     );
 
-    expect(walletMock.deduct).toHaveBeenCalledWith(
-      'school-1',
-      'wallet-1',
-      expect.objectContaining({
-        amount: 10,
-        idempotencyKey: 'cafeteria-refund-compensation:order-1',
-      }),
-      'user-1',
-    );
-  });
-
-  it('marks the order when refund compensation also fails', async () => {
-    const { service, prismaMock, walletMock } = createService();
-
-    prismaMock.cafeteriaOrders.findFirst.mockResolvedValue(
-      makeOrder({
-        status: OrderStatus.Completed,
-        totalPrice: 10,
-        walletTransactionId: 'wallet-tx-1',
-        cafeteriaOrderItems: [makeOrderItem({ price: 10, quantity: 1 })],
-      }),
-    );
-    walletMock.refundTransaction.mockResolvedValue({ id: 'wallet-refund-1' });
-    walletMock.getWalletByStudent.mockResolvedValue({ id: 'wallet-1' });
-    walletMock.deduct.mockRejectedValue(new Error('compensation unavailable'));
-    prismaMock.cafeteriaOrders.update
-      .mockRejectedValueOnce(new Error('database unavailable'))
-      .mockResolvedValueOnce(
-        makeOrder({
-          status: OrderStatus.Completed,
-          totalPrice: 10,
-          walletTransactionId: 'wallet-tx-1',
-          failedReason: 'REFUND_COMPENSATION_FAILED: compensation unavailable',
-          cafeteriaOrderItems: [makeOrderItem({ price: 10, quantity: 1 })],
-        }),
-      );
-
-    await expect(service.refundOrder('school-1', 'order-1', 'user-1', { reason: 'void' })).rejects.toBeInstanceOf(
-      Error,
-    );
-
-    expect(prismaMock.cafeteriaOrders.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          failedReason: expect.stringContaining('REFUND_COMPENSATION_FAILED'),
-        }),
-      }),
+    // Same transaction: the wallet refund rolls back with the order
+    // update, so no compensating re-deduction is ever needed.
+    expect(walletMock.deduct).not.toHaveBeenCalled();
+    expect(prismaMock.cafeteriaItems.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { stock: { increment: 1 } } }),
     );
   });
 
@@ -552,7 +569,7 @@ describe('CafeteriaService', () => {
     );
     prismaMock.cardUsageLogs.findUnique.mockResolvedValue(null);
     prismaMock.cardUsageLogs.create.mockResolvedValue({ id: 'usage-1' });
-    prismaMock.cafeteriaOrders.update.mockResolvedValue(
+    prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
       makeOrder({
         totalPrice: 12,
         status: OrderStatus.Completed,
@@ -730,7 +747,7 @@ describe('CafeteriaService', () => {
     );
     prismaMock.cardUsageLogs.findUnique.mockResolvedValueOnce(null).mockResolvedValue({ id: 'usage-2' });
     prismaMock.cardUsageLogs.create.mockResolvedValue({ id: 'usage-2' });
-    prismaMock.cafeteriaOrders.update.mockResolvedValue(
+    prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
       makeOrder({
         totalPrice: 12,
         status: OrderStatus.Completed,
@@ -876,7 +893,7 @@ describe('CafeteriaService', () => {
       prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
         makeOrder({ totalPrice: 10, deviceId: 'device-1', cafeteriaOrderItems: [makeOrderItem({ price: 10, quantity: 1 })] }),
       );
-      prismaMock.cafeteriaOrders.update.mockResolvedValue(
+      prismaMock.cafeteriaOrders.findFirstOrThrow.mockResolvedValue(
         makeOrder({ totalPrice: 10, status: OrderStatus.Completed, deviceId: 'device-1', walletTransactionId: 'wallet-tx-1' }),
       );
       walletMock.getWalletByStudent.mockResolvedValue({ id: 'wallet-1' });

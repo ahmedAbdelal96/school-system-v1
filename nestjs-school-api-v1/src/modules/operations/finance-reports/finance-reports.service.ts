@@ -22,6 +22,18 @@ import {
   FinanceTrendResponseEntity,
 } from './entities';
 import { resolveSchoolCurrency } from '../../../common/finance/school-currency';
+import {
+  FINANCE_DEFINITIONS,
+  collectedInPeriod,
+  obligationsSql,
+  outstandingTotal,
+  overdueSummary,
+  resolveSchoolTimeZone,
+  schoolWindowFor,
+  schoolWindowForDate,
+  studentCreditTotal,
+} from '../../../common/finance/finance-definitions';
+import { Prisma } from '@prisma/client';
 
 const FINANCE_REPORT_ROLES = ['Superadmin', 'ITSupport', 'Admin', 'Accountant', 'Manager'];
 
@@ -29,7 +41,15 @@ type FinanceFilterContext = {
   schoolId: string;
   dateFrom: Date;
   dateTo: Date;
+  dateToExclusive: Date;
+  timeZone: string;
+  todayOnly: Date;
+  asOfDate: string;
+  scope: { schoolId: string; studentIds?: string[]; academicYearId?: string | null; structureIds?: string[]; currency?: string | null };
+  currency: string;
+  cashierUserId?: string;
   invoiceWhere: any;
+  invoiceWhereCurrent: any;
   paymentWhere: any;
   reversalWhere: any;
   adjustmentWhere: any;
@@ -87,11 +107,11 @@ export class FinanceReportsService {
     };
 
     for (const payment of payments) {
-      push(this.bucketBy(payment.paymentDate, query.timeGrain), this.toNumber(payment.amount), 0);
+      push(this.bucketBy(payment.paymentDate, query.timeGrain, context.timeZone), this.toNumber(payment.amount), 0);
     }
 
     for (const reversal of reversals) {
-      push(this.bucketBy(reversal.createdAt, query.timeGrain), 0, this.toNumber(reversal.amount));
+      push(this.bucketBy(reversal.createdAt, query.timeGrain, context.timeZone), 0, this.toNumber(reversal.amount));
     }
 
     const trend = [...map.entries()]
@@ -121,26 +141,27 @@ export class FinanceReportsService {
     const context = await this.buildContext(query, user, currentSchoolId);
     const summary = await this.buildSummary(context);
 
-    const grouped = await this.prisma.feePayments.groupBy({
-      by: ['method'],
-      where: context.paymentWhere,
-      _sum: { amount: true, reversedAmount: true },
-      _count: { _all: true },
-    });
-
-    const paymentMethodBreakdown = grouped
-      .map((row) => {
-        const gross = this.toNumber(row._sum.amount || 0);
-        const reversed = this.toNumber(row._sum.reversedAmount || 0);
-        return {
-          method: row.method,
-          count: row._count._all,
-          grossAmount: this.toMoney(gross),
-          reversedAmount: this.toMoney(reversed),
-          netAmount: this.toMoney(gross - reversed),
-        };
-      })
-      .sort((a, b) => b.netAmount - a.netAmount);
+    const collected = await collectedInPeriod(
+      this.prisma,
+      context.schoolId,
+      context.dateFrom,
+      context.dateToExclusive,
+      { ...context.scope, cashierUserId: context.cashierUserId },
+    );
+    const byMethod = new Map<string, any>();
+    for (const row of collected.byMethod) {
+      const cur = byMethod.get(row.method) || {
+        method: row.method, count: 0, grossAmount: 0, reversedAmount: 0, netAmount: 0,
+      };
+      cur.count += row.count;
+      cur.grossAmount = this.toMoney(cur.grossAmount + row.gross);
+      cur.reversedAmount = this.toMoney(cur.reversedAmount + row.reversals);
+      cur.netAmount = this.toMoney(cur.grossAmount - cur.reversedAmount);
+      byMethod.set(row.method, cur);
+    }
+    const paymentMethodBreakdown = [...byMethod.values()].sort(
+      (a, b) => b.netAmount - a.netAmount,
+    );
 
     return {
       metadata: this.buildMetadata('finance_overview_breakdown', context.filtersApplied),
@@ -159,51 +180,49 @@ export class FinanceReportsService {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const sortOrder = query.sortOrder || FinanceSortOrder.Desc;
-    const today = this.startOfDay(new Date());
-
-    const overdueWhere = {
-      ...context.invoiceWhere,
-      dueDate: { lt: today },
-      balanceAmount: { gt: 0 },
-    };
-
-    const [total, rows] = await Promise.all([
-      this.prisma.feeInvoices.count({ where: overdueWhere }),
-      this.prisma.feeInvoices.findMany({
-        where: overdueWhere,
-        orderBy: { balanceAmount: sortOrder },
-        skip: (page - 1) * limit,
-        take: limit,
-        select: {
-          id: true,
-          invoiceNumber: true,
-          studentId: true,
-          issueDate: true,
-          dueDate: true,
-          status: true,
-          balanceAmount: true,
-        },
-      }),
-    ]);
-
+    const today = context.todayOnly;
+    // Current overdue obligations, regardless of the period's issue dates:
+    // an old invoice still overdue today must not disappear from the report.
+    const rowsAll: any[] = await this.prisma.$queryRaw(Prisma.sql`
+      SELECT o."invoiceId", o."studentId", SUM(o.amount) AS overdue_amount,
+             MIN(o."dueDate") AS earliest_due
+      FROM (${obligationsSql(context.scope)}) o
+      WHERE o."dueDate" < ${today}::date
+      GROUP BY o."invoiceId", o."studentId"
+      ORDER BY overdue_amount ${sortOrder === FinanceSortOrder.Asc ? Prisma.sql`ASC` : Prisma.sql`DESC`}`);
+    const total = rowsAll.length;
+    const paged = rowsAll.slice((page - 1) * limit, (page - 1) * limit + limit);
+    const invoices = paged.length
+      ? await this.prisma.feeInvoices.findMany({
+          where: { id: { in: paged.map((r) => r.invoiceId) }, schoolId: context.schoolId },
+          select: { id: true, invoiceNumber: true, issueDate: true, status: true, balanceAmount: true },
+        })
+      : [];
+    const invoiceMap = new Map(invoices.map((i: any) => [i.id, i]));
     const studentNameMap = await this.getStudentNameMap(
-      [...new Set(rows.map((row) => row.studentId))],
+      [...new Set(paged.map((row) => row.studentId))],
       context.schoolId,
     );
-
-    const outputRows = rows.map((row) => ({
-      invoiceId: row.id,
-      invoiceNumber: row.invoiceNumber,
-      studentId: row.studentId,
-      studentName: studentNameMap.get(row.studentId)?.name || 'Unknown Student',
-      studentNameAr: studentNameMap.get(row.studentId)?.nameAr || null,
-      studentCode: studentNameMap.get(row.studentId)?.code || null,
-      issueDate: row.issueDate.toISOString().slice(0, 10),
-      dueDate: row.dueDate.toISOString().slice(0, 10),
-      status: row.status,
-      balanceAmount: this.toNumber(row.balanceAmount),
-      daysOverdue: this.daysBetween(today, this.startOfDay(row.dueDate)),
-    }));
+    const outputRows = paged.map((row) => {
+      const invoice = invoiceMap.get(row.invoiceId);
+      const earliestDue = new Date(row.earliest_due);
+      return {
+        invoiceId: row.invoiceId,
+        invoiceNumber: invoice?.invoiceNumber ?? null,
+        studentId: row.studentId,
+        studentName: studentNameMap.get(row.studentId)?.name || 'Unknown Student',
+        studentNameAr: studentNameMap.get(row.studentId)?.nameAr || null,
+        studentCode: studentNameMap.get(row.studentId)?.code || null,
+        issueDate: invoice?.issueDate?.toISOString().slice(0, 10) ?? '',
+        dueDate: earliestDue.toISOString().slice(0, 10),
+        status: invoice?.status ?? '',
+        // المتأخر فقط، ورصيد الفاتورة الكلي منفصل باسمه
+        overdueAmount: this.toMoney(this.toNumber(row.overdue_amount)),
+        overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+        balanceAmount: invoice ? this.toNumber(invoice.balanceAmount) : 0,
+        daysOverdue: this.daysBetween(today, this.startOfDay(earliestDue)),
+      };
+    });
 
     return {
       metadata: this.buildMetadata('finance_overview_overdue_snapshot', context.filtersApplied),
@@ -225,30 +244,24 @@ export class FinanceReportsService {
   ): Promise<FinanceAgingResponseEntity> {
     const context = await this.buildContext(query, user, currentSchoolId);
     const summary = await this.buildSummary(context);
-    const today = this.startOfDay(new Date());
-
-    const rows = await this.prisma.feeInvoices.findMany({
-      where: {
-        ...context.invoiceWhere,
-        balanceAmount: { gt: 0 },
-      },
-      select: { dueDate: true, balanceAmount: true },
-    });
-
-    const bucketsMap = new Map<string, { invoiceCount: number; balanceAmount: number }>([
-      [FinanceAgingBucket.Current, { invoiceCount: 0, balanceAmount: 0 }],
-      [FinanceAgingBucket.Days1To30, { invoiceCount: 0, balanceAmount: 0 }],
-      [FinanceAgingBucket.Days31To60, { invoiceCount: 0, balanceAmount: 0 }],
-      [FinanceAgingBucket.Days61To90, { invoiceCount: 0, balanceAmount: 0 }],
-      [FinanceAgingBucket.Days90Plus, { invoiceCount: 0, balanceAmount: 0 }],
+    const today = context.todayOnly;
+    const rows: any[] = await this.prisma.$queryRaw(Prisma.sql`
+      SELECT o."dueDate" AS "dueDate", o.amount AS amount, o."invoiceId" AS "invoiceId"
+      FROM (${obligationsSql(context.scope)}) o`);
+    const bucketsMap = new Map<string, { invoiceCount: number; balanceAmount: number; invoices: Set<string> }>([
+      [FinanceAgingBucket.Current, { invoiceCount: 0, balanceAmount: 0, invoices: new Set() }],
+      [FinanceAgingBucket.Days1To30, { invoiceCount: 0, balanceAmount: 0, invoices: new Set() }],
+      [FinanceAgingBucket.Days31To60, { invoiceCount: 0, balanceAmount: 0, invoices: new Set() }],
+      [FinanceAgingBucket.Days61To90, { invoiceCount: 0, balanceAmount: 0, invoices: new Set() }],
+      [FinanceAgingBucket.Days90Plus, { invoiceCount: 0, balanceAmount: 0, invoices: new Set() }],
     ]);
-
     for (const row of rows) {
-      const daysOverdue = this.daysBetween(today, this.startOfDay(row.dueDate));
+      const daysOverdue = this.daysBetween(today, this.startOfDay(new Date(row.dueDate)));
       const bucket = this.resolveAgingBucket(daysOverdue);
       const current = bucketsMap.get(bucket)!;
-      current.invoiceCount += 1;
-      current.balanceAmount += this.toNumber(row.balanceAmount);
+      current.invoices.add(row.invoiceId);
+      current.invoiceCount = current.invoices.size;
+      current.balanceAmount += this.toNumber(row.amount);
     }
 
     const buckets = [...bucketsMap.entries()].map(([bucket, values]) => ({
@@ -271,41 +284,23 @@ export class FinanceReportsService {
   ): Promise<FinanceAgingTrendResponseEntity> {
     const context = await this.buildContext(query, user, currentSchoolId);
     const summary = await this.buildSummary(context);
-    const today = this.startOfDay(new Date());
-
-    const rows = await this.prisma.feeInvoices.findMany({
-      where: {
-        ...context.invoiceWhere,
-        balanceAmount: { gt: 0 },
-      },
-      select: { dueDate: true, balanceAmount: true },
-    });
-
+    const today = context.todayOnly;
+    const rows: any[] = await this.prisma.$queryRaw(Prisma.sql`
+      SELECT o."dueDate" AS "dueDate", o.amount AS amount
+      FROM (${obligationsSql(context.scope)}) o`);
     const trendMap = new Map<
       string,
-      {
-        current: number;
-        days1To30: number;
-        days31To60: number;
-        days61To90: number;
-        days90Plus: number;
-      }
+      { current: number; days1To30: number; days31To60: number; days61To90: number; days90Plus: number }
     >();
-
     for (const row of rows) {
-      const bucketKey = this.bucketBy(row.dueDate, query.timeGrain);
-      const daysOverdue = this.daysBetween(today, this.startOfDay(row.dueDate));
+      const dueDate = new Date(row.dueDate);
+      const bucketKey = this.bucketBy(dueDate, query.timeGrain, context.timeZone);
+      const daysOverdue = this.daysBetween(today, this.startOfDay(dueDate));
       const agingBucket = this.resolveAgingBucket(daysOverdue);
-      const amount = this.toNumber(row.balanceAmount);
-
+      const amount = this.toNumber(row.amount);
       const current = trendMap.get(bucketKey) || {
-        current: 0,
-        days1To30: 0,
-        days31To60: 0,
-        days61To90: 0,
-        days90Plus: 0,
+        current: 0, days1To30: 0, days31To60: 0, days61To90: 0, days90Plus: 0,
       };
-
       if (agingBucket === FinanceAgingBucket.Current) current.current += amount;
       if (agingBucket === FinanceAgingBucket.Days1To30) current.days1To30 += amount;
       if (agingBucket === FinanceAgingBucket.Days31To60) current.days31To60 += amount;
@@ -344,23 +339,28 @@ export class FinanceReportsService {
     const summary = await this.buildSummary(context);
     const page = query.page || 1;
     const limit = query.limit || 20;
-    const today = this.startOfDay(new Date());
-
-    const rows = await this.prisma.feeInvoices.findMany({
-      where: {
-        ...context.invoiceWhere,
-        dueDate: { lt: today },
-        balanceAmount: { gt: 0 },
-      },
-      orderBy: [{ dueDate: 'asc' }, { balanceAmount: 'desc' }],
-      select: {
-        id: true,
-        invoiceNumber: true,
-        studentId: true,
-        dueDate: true,
-        balanceAmount: true,
-      },
-    });
+    const today = context.todayOnly;
+    const obligationRows: any[] = await this.prisma.$queryRaw(Prisma.sql`
+      SELECT o."invoiceId", o."studentId", SUM(o.amount) AS overdue_amount,
+             MIN(o."dueDate") AS earliest_due
+      FROM (${obligationsSql(context.scope)}) o
+      WHERE o."dueDate" < ${today}::date
+      GROUP BY o."invoiceId", o."studentId"`);
+    const invoices = obligationRows.length
+      ? await this.prisma.feeInvoices.findMany({
+          where: { id: { in: obligationRows.map((r) => r.invoiceId) }, schoolId: context.schoolId },
+          select: { id: true, invoiceNumber: true, balanceAmount: true },
+        })
+      : [];
+    const invoiceMap = new Map(invoices.map((i: any) => [i.id, i]));
+    const rows = obligationRows.map((r) => ({
+      id: r.invoiceId,
+      invoiceNumber: invoiceMap.get(r.invoiceId)?.invoiceNumber ?? null,
+      studentId: r.studentId,
+      dueDate: new Date(r.earliest_due),
+      overdueAmount: this.toMoney(this.toNumber(r.overdue_amount)),
+      balanceAmount: invoiceMap.get(r.invoiceId)?.balanceAmount ?? r.overdue_amount,
+    }));
 
     const studentNameMap = await this.getStudentNameMap(
       [...new Set(rows.map((row) => row.studentId))],
@@ -372,6 +372,7 @@ export class FinanceReportsService {
         const daysOverdue = this.daysBetween(today, this.startOfDay(row.dueDate));
         const ageBucket = this.resolveAgingBucket(daysOverdue);
         const balanceAmount = this.toNumber(row.balanceAmount);
+        const overdueAmount = (row as any).overdueAmount ?? balanceAmount;
         return {
           invoiceId: row.id,
           invoiceNumber: row.invoiceNumber,
@@ -382,7 +383,9 @@ export class FinanceReportsService {
           dueDate: row.dueDate.toISOString().slice(0, 10),
           daysOverdue,
           ageBucket,
-          severity: this.resolveSeverity(daysOverdue, balanceAmount),
+          severity: this.resolveSeverity(daysOverdue, overdueAmount),
+          overdueAmount,
+          overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
           balanceAmount,
         };
       })
@@ -434,7 +437,7 @@ export class FinanceReportsService {
     };
 
     for (const row of rows) {
-      const bucketKey = this.bucketBy(row.issueDate, query.timeGrain);
+      const bucketKey = this.bucketBy(row.issueDate, query.timeGrain, context.timeZone);
       const current = ensure(bucketKey);
       if (row.status === 'Open') current.open += 1;
       if (row.status === 'Partial') current.partial += 1;
@@ -476,10 +479,25 @@ export class FinanceReportsService {
     ]);
 
     const totalReversals = this.toNumber(reversalsAgg._sum.amount || 0);
+    const appliedCredit = (row: any) => {
+      const meta = row.auditMeta && typeof row.auditMeta === 'object' ? row.auditMeta : null;
+      return typeof meta?.appliedToInvoiceAmount === 'number'
+        ? meta.appliedToInvoiceAmount
+        : this.toNumber(row.amount);
+    };
+    const excessCredit = (row: any) => {
+      const meta = row.auditMeta && typeof row.auditMeta === 'object' ? row.auditMeta : null;
+      return typeof meta?.excessCreditAmount === 'number' ? meta.excessCreditAmount : 0;
+    };
     const totalCreditAdjustments = this.toMoney(
       adjustments
         .filter((row) => row.type === 'Credit')
-        .reduce((sum, row) => sum + this.toNumber(row.amount), 0),
+        .reduce((sum, row) => sum + appliedCredit(row), 0),
+    );
+    const totalStudentCreditFromAdjustments = this.toMoney(
+      adjustments
+        .filter((row) => row.type === 'Credit')
+        .reduce((sum, row) => sum + excessCredit(row), 0),
     );
     const totalDebitAdjustments = this.toMoney(
       adjustments
@@ -491,7 +509,7 @@ export class FinanceReportsService {
       adjustments
         .filter((row) => row.type === 'Credit')
         .filter((row) => this.isWaiverAdjustment(row.reason, row.auditMeta))
-        .reduce((sum, row) => sum + this.toNumber(row.amount), 0),
+        .reduce((sum, row) => sum + appliedCredit(row), 0),
     );
 
     const impact = {
@@ -499,6 +517,8 @@ export class FinanceReportsService {
       totalCreditAdjustments,
       totalDebitAdjustments,
       totalWaivers,
+      totalStudentCreditFromAdjustments,
+      studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
       netImpact: this.toMoney(totalDebitAdjustments - totalCreditAdjustments - totalReversals),
     };
 
@@ -517,25 +537,60 @@ export class FinanceReportsService {
     const context = await this.buildContext(query, user, currentSchoolId);
     const summary = await this.buildSummary(context);
 
-    const [dayCloseRows, paymentsByMethod, paymentsByCashier] = await Promise.all([
+    const [dayCloseRows, collected, cashierRows] = await Promise.all([
       this.prisma.feeDayCloseSnapshots.findMany({
         where: context.dayCloseWhere,
         orderBy: { closeDate: 'desc' },
         take: query.limit || 20,
       }),
-      this.prisma.feePayments.groupBy({
-        by: ['method'],
-        where: context.paymentWhere,
-        _sum: { amount: true, reversedAmount: true },
-        _count: { _all: true },
+      collectedInPeriod(this.prisma, context.schoolId, context.dateFrom, context.dateToExclusive, {
+        ...context.scope,
+        cashierUserId: context.cashierUserId,
       }),
-      this.prisma.feePayments.groupBy({
-        by: ['receivedByUserId'],
-        where: { ...context.paymentWhere, receivedByUserId: { not: null } },
-        _sum: { amount: true, reversedAmount: true },
-        _count: { _all: true },
-      }),
+      this.prisma.$queryRaw(Prisma.sql`
+        SELECT cashier, SUM(cnt)::int AS count, SUM(gross) AS gross, SUM(reversals) AS reversals
+        FROM (
+          SELECT p."receivedByUserId" AS cashier, COUNT(*) AS cnt, SUM(p.amount) AS gross, 0::numeric AS reversals
+          FROM "fee_payments" p JOIN "fee_invoices" fi ON fi."_id" = p."invoiceId"
+          WHERE p."schoolId" = ${context.schoolId}::uuid
+            AND p."currency" = ${context.currency}
+            AND p."paymentDate" >= ${context.dateFrom} AND p."paymentDate" < ${context.dateToExclusive}
+            AND p."receivedByUserId" IS NOT NULL
+            ${context.scope.studentIds?.length ? Prisma.sql`AND p."studentId" IN (${Prisma.join(context.scope.studentIds.map((id) => Prisma.sql`${id}::uuid`))})` : Prisma.empty}
+            ${context.scope.academicYearId ? Prisma.sql`AND fi."academicYearId" = ${context.scope.academicYearId}::uuid` : Prisma.empty}
+            ${context.scope.structureIds?.length ? Prisma.sql`AND fi."structureId" IN (${Prisma.join(context.scope.structureIds.map((id) => Prisma.sql`${id}::uuid`))})` : Prisma.empty}
+          GROUP BY 1
+          UNION ALL
+          SELECT COALESCE(r."reversedBy", p."receivedByUserId"), 0, 0::numeric, SUM(r.amount)
+          FROM "fee_payment_reversals" r
+          JOIN "fee_payments" p ON p."_id" = r."paymentId"
+          JOIN "fee_invoices" fi ON fi."_id" = p."invoiceId"
+          WHERE r."schoolId" = ${context.schoolId}::uuid
+            AND r."currency" = ${context.currency}
+            AND r."createdAt" >= ${context.dateFrom} AND r."createdAt" < ${context.dateToExclusive}
+            AND COALESCE(r."reversedBy", p."receivedByUserId") IS NOT NULL
+            ${context.scope.studentIds?.length ? Prisma.sql`AND r."studentId" IN (${Prisma.join(context.scope.studentIds.map((id) => Prisma.sql`${id}::uuid`))})` : Prisma.empty}
+            ${context.scope.academicYearId ? Prisma.sql`AND fi."academicYearId" = ${context.scope.academicYearId}::uuid` : Prisma.empty}
+            ${context.scope.structureIds?.length ? Prisma.sql`AND fi."structureId" IN (${Prisma.join(context.scope.structureIds.map((id) => Prisma.sql`${id}::uuid`))})` : Prisma.empty}
+          GROUP BY 1
+        ) combined GROUP BY cashier`),
     ]);
+    const paymentsByCashier = (cashierRows as any[]).map((row) => ({
+      receivedByUserId: row.cashier,
+      _count: { _all: Number(row.count ?? 0) },
+      _sum: { amount: row.gross, reversedAmount: row.reversals },
+    }));
+    const byMethod = new Map<string, any>();
+    for (const row of collected.byMethod) {
+      const cur = byMethod.get(row.method) || { method: row.method, count: 0, gross: 0, reversals: 0 };
+      cur.count += row.count; cur.gross += row.gross; cur.reversals += row.reversals;
+      byMethod.set(row.method, cur);
+    }
+    const paymentsByMethod = [...byMethod.values()].map((row) => ({
+      method: row.method,
+      _count: { _all: row.count },
+      _sum: { amount: row.gross, reversedAmount: row.reversals },
+    }));
 
     const cashierUserIds = paymentsByCashier
       .map((row) => row.receivedByUserId)
@@ -604,48 +659,58 @@ export class FinanceReportsService {
   }
 
   private async buildSummary(context: FinanceFilterContext) {
-    const today = this.startOfDay(new Date());
-    const overdueWhere = {
-      ...context.invoiceWhere,
-      dueDate: { lt: today },
-      balanceAmount: { gt: 0 },
-    };
-
-    const [invoiceAgg, paymentsAgg, reversalsAgg, totalInvoices, overdueInvoices] =
+    // Period numbers (invoiced/collected) are bounded by the period;
+    // outstanding/overdue/due-today/credit are CURRENT positions and are
+    // never clipped by the period's issue dates, so older invoices that
+    // are still owed remain visible. Labels state each basis explicitly.
+    const [invoiceAgg, collected, outstanding, overdue, credit, openInvoices] =
       await Promise.all([
         this.prisma.feeInvoices.aggregate({
           where: context.invoiceWhere,
-          _sum: { totalAmount: true, balanceAmount: true },
+          _sum: { totalAmount: true },
         }),
-        this.prisma.feePayments.aggregate({
-          where: context.paymentWhere,
-          _sum: { amount: true },
+        collectedInPeriod(this.prisma, context.schoolId, context.dateFrom, context.dateToExclusive, {
+          ...context.scope,
+          cashierUserId: context.cashierUserId,
         }),
-        this.prisma.feePaymentReversals.aggregate({
-          where: context.reversalWhere,
-          _sum: { amount: true },
+        outstandingTotal(this.prisma, context.scope),
+        overdueSummary(this.prisma, context.scope, context.todayOnly),
+        studentCreditTotal(this.prisma, context.schoolId),
+        this.prisma.feeInvoices.count({
+          where: { ...context.invoiceWhereCurrent, balanceAmount: { gt: 0 } },
         }),
-        this.prisma.feeInvoices.count({ where: context.invoiceWhere }),
-        this.prisma.feeInvoices.count({ where: overdueWhere }),
       ]);
-
     const totalInvoiced = this.toNumber(invoiceAgg._sum.totalAmount || 0);
-    const outstandingBalance = this.toNumber(invoiceAgg._sum.balanceAmount || 0);
-    const totalCollectedGross = this.toNumber(paymentsAgg._sum.amount || 0);
-    const totalReversed = this.toNumber(reversalsAgg._sum.amount || 0);
-    const totalCollectedNet = this.toMoney(totalCollectedGross - totalReversed);
     const collectionRate =
-      totalInvoiced > 0 ? this.toMoney((totalCollectedNet / totalInvoiced) * 100) : 0;
+      totalInvoiced > 0 ? this.toMoney((collected.net / totalInvoiced) * 100) : 0;
     const overdueRate =
-      totalInvoices > 0 ? this.toMoney((overdueInvoices / totalInvoices) * 100) : 0;
-
+      openInvoices > 0
+        ? this.toMoney((overdue.overdueInvoices / openInvoices) * 100)
+        : 0;
     return {
       totalInvoiced: this.toMoney(totalInvoiced),
-      totalCollectedGross: this.toMoney(totalCollectedGross),
-      totalCollectedNet,
-      outstandingBalance: this.toMoney(outstandingBalance),
+      totalInvoicedLabelAr: 'إجمالي المفوتر في الفترة (بتاريخ الإصدار)',
+      totalCollectedGross: collected.gross,
+      totalReversed: collected.reversals,
+      totalCollectedNet: collected.net,
+      totalCollectedNetLabelAr: FINANCE_DEFINITIONS.netCollectedPeriod.labelAr,
+      outstandingBalance: outstanding,
+      outstandingLabelAr: 'إجمالي المستحق الحالي (كل الفواتير غير المسددة، لا يقتصر على فترة التقرير)',
+      overdueTotal: overdue.overdueTotal,
+      overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+      overdueInvoices: overdue.overdueInvoices,
+      overdueStudents: overdue.overdueStudents,
+      dueTodayTotal: overdue.dueTodayTotal,
+      dueTodayLabelAr: FINANCE_DEFINITIONS.dueToday.labelAr,
+      studentCreditTotal: credit,
+      studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
+      asOfDate: context.asOfDate,
+      timeZone: context.timeZone,
       collectionRate,
+      collectionRateLabelAr: 'نسبة صافي تحصيل الفترة إلى مفوتر الفترة',
       overdueRate,
+      overdueRateLabelAr: 'نسبة الفواتير المتأخرة من الفواتير المفتوحة حاليًا',
+      definitions: FINANCE_DEFINITIONS,
     };
   }
 
@@ -655,8 +720,18 @@ export class FinanceReportsService {
     currentSchoolId?: string,
   ): Promise<FinanceFilterContext> {
     const schoolId = this.resolveSchoolScope(user, currentSchoolId);
-    const dateFrom = this.startOfDay(new Date(query.dateFrom));
-    const dateTo = this.endOfDay(new Date(query.dateTo));
+    // Period bounds are school-local calendar dates with an exclusive
+    // upper bound, never server-local end-of-day.
+    const timeZone = await resolveSchoolTimeZone(this.prisma, schoolId);
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
+    const fromWin = schoolWindowForDate(query.dateFrom, timeZone);
+    const toWin = schoolWindowForDate(query.dateTo, timeZone);
+    const dateFrom = fromWin.startUtc;
+    const dateToExclusive = toWin.endUtc;
+    const dateTo = new Date(dateToExclusive.getTime() - 1);
+    const issueFromOnly = fromWin.dateOnly;
+    const issueToExclusiveOnly = new Date(toWin.dateOnly.getTime() + 86400000);
+    const win = await schoolWindowFor(this.prisma, schoolId);
 
     if (Number.isNaN(dateFrom.getTime()) || Number.isNaN(dateTo.getTime())) {
       throw new BadRequestException('Invalid dateFrom/dateTo');
@@ -665,7 +740,7 @@ export class FinanceReportsService {
       throw new BadRequestException('dateFrom must be before or equal to dateTo');
     }
 
-    const diffDays = Math.ceil((dateTo.getTime() - dateFrom.getTime()) / (1000 * 60 * 60 * 24));
+    const diffDays = Math.ceil((dateToExclusive.getTime() - dateFrom.getTime()) / (1000 * 60 * 60 * 24));
     if (diffDays > 370) {
       throw new BadRequestException('Date range is too large. Maximum is 370 days.');
     }
@@ -699,18 +774,23 @@ export class FinanceReportsService {
       }
     }
 
-    const invoiceWhere: any = {
+    const invoiceWhereCurrent: any = {
       schoolId,
+      currency,
       isVoided: false,
-      issueDate: { gte: dateFrom, lte: dateTo },
       ...(query.academicYearId ? { academicYearId: query.academicYearId } : {}),
       ...(studentIds ? { studentId: { in: studentIds } } : {}),
       ...(structureIds ? { structureId: { in: structureIds } } : {}),
     };
+    const invoiceWhere: any = {
+      ...invoiceWhereCurrent,
+      issueDate: { gte: issueFromOnly, lt: issueToExclusiveOnly },
+    };
 
     const paymentWhere: any = {
       schoolId,
-      paymentDate: { gte: dateFrom, lte: dateTo },
+      currency,
+      paymentDate: { gte: dateFrom, lt: dateToExclusive },
       ...(studentIds ? { studentId: { in: studentIds } } : {}),
       ...(query.cashierUserId ? { receivedByUserId: query.cashierUserId } : {}),
       ...(structureIds || query.academicYearId
@@ -725,7 +805,8 @@ export class FinanceReportsService {
 
     const reversalWhere: any = {
       schoolId,
-      createdAt: { gte: dateFrom, lte: dateTo },
+      currency,
+      createdAt: { gte: dateFrom, lt: dateToExclusive },
       ...(studentIds ? { studentId: { in: studentIds } } : {}),
       ...(structureIds || query.academicYearId
         ? {
@@ -741,7 +822,8 @@ export class FinanceReportsService {
 
     const adjustmentWhere: any = {
       schoolId,
-      effectiveDate: { gte: dateFrom, lte: dateTo },
+      currency,
+      effectiveDate: { gte: issueFromOnly, lt: issueToExclusiveOnly },
       ...(studentIds ? { studentId: { in: studentIds } } : {}),
       ...(structureIds || query.academicYearId
         ? {
@@ -755,7 +837,8 @@ export class FinanceReportsService {
 
     const dayCloseWhere: any = {
       schoolId,
-      closeDate: { gte: this.startOfDay(dateFrom), lte: this.endOfDay(dateTo) },
+      currency,
+      closeDate: { gte: issueFromOnly, lt: issueToExclusiveOnly },
       ...(query.cashierUserId ? { cashierUserId: query.cashierUserId } : {}),
     };
 
@@ -763,13 +846,27 @@ export class FinanceReportsService {
       schoolId,
       dateFrom,
       dateTo,
+      dateToExclusive,
+      timeZone,
+      todayOnly: win.dateOnly,
+      asOfDate: win.date,
+      scope: {
+        schoolId,
+        studentIds,
+        academicYearId: query.academicYearId || null,
+        structureIds,
+        currency,
+      },
+      currency,
+      cashierUserId: query.cashierUserId || undefined,
       invoiceWhere,
+      invoiceWhereCurrent,
       paymentWhere,
       reversalWhere,
       adjustmentWhere,
       dayCloseWhere,
       filtersApplied: {
-        currency: await resolveSchoolCurrency(this.prisma, schoolId),
+        currency,
         dateFrom: query.dateFrom,
         dateTo: query.dateTo,
         academicYearId: query.academicYearId || null,
@@ -779,6 +876,11 @@ export class FinanceReportsService {
         severity: query.severity || null,
         ageBucket: query.ageBucket || null,
         cashierUserId: query.cashierUserId || null,
+        timeZone,
+        asOfDate: win.date,
+        periodBasisAr:
+          'المفوتر والتحصيل داخل فترة التقرير بتوقيت المدرسة؛ المستحق والمتأخرات والمستحق اليوم أرصدة حالية لا تقتصر على تاريخ إصدار الفترة',
+        definitions: FINANCE_DEFINITIONS,
       },
     };
   }
@@ -828,17 +930,29 @@ export class FinanceReportsService {
     };
   }
 
-  private bucketBy(date: Date, grain: FinanceTrendTimeGrain = FinanceTrendTimeGrain.Day) {
-    const d = this.startOfDay(date);
-    if (grain === FinanceTrendTimeGrain.Month) {
-      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-    }
+  private bucketBy(
+    date: Date,
+    grain: FinanceTrendTimeGrain = FinanceTrendTimeGrain.Day,
+    timeZone = 'Asia/Riyadh',
+  ) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    const y = get('year');
+    const m = get('month');
+    const d = get('day');
+    const pad = (n: number) => String(n).padStart(2, '0');
+    if (grain === FinanceTrendTimeGrain.Month) return `${y}-${pad(m)}`;
     if (grain === FinanceTrendTimeGrain.Week) {
-      const weekStart = new Date(d);
-      weekStart.setUTCDate(d.getUTCDate() - d.getUTCDay());
-      return `${weekStart.getUTCFullYear()}-W${String(Math.ceil((weekStart.getUTCDate() + 6) / 7)).padStart(2, '0')}`;
+      const local = new Date(Date.UTC(y, m - 1, d));
+      local.setUTCDate(local.getUTCDate() - local.getUTCDay());
+      return local.toISOString().slice(0, 10);
     }
-    return d.toISOString().slice(0, 10);
+    return `${y}-${pad(m)}-${pad(d)}`;
   }
 
   private resolveAgingBucket(daysOverdue: number): FinanceAgingBucket {

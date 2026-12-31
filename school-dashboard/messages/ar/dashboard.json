@@ -238,11 +238,13 @@
       "overdue": "متأخرات مستحقة",
       "overdueCount": "{count} فاتورة متأخرة",
       "dueThisWeek": "يستحق هذا الأسبوع",
-      "monthExpenses": "مصروفات الشهر",
-      "monthPayroll": "رواتب الشهر",
-      "monthNet": "صافي الشهر",
+      "monthExpenses": "مصروفات مرحّلة في الشهر (نقدي)",
+      "monthPayroll": "رواتب مصروفة في الشهر (نقدي)",
+      "monthNet": "صافي نقدي تشغيلي للشهر",
       "topOverdue": "أعلى المتأخرات",
-      "dueOn": "استحق {date}"
+      "dueOn": "استحق {date}",
+      "monthCafeteria": "كافتيريا الشهر صافي الاسترداد",
+      "monthPurchases": "مدفوعات موردين في الشهر"
     },
     "timetable": {
       "complete": "{complete} من {total} فصل مكتمل الجدول",

@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'crypto';
@@ -13,6 +14,7 @@ import { TenantContextService } from '../../../common/tenant/tenant-context.serv
 import { resolveSchoolCurrency } from '../../../common/finance/school-currency';
 import { ExternalMessageOutboxService } from '../../engagement/external-messaging/external-message-outbox.service';
 import { StudentAdmissionService } from '../../people/students/admission/student-admission.service';
+import { FeesFinanceService } from '../fees-finance/fees-finance.service';
 import {
   allocateCapacity,
   isLateArrival,
@@ -41,6 +43,7 @@ export class AdminOperationsService {
     private readonly tenant: TenantContextService,
     private readonly outbox: ExternalMessageOutboxService,
     private readonly admission: StudentAdmissionService,
+    @Optional() private readonly feesFinance?: FeesFinanceService,
   ) {}
 
   // ---------------- Activities ----------------
@@ -140,40 +143,36 @@ export class AdminOperationsService {
   }
 
   private async ensureActivityInvoice(tx: any, schoolId: string, activity: any, studentId: string) {
-    if (Number(activity.feeAmount) <= 0) return null;
-    const generationKey = `activity:${activity.id}:${studentId}`;
-    const existing = await tx.feeInvoices.findFirst({ where: { schoolId, generationKey } });
-    if (existing) return existing.id;
-    const currency = await resolveSchoolCurrency(tx, schoolId);
-    const issue = dayOnly(new Date());
-    const due = activity.startDate
-      ? dayOnly(activity.startDate)
-      : new Date(issue.getTime() + 14 * 864e5);
-    const invoice = await tx.feeInvoices.create({
-      data: {
-        schoolId,
-        studentId,
-        generationKey,
-        currency,
-        invoiceNumber: `ACT-${activity.id.slice(0, 8)}-${studentId.slice(0, 8)}`.toUpperCase(),
-        title: `رسوم نشاط: ${activity.nameAr || activity.name}`,
-        totalAmount: activity.feeAmount,
-        balanceAmount: activity.feeAmount,
-        issueDate: issue,
-        dueDate: due < issue ? issue : due,
-      },
+    if (!this.feesFinance) {
+      throw new BadRequestException('خدمة المالية غير متاحة لإصدار فاتورة النشاط');
+    }
+    return this.feesFinance.ensureActivityFeeInvoice(tx, schoolId, activity, studentId);
+  }
+
+  private async voidActivityInvoice(
+    tx: any,
+    schoolId: string,
+    feeInvoiceId: string | null,
+    reason: string,
+    sourceType: string,
+  ) {
+    if (!feeInvoiceId) return null;
+    if (!this.feesFinance) {
+      throw new BadRequestException('خدمة المالية غير متاحة لإلغاء فاتورة النشاط');
+    }
+    const result = await this.feesFinance.voidInvoiceWithStudentCredit(tx, {
+      invoiceId: feeInvoiceId,
+      schoolId,
+      reason,
+      sourceType,
     });
-    await tx.feeInstallments.create({
-      data: {
-        schoolId,
-        invoiceId: invoice.id,
-        sequenceNo: 1,
-        amount: activity.feeAmount,
-        balance: activity.feeAmount,
-        dueDate: due < issue ? issue : due,
-      },
-    });
-    return invoice.id;
+    return result.studentCredit
+      ? {
+          studentCreditId: result.studentCredit.id,
+          studentCreditAmount: Number(result.studentCredit.amount),
+          studentCreditLabelAr: 'رصيد الطالب الدائن لدى المدرسة',
+        }
+      : null;
   }
 
   /** Bulk register by class and/or explicit student ids (combobox picks). */
@@ -227,7 +226,7 @@ export class AdminOperationsService {
       for (const [i, studentId] of candidates.entries()) {
         const status = i < registered ? 'registered' : 'waitlisted';
         const prior = existing.find((e) => e.studentId === studentId);
-        let feeInvoiceId: string | null = prior?.feeInvoiceId ?? null;
+        let feeInvoiceId: string | null = null;
         if (status === 'registered' && consent === 'not_required') {
           feeInvoiceId = await this.ensureActivityInvoice(tx, schoolId, activity, studentId);
         }
@@ -278,14 +277,26 @@ export class AdminOperationsService {
         where: { schoolId, activityId, studentId },
       });
       if (!activity || !reg) throw new NotFoundException('التسجيل غير موجود في مدرستك');
-      let feeInvoiceId = reg.feeInvoiceId;
-      if (approved && reg.status === 'registered' && !feeInvoiceId) {
+      let feeInvoiceId: string | null = reg.feeInvoiceId;
+      let studentCredit: any = null;
+      if (approved && reg.status === 'registered') {
         feeInvoiceId = await this.ensureActivityInvoice(tx, schoolId, activity, studentId);
       }
-      return tx.activityRegistrations.update({
+      if (!approved) {
+        studentCredit = await this.voidActivityInvoice(
+          tx,
+          schoolId,
+          reg.feeInvoiceId,
+          'رفض ولي الأمر الموافقة على النشاط فأُلغيت فاتورة الرسوم',
+          'ACTIVITY_CONSENT_REJECTED',
+        );
+        feeInvoiceId = null;
+      }
+      const updated = await tx.activityRegistrations.update({
         where: { id: reg.id },
         data: { consentStatus: approved ? 'approved' : 'rejected', feeInvoiceId },
       });
+      return { ...updated, studentCredit };
     });
   }
 
@@ -298,9 +309,16 @@ export class AdminOperationsService {
       });
       if (!activity || !reg) throw new NotFoundException('التسجيل غير موجود في مدرستك');
       const wasRegistered = reg.status === 'registered';
+      const studentCredit = await this.voidActivityInvoice(
+        tx,
+        schoolId,
+        reg.feeInvoiceId,
+        'إلغاء تسجيل الطالب في النشاط فأُلغيت فاتورة الرسوم',
+        'ACTIVITY_CANCELLATION',
+      );
       await tx.activityRegistrations.update({
         where: { id: reg.id },
-        data: { status: 'cancelled' },
+        data: { status: 'cancelled', feeInvoiceId: null },
       });
       let promoted: string | null = null;
       if (wasRegistered) {
@@ -327,7 +345,7 @@ export class AdminOperationsService {
         where: { id: activityId, schoolId },
         data: { currentParticipants: total },
       });
-      return { cancelled: studentId, promoted };
+      return { cancelled: studentId, promoted, studentCredit };
     });
   }
 

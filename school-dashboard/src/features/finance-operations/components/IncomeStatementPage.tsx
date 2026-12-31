@@ -69,9 +69,15 @@ export default function IncomeStatementPage() {
   const statement = statementQuery.data;
   const money = useMoney(statement?.currency);
 
-  const revenueRows = categoryRows(statement?.revenue.byCategory, locale);
-  const expenseRows = categoryRows(statement?.expenses.byCategory, locale);
-  const netProfit = toNumber(statement?.netProfit);
+  const cashBasis = statement?.cashBasis;
+  const accrualBasis = statement?.accrualBasis;
+  const revenueRows = categoryRows(cashBasis?.revenue.byCategory ?? statement?.revenue.byCategory, locale);
+  const expenseRows = categoryRows(cashBasis?.expenses.byCategory ?? statement?.expenses.byCategory, locale);
+  const netProfit = toNumber(cashBasis?.net ?? statement?.netProfit);
+  const accrualNet = toNumber(accrualBasis?.net);
+  const cashLabel = locale === 'ar' && cashBasis?.labelAr ? cashBasis.labelAr : t('cashBasis');
+  const accrualLabel =
+    locale === 'ar' && accrualBasis?.labelAr ? accrualBasis.labelAr : t('accrualBasis');
   const skipped =
     statement?.ledger?.skippedPostingsCount ??
     statement?.ledger?.skippedPostings?.length ??
@@ -86,13 +92,17 @@ export default function IncomeStatementPage() {
         [t('title'), `${range.from} — ${range.to}`],
         ...(statement.currency ? [[tc('currency'), statement.currency]] : []),
         [],
+        [cashLabel, netProfit],
         [t('revenue'), toNumber(statement.revenue.total)],
         ...revenueRows.map((row) => [`  ${row.label}`, row.total]),
         [t('expenses'), toNumber(statement.expenses.total)],
         ...expenseRows.map((row) => [`  ${row.label}`, row.total]),
-        [t('payroll'), toNumber(statement.payroll.total)],
-        [t('purchases'), toNumber(statement.purchases.total)],
-        [netProfit >= 0 ? t('netProfit') : t('netLoss'), netProfit],
+        [t('payrollPaid'), toNumber(statement.payroll.total)],
+        [t('supplierPayments'), toNumber(statement.purchases.total)],
+        [],
+        [accrualLabel, accrualNet],
+        [t('accrualRevenue'), toNumber(accrualBasis?.revenue.total)],
+        [t('accrualExpenses'), toNumber(accrualBasis?.expenses.total)],
         [],
         [t('ledgerPosted'), statement.ledger?.postedJournals ?? 0],
         [t('skippedTitle'), skipped],
@@ -123,12 +133,10 @@ export default function IncomeStatementPage() {
               overview={
                 statement
                   ? [
+                      { label: cashLabel, value: money(netProfit) },
+                      { label: accrualLabel, value: money(accrualNet) },
                       { label: t('revenue'), value: money(statement.revenue.total) },
                       { label: t('expenses'), value: money(statement.expenses.total) },
-                      {
-                        label: netProfit >= 0 ? t('netProfit') : t('netLoss'),
-                        value: money(statement.netProfit),
-                      },
                     ]
                   : []
               }
@@ -154,13 +162,13 @@ export default function IncomeStatementPage() {
                         </span>,
                       ],
                       ...expenseRows.map((row) => [`— ${row.label}`, money(row.total)]),
-                      [t('payroll'), money(statement.payroll.total)],
-                      [t('purchases'), money(statement.purchases.total)],
+                      [t('payrollPaid'), money(statement.payroll.total)],
+                      [t('supplierPayments'), money(statement.purchases.total)],
+                      [cashLabel, money(netProfit)],
+                      [t('accrualRevenue'), money(accrualBasis?.revenue.total)],
+                      [t('accrualExpenses'), money(accrualBasis?.expenses.total)],
                     ]}
-                    footerRow={[
-                      netProfit >= 0 ? t('netProfit') : t('netLoss'),
-                      money(statement.netProfit),
-                    ]}
+                    footerRow={[accrualLabel, money(accrualNet)]}
                   />
                 ) : null
               }
@@ -192,16 +200,47 @@ export default function IncomeStatementPage() {
             />
           ) : null}
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <StatCard label={t('revenue')} value={money(statement.revenue.total)} tone="success" />
-            <StatCard label={t('expenses')} value={money(statement.expenses.total)} tone="error" />
-            <StatCard label={t('payroll')} value={money(statement.payroll.total)} />
-            <StatCard label={t('purchases')} value={money(statement.purchases.total)} />
-            <StatCard
-              label={netProfit >= 0 ? t('netProfit') : t('netLoss')}
-              value={money(statement.netProfit)}
-              tone={netProfit >= 0 ? 'success' : 'error'}
-            />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section className="space-y-3 rounded-2xl border border-border-light bg-surface-primary p-5">
+              <div>
+                <h2 className="text-base font-semibold text-text-primary">{cashLabel}</h2>
+                <p className="mt-1 text-sm text-text-secondary">{t('cashBasisHint')}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <StatCard label={t('revenue')} value={money(statement.revenue.total)} tone="success" />
+                <StatCard label={t('expenses')} value={money(statement.expenses.total)} tone="error" />
+                <StatCard label={t('payrollPaid')} value={money(statement.payroll.total)} />
+                <StatCard label={t('supplierPayments')} value={money(statement.purchases.total)} />
+              </div>
+              <StatCard
+                label={cashLabel}
+                value={money(netProfit)}
+                tone={netProfit >= 0 ? 'success' : 'error'}
+              />
+            </section>
+            <section className="space-y-3 rounded-2xl border border-border-light bg-surface-primary p-5">
+              <div>
+                <h2 className="text-base font-semibold text-text-primary">{accrualLabel}</h2>
+                <p className="mt-1 text-sm text-text-secondary">{t('accrualBasisHint')}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <StatCard
+                  label={t('accrualRevenue')}
+                  value={money(accrualBasis?.revenue.total)}
+                  tone="success"
+                />
+                <StatCard
+                  label={t('accrualExpenses')}
+                  value={money(accrualBasis?.expenses.total)}
+                  tone="error"
+                />
+              </div>
+              <StatCard
+                label={accrualLabel}
+                value={money(accrualNet)}
+                tone={accrualNet >= 0 ? 'success' : 'error'}
+              />
+            </section>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">

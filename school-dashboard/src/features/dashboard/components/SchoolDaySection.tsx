@@ -364,6 +364,8 @@ function SectionCard({ sectionKey, data, fmt }: { sectionKey: SchoolDaySectionKe
               { label: t('finance.monthNet'), value: fmt.money(s.monthNet), href: '/admin/reports/finance', tone: s.monthNet < 0 ? 'danger' : undefined },
               { label: t('finance.monthExpenses'), value: fmt.money(s.monthExpenses), href: '/admin/finance-expenses' },
               { label: t('finance.monthPayroll'), value: fmt.money(s.monthPayroll), href: '/admin/payroll' },
+              { label: t('finance.monthCafeteria'), value: fmt.money(s.monthCafeteria ?? 0), href: '/admin/cafeteria' },
+              { label: t('finance.monthPurchases'), value: fmt.money(s.monthPurchases ?? 0), href: '/admin/finance-purchases' },
             ]}
           />
           <NameList

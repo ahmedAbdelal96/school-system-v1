@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
-import { ArrowRight, Check, Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Pencil, Plus, RotateCcw, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import Button from '@/components/ui/button/Button';
 import Input from '@/components/ui/input';
@@ -34,10 +34,11 @@ const RUNS_KEY = 'finance-payroll-runs';
 
 type DraftLine = { label: string; amount: string };
 
-function runState(status: string): 'draft' | 'approved' | 'paid' {
+function runState(status: string): 'draft' | 'approved' | 'paid' | 'reversed' {
   const normalized = status?.toUpperCase() ?? '';
-  if (normalized.includes('PAID')) return 'paid';
-  if (normalized.includes('APPROV')) return 'approved';
+  if (normalized === 'REVERSED') return 'reversed';
+  if (normalized === 'PAID') return 'paid';
+  if (normalized === 'APPROVED') return 'approved';
   return 'draft';
 }
 
@@ -400,14 +401,24 @@ function RunsTab({ onOpenRun }: { onOpenRun: (id: string) => void }) {
   const items = useMemo(() => runsQuery.data ?? [], [runsQuery.data]);
   const money = useMoney(items.find((i) => i.currency)?.currency);
 
+  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const generateMutation = useMutation({
-    mutationFn: () => financeOperationsApi.generatePayrollRun({ year, month }),
+    mutationFn: (confirm: boolean) =>
+      financeOperationsApi.generatePayrollRun({ year, month, confirmRegenerate: confirm }),
     onSuccess: (response) => {
       toast.success(t('runGenerated'));
+      setConfirmRegenerate(false);
       queryClient.invalidateQueries({ queryKey: [RUNS_KEY] });
       if (response.data?.id) onOpenRun(response.data.id);
     },
-    onError: (error) => toast.error(apiErrorMessage(error) ?? tc('errorTitle')),
+    onError: (error) => {
+      const message = apiErrorMessage(error);
+      if (message?.includes('تعديل يدوي')) {
+        setConfirmRegenerate(true);
+        return;
+      }
+      toast.error(message ?? tc('errorTitle'));
+    },
   });
 
   return (
@@ -431,7 +442,7 @@ function RunsTab({ onOpenRun }: { onOpenRun: (id: string) => void }) {
           />
         </label>
         <Button
-          onClick={() => generateMutation.mutate()}
+          onClick={() => generateMutation.mutate(false)}
           isLoading={generateMutation.isPending}
           startIcon={<Plus className="h-4 w-4" />}
         >
@@ -439,6 +450,17 @@ function RunsTab({ onOpenRun }: { onOpenRun: (id: string) => void }) {
         </Button>
         <p className="w-full text-sm text-text-secondary">{t('generateHint')}</p>
       </section>
+      <ConfirmModal
+        isOpen={confirmRegenerate}
+        onClose={() => setConfirmRegenerate(false)}
+        onConfirm={() => generateMutation.mutate(true)}
+        title={t('regenerateConfirmTitle')}
+        message={t('regenerateConfirmMessage')}
+        confirmText={t('generate')}
+        cancelText={tc('cancel')}
+        variant="info"
+        isLoading={generateMutation.isPending}
+      />
 
       {runsQuery.isLoading ? (
         <LoadingState />
@@ -493,6 +515,8 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
   const months = t.raw('months') as string[];
   const [editingItem, setEditingItem] = useState<PayrollRunItem | null>(null);
   const [confirm, setConfirm] = useState<'approve' | 'pay' | null>(null);
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [reverseReason, setReverseReason] = useState('');
 
   const runQuery = useQuery({
     queryKey: [RUNS_KEY, runId],
@@ -513,6 +537,16 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
   const payMutation = useMutation({
     mutationFn: () => financeOperationsApi.payPayrollRun(runId),
     onSuccess: () => { toast.success(t('runPaid')); setConfirm(null); invalidate(); },
+    onError,
+  });
+  const reverseMutation = useMutation({
+    mutationFn: () => financeOperationsApi.reversePayrollRun(runId, reverseReason.trim()),
+    onSuccess: () => {
+      toast.success(t('runReversed'));
+      setReverseOpen(false);
+      setReverseReason('');
+      invalidate();
+    },
     onError,
   });
 
@@ -546,13 +580,38 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
               {t('payRun')}
             </Button>
           ) : null}
+          {state === 'approved' || state === 'paid' ? (
+            <Button
+              variant="outline"
+              onClick={() => setReverseOpen(true)}
+              startIcon={<RotateCcw className="h-4 w-4" />}
+            >
+              {t('reverseRun')}
+            </Button>
+          ) : null}
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label={t('grossPay')} value={money(run.grossTotal ?? 0)} />
         <StatCard label={t('totalNet')} value={money(run.totalNet)} />
+        <StatCard
+          label={t('excessDeduction')}
+          value={money(run.excessDeductionTotal ?? 0)}
+          tone={toNumber(run.excessDeductionTotal) > 0 ? 'warning' : undefined}
+        />
         <StatCard label={t('employeesCount')} value={formatNumber(runItems.length)} />
       </div>
+      {toNumber(run.excessDeductionTotal) > 0 ? (
+        <p className="text-sm font-medium text-warning-700 dark:text-warning-400">
+          {t('excessDeductionHint')}
+        </p>
+      ) : null}
+      {run.reversalReason ? (
+        <p className="text-sm text-text-secondary">
+          {tc('reason')}: {run.reversalReason}
+        </p>
+      ) : null}
 
       {runItems.length === 0 ? (
         <EmptyState title={t('runsEmptyTitle')} hint={t('runsEmptyHint')} />
@@ -566,6 +625,8 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
                 <th className={thClass}>{t('allowances')}</th>
                 <th className={thClass}>{t('deductions')}</th>
                 <th className={thClass}>{t('absenceDeduction')}</th>
+                <th className={thClass}>{t('grossPay')}</th>
+                <th className={thClass}>{t('excessDeduction')}</th>
                 <th className={thClass}>{t('netPay')}</th>
                 {state === 'draft' ? <th className={thClass}>{tc('actions')}</th> : null}
               </tr>
@@ -573,11 +634,20 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
             <tbody>
               {runItems.map((item) => (
                 <tr key={item.id} className="border-b border-border-light last:border-0">
-                  <td className={`${tdClass} font-medium`}>{item.employeeName}</td>
+                  <td className={`${tdClass} font-medium`}>
+                    {item.employeeName}
+                    {item.manuallyEdited ? (
+                      <span className="mt-1 block text-xs font-normal text-text-secondary">
+                        {t('manuallyEdited')}
+                      </span>
+                    ) : null}
+                  </td>
                   <td className={tdClass}>{money(item.baseSalary)}</td>
                   <td className={tdClass}>{money(item.allowances)}</td>
                   <td className={tdClass}>{money(item.deductions)}</td>
                   <td className={tdClass}>{money(item.absenceDeduction)}</td>
+                  <td className={tdClass}>{money(item.grossPay ?? 0)}</td>
+                  <td className={tdClass}>{money(item.excessDeduction ?? 0)}</td>
                   <td className={`${tdClass} font-semibold`}>{money(item.netPay)}</td>
                   {state === 'draft' ? (
                     <td className={tdClass}>
@@ -606,6 +676,32 @@ function RunDetail({ runId, onBack }: { runId: string; onBack: () => void }) {
           onSaved={() => { invalidate(); setEditingItem(null); }}
         />
       ) : null}
+      <Modal
+        isOpen={reverseOpen}
+        onClose={() => setReverseOpen(false)}
+        title={t('reverseConfirmTitle')}
+        className="max-w-lg p-6"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-text-secondary">{t('reverseConfirmMessage')}</p>
+          <label className="block space-y-1.5 text-sm">
+            <span className="form-label">{tc('reason')}</span>
+            <Input value={reverseReason} onChange={(e) => setReverseReason(e.target.value)} autoFocus />
+          </label>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={() => setReverseOpen(false)} disabled={reverseMutation.isPending}>
+              {tc('cancel')}
+            </Button>
+            <Button
+              onClick={() => reverseMutation.mutate()}
+              isLoading={reverseMutation.isPending}
+              disabled={reverseReason.trim().length < 3}
+            >
+              {t('reverseRun')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
       <ConfirmModal
         isOpen={confirm !== null}
         onClose={() => setConfirm(null)}

@@ -187,6 +187,24 @@ export class FamilyFinancialSummaryDto {
   @ApiProperty({ description: 'Total outstanding balance across all children' })
   totalOutstanding: number;
 
+  @ApiProperty({ required: false })
+  totalOutstandingLabelAr?: string;
+
+  @ApiProperty({ required: false })
+  overdueTotal?: number;
+
+  @ApiProperty({ required: false })
+  overdueLabelAr?: string;
+
+  @ApiProperty({ required: false })
+  dueTodayTotal?: number;
+
+  @ApiProperty({ required: false })
+  studentCreditTotal?: number;
+
+  @ApiProperty({ required: false })
+  studentCreditLabelAr?: string;
+
   @ApiProperty({ description: 'Total sibling discounts applied' })
   totalSiblingDiscounts: number;
 

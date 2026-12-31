@@ -35,6 +35,57 @@ export class FinanceOverviewSummaryEntity {
 
   @ApiProperty()
   overdueRate!: number;
+
+  @ApiPropertyOptional()
+  totalInvoicedLabelAr?: string;
+
+  @ApiPropertyOptional()
+  totalReversed?: number;
+
+  @ApiPropertyOptional()
+  totalCollectedNetLabelAr?: string;
+
+  @ApiPropertyOptional()
+  outstandingLabelAr?: string;
+
+  @ApiPropertyOptional()
+  overdueTotal?: number;
+
+  @ApiPropertyOptional()
+  overdueLabelAr?: string;
+
+  @ApiPropertyOptional()
+  overdueInvoices?: number;
+
+  @ApiPropertyOptional()
+  overdueStudents?: number;
+
+  @ApiPropertyOptional()
+  dueTodayTotal?: number;
+
+  @ApiPropertyOptional()
+  dueTodayLabelAr?: string;
+
+  @ApiPropertyOptional()
+  studentCreditTotal?: number;
+
+  @ApiPropertyOptional()
+  studentCreditLabelAr?: string;
+
+  @ApiPropertyOptional()
+  asOfDate?: string;
+
+  @ApiPropertyOptional()
+  timeZone?: string;
+
+  @ApiPropertyOptional()
+  collectionRateLabelAr?: string;
+
+  @ApiPropertyOptional()
+  overdueRateLabelAr?: string;
+
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true })
+  definitions?: Record<string, unknown>;
 }
 
 export class FinanceOverviewResponseEntity {
@@ -116,6 +167,12 @@ export class FinanceOverdueSnapshotRowEntity {
 
   @ApiProperty()
   balanceAmount!: number;
+
+  @ApiPropertyOptional()
+  overdueAmount?: number;
+
+  @ApiPropertyOptional()
+  overdueLabelAr?: string;
 
   @ApiProperty()
   daysOverdue!: number;
@@ -215,6 +272,12 @@ export class FinanceOverdueFollowUpRowEntity {
   @ApiProperty()
   severity!: string;
 
+  @ApiPropertyOptional()
+  overdueAmount?: number;
+
+  @ApiPropertyOptional()
+  overdueLabelAr?: string;
+
   @ApiProperty()
   balanceAmount!: number;
 }
@@ -261,6 +324,12 @@ export class FinanceImpactSummaryEntity {
 
   @ApiProperty()
   totalWaivers!: number;
+
+  @ApiPropertyOptional()
+  totalStudentCreditFromAdjustments?: number;
+
+  @ApiPropertyOptional()
+  studentCreditLabelAr?: string;
 
   @ApiProperty()
   netImpact!: number;

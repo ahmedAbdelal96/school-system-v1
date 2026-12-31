@@ -11,8 +11,25 @@ describe('FinanceReportsService currency context', () => {
   it('returns the school currency in report metadata', async () => {
     const prisma: any = {
       schoolSettings: {
-        findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }),
+        findUnique: jest.fn(async ({ select }: any) =>
+          select?.timezone ? { timezone: 'Africa/Cairo' } : { currency: 'EGP' },
+        ),
       },
+      $queryRaw: jest.fn().mockResolvedValue([
+        {
+          total: 600,
+          gross: 400,
+          payments_count: 1,
+          reversals: 0,
+          reversals_count: 0,
+          overdue_total: 0,
+          overdue_obligations: 0,
+          overdue_invoices: 0,
+          overdue_students: 0,
+          due_today_total: 0,
+          obligations_total: 600,
+        },
+      ]),
       feeInvoices: {
         aggregate: jest.fn().mockResolvedValue({
           _sum: { totalAmount: 1000, balanceAmount: 600 },

@@ -171,6 +171,7 @@ enum WalletTopUpIntentStatus {
   Failed
   Cancelled
   Expired
+  Refunded
 }
 
 enum GatewayProvider {
@@ -278,6 +279,17 @@ enum FeePaymentIntentStatus {
   CONFIRMED
   FAILED
   EXPIRED
+  // Gateway confirmed the money arrived but it could not be applied to the
+  // intended invoices (e.g. already settled meanwhile); the amount is held
+  // as a visible student credit instead of disappearing.
+  UNAPPLIED
+}
+
+enum FeeStudentCreditStatus {
+  OPEN
+  PARTIALLY_APPLIED
+  APPLIED
+  REFUNDED
 }
 
 enum LedgerAccountType {
@@ -3110,6 +3122,7 @@ model CafeteriaOrders {
   paidAt              DateTime?             @db.Timestamp(6)
   cancelledAt         DateTime?             @db.Timestamp(6)
   refundedAt          DateTime?             @db.Timestamp(6)
+  stockReservedAt     DateTime?             @db.Timestamp(6)
   failedReason        String?               @db.Text
   createdAt           DateTime?             @default(now()) @db.Timestamp(6)
   updatedAt           DateTime?             @default(now()) @db.Timestamp(6)
@@ -3443,6 +3456,10 @@ model FeeInvoices {
   invoiceNumber  String           @db.VarChar(100)
   generationKey  String?          @db.VarChar(120)
   financialIdentitySnapshot Json?
+  // Immutable simplified-tax-invoice snapshot (seller/buyer/treatment/
+  // rate/subtotal/VAT/total/issuedAt): reprints never change when an
+  // adjustment, tax setting or nationality changes later.
+  taxSnapshot    Json?
   currency       String?          @db.VarChar(3)
   title          String           @db.VarChar(255)
   totalAmount    Decimal          @db.Decimal(10, 2)
@@ -3523,6 +3540,11 @@ model FeePayments {
   note             String?
   idempotencyKey   String        @db.VarChar(120)
   auditMeta        Json?
+  // Receipt snapshot taken at posting time: reprinting must show the
+  // balance as it was right after this payment, not today's balance.
+  invoiceTotalAfterAmount Decimal? @db.Decimal(10, 2)
+  invoicePaidAfterAmount  Decimal? @db.Decimal(10, 2)
+  invoiceBalanceAfterAmount Decimal? @db.Decimal(10, 2)
   reversedAt       DateTime?     @db.Timestamp(6)
   receivedByUserId String?       @db.Uuid
   createdAt        DateTime      @default(now()) @db.Timestamp(6)
@@ -3590,6 +3612,7 @@ model FeePaymentAllocations {
   payment     FeePayments     @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   installment FeeInstallments @relation(fields: [installmentId], references: [id], onDelete: Cascade)
 
+  @@unique([paymentId, installmentId], map: "uniq_fee_payment_alloc_payment_installment")
   @@index([paymentId], map: "idx_fee_payment_alloc_payment")
   @@index([installmentId], map: "idx_fee_payment_alloc_installment")
   @@map("fee_payment_allocations")
@@ -3645,6 +3668,10 @@ model FeeDayCloseSnapshots {
   schoolId         String   @db.Uuid
   closeDate        DateTime @db.Date
   cashierUserId    String?  @db.Uuid
+  // '' = whole-school close; otherwise the cashier user id. A plain
+  // nullable column cannot be part of a unique key in PostgreSQL.
+  cashierKey       String   @default("") @db.VarChar(64)
+  currency         String?  @db.VarChar(3)
   closedBy         String?  @db.Uuid
   paymentsCount    Int      @default(0)
   paymentsTotal    Decimal  @default(0) @db.Decimal(10, 2)
@@ -3656,9 +3683,53 @@ model FeeDayCloseSnapshots {
   createdAt        DateTime @default(now()) @db.Timestamp(6)
   updatedAt        DateTime @updatedAt @db.Timestamp(6)
 
-  @@unique([schoolId, closeDate], map: "uniq_fee_day_close_school_date")
+  @@unique([schoolId, closeDate, cashierKey], map: "uniq_fee_day_close_school_date_cashier")
   @@index([schoolId, closeDate(sort: Desc)], map: "idx_fee_day_close_date")
   @@map("fee_day_close_snapshots")
+}
+
+
+// Visible student credit balance (رصيد دائن للطالب): money the school
+// holds for the student that is NOT netted silently against what they owe
+// on other invoices. Created by excess credit adjustments, paid activity
+// cancellations and gateway payments that could not be applied.
+model FeeStudentCredits {
+  id              String                 @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId        String                 @db.Uuid
+  studentId       String                 @db.Uuid
+  amount          Decimal                @db.Decimal(10, 2)
+  remainingAmount Decimal                @db.Decimal(10, 2)
+  currency        String?                @db.VarChar(3)
+  status          FeeStudentCreditStatus @default(OPEN)
+  sourceType      String                 @db.VarChar(60)
+  sourceId        String?                @db.Uuid
+  sourceKey       String                 @db.VarChar(160)
+  reason          String
+  auditMeta       Json?
+  createdBy       String?                @db.Uuid
+  createdAt       DateTime               @default(now()) @db.Timestamp(6)
+  updatedAt       DateTime               @updatedAt @db.Timestamp(6)
+
+  @@unique([schoolId, sourceKey], map: "uniq_fee_student_credits_source")
+  @@index([schoolId, studentId, status], map: "idx_fee_student_credits_student")
+  @@map("fee_student_credits")
+}
+
+// Idempotency registry for invoice generation requests: the same key with
+// the same payload replays safely; the same key with a different payload
+// is a conflict instead of silently generating a second obligation set.
+model FeeInvoiceGenerationRequests {
+  id             String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId       String   @db.Uuid
+  idempotencyKey String   @db.VarChar(120)
+  requestHash    String   @db.VarChar(64)
+  result         Json?
+  createdBy      String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime @updatedAt @db.Timestamp(6)
+
+  @@unique([schoolId, idempotencyKey], map: "uniq_fee_invoice_generation_requests_key")
+  @@map("fee_invoice_generation_requests")
 }
 
 model LedgerAccount {
@@ -3715,6 +3786,7 @@ model LedgerJournal {
 
   @@unique([schoolId, journalNo], map: "uniq_ledger_journals_school_no")
   @@unique([schoolId, sourceType, sourceId, sourceEventType], map: "uniq_ledger_journals_source_event")
+  @@unique([schoolId, sourceIdempotencyKey], map: "uniq_ledger_journals_school_idempotency")
   @@index([schoolId, journalDate], map: "idx_ledger_journals_school_date")
   @@index([schoolId, sourceType, sourceId], map: "idx_ledger_journals_school_source")
   @@index([schoolId, status, journalDate], map: "idx_ledger_journals_school_status_date")
@@ -4927,18 +4999,23 @@ enum FinanceExpenseStatus {
   PENDING
   POSTED
   REJECTED
+  REVERSED
 }
 
 enum FinancePurchaseStatus {
   ORDERED
   RECEIVED
+  PARTIALLY_PAID
   PAID
+  CANCELLED
+  RETURNED
 }
 
 enum PayrollRunStatus {
   DRAFT
   APPROVED
   PAID
+  REVERSED
 }
 
 model FinanceExpense {
@@ -4954,6 +5031,12 @@ model FinanceExpense {
   attachmentUrl    String?              @db.VarChar(1000)
   requiresApproval Boolean              @default(false)
   journalId        String?              @db.Uuid
+  idempotencyKey   String?              @db.VarChar(120)
+  requestHash      String?              @db.VarChar(64)
+  reversedAt       DateTime?            @db.Timestamp(6)
+  reversedBy       String?              @db.Uuid
+  reversalReason   String?
+  reversalJournalId String?             @db.Uuid
   createdBy        String?              @db.Uuid
   approvedBy       String?              @db.Uuid
   approvedAt       DateTime?            @db.Timestamp(6)
@@ -4962,6 +5045,7 @@ model FinanceExpense {
 
   @@index([schoolId, date(sort: Desc)], map: "idx_finance_expenses_school_date")
   @@index([schoolId, status, date(sort: Desc)], map: "idx_finance_expenses_school_status_date")
+  @@unique([schoolId, idempotencyKey], map: "uniq_finance_expenses_school_idempotency")
   @@index([schoolId, category], map: "idx_finance_expenses_school_category")
   @@map("finance_expenses")
 }
@@ -4996,6 +5080,14 @@ model PayrollRun {
   paymentMethod String?          @db.VarChar(30)
   paidDate      DateTime?        @db.Date
   journalId     String?          @db.Uuid
+  accrualJournalId String?       @db.Uuid
+  grossTotal    Decimal          @default(0) @db.Decimal(12, 2)
+  deductionsTotal Decimal        @default(0) @db.Decimal(12, 2)
+  excessDeductionTotal Decimal   @default(0) @db.Decimal(12, 2)
+  reversedAt    DateTime?        @db.Timestamp(6)
+  reversedBy    String?          @db.Uuid
+  reversalReason String?
+  reversalJournalId String?      @db.Uuid
   createdBy     String?          @db.Uuid
   approvedBy    String?          @db.Uuid
   approvedAt    DateTime?        @db.Timestamp(6)
@@ -5018,7 +5110,13 @@ model PayrollRunItem {
   allowances       Json     @default("[]")
   deductions       Json     @default("[]")
   absenceDeduction Decimal  @default(0) @db.Decimal(12, 2)
+  grossPay         Decimal  @default(0) @db.Decimal(12, 2)
+  totalDeductions  Decimal  @default(0) @db.Decimal(12, 2)
+  // Deduction above gross: never silently lost; shown and carried in
+  // the run totals, but not withheld (the employee does not owe it).
+  excessDeduction  Decimal  @default(0) @db.Decimal(12, 2)
   netPay           Decimal  @db.Decimal(12, 2)
+  manuallyEdited   Boolean  @default(false)
   note             String?
   createdAt        DateTime @default(now()) @db.Timestamp(6)
   updatedAt        DateTime @updatedAt @db.Timestamp(6)
@@ -5062,15 +5160,26 @@ model FinancePurchase {
   receivedAt    DateTime?             @db.Timestamp(6)
   paidDate      DateTime?             @db.Date
   journalId     String?               @db.Uuid
+  accrualJournalId String?            @db.Uuid
+  paidAmount    Decimal               @default(0) @db.Decimal(12, 2)
+  returnedAmount Decimal              @default(0) @db.Decimal(12, 2)
+  idempotencyKey String?              @db.VarChar(120)
+  requestHash   String?               @db.VarChar(64)
+  cancelledAt   DateTime?             @db.Timestamp(6)
+  cancelledBy   String?               @db.Uuid
+  cancelReason  String?
   createdBy     String?               @db.Uuid
   createdAt     DateTime              @default(now()) @db.Timestamp(6)
   updatedAt     DateTime              @updatedAt @db.Timestamp(6)
 
   supplier FinanceSupplier?      @relation(fields: [supplierId], references: [id], onDelete: SetNull)
   items    FinancePurchaseItem[]
+  payments FinancePurchasePayment[]
+  returns  FinancePurchaseReturn[]
 
   @@index([schoolId, date(sort: Desc)], map: "idx_finance_purchases_school_date")
   @@index([schoolId, status, date(sort: Desc)], map: "idx_finance_purchases_school_status_date")
+  @@unique([schoolId, idempotencyKey], map: "uniq_finance_purchases_school_idempotency")
   @@index([schoolId, supplierId, date(sort: Desc)], map: "idx_finance_purchases_school_supplier")
   @@map("finance_purchases")
 }
@@ -5081,7 +5190,8 @@ model FinancePurchaseItem {
   purchaseId String   @db.Uuid
   name       String   @db.VarChar(255)
   quantity   Decimal  @db.Decimal(12, 3)
-  unitPrice  Decimal  @db.Decimal(12, 2)
+  // 4dp so a unit price is never rounded before quantity x price.
+  unitPrice  Decimal  @db.Decimal(12, 4)
   lineTotal  Decimal  @db.Decimal(12, 2)
   createdAt  DateTime @default(now()) @db.Timestamp(6)
 
@@ -5089,6 +5199,57 @@ model FinancePurchaseItem {
 
   @@index([schoolId, purchaseId], map: "idx_finance_purchase_items_school_purchase")
   @@map("finance_purchase_items")
+}
+
+// One row per (partial) supplier payment: cash-basis reports and the
+// reversal path read payments, never a single paidDate projection.
+model FinancePurchasePayment {
+  id             String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId       String   @db.Uuid
+  purchaseId     String   @db.Uuid
+  amount         Decimal  @db.Decimal(12, 2)
+  currency       String   @db.VarChar(3)
+  paymentMethod  String   @db.VarChar(30)
+  paidDate       DateTime @db.Date
+  journalId      String?  @db.Uuid
+  idempotencyKey String?  @db.VarChar(120)
+  requestHash    String?  @db.VarChar(64)
+  createdBy      String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+
+  purchase FinancePurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, idempotencyKey], map: "uniq_finance_purchase_payments_idempotency")
+  @@index([schoolId, purchaseId], map: "idx_finance_purchase_payments_purchase")
+  @@index([schoolId, paidDate], map: "idx_finance_purchase_payments_date")
+  @@map("finance_purchase_payments")
+}
+
+// One row per purchase return: payablePart reduces what is owed,
+// cashPart is money the supplier handed back (cash-basis inflow).
+model FinancePurchaseReturn {
+  id             String   @id @default(uuid()) @map("_id") @db.Uuid
+  schoolId       String   @db.Uuid
+  purchaseId     String   @db.Uuid
+  amount         Decimal  @db.Decimal(12, 2)
+  payablePart    Decimal  @default(0) @db.Decimal(12, 2)
+  cashPart       Decimal  @default(0) @db.Decimal(12, 2)
+  currency       String   @db.VarChar(3)
+  paymentMethod  String?  @db.VarChar(30)
+  returnDate     DateTime @db.Date
+  reason         String
+  journalId      String?  @db.Uuid
+  idempotencyKey String?  @db.VarChar(120)
+  requestHash    String?  @db.VarChar(64)
+  createdBy      String?  @db.Uuid
+  createdAt      DateTime @default(now()) @db.Timestamp(6)
+
+  purchase FinancePurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, idempotencyKey], map: "uniq_finance_purchase_returns_idempotency")
+  @@index([schoolId, purchaseId], map: "idx_finance_purchase_returns_purchase")
+  @@index([schoolId, returnDate], map: "idx_finance_purchase_returns_date")
+  @@map("finance_purchase_returns")
 }
 
 // ===============================================

@@ -15,6 +15,14 @@ import {
   UpsertStudentHealthProfileDto,
 } from '../dto/student-profile360.dto';
 import { canViewStudentHealth, canViewStudentProfileFinance } from '../utils/student-data-access';
+import {
+  FINANCE_DEFINITIONS,
+  obligationsSql,
+  outstandingTotal,
+  overdueSummary,
+  schoolWindowFor,
+  studentCreditTotal,
+} from '../../../../common/finance/finance-definitions';
 
 /**
  * ============================================================================
@@ -68,7 +76,12 @@ export interface StudentProfile360Response {
     averagePercent: number | null;
     weakestSubject: string | null;
     dueTotal: number | null;
+    dueScopeLabelAr?: string | null;
     overdueTotal: number | null;
+    overdueLabelAr?: string | null;
+    dueTodayTotal?: number | null;
+    studentCreditTotal?: number | null;
+    studentCreditLabelAr?: string | null;
     nextInstallment: { amount: number; dueDate: string } | null;
     activeLoans: number;
     overdueLoans: number;
@@ -241,7 +254,12 @@ export class StudentProfile360Service {
         averagePercent: grades.averagePercent,
         weakestSubject: grades.weakestSubject,
         dueTotal: finance ? finance.dueTotal : null,
+        dueScopeLabelAr: finance ? finance.dueScopeLabelAr : null,
         overdueTotal: finance ? finance.overdueTotal : null,
+        overdueLabelAr: finance ? finance.overdueLabelAr : null,
+        dueTodayTotal: finance ? finance.dueTodayTotal : null,
+        studentCreditTotal: finance ? finance.studentCreditTotal : null,
+        studentCreditLabelAr: finance ? finance.studentCreditLabelAr : null,
         nextInstallment: finance ? finance.nextInstallment : null,
         activeLoans: loans.activeLoans,
         overdueLoans: loans.overdueLoans,
@@ -403,44 +421,27 @@ export class StudentProfile360Service {
   }
 
   private async financeCards(studentId: string, schoolId: string, scopeYearId: string | null) {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const obligations = Prisma.sql`
-      SELECT inst."balance" AS amount, inst."dueDate" AS "dueDate"
-      FROM "fee_installments" inst
-      JOIN "fee_invoices" fi ON fi."_id" = inst."invoiceId"
-      WHERE inst."schoolId" = ${schoolId}::uuid AND fi."studentId" = ${studentId}::uuid
-        AND inst."balance" > 0 AND fi."isVoided" = false
-        ${scopeYearId ? Prisma.sql`AND fi."academicYearId" = ${scopeYearId}::uuid` : Prisma.empty}
-      UNION ALL
-      SELECT fi."balanceAmount", fi."dueDate"
-      FROM "fee_invoices" fi
-      WHERE fi."schoolId" = ${schoolId}::uuid AND fi."studentId" = ${studentId}::uuid
-        AND fi."isVoided" = false AND fi."balanceAmount" > 0
-        ${scopeYearId ? Prisma.sql`AND fi."academicYearId" = ${scopeYearId}::uuid` : Prisma.empty}
-        AND NOT EXISTS (SELECT 1 FROM "fee_installments" i2 WHERE i2."invoiceId" = fi."_id")`;
-
-    const [due, overdue, next] = await Promise.all([
-      this.prisma.feeInvoices.aggregate({
-        where: {
-          schoolId,
-          studentId,
-          isVoided: false,
-          ...(scopeYearId ? { academicYearId: scopeYearId } : {}),
-        },
-        _sum: { balanceAmount: true },
-      }),
-      this.prisma.$queryRaw<Array<{ total: string | null }>>(Prisma.sql`
-        SELECT COALESCE(SUM(amount), 0) AS total FROM (${obligations}) o
-        WHERE o."dueDate" < ${today}::date`),
+    const win = await schoolWindowFor(this.prisma, schoolId);
+    const scope = { schoolId, studentId, academicYearId: scopeYearId };
+    const [dueTotal, overdue, credit, next] = await Promise.all([
+      outstandingTotal(this.prisma, scope),
+      overdueSummary(this.prisma, scope, win.dateOnly),
+      studentCreditTotal(this.prisma, schoolId, studentId),
       this.prisma.$queryRaw<Array<{ amount: string; dueDate: Date }>>(Prisma.sql`
-        SELECT amount, "dueDate" FROM (${obligations}) o
-        ORDER BY o."dueDate" ASC LIMIT 1`),
+        SELECT amount, "dueDate" FROM (${obligationsSql(scope)}) o
+        WHERE o."dueDate" >= ${win.dateOnly}::date
+        ORDER BY o."dueDate" ASC, o.amount ASC LIMIT 1`),
     ]);
-
     return {
-      dueTotal: money(due._sum.balanceAmount),
-      overdueTotal: money(overdue[0]?.total),
+      dueTotal,
+      dueScopeLabelAr: scopeYearId
+        ? 'المستحق على الطالب (السنة المحددة)'
+        : FINANCE_DEFINITIONS.outstandingAllYears.labelAr,
+      overdueTotal: overdue.overdueTotal,
+      overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+      dueTodayTotal: overdue.dueTodayTotal,
+      studentCreditTotal: credit,
+      studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
       nextInstallment: next[0]
         ? { amount: money(next[0].amount), dueDate: isoDate(next[0].dueDate) }
         : null,
@@ -475,8 +476,7 @@ export class StudentProfile360Service {
     scopeYear: { id: string; startDate: Date; endDate: Date } | null,
     canFinance: boolean,
   ): Promise<StudentProfile360Response['alerts']> {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const today = (await schoolWindowFor(this.prisma, schoolId)).dateOnly;
     const yearRange = scopeYear ? { gte: scopeYear.startDate, lte: scopeYear.endDate } : undefined;
 
     const [overdueObligation, overdueLoans, openComplaints, lateHomework, unexcused] =
@@ -484,22 +484,10 @@ export class StudentProfile360Service {
         canFinance
           ? this.prisma.$queryRaw<
               Array<{ total: string | null; earliest: Date | null }>
-            >(Prisma.sql`
-              SELECT COALESCE(SUM(amount), 0) AS total, MIN("dueDate") AS earliest FROM (
-                SELECT inst."balance" AS amount, inst."dueDate" AS "dueDate"
-                FROM "fee_installments" inst
-                JOIN "fee_invoices" fi ON fi."_id" = inst."invoiceId"
-                WHERE inst."schoolId" = ${schoolId}::uuid AND fi."studentId" = ${studentId}::uuid
-                  AND inst."balance" > 0 AND fi."isVoided" = false
-                  ${scopeYear ? Prisma.sql`AND fi."academicYearId" = ${scopeYear.id}::uuid` : Prisma.empty}
-                UNION ALL
-                SELECT fi."balanceAmount", fi."dueDate"
-                FROM "fee_invoices" fi
-                WHERE fi."schoolId" = ${schoolId}::uuid AND fi."studentId" = ${studentId}::uuid
-                  AND fi."isVoided" = false AND fi."balanceAmount" > 0
-                  ${scopeYear ? Prisma.sql`AND fi."academicYearId" = ${scopeYear.id}::uuid` : Prisma.empty}
-                  AND NOT EXISTS (SELECT 1 FROM "fee_installments" i2 WHERE i2."invoiceId" = fi."_id")
-              ) o WHERE o."dueDate" < ${today}::date`)
+>(Prisma.sql`
+              SELECT COALESCE(SUM(amount), 0) AS total, MIN("dueDate") AS earliest
+              FROM (${obligationsSql({ schoolId, studentId, academicYearId: scopeYear?.id ?? null })}) o
+              WHERE o."dueDate" < ${today}::date`)
           : Promise.resolve([]),
         this.prisma.borrowRecords.findMany({
           where: {

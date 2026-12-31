@@ -306,6 +306,12 @@ describe('FeesFinanceService invoice ledger write-through', () => {
     prismaMock.feeInvoices = {
       findMany: jest.fn().mockResolvedValue([]),
     };
+    prismaMock.$queryRaw = jest.fn().mockResolvedValue([
+      { total: 0, overdue_total: 0, overdue_obligations: 0, overdue_invoices: 0, overdue_students: 0, due_today_total: 0, obligations_total: 0 },
+    ]);
+    prismaMock.schoolSettings = { findUnique: jest.fn().mockResolvedValue({ timezone: 'Africa/Cairo', currency: 'EGP' }) };
+    prismaMock.feeStudentCredits = { findMany: jest.fn().mockResolvedValue([]) };
+
 
     await service.getStudentLedger(
       'student-1',
@@ -337,6 +343,11 @@ describe('FeesFinanceService invoice ledger write-through', () => {
       { id: 'b', invoiceNumber: 'B', title: 'B', issueDate: new Date('2026-01-03'), totalAmount: '50',
         adjustments: [], payments: [] },
     ]) };
+    prismaMock.$queryRaw = jest.fn().mockResolvedValue([
+      { total: 0, overdue_total: 0, overdue_obligations: 0, overdue_invoices: 0, overdue_students: 0, due_today_total: 0, obligations_total: 0 },
+    ]);
+    prismaMock.schoolSettings = { findUnique: jest.fn().mockResolvedValue({ timezone: 'Africa/Cairo', currency: 'EGP' }) };
+    prismaMock.feeStudentCredits = { findMany: jest.fn().mockResolvedValue([]) };
     const user = { roles: ['Admin'], schoolId: 'school-1' };
     const result = await service.getStudentLedger('student-1', { page: 1, limit: 20 }, user, 'school-1');
     expect(result).toMatchObject({ balance: 125, totalInvoiced: 140.1, totalPaid: 15.1, total: 5 });

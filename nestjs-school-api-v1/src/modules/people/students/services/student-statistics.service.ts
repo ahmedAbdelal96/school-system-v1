@@ -9,6 +9,13 @@ import { StudentRepository } from '../repositories/student.repository';
 import { StudentValidationService } from './student-validation.service';
 import { StudentStatisticsDto, DashboardStatisticsDto } from '../dto/student-statistics.dto';
 import { resolveSchoolCurrency } from '../../../../common/finance/school-currency';
+import {
+  FINANCE_DEFINITIONS,
+  outstandingTotal,
+  overdueSummary,
+  schoolWindowFor,
+  studentCreditTotal,
+} from '../../../../common/finance/finance-definitions';
 
 /**
  * ============================================================================
@@ -429,12 +436,13 @@ export class StudentStatisticsService {
 
   private async computeStudentFinancialStats(studentId: string, schoolId: string) {
     const currency = await resolveSchoolCurrency(this.prisma, schoolId);
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const win = await schoolWindowFor(this.prisma, schoolId);
     const where = { schoolId, studentId, isVoided: false };
-    const [invoices, overdue, wallet] = await Promise.all([
-      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true, balanceAmount: true } }),
-      this.prisma.feeInvoices.aggregate({ where: { ...where, dueDate: { lt: today }, balanceAmount: { gt: 0 } }, _sum: { balanceAmount: true } }),
+    const [invoices, overdue, pending, credit, wallet] = await Promise.all([
+      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true } }),
+      overdueSummary(this.prisma, { schoolId, studentId }, win.dateOnly),
+      outstandingTotal(this.prisma, { schoolId, studentId }),
+      studentCreditTotal(this.prisma, schoolId, studentId),
       this.prisma.studentWallets.findFirst({
         where: { studentId, schoolId },
         select: {
@@ -448,8 +456,13 @@ export class StudentStatisticsService {
     return {
       totalFees: this.toNumber(invoices._sum.totalAmount),
       paidFees: this.toNumber(invoices._sum.paidAmount),
-      pendingFees: this.toNumber(invoices._sum.balanceAmount),
-      overdueFees: this.toNumber(overdue._sum.balanceAmount),
+      pendingFees: pending,
+      pendingFeesLabelAr: FINANCE_DEFINITIONS.outstandingAllYears.labelAr,
+      overdueFees: overdue.overdueTotal,
+      overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+      dueTodayFees: overdue.dueTodayTotal,
+      studentCredit: credit,
+      studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
       walletBalance: wallet ? this.toNumber(wallet.balance) : 0,
       totalTransactions: wallet?._count.walletTransactions || 0,
       currency,
@@ -583,19 +596,19 @@ export class StudentStatisticsService {
 
   private async computeDashboardFinancialStats(schoolId?: string) {
     if (!schoolId) return null;
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const win = await schoolWindowFor(this.prisma, schoolId);
     const where = { schoolId, isVoided: false };
-    const [invoices, overdueInvoices] = await Promise.all([
-      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true, balanceAmount: true } }),
-      this.prisma.feeInvoices.aggregate({ where: { ...where, dueDate: { lt: today }, balanceAmount: { gt: 0 } }, _sum: { balanceAmount: true } }),
+    const [invoices, overdue, pending] = await Promise.all([
+      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true } }),
+      overdueSummary(this.prisma, { schoolId }, win.dateOnly),
+      outstandingTotal(this.prisma, { schoolId }),
     ]);
     const total = this.toNumber(invoices._sum.totalAmount);
     const paid = this.toNumber(invoices._sum.paidAmount);
     return {
       totalFeesCollected: paid,
-      totalFeesPending: this.toNumber(invoices._sum.balanceAmount),
-      totalFeesOverdue: this.toNumber(overdueInvoices._sum.balanceAmount),
+      totalFeesPending: pending,
+      totalFeesOverdue: overdue.overdueTotal,
       collectionRate: total > 0 ? Number(((paid / total) * 100).toFixed(2)) : null,
     };
   }

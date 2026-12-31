@@ -23,6 +23,18 @@ export const EXPENSE_CATEGORIES: ReadonlyArray<{ key: string; labelAr: string }>
   { key: 'other', labelAr: 'مصروفات أخرى' },
 ];
 
+/** Free-text expense categories that duplicate payroll/supplier flows. */
+export function expenseCategoryWarningAr(category: string): string | null {
+  const c = category.trim().toLowerCase();
+  if (/راتب|رواتب|أجور|اجور|salary|payroll|wage/.test(c)) {
+    return 'تنبيه: هذا المصروف مصنّف كرواتب — الرواتب تُسجَّل من مسير الرواتب، وتسجيلها هنا أيضًا يضاعفها في قائمة الدخل';
+  }
+  if (/مورد|مشتريات|شراء|supplier|purchase/.test(c)) {
+    return 'تنبيه: هذا المصروف مصنّف كمشتريات/مورد — المشتريات تُسجَّل من المشتريات، وتسجيلها هنا أيضًا يضاعفها في قائمة الدخل';
+  }
+  return null;
+}
+
 export function expenseCategoryLabelAr(key: string): string {
   return EXPENSE_CATEGORIES.find((category) => category.key === key)?.labelAr ?? key;
 }
@@ -59,9 +71,24 @@ export function normalizePaymentMethod(
   return normalized;
 }
 
-/** Cash leaves the drawer (1100); every other method leaves the bank (1200). */
-export function paymentAccountCode(method: CanonicalPaymentMethod): '1100' | '1200' {
-  return method === 'Cash' ? '1100' : '1200';
+/** Cash 1100, bank transfer 1200, card/online settle via card clearing
+ * 5100 (never straight out of the bank before settlement). */
+export function paymentAccountCode(method: CanonicalPaymentMethod): '1100' | '1200' | '5100' {
+  return method === 'Cash' ? '1100' : method === 'BankTransfer' ? '1200' : '5100';
+}
+
+export const MAX_MONEY_AMOUNT = '999999999.99';
+
+/** Input money: at most 2 decimal places and a sane cap, Decimal-exact. */
+export function assertMoneyAmount(
+  value: number | string | Prisma.Decimal,
+  label = 'المبلغ',
+): Prisma.Decimal {
+  const decimal = new Prisma.Decimal(value as never);
+  if (!decimal.isFinite() || decimal.decimalPlaces() > 2 || decimal.abs().gt(MAX_MONEY_AMOUNT)) {
+    throw new BadRequestException(`${label} يجب أن يكون بمنزلتين عشريتين كحد أقصى وضمن الحد المسموح`);
+  }
+  return decimal.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
 export function toDecimal(value: number | string | Prisma.Decimal): Prisma.Decimal {
@@ -76,7 +103,7 @@ export function assertPositiveAmount(
   value: number | string | Prisma.Decimal,
   label = 'المبلغ',
 ): Prisma.Decimal {
-  const decimal = toDecimal(value);
+  const decimal = assertMoneyAmount(value, label);
   if (decimal.lte(0)) {
     throw new BadRequestException(`${label} يجب أن يكون أكبر من صفر`);
   }
@@ -87,7 +114,7 @@ export function assertNonNegativeAmount(
   value: number | string | Prisma.Decimal,
   label = 'المبلغ',
 ): Prisma.Decimal {
-  const decimal = toDecimal(value);
+  const decimal = assertMoneyAmount(value, label);
   if (decimal.lt(0)) {
     throw new BadRequestException(`${label} لا يمكن أن يكون سالبًا`);
   }
@@ -127,17 +154,42 @@ export function sumMoneyLines(lines: MoneyLine[]): Prisma.Decimal {
  * The result is floored at zero: an employee never owes the school money
  * through a payroll run; any excess deduction stays visible in the lines.
  */
+export interface PayrollBreakdown {
+  grossPay: Prisma.Decimal;
+  totalDeductions: Prisma.Decimal;
+  /** Deduction above gross: visible/carried, never silently lost. */
+  excessDeduction: Prisma.Decimal;
+  netPay: Prisma.Decimal;
+}
+
+export function computePayrollBreakdown(input: {
+  baseSalary: number | string | Prisma.Decimal;
+  allowances: MoneyLine[];
+  deductions: MoneyLine[];
+  absenceDeduction?: number | string | Prisma.Decimal;
+}): PayrollBreakdown {
+  const grossPay = assertNonNegativeAmount(input.baseSalary, 'الراتب الأساسي')
+    .plus(sumMoneyLines(input.allowances))
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  const totalDeductions = sumMoneyLines(input.deductions)
+    .plus(assertNonNegativeAmount(input.absenceDeduction ?? 0, 'خصم الغياب'))
+    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  const net = grossPay.minus(totalDeductions);
+  return {
+    grossPay,
+    totalDeductions,
+    excessDeduction: net.lt(0) ? net.abs() : new Prisma.Decimal(0),
+    netPay: (net.lt(0) ? new Prisma.Decimal(0) : net).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+  };
+}
+
 export function computeNetPay(input: {
   baseSalary: number | string | Prisma.Decimal;
   allowances: MoneyLine[];
   deductions: MoneyLine[];
   absenceDeduction?: number | string | Prisma.Decimal;
 }): Prisma.Decimal {
-  const net = assertNonNegativeAmount(input.baseSalary, 'الراتب الأساسي')
-    .plus(sumMoneyLines(input.allowances))
-    .minus(sumMoneyLines(input.deductions))
-    .minus(assertNonNegativeAmount(input.absenceDeduction ?? 0, 'خصم الغياب'));
-  return (net.lt(0) ? new Prisma.Decimal(0) : net).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  return computePayrollBreakdown(input).netPay;
 }
 
 /** Parse an ISO date (yyyy-mm-dd or full ISO) into a UTC-midnight Date. */
@@ -204,10 +256,16 @@ export function normalizePurchaseItems(lines: unknown): {
     const name = typeof row.name === 'string' ? row.name.trim() : '';
     if (!name) throw new BadRequestException(`بند المشتريات رقم ${index + 1} بدون اسم`);
     const quantity = new Prisma.Decimal(row.quantity as never);
-    if (!quantity.isFinite() || quantity.lte(0)) {
-      throw new BadRequestException(`كمية البند «${name}» يجب أن تكون أكبر من صفر`);
+    if (!quantity.isFinite() || quantity.lte(0) || quantity.decimalPlaces() > 3 || quantity.gt('999999999')) {
+      throw new BadRequestException(`كمية البند «${name}» يجب أن تكون أكبر من صفر وبثلاث منازل كحد أقصى`);
     }
-    const unitPrice = assertNonNegativeAmount(row.unitPrice as number, `سعر البند «${name}»`);
+    // Unit price keeps 4dp and is NOT rounded to 2dp before multiplying:
+    // 1000 x 0.3333 must total 333.30, not 330.00.
+    const unitPriceRaw = new Prisma.Decimal(row.unitPrice as never);
+    if (!unitPriceRaw.isFinite() || unitPriceRaw.lt(0) || unitPriceRaw.decimalPlaces() > 4 || unitPriceRaw.gt(MAX_MONEY_AMOUNT)) {
+      throw new BadRequestException(`سعر البند «${name}» غير صالح (أربع منازل عشرية كحد أقصى)`);
+    }
+    const unitPrice = unitPriceRaw.toDecimalPlaces(4, Prisma.Decimal.ROUND_HALF_UP);
     const roundedQuantity = quantity.toDecimalPlaces(3, Prisma.Decimal.ROUND_HALF_UP);
     const lineTotal = roundedQuantity
       .times(unitPrice)

@@ -55,6 +55,21 @@ type WalletTransactionRecord = {
   updatedAt: Date;
 };
 
+export type WalletDeductOptions = {
+  tx?: Prisma.TransactionClient;
+  referenceType?: string;
+  referenceId?: string | null;
+  cafeteriaOrderId?: string | null;
+};
+
+export type WalletRefundOptions = {
+  tx?: Prisma.TransactionClient;
+  /** Set only after a payment gateway confirmed the refund (webhook). */
+  gatewayConfirmed?: boolean;
+  /** Partial gateway refund amount; defaults to the full original. */
+  amount?: number;
+};
+
 @Injectable()
 export class WalletService {
   private readonly logger = new Logger(WalletService.name);
@@ -312,7 +327,7 @@ export class WalletService {
               tx,
             );
             if (journalId) {
-              await this.safeAttachLedgerJournal(existingRecord.id, journalId, tx);
+              await this.safeAttachLedgerJournal(schoolId, existingRecord.id, journalId, tx);
               existingRecord.ledgerJournalId = journalId;
             }
           }
@@ -359,7 +374,7 @@ export class WalletService {
         tx,
       );
       if (journalId) {
-        await this.safeAttachLedgerJournal(created.id, journalId, tx);
+        await this.safeAttachLedgerJournal(schoolId, created.id, journalId, tx);
         (created as WalletTransactionRecord).ledgerJournalId = journalId;
       }
       if (!journalId) throw new ConflictException('Wallet top-up requires a posted accounting journal');
@@ -374,16 +389,19 @@ export class WalletService {
     walletId: string,
     dto: DeductWalletDto,
     createdBy?: string,
+    options?: WalletDeductOptions,
   ): Promise<WalletTransactionEntity> {
     const amount = this.normalizeAmount(dto.amount);
-    const wallet = await this.requireWallet(schoolId, walletId);
+    const wallet = await this.requireWallet(schoolId, walletId, options?.tx);
     const idempotencyKey = this.normalizeIdempotencyKey(dto.idempotencyKey);
+    const referenceType = options?.referenceType ?? 'MANUAL_DEDUCTION';
+    const referenceId = options?.referenceId ?? null;
 
     if (wallet.isFrozen) {
       throw new ConflictException('Frozen wallet cannot be debited');
     }
 
-    const transaction = await this.prisma.$transaction(async (tx) => {
+    const run = async (tx: Prisma.TransactionClient) => {
       const schoolCurrency = await resolveSchoolCurrency(tx, schoolId);
       await this.lockWallet(tx, schoolId, wallet.id);
       if (idempotencyKey) {
@@ -392,7 +410,7 @@ export class WalletService {
         });
         if (existing) {
           const existingRecord = existing as WalletTransactionRecord;
-          if (existingRecord.transactionType !== TransactionType.Debit || !new Prisma.Decimal(existingRecord.amount).eq(amount)) {
+          if (existingRecord.transactionType !== TransactionType.Debit || !new Prisma.Decimal(existingRecord.amount).eq(amount) || (existingRecord.referenceType ?? 'MANUAL_DEDUCTION') !== referenceType || (existingRecord.referenceId ?? null) !== referenceId) {
             throw new ConflictException('Wallet idempotency key was reused with different operation details');
           }
           if (!existingRecord.ledgerJournalId) {
@@ -402,9 +420,10 @@ export class WalletService {
               wallet.studentId,
               createdBy ?? null,
               tx,
+              options?.cafeteriaOrderId ?? null,
             );
             if (journalId) {
-              await this.safeAttachLedgerJournal(existingRecord.id, journalId, tx);
+              await this.safeAttachLedgerJournal(schoolId, existingRecord.id, journalId, tx);
               existingRecord.ledgerJournalId = journalId;
             }
           }
@@ -469,8 +488,8 @@ export class WalletService {
           transactionType: TransactionType.Debit,
           paymentMethod: null,
           idempotencyKey: idempotencyKey ?? null,
-          referenceType: 'MANUAL_DEDUCTION',
-          referenceId: null,
+          referenceType,
+          referenceId,
           reversalOfTransactionId: null,
           ledgerJournalId: null,
           note: dto.note ?? null,
@@ -487,14 +506,17 @@ export class WalletService {
         wallet.studentId,
         createdBy ?? null,
         tx,
+        options?.cafeteriaOrderId ?? null,
       );
       if (journalId) {
-        await this.safeAttachLedgerJournal(created.id, journalId, tx);
+        await this.safeAttachLedgerJournal(schoolId, created.id, journalId, tx);
         (created as WalletTransactionRecord).ledgerJournalId = journalId;
       }
+      if (!journalId) throw new ConflictException('Wallet deduction requires a posted accounting journal');
 
       return created as WalletTransactionRecord;
-    });
+    };
+    const transaction = options?.tx ? await run(options.tx) : await this.prisma.$transaction(run);
     return this.mapTransaction(transaction);
   }
 
@@ -503,37 +525,50 @@ export class WalletService {
     transactionId: string,
     dto: RefundWalletTransactionDto,
     createdBy?: string,
+    options?: WalletRefundOptions,
   ): Promise<WalletTransactionEntity> {
     if (!dto.reason?.trim() || dto.reason.trim().length < 3) {
       throw new BadRequestException('A refund reason is required');
     }
-    const original = await this.requireTransaction(schoolId, transactionId);
+    const original = await this.requireTransaction(schoolId, transactionId, options?.tx);
     if (original.transactionType === TransactionType.Refund) {
       throw new ConflictException('A refund cannot be refunded again');
     }
-    if (original.transactionType === TransactionType.Credit && original.paymentMethod === PaymentMethod.Online) {
+    if (
+      original.transactionType === TransactionType.Credit &&
+      original.paymentMethod === PaymentMethod.Online &&
+      !options?.gatewayConfirmed
+    ) {
       throw new ConflictException('Online top-up refunds require confirmed payment gateway refund');
     }
-    const wallet = await this.requireWallet(schoolId, original.walletId);
+    const wallet = await this.requireWallet(schoolId, original.walletId, options?.tx);
 
     const idempotencyKey = this.normalizeIdempotencyKey(
       dto.idempotencyKey ?? `refund:${original.id}`,
     );
-    const amount = this.toNumber(original.amount);
+    const amount =
+      options?.amount !== undefined ? this.normalizeAmount(options.amount) : this.toNumber(original.amount);
+    if (new Prisma.Decimal(amount).gt(new Prisma.Decimal(original.amount))) {
+      throw new BadRequestException('Refund amount exceeds the original transaction');
+    }
+    const isPartial = new Prisma.Decimal(amount).lt(new Prisma.Decimal(original.amount));
     const balanceDelta = original.transactionType === TransactionType.Credit ? -amount : amount;
 
-    const createdRefund = await this.prisma.$transaction(async (tx) => {
+    const run = async (tx: Prisma.TransactionClient) => {
       const schoolCurrency = await resolveSchoolCurrency(tx, schoolId);
       await this.lockWallet(tx, schoolId, wallet.id);
-      const existingRefund = await tx.walletTransactions.findFirst({
-        where: {
-          schoolId,
-          walletId: wallet.id,
-          reversalOfTransactionId: original.id,
-        },
-      });
-      if (existingRefund) {
-        return existingRefund as WalletTransactionRecord;
+      if (!isPartial) {
+        const existingRefund = await tx.walletTransactions.findFirst({
+          where: {
+            schoolId,
+            walletId: wallet.id,
+            reversalOfTransactionId: original.id,
+            amount: new Prisma.Decimal(original.amount),
+          },
+        });
+        if (existingRefund) {
+          return existingRefund as WalletTransactionRecord;
+        }
       }
 
       if (idempotencyKey) {
@@ -541,7 +576,7 @@ export class WalletService {
           where: { schoolId, walletId: wallet.id, idempotencyKey },
         });
         if (existing) {
-          if (existing.transactionType !== TransactionType.Refund || existing.reversalOfTransactionId !== original.id) {
+          if (existing.transactionType !== TransactionType.Refund || existing.reversalOfTransactionId !== original.id || !new Prisma.Decimal(existing.amount).eq(amount)) {
             throw new ConflictException('Wallet idempotency key was reused with different operation details');
           }
           return existing as WalletTransactionRecord;
@@ -596,14 +631,16 @@ export class WalletService {
         dto.reason,
         createdBy ?? null,
         tx,
+        isPartial,
       );
       if (journalId) {
-        await this.safeAttachLedgerJournal(record.id, journalId, tx);
+        await this.safeAttachLedgerJournal(schoolId, record.id, journalId, tx);
         (record as WalletTransactionRecord).ledgerJournalId = journalId;
       }
 
       return record as WalletTransactionRecord;
-    });
+    };
+    const createdRefund = options?.tx ? await run(options.tx) : await this.prisma.$transaction(run);
 
     return this.mapTransaction(createdRefund);
   }
@@ -664,18 +701,7 @@ export class WalletService {
 
     if (existing) {
       if (existing.schoolId !== schoolId) {
-        const moved = await db.studentWallets.update({
-          where: { id: existing.id },
-          data: {
-            schoolId,
-          },
-        });
-
-        this.logger.log(
-          `Reassigned wallet ${existing.id} from school ${existing.schoolId} to ${schoolId} for student ${studentId}${createdBy ? ` by ${createdBy}` : ''}`,
-        );
-
-        return this.mapWallet(moved as WalletRecord, schoolCurrency);
+        return this.moveWalletToSchool(db, existing as WalletRecord, schoolId, studentId, schoolCurrency, createdBy);
       }
 
       return this.mapWallet(existing as WalletRecord, schoolCurrency);
@@ -706,14 +732,7 @@ export class WalletService {
 
         if (retry) {
           if (retry.schoolId !== schoolId) {
-            const moved = await db.studentWallets.update({
-              where: { id: retry.id },
-              data: {
-                schoolId,
-              },
-            });
-
-            return this.mapWallet(moved as WalletRecord, schoolCurrency);
+            return this.moveWalletToSchool(db, retry as WalletRecord, schoolId, studentId, schoolCurrency, createdBy);
           }
 
           return this.mapWallet(retry as WalletRecord, schoolCurrency);
@@ -722,6 +741,36 @@ export class WalletService {
 
       throw error;
     }
+  }
+
+  /**
+   * A wallet with a balance or any movement history belongs to its
+   * school (and currency): reassigning the student must never carry
+   * the balance into another school. Only an empty, unused wallet moves.
+   */
+  private async moveWalletToSchool(
+    db: PrismaService | Prisma.TransactionClient,
+    wallet: WalletRecord,
+    schoolId: string,
+    studentId: string,
+    schoolCurrency: string,
+    createdBy?: string,
+  ): Promise<WalletEntity> {
+    const balance = new Prisma.Decimal(wallet.balance ?? 0);
+    const movements = await db.walletTransactions.count({ where: { walletId: wallet.id } });
+    if (!balance.isZero() || movements > 0) {
+      throw new ConflictException(
+        'محفظة الطالب فيها رصيد أو حركات في مدرسته السابقة ولا تنتقل لمدرسة أخرى — صفِّ الرصيد أو استرده في المدرسة السابقة أولًا',
+      );
+    }
+    const moved = await db.studentWallets.update({
+      where: { id: wallet.id },
+      data: { schoolId },
+    });
+    this.logger.log(
+      `Reassigned empty wallet ${wallet.id} from school ${wallet.schoolId} to ${schoolId} for student ${studentId}${createdBy ? ` by ${createdBy}` : ''}`,
+    );
+    return this.mapWallet(moved as WalletRecord, schoolCurrency);
   }
 
   private async requireStudent(
@@ -741,8 +790,12 @@ export class WalletService {
     return student;
   }
 
-  private async requireWallet(schoolId: string, walletId: string) {
-    const wallet = await this.prisma.studentWallets.findFirst({
+  private async requireWallet(
+    schoolId: string,
+    walletId: string,
+    client: PrismaService | Prisma.TransactionClient = this.prisma,
+  ) {
+    const wallet = await client.studentWallets.findFirst({
       where: { id: walletId, schoolId },
     });
 
@@ -774,8 +827,12 @@ export class WalletService {
     return wallet;
   }
 
-  private async requireTransaction(schoolId: string, transactionId: string) {
-    const transaction = await this.prisma.walletTransactions.findFirst({
+  private async requireTransaction(
+    schoolId: string,
+    transactionId: string,
+    client: PrismaService | Prisma.TransactionClient = this.prisma,
+  ) {
+    const transaction = await client.walletTransactions.findFirst({
       where: { id: transactionId, schoolId },
     });
 
@@ -882,9 +939,20 @@ export class WalletService {
     studentId: string | null | undefined,
     createdBy?: string | null,
     tx?: Prisma.TransactionClient,
+    cafeteriaOrderId?: string | null,
   ) {
     const db = tx ?? this.prisma;
-    const missing = await this.findMissingActiveLedgerAccounts(schoolId, ['2100', '5200'], db);
+    const isCafeteria = transaction.referenceType === 'CAFETERIA_ORDER';
+    // Cafeteria sale recognises revenue (mapped CAFETERIA_REVENUE/3200);
+    // a manual deduction settles against wallet clearing (5200).
+    const creditAccountCode = isCafeteria
+      ? await this.ledgerService.resolveMappedCode(db, schoolId, 'CAFETERIA_REVENUE', '3200')
+      : '5200';
+    const liabilityCode = await this.ledgerService.resolveMappedCode(db, schoolId, 'WALLET_LIABILITY', '2100');
+    if (tx) {
+      await this.ledgerService.ensureBlueprintAccounts(tx, schoolId, [liabilityCode, creditAccountCode]);
+    }
+    const missing = await this.findMissingActiveLedgerAccounts(schoolId, [liabilityCode, creditAccountCode], db);
     if (missing.length > 0) {
       await this.handleLedgerUnavailable(
         schoolId,
@@ -895,6 +963,7 @@ export class WalletService {
     }
 
     try {
+      const memo = transaction.note ?? (isCafeteria ? 'Cafeteria sale' : 'Wallet deduction');
       const journal = await this.ledgerService.createJournal(
         {
           schoolId,
@@ -902,26 +971,28 @@ export class WalletService {
           sourceType: 'WalletTransaction',
           sourceId: transaction.id,
           sourceEventType: 'DEBIT',
-          description: transaction.note ?? 'Wallet deduction',
+          description: memo,
           currency: transaction.currency,
           sourceIdempotencyKey: `ledger:wallet-deduct:${transaction.id}`,
           createdBy: createdBy ?? null,
           lines: [
             {
-              accountCode: '2100',
+              accountCode: liabilityCode,
               direction: 'DEBIT',
               amount: this.toNumber(transaction.amount),
               studentId: studentId ?? null,
               walletId: transaction.walletId,
-              memo: transaction.note ?? 'Wallet deduction',
+              cafeteriaOrderId: cafeteriaOrderId ?? transaction.referenceId ?? null,
+              memo,
             },
             {
-              accountCode: '5200',
+              accountCode: creditAccountCode,
               direction: 'CREDIT',
               amount: this.toNumber(transaction.amount),
               studentId: studentId ?? null,
               walletId: transaction.walletId,
-              memo: transaction.note ?? 'Wallet deduction',
+              cafeteriaOrderId: cafeteriaOrderId ?? transaction.referenceId ?? null,
+              memo,
             },
           ],
         },
@@ -947,8 +1018,9 @@ export class WalletService {
     reason: string,
     createdBy?: string | null,
     tx?: Prisma.TransactionClient,
+    isPartial = false,
   ) {
-    if (original.ledgerJournalId) {
+    if (original.ledgerJournalId && !isPartial) {
       try {
         const reversal = await this.ledgerService.reverseJournal(
           original.ledgerJournalId,
@@ -1047,9 +1119,13 @@ export class WalletService {
       }
     }
 
+    const debitAccountCode =
+      original.referenceType === 'CAFETERIA_ORDER'
+        ? await this.ledgerService.resolveMappedCode(tx ?? this.prisma, schoolId, 'CAFETERIA_REVENUE', '3200')
+        : '5200';
     const missing = await this.findMissingActiveLedgerAccounts(
       schoolId,
-      ['2100', '5200'],
+      ['2100', debitAccountCode],
       tx ?? this.prisma,
     );
     if (missing.length > 0) {
@@ -1075,7 +1151,7 @@ export class WalletService {
           createdBy: createdBy ?? null,
           lines: [
             {
-              accountCode: '5200',
+              accountCode: debitAccountCode,
               direction: 'DEBIT',
               amount: this.toNumber(refund.amount),
               studentId: studentId ?? null,
@@ -1107,16 +1183,18 @@ export class WalletService {
   }
 
   private async safeAttachLedgerJournal(
+    schoolId: string,
     transactionId: string,
     journalId: string,
     tx?: Prisma.TransactionClient,
   ) {
     try {
       const db = tx ?? this.prisma;
-      await db.walletTransactions.update({
-        where: { id: transactionId },
+      const attached = await db.walletTransactions.updateMany({
+        where: { id: transactionId, schoolId },
         data: { ledgerJournalId: journalId },
       });
+      if (attached.count !== 1) throw new Error('WalletTransactions not found');
     } catch (error) {
       this.logger.error(
         `Failed to attach ledger journal ${journalId} to wallet transaction ${transactionId}: ${

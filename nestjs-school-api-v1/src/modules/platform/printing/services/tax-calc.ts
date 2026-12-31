@@ -142,7 +142,21 @@ export function splitVatInclusive(
 export function detectSaudiNationality(nationality: string | null | undefined): boolean | null {
   const value = (nationality ?? '').trim();
   if (!value) return null;
-  const normalized = value.toLowerCase();
+  const normalized = value.toLowerCase().replace(/[\s_-]+/g, ' ');
+  // Negations first: «غير سعودي» / "non-Saudi" contains «سعود»/saudi but
+  // is explicitly NOT Saudi — reading it as Saudi taxed the wrong side.
+  if (
+    /غير\s*(ال)?سعود/.test(value) ||
+    normalized.includes('non saudi') ||
+    normalized.includes('not saudi') ||
+    normalized.includes('nonsaudi') ||
+    value.includes('أجنبي') ||
+    value.includes('اجنبي') ||
+    normalized.includes('expat') ||
+    normalized.includes('foreign')
+  ) {
+    return false;
+  }
   if (
     value.includes('سعود') ||
     normalized === 'sa' ||

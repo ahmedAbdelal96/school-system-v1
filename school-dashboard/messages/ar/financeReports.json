@@ -2,11 +2,14 @@
   "title": "تقارير النظرة العامة المالية",
   "description": "رؤية شاملة على مستوى المدرسة للفواتير، والتحصيلات، ومتابعة المتأخرات.",
   "kpis": {
-    "totalInvoiced": "إجمالي الفواتير",
-    "totalCollected": "إجمالي المتحصلات (الصافي)",
-    "outstandingBalance": "الرصيد المتبقي",
-    "collectionRate": "نسبة التحصيل",
-    "overdueRate": "نسبة المتأخرات"
+    "totalInvoiced": "إجمالي المفوتر في الفترة (بتاريخ الإصدار)",
+    "totalCollected": "صافي التحصيل في الفترة (العكس بتاريخ العكس)",
+    "outstandingBalance": "إجمالي المستحق الحالي (كل الفواتير غير المسددة)",
+    "collectionRate": "نسبة صافي تحصيل الفترة إلى مفوتر الفترة",
+    "overdueRate": "نسبة الفواتير المتأخرة من الفواتير المفتوحة حاليًا",
+    "overdueTotal": "المتأخرات المستحقة قبل اليوم",
+    "dueTodayTotal": "المستحق اليوم",
+    "studentCreditTotal": "أرصدة الطلاب الدائنة لدى المدرسة"
   },
   "filters": {
     "title": "الفلاتر",
@@ -110,8 +113,9 @@
     "ageBucket": "فئة العمر",
     "severity": "مستوى الخطورة",
     "daysOverdue": "أيام التأخير",
-    "balance": "الرصيد المتبقي",
-    "pagination": "صفحة {page} من {totalPages} ({total} سجل)"
+    "balance": "رصيد الفاتورة الكلي",
+    "pagination": "صفحة {page} من {totalPages} ({total} سجل)",
+    "overdueAmount": "المتأخرات المستحقة قبل اليوم"
   },
   "operations": {
     "title": "أداء عمليات التحصيل",
@@ -132,8 +136,9 @@
     "student": "الطالب",
     "dueDate": "تاريخ الاستحقاق",
     "daysOverdue": "أيام التأخير",
-    "balance": "الرصيد",
-    "pagination": "صفحة {page} من {totalPages} ({total} سجل)"
+    "balance": "رصيد الفاتورة الكلي",
+    "pagination": "صفحة {page} من {totalPages} ({total} سجل)",
+    "overdueAmount": "المتأخرات المستحقة قبل اليوم"
   },
   "states": {
     "errorTitle": "تعذر تحميل التقارير المالية",

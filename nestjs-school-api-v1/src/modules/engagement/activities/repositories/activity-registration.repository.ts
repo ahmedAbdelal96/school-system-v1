@@ -24,6 +24,8 @@ export interface RegistrationCreateInput {
   schoolId: string;
   studentId: string;
   status?: string;
+  consentStatus?: string;
+  feeInvoiceId?: string | null;
 }
 
 export interface RegistrationFindManyOptions {
@@ -79,6 +81,8 @@ export class ActivityRegistrationRepository {
         schoolId: data.schoolId,
         studentId: data.studentId,
         status: data.status || 'registered',
+        consentStatus: data.consentStatus || 'not_required',
+        feeInvoiceId: data.feeInvoiceId ?? null,
       },
       include: this.defaultInclude,
     }) as Promise<RegistrationWithRelations>;

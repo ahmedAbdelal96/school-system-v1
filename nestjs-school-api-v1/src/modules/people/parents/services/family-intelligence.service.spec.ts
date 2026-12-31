@@ -171,6 +171,7 @@ describe('FamilyIntelligenceService', () => {
       classAttendance: {
         findMany: jest.fn().mockResolvedValue(mockAttendance),
       },
+      $queryRaw: jest.fn().mockResolvedValue([{ amount: 7000, dueDate: new Date(Date.now() - 40 * 86400000), total: 0 }]),
       schoolSettings: {
 
         findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }),

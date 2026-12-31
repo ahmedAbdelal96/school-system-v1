@@ -97,6 +97,27 @@ export class DigitalTuitionCheckoutService {
 
     await this.feesFinanceService.assertParentChildLink(parentUserId, dto.studentId, schoolId);
 
+    // One live checkout per student+invoice set: a second link for the
+    // same invoices is how double electronic payments happen.
+    const liveIntents = await this.prisma.feePaymentIntents.findMany({
+      where: {
+        schoolId,
+        studentId: dto.studentId,
+        status: FeePaymentIntentStatus.PENDING,
+        expiresAt: { gt: new Date() },
+      },
+      select: { id: true, invoiceIds: true, invoiceId: true },
+    });
+    const overlaps = liveIntents.some((row: any) => {
+      const ids = Array.isArray(row.invoiceIds) ? row.invoiceIds : [row.invoiceId];
+      return ids.some((id: string) => dto.invoiceIds.includes(id));
+    });
+    if (overlaps && !dto.idempotencyKey) {
+      throw new BadRequestException(
+        'توجد عملية دفع إلكتروني جارية لهذه الفواتير. أكملها من رابط الدفع أو انتظر انتهاءها ثم حاول مرة أخرى.',
+      );
+    }
+
     const invoices = await this.prisma.feeInvoices.findMany({
       where: {
         schoolId,
@@ -357,6 +378,32 @@ export class DigitalTuitionCheckoutService {
     }
 
     const isTrue = (value: unknown) => value === true || value === 'true';
+
+    // Refund/void webhook: reverse the settled payments (or release the
+    // unapplied credit) instead of ignoring the money movement.
+    if (isTrue(obj.is_refunded) || isTrue(obj.is_voided)) {
+      const refundAmount = Number(obj.amount_cents) / 100;
+      const schoolCurrency = await resolveSchoolCurrency(this.prisma, intent.schoolId);
+      if (
+        !Number.isFinite(refundAmount) ||
+        refundAmount <= 0 ||
+        String(obj.currency || '').toUpperCase() !== schoolCurrency
+      ) {
+        await reject('Refund amount or currency mismatch', 'مبلغ أو عملة الاسترداد لا تطابق العملية');
+      }
+      const reversed = await this.applyGatewayRefund(
+        intent,
+        refundAmount,
+        `wh-refund-${externalEventId}`,
+        'استرداد من بوابة الدفع',
+      );
+      await this.prisma.gatewayWebhookLogs.update({
+        where: { id: log.id },
+        data: { status: GatewayWebhookStatus.Processed, processedAt: new Date() },
+      });
+      return { received: true, status: 'REFUNDED', intentId: intent.id, ...reversed };
+    }
+
     const successful =
       isTrue(obj.success) &&
       !isTrue(obj.pending) &&
@@ -412,8 +459,12 @@ export class DigitalTuitionCheckoutService {
         duplicate: true,
       };
     }
-    if (intent.status !== FeePaymentIntentStatus.PENDING) {
-      await reject(`Intent not pending: ${intent.status}`, 'عملية الدفع لم تعد قابلة للتأكيد');
+    if (
+      intent.status !== FeePaymentIntentStatus.PENDING &&
+      intent.status !== FeePaymentIntentStatus.EXPIRED &&
+      intent.status !== FeePaymentIntentStatus.FAILED
+    ) {
+      await reject(`Intent not settleable: ${intent.status}`, 'عملية الدفع لم تعد قابلة للتأكيد');
     }
 
     const confirmed = await this.feesFinanceService.confirmAudiencePaymentIntent(
@@ -422,6 +473,7 @@ export class DigitalTuitionCheckoutService {
       intent.studentId,
       intent.requestedByUserId || 'system-webhook',
       {
+        gatewayVerified: true,
         idempotencyKey: `wh_${intent.id}_${externalEventId}`,
         // Keep the gateway ORDER id as the intent reference so webhook
         // replays still match; the transaction id lives in the webhook log
@@ -499,6 +551,18 @@ export class DigitalTuitionCheckoutService {
         await finish(GatewayWebhookStatus.Failed, 'Intent mismatch');
         throw new BadRequestException('تأكيد الدفع لا يطابق عملية الدفع المطلوبة');
       }
+      if (payment.status === 'refunded') {
+        const refundHalalas = Number((payment as any).refunded ?? payment.amount);
+        const refundAmount = refundHalalas / 100;
+        const reversed = await this.applyGatewayRefund(
+          intent,
+          refundAmount,
+          `moy-refund-${paymentId}`,
+          'استرداد من بوابة الدفع',
+        );
+        await finish(GatewayWebhookStatus.Processed);
+        return { received: true, status: 'REFUNDED', intentId: intent.id, ...reversed };
+      }
       if (payment.status !== 'paid') {
         if (intent.status === FeePaymentIntentStatus.PENDING && payment.status === 'failed') {
           await this.prisma.feePaymentIntents.update({
@@ -528,8 +592,12 @@ export class DigitalTuitionCheckoutService {
           duplicate: true,
         };
       }
-      if (intent.status !== FeePaymentIntentStatus.PENDING) {
-        await finish(GatewayWebhookStatus.Failed, `Intent not pending: ${intent.status}`);
+      if (
+        intent.status !== FeePaymentIntentStatus.PENDING &&
+        intent.status !== FeePaymentIntentStatus.EXPIRED &&
+        intent.status !== FeePaymentIntentStatus.FAILED
+      ) {
+        await finish(GatewayWebhookStatus.Failed, `Intent not settleable: ${intent.status}`);
         throw new BadRequestException('عملية الدفع لم تعد قابلة للتأكيد');
       }
       const confirmed = await this.feesFinanceService.confirmAudiencePaymentIntent(
@@ -538,6 +606,7 @@ export class DigitalTuitionCheckoutService {
         intent.studentId,
         intent.requestedByUserId || 'system-webhook',
         {
+          gatewayVerified: true,
           idempotencyKey: `moy_${intent.id}_${paymentId}`,
           providerReference: intent.providerReference ?? undefined,
           note: `Settled via verified Moyasar webhook (payment ${paymentId})`,
@@ -555,6 +624,81 @@ export class DigitalTuitionCheckoutService {
     return this.tenantContext && intent.schoolId
       ? this.tenantContext.run(intent.schoolId, run)
       : run();
+  }
+
+
+  /**
+   * Apply a gateway refund: reverse settled payments newest-first up to
+   * the refunded amount; any remainder releases the unapplied student
+   * credit. Idempotent by the reversal keys / credit state.
+   */
+  private async applyGatewayRefund(
+    intent: any,
+    refundAmount: number,
+    keyPrefix: string,
+    reason: string,
+  ) {
+    let remaining = Math.round(refundAmount * 100) / 100;
+    const paymentIds: string[] = Array.isArray(intent.confirmedPaymentIds)
+      ? intent.confirmedPaymentIds.filter(Boolean)
+      : intent.confirmedPaymentId
+        ? [intent.confirmedPaymentId]
+        : [];
+    const reversedPaymentIds: string[] = [];
+    for (const paymentId of [...paymentIds].reverse()) {
+      if (remaining <= 0) break;
+      const payment = await this.prisma.feePayments.findFirst({
+        where: { id: paymentId, schoolId: intent.schoolId },
+        select: { amount: true, reversedAmount: true },
+      });
+      if (!payment) continue;
+      const available =
+        Math.round((Number(payment.amount) - Number(payment.reversedAmount)) * 100) / 100;
+      if (available <= 0) continue;
+      const take = Math.min(available, remaining);
+      await this.feesFinanceService.reversePayment(
+        paymentId,
+        {
+          amount: take,
+          reason,
+          idempotencyKey: `${keyPrefix}:${paymentId}`.slice(0, 120),
+        },
+        { id: intent.requestedByUserId || null, roles: ['Admin'], schoolId: intent.schoolId },
+        intent.schoolId,
+      );
+      reversedPaymentIds.push(paymentId);
+      remaining = Math.round((remaining - take) * 100) / 100;
+    }
+    let releasedCredit = 0;
+    if (remaining > 0) {
+      const credit = await this.prisma.feeStudentCredits.findFirst({
+        where: {
+          schoolId: intent.schoolId,
+          sourceKey: `gateway-unapplied:${intent.id}`,
+          remainingAmount: { gt: 0 },
+        },
+      });
+      if (credit) {
+        releasedCredit = Math.min(Number(credit.remainingAmount), remaining);
+        const nextRemaining =
+          Math.round((Number(credit.remainingAmount) - releasedCredit) * 100) / 100;
+        await this.prisma.feeStudentCredits.update({
+          where: { id: credit.id },
+          data: {
+            remainingAmount: nextRemaining,
+            status: nextRemaining <= 0 ? 'REFUNDED' : 'PARTIALLY_APPLIED',
+            auditMeta: {
+              ...((credit.auditMeta as any) || {}),
+              refundedAmount: releasedCredit,
+              refundedAt: new Date().toISOString(),
+              refundKey: keyPrefix,
+            },
+          },
+        });
+        remaining = Math.round((remaining - releasedCredit) * 100) / 100;
+      }
+    }
+    return { reversedPaymentIds, releasedCredit, unappliedRefundAmount: remaining };
   }
 
   /** Paymob HMAC-SHA512 over the documented concatenated fields. */

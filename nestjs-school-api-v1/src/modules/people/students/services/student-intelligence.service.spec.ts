@@ -44,7 +44,18 @@ describe('StudentIntelligenceService', () => {
     schoolSettings: {
       findUnique: jest.fn(),
     },
-    $queryRawUnsafe: jest.fn(),
+    $queryRaw: jest.fn().mockResolvedValue([
+        {
+          total: 60, gross: 40, payments_count: 1, reversals: 0, reversals_count: 0,
+          overdue_total: 35, overdue_obligations: 1, overdue_invoices: 1, overdue_students: 1,
+          due_today_total: 0, obligations_total: 60,
+          under_30: 35, between_30_60: 0, over_60: 0, students_over_60: 0,
+          method: 'Cash', channel: 'cashier', count: 1, billed: 100, collected: 40,
+          month_start: new Date(), amount: 0, dueDate: new Date(),
+          invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date(),
+        },
+      ]),
+      $queryRawUnsafe: jest.fn(),
   } as any;
 
   const validationServiceMock = {
@@ -66,6 +77,7 @@ describe('StudentIntelligenceService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prismaMock.$queryRaw.mockResolvedValue([{ total: 60, gross: 40, payments_count: 1, reversals: 0, reversals_count: 0, overdue_total: 35, overdue_obligations: 1, overdue_invoices: 1, overdue_students: 1, due_today_total: 0, obligations_total: 60, under_30: 35, between_30_60: 0, over_60: 0, students_over_60: 0, method: 'Cash', channel: 'cashier', count: 1, billed: 100, collected: 40, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() }]);
     prismaMock.schoolSettings.findUnique.mockResolvedValue({ currency: 'SAR' });
     service = new StudentIntelligenceService(
       prismaMock,
@@ -87,6 +99,7 @@ describe('StudentIntelligenceService', () => {
     });
 
     it('does not report a fully paid account when no invoices exist', async () => {
+      prismaMock.$queryRaw.mockResolvedValue([{ total: 0, gross: 0, payments_count: 0, reversals: 0, reversals_count: 0, overdue_total: 0, overdue_obligations: 0, overdue_invoices: 0, overdue_students: 0, due_today_total: 0, obligations_total: 0, under_30: 0, between_30_60: 0, over_60: 0, students_over_60: 0, method: 'Cash', channel: 'cashier', count: 0, billed: 0, collected: 0, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() }]);
       prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: null, paidAmount: null, balanceAmount: null }, _count: { _all: 0 } }).mockResolvedValueOnce({ _sum: { balanceAmount: null } });
       prismaMock.studentWallets.findFirst.mockResolvedValue(null);
       const result = await (service as any).computeFinancialHealth('student-1', 'school-1');
@@ -142,6 +155,7 @@ describe('StudentIntelligenceService', () => {
           dueDate: new Date(Date.now() + 86400000),
         },
       ]);
+      prismaMock.$queryRaw.mockResolvedValue([{ total: 0, gross: 0, payments_count: 0, reversals: 0, reversals_count: 0, overdue_total: 0, overdue_obligations: 0, overdue_invoices: 0, overdue_students: 0, due_today_total: 0, obligations_total: 0, under_30: 0, between_30_60: 0, over_60: 0, students_over_60: 0, method: 'Cash', channel: 'cashier', count: 0, billed: 0, collected: 0, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() }]);
       prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: 10000, paidAmount: 10000, balanceAmount: 0 }, _count: { _all: 1 } }).mockResolvedValueOnce({ _sum: { balanceAmount: 0 } });
       prismaMock.studentFees.findMany.mockResolvedValue([]);
       prismaMock.studentWallets.findFirst.mockResolvedValue({ balance: 500 });
@@ -219,6 +233,7 @@ describe('StudentIntelligenceService', () => {
           dueDate: new Date(Date.now() - 86400000 * 10), // 10 days ago
         },
       ]);
+      prismaMock.$queryRaw.mockResolvedValue([{ total: 3000, gross: 0, payments_count: 0, reversals: 0, reversals_count: 0, overdue_total: 3000, overdue_obligations: 0, overdue_invoices: 0, overdue_students: 0, due_today_total: 0, obligations_total: 3000, under_30: 3000, between_30_60: 0, over_60: 0, students_over_60: 0, method: 'Cash', channel: 'cashier', count: 0, billed: 0, collected: 0, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() }]);
       prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: 5000, paidAmount: 2000, balanceAmount: 3000 }, _count: { _all: 1 } }).mockResolvedValueOnce({ _sum: { balanceAmount: 3000 } });
       prismaMock.studentFees.findMany.mockResolvedValue([]);
       prismaMock.studentWallets.findFirst.mockResolvedValue({ balance: 0 });

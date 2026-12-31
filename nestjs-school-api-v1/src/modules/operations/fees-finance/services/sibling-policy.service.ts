@@ -70,33 +70,84 @@ export class SiblingPolicyService {
   /**
    * Get the sibling discount policy for a school
    */
-  async getPolicy(schoolId: string): Promise<SiblingPolicyConfig> {
-    const settings = await this.prisma.schoolSettings.findUnique({
+  /**
+   * Validate a sibling policy shape. A corrupt stored policy must fail
+   * loudly — silently falling back to an enabled default would discount
+   * invoices the school never approved.
+   */
+  validatePolicy(raw: any): SiblingPolicyConfig {
+    const corrupt = (why: string) =>
+      new BadRequestException(
+        `سياسة خصم الإخوة المحفوظة تالفة (${why})؛ صحّحها من إعدادات الرسوم قبل توليد فواتير أو تطبيق خصومات`,
+      );
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw corrupt('ليست كائنًا');
+    if (typeof raw.enabled !== 'boolean') throw corrupt('حقل التفعيل غير صالح');
+    if (!Object.values(SiblingRankingBasisDto).includes(raw.rankingBasis)) {
+      throw corrupt('أساس الترتيب غير معروف');
+    }
+    if (
+      !Array.isArray(raw.applicableFeeTypes) ||
+      raw.applicableFeeTypes.some((t: any) => typeof t !== 'string' || !t.trim())
+    ) {
+      throw corrupt('أنواع الرسوم المشمولة غير صالحة');
+    }
+    if (!Array.isArray(raw.tiers) || !raw.tiers.length) throw corrupt('لا توجد شرائح خصم');
+    const ranks = new Set<number>();
+    for (const tier of raw.tiers) {
+      if (!tier || typeof tier !== 'object') throw corrupt('شريحة خصم غير صالحة');
+      if (!Number.isInteger(tier.rank) || tier.rank < 1) throw corrupt('ترتيب شريحة غير صالح');
+      if (ranks.has(tier.rank)) throw corrupt('ترتيب شريحة مكرر');
+      ranks.add(tier.rank);
+      const percent = Number(tier.discountPercent);
+      if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+        throw corrupt('نسبة خصم خارج النطاق 0 إلى 100%');
+      }
+      if (
+        tier.maxDiscountAmount !== undefined &&
+        tier.maxDiscountAmount !== null &&
+        (!Number.isFinite(Number(tier.maxDiscountAmount)) || Number(tier.maxDiscountAmount) < 0)
+      ) {
+        throw corrupt('سقف مبلغ الخصم غير صالح');
+      }
+    }
+    return {
+      enabled: raw.enabled,
+      rankingBasis: raw.rankingBasis,
+      applicableFeeTypes: raw.applicableFeeTypes,
+      tiers: raw.tiers
+        .map((t: any) => ({
+          rank: t.rank,
+          discountPercent: Number(t.discountPercent),
+          ...(t.maxDiscountAmount != null
+            ? { maxDiscountAmount: Number(t.maxDiscountAmount) }
+            : {}),
+        }))
+        .sort((a: any, b: any) => a.rank - b.rank),
+      updatedAt: raw.updatedAt,
+      updatedBy: raw.updatedBy,
+    };
+  }
+
+  async getPolicy(schoolId: string, db: any = this.prisma): Promise<SiblingPolicyConfig> {
+    const settings = await db.schoolSettings.findUnique({
       where: { schoolId },
       select: { siblingDiscountPolicy: true },
     });
-
     if (!settings?.siblingDiscountPolicy) {
       return DEFAULT_SIBLING_POLICY;
     }
-
+    let parsed: any;
     try {
-      const parsed =
+      parsed =
         typeof settings.siblingDiscountPolicy === 'string'
           ? JSON.parse(settings.siblingDiscountPolicy)
           : settings.siblingDiscountPolicy;
-
-      return {
-        enabled: parsed.enabled ?? DEFAULT_SIBLING_POLICY.enabled,
-        rankingBasis: parsed.rankingBasis ?? DEFAULT_SIBLING_POLICY.rankingBasis,
-        applicableFeeTypes: parsed.applicableFeeTypes ?? DEFAULT_SIBLING_POLICY.applicableFeeTypes,
-        tiers: parsed.tiers ?? DEFAULT_SIBLING_POLICY.tiers,
-        updatedAt: parsed.updatedAt,
-        updatedBy: parsed.updatedBy,
-      };
     } catch {
-      return DEFAULT_SIBLING_POLICY;
+      throw new BadRequestException(
+        'سياسة خصم الإخوة المحفوظة تالفة (ليست JSON صالحًا)؛ صحّحها من إعدادات الرسوم قبل توليد فواتير أو تطبيق خصومات',
+      );
     }
+    return this.validatePolicy(parsed);
   }
 
   /**
@@ -110,16 +161,14 @@ export class SiblingPolicyService {
     const existing = await this.getPolicy(schoolId);
     const school = await this.prisma.schools.findUniqueOrThrow({ where: { id: schoolId }, select: { currency: true } });
 
-    const mergedPolicy: SiblingPolicyConfig = {
+    const mergedPolicy = this.validatePolicy({
       enabled: dto.enabled ?? existing.enabled,
       rankingBasis: dto.rankingBasis ?? existing.rankingBasis,
       applicableFeeTypes: dto.applicableFeeTypes ?? existing.applicableFeeTypes,
-      tiers: (dto.tiers && dto.tiers.length > 0 ? dto.tiers : existing.tiers).sort(
-        (a, b) => a.rank - b.rank,
-      ),
+      tiers: dto.tiers && dto.tiers.length > 0 ? dto.tiers : existing.tiers,
       updatedAt: new Date().toISOString(),
       updatedBy: user?.id,
-    };
+    });
 
     await this.prisma.schoolSettings.upsert({
       where: { schoolId },
@@ -151,7 +200,7 @@ export class SiblingPolicyService {
   }): Promise<StudentSiblingEvaluation> {
     const { schoolId, studentId, feeType, grossAmount, academicYearId } = params;
     const db = params.tx || this.prisma;
-    const policy = params.policy || (await this.getPolicy(schoolId));
+    const policy = params.policy || (await this.getPolicy(schoolId, db));
 
     const defaultResult: StudentSiblingEvaluation = {
       studentId,
@@ -292,7 +341,7 @@ export class SiblingPolicyService {
     const activeTier = exactTier || fallbackTier;
     const discountPercent = activeTier ? activeTier.discountPercent : 0;
 
-    let discountAmount = Number(((grossAmount * discountPercent) / 100).toFixed(2));
+    let discountAmount = Number(Math.min(grossAmount, (grossAmount * discountPercent) / 100).toFixed(2));
     if (activeTier?.maxDiscountAmount && discountAmount > activeTier.maxDiscountAmount) {
       discountAmount = activeTier.maxDiscountAmount;
     }

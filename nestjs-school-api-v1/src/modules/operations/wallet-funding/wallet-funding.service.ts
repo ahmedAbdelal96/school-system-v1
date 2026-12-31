@@ -18,7 +18,7 @@ import {
   GatewayWebhookStatus,
   PaymentMethod,
 } from '@prisma/client';
-import { createHash, createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import { TenantContextService } from '../../../common/tenant/tenant-context.service';
@@ -139,6 +139,7 @@ export class WalletFundingService {
 
     const schoolCurrency = await resolveSchoolCurrency(this.prisma, schoolId);
     const normalizedCurrency = assertCurrencyMatches(schoolCurrency, dto.currency);
+    const explicitIdempotencyKey = dto.idempotencyKey?.trim() || null;
     const effectiveIdempotencyKey = this.resolveIdempotencyKey({
       schoolId,
       parentUserId,
@@ -162,7 +163,13 @@ export class WalletFundingService {
           !new Prisma.Decimal(existing.amount).eq(dto.amount) || existing.currency !== normalizedCurrency) {
           throw new ConflictException('Top-up key was reused with different details');
         }
-        return this.toEntity(existing, student.studentCode);
+        // An explicit key is idempotent forever. A default key only
+        // dedupes an active, unexpired intent — after it confirms,
+        // fails, cancels or expires, a second legitimate top-up of the
+        // same amount must create a fresh intent.
+        if (explicitIdempotencyKey || this.isReusableTopUpIntent(existing)) {
+          return this.toEntity(existing, student.studentCode);
+        }
       }
 
         const created = await tx.walletTopUpIntents.create({
@@ -173,7 +180,10 @@ export class WalletFundingService {
             amount: new Prisma.Decimal(dto.amount),
             currency: normalizedCurrency,
             status: WalletTopUpIntentStatus.Pending,
-            idempotencyKey: effectiveIdempotencyKey,
+            idempotencyKey: existing
+              ? `${effectiveIdempotencyKey}:${randomUUID()}`
+              : effectiveIdempotencyKey,
+            expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
           },
         });
         return this.toEntity(created, student.studentCode);
@@ -186,7 +196,22 @@ export class WalletFundingService {
         !new Prisma.Decimal(retry.amount).eq(dto.amount) || retry.currency !== normalizedCurrency) {
         throw new ConflictException('Top-up key was reused with different details');
       }
-      return this.toEntity(retry, student.studentCode);
+      if (explicitIdempotencyKey || this.isReusableTopUpIntent(retry)) {
+        return this.toEntity(retry, student.studentCode);
+      }
+      const created = await this.prisma.walletTopUpIntents.create({
+        data: {
+          schoolId,
+          studentId: dto.studentId,
+          parentUserId,
+          amount: new Prisma.Decimal(dto.amount),
+          currency: normalizedCurrency,
+          status: WalletTopUpIntentStatus.Pending,
+          idempotencyKey: `${effectiveIdempotencyKey}:${randomUUID()}`,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        },
+      });
+      return this.toEntity(created, student.studentCode);
     }
   }
 
@@ -791,7 +816,14 @@ export class WalletFundingService {
     const successful = event.success === true || event.success === 'true';
     const pending = event.pending === true || event.pending === 'true';
     const isTrue = (value: unknown) => value === true || value === 'true';
-    if (!successful || pending || isTrue(event.is_auth) || isTrue(event.is_refunded) || isTrue(event.is_voided)) {
+    if (isTrue(event.is_refunded) || isTrue(event.is_voided)) {
+      return this.processGatewayRefundWebhook({
+        body, event, webhookLog, intent, schoolId,
+        providerTransactionId, providerOrderId, providerReference,
+        kind: isTrue(event.is_voided) ? 'void' : 'refund',
+      });
+    }
+    if (!successful || pending || isTrue(event.is_auth)) {
       await this.recordRejectedWebhook({ webhookLogId: webhookLog.id, schoolId, intentId: intent.id,
         providerTransactionId, providerOrderId, providerReference, reason: 'Payment is not confirmed successful', body });
       throw new BadRequestException('Payment is not confirmed successful');
@@ -1032,6 +1064,152 @@ export class WalletFundingService {
     }
   }
 
+  /**
+   * Gateway-confirmed refund/void: the wallet must actually be debited
+   * back. Full refund reverses the top-up journal and marks the intent
+   * Refunded; a partial refund debits the partial amount against
+   * gateway clearing. Insufficient wallet balance fails the webhook
+   * (retryable) instead of silently keeping the money.
+   */
+  private async processGatewayRefundWebhook(input: {
+    body: Record<string, any>;
+    event: Record<string, any>;
+    webhookLog: GatewayWebhookLogs;
+    intent: WalletTopUpIntentRecord;
+    schoolId: string;
+    providerTransactionId: string | null;
+    providerOrderId: string | null;
+    providerReference: string | null;
+    kind: 'refund' | 'void';
+  }): Promise<WalletTopUpWebhookResponseEntity> {
+    const { body, event, webhookLog, intent, schoolId } = input;
+    const provider = GatewayProvider.Paymob;
+    const parsedAmount = this.extractWebhookAmount({ obj: { amount_cents: event.amount_cents } });
+    const refundAmount = new Prisma.Decimal(parsedAmount ?? intent.amount);
+    const parsedCurrency = this.extractString(body, ['obj.currency']);
+    if (
+      refundAmount.lte(0) ||
+      refundAmount.gt(new Prisma.Decimal(intent.amount)) ||
+      (parsedCurrency && parsedCurrency.toUpperCase() !== intent.currency.toUpperCase())
+    ) {
+      await this.recordRejectedWebhook({
+        webhookLogId: webhookLog.id, schoolId, intentId: intent.id,
+        providerTransactionId: input.providerTransactionId,
+        providerOrderId: input.providerOrderId,
+        providerReference: input.providerReference,
+        reason: 'Gateway refund amount or currency mismatch', body,
+      });
+      throw new BadRequestException('Gateway refund amount or currency mismatch');
+    }
+
+    const wallet = await this.walletService.getWalletByStudent(schoolId, intent.studentId);
+    const original = await this.prisma.walletTransactions.findFirst({
+      where: {
+        schoolId,
+        walletId: wallet.id,
+        OR: [
+          { referenceType: 'WALLET_TOP_UP_INTENT', referenceId: intent.id },
+          { idempotencyKey: this.buildConfirmationIdempotencyKey(intent.id) },
+        ],
+      },
+    });
+
+    if (!original) {
+      // Never confirmed into the wallet: cancel the intent, no money moved.
+      await this.prisma.$transaction(async (tx) => {
+        await tx.walletTopUpIntents.updateMany({
+          where: {
+            id: intent.id, schoolId,
+            status: { notIn: [WalletTopUpIntentStatus.Confirmed, WalletTopUpIntentStatus.Refunded] },
+          },
+          data: { status: WalletTopUpIntentStatus.Cancelled, failedAt: new Date() },
+        });
+        await tx.gatewayWebhookLogs.update({
+          where: { id: webhookLog.id },
+          data: { status: GatewayWebhookStatus.Processed, processedAt: new Date() },
+        });
+      });
+      return {
+        intentId: intent.id,
+        status: WalletTopUpIntentStatus.Cancelled,
+        provider,
+        providerOrderId: input.providerOrderId,
+        providerTransactionId: input.providerTransactionId,
+        webhookLogId: webhookLog.id,
+        message: `Wallet top-up ${input.kind} processed before confirmation; intent cancelled`,
+      };
+    }
+
+    const isFull = refundAmount.eq(new Prisma.Decimal(intent.amount));
+    const refundKey = `wallet-topup-${input.kind}:${intent.id}:${
+      input.providerTransactionId || input.providerOrderId || input.providerReference || 'gateway'
+    }:${refundAmount.toFixed(2)}`;
+    try {
+      const refundTx = await this.walletService.refundTransaction(
+        schoolId,
+        original.id,
+        {
+          reason: `Gateway ${input.kind} confirmed by Paymob webhook for intent ${intent.id}`,
+          idempotencyKey: refundKey,
+        },
+        undefined,
+        { gatewayConfirmed: true, amount: refundAmount.toNumber() },
+      );
+      await this.prisma.$transaction(async (tx) => {
+        if (isFull) {
+          await tx.walletTopUpIntents.updateMany({
+            where: { id: intent.id, schoolId },
+            data: { status: WalletTopUpIntentStatus.Refunded },
+          });
+        }
+        await tx.walletGatewayTransactions.create({
+          data: {
+            schoolId,
+            walletTopUpIntentId: intent.id,
+            provider,
+            providerTransactionId: input.providerTransactionId,
+            providerOrderId: input.providerOrderId,
+            providerReference: input.providerReference,
+            providerEventId: this.extractWebhookExternalEventId(body),
+            status: GatewayTransactionStatus.Settled,
+            amount: refundAmount,
+            currency: intent.currency,
+            rawWebhookPayload: body as Prisma.InputJsonValue,
+            signatureValid: true,
+            verifiedAt: new Date(),
+            settledAt: new Date(),
+          },
+        });
+        await tx.gatewayWebhookLogs.update({
+          where: { id: webhookLog.id },
+          data: { status: GatewayWebhookStatus.Processed, processedAt: new Date() },
+        });
+      });
+      return {
+        intentId: intent.id,
+        status: isFull ? WalletTopUpIntentStatus.Refunded : WalletTopUpIntentStatus.Confirmed,
+        provider,
+        providerOrderId: input.providerOrderId,
+        providerTransactionId: input.providerTransactionId,
+        walletTransactionId: refundTx.id,
+        webhookLogId: webhookLog.id,
+        message: isFull
+          ? 'Wallet top-up refunded and wallet debited'
+          : 'Wallet top-up partially refunded and wallet debited',
+      };
+    } catch (error: any) {
+      await this.prisma.gatewayWebhookLogs.update({
+        where: { id: webhookLog.id },
+        data: {
+          status: GatewayWebhookStatus.Failed,
+          processedAt: new Date(),
+          errorReason: error?.message ?? 'Gateway refund wallet debit failed',
+        },
+      });
+      throw error;
+    }
+  }
+
   private async assertParentHasAccess(
     parentUserId: string,
     schoolId: string,
@@ -1089,6 +1267,18 @@ export class WalletFundingService {
         }),
       )
       .digest('hex');
+  }
+
+  private isReusableTopUpIntent(intent: WalletTopUpIntentRecord): boolean {
+    const active: WalletTopUpIntentStatus[] = [
+      WalletTopUpIntentStatus.Pending,
+      WalletTopUpIntentStatus.AwaitingPayment,
+      WalletTopUpIntentStatus.PaymentPending,
+    ];
+    if (!active.includes(intent.status)) return false;
+    const expiresAt =
+      intent.expiresAt ?? new Date(intent.createdAt.getTime() + 24 * 60 * 60 * 1000);
+    return expiresAt.getTime() > Date.now();
   }
 
   private isUniqueConstraintError(error: any): boolean {

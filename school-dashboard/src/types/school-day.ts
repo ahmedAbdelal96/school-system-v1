@@ -21,8 +21,13 @@ export interface TodayFinance {
   overdueCount: number;
   dueThisWeek: number;
   monthExpenses: number;
+  monthExpensesLabelAr?: string;
   monthPayroll: number;
+  monthPayrollLabelAr?: string;
+  monthCafeteria?: number;
+  monthPurchases?: number;
   monthNet: number;
+  monthNetLabelAr?: string;
   topOverdue: Array<{ studentId: string; name: string; amount: number; dueDate: string | null }>;
 }
 

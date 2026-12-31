@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { LedgerService } from '../ledger/ledger.service';
 import { FeesFinanceService } from './fees-finance.service';
 
@@ -151,7 +152,7 @@ describe('FeesFinanceService payment ledger write-through', () => {
           expect.objectContaining({
             accountId: 'account-1100',
             direction: 'DEBIT',
-            amount: 500,
+            amount: new Prisma.Decimal(500),
             studentId: 'student-1',
             invoiceId: 'invoice-1',
             paymentId: 'payment-1',
@@ -161,7 +162,7 @@ describe('FeesFinanceService payment ledger write-through', () => {
           expect.objectContaining({
             accountId: 'account-1400',
             direction: 'CREDIT',
-            amount: 500,
+            amount: new Prisma.Decimal(500),
             studentId: 'student-1',
             invoiceId: 'invoice-1',
             paymentId: 'payment-1',
@@ -182,7 +183,7 @@ describe('FeesFinanceService payment ledger write-through', () => {
         id: 'payment-2',
         invoiceId: 'invoice-2',
         studentId: 'student-2',
-        amount: 850,
+        amount: new Prisma.Decimal(850),
         method: 'Online',
         paymentDate: new Date('2026-04-28T00:00:00.000Z'),
         receiptNumber: 'RCPT-002',
@@ -204,12 +205,12 @@ describe('FeesFinanceService payment ledger write-through', () => {
           expect.objectContaining({
             accountId: 'account-1300',
             direction: 'DEBIT',
-            amount: 850,
+            amount: new Prisma.Decimal(850),
           }),
           expect.objectContaining({
             accountId: 'account-1400',
             direction: 'CREDIT',
-            amount: 850,
+            amount: new Prisma.Decimal(850),
           }),
         ]),
       }),

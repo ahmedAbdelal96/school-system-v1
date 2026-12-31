@@ -4,6 +4,13 @@ import { Cache } from 'cache-manager';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { AppLoggerService } from '../../../../logger/logger.service';
 import { resolveSchoolCurrency } from '../../../../common/finance/school-currency';
+import { Prisma } from '@prisma/client';
+import {
+  FINANCE_DEFINITIONS,
+  obligationsSql,
+  schoolWindowFor,
+  studentCreditTotal,
+} from '../../../../common/finance/finance-definitions';
 import { ParentEngagementService } from './parent-engagement.service';
 import {
   FamilyIntelligenceResponseDto,
@@ -182,7 +189,7 @@ export class FamilyIntelligenceService {
       const studentInvoices = invoices.filter((inv) => inv.studentId === studentId);
       const studentBilled = studentInvoices.reduce((sum, inv) => sum + Number(inv.totalAmount || 0), 0);
       const studentPaid = studentInvoices.reduce((sum, inv) => sum + Number(inv.paidAmount || 0), 0);
-      const studentOutstanding = studentInvoices.reduce((sum, inv) => sum + Number(inv.balanceAmount || 0), 0);
+      const studentOutstanding = studentInvoices.reduce((sum, inv) => sum + Math.max(0, Number(inv.balanceAmount || 0)), 0);
 
       // Student sibling discount adjustments
       const studentAdjustments = adjustments.filter(
@@ -225,7 +232,7 @@ export class FamilyIntelligenceService {
     // 5. Compute Consolidated Financial Totals & Aging Buckets
     const totalBilled = invoices.reduce((sum, inv) => sum + Number(inv.totalAmount || 0), 0);
     const totalPaid = invoices.reduce((sum, inv) => sum + Number(inv.paidAmount || 0), 0);
-    const totalOutstanding = invoices.reduce((sum, inv) => sum + Number(inv.balanceAmount || 0), 0);
+    const totalOutstanding = invoices.reduce((sum, inv) => sum + Math.max(0, Number(inv.balanceAmount || 0)), 0);
 
     const siblingAdjustmentsList = adjustments.filter(
       (adj) =>
@@ -243,33 +250,36 @@ export class FamilyIntelligenceService {
       return sum + (balance ? Number(balance) : 0);
     }, 0);
 
-    // Aging calculation
-    const now = new Date();
+    // Aging from obligations (installment balances), school timezone:
+    // current = due today/future or overdue by at most 30 days.
+    const win = await schoolWindowFor(this.prisma, schoolId);
     const agingBuckets: FamilyAgingBucketsDto = {
       current: 0,
       days30To60: 0,
       days60To90: 0,
       days90Plus: 0,
     };
-
-    invoices.forEach((inv) => {
-      const balance = Number(inv.balanceAmount || 0);
-      if (balance <= 0) return;
-
-      const dueDate = new Date(inv.dueDate);
-      const diffMs = now.getTime() - dueDate.getTime();
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-      if (diffDays <= 30) {
-        agingBuckets.current += balance;
-      } else if (diffDays <= 60) {
-        agingBuckets.days30To60 += balance;
-      } else if (diffDays <= 90) {
-        agingBuckets.days60To90 += balance;
-      } else {
-        agingBuckets.days90Plus += balance;
+    let familyOverdueTotal = 0;
+    let familyDueTodayTotal = 0;
+    if (studentIds.length) {
+      const obligationRows: any[] = await this.prisma.$queryRaw(Prisma.sql`
+        SELECT o.amount, o."dueDate" FROM (${obligationsSql({ schoolId, studentIds })}) o`);
+      for (const row of obligationRows) {
+        const amount = Number(row.amount || 0);
+        const diffDays = Math.floor(
+          (win.dateOnly.getTime() - new Date(row.dueDate).getTime()) / 86400000,
+        );
+        if (diffDays > 0) familyOverdueTotal += amount;
+        if (diffDays === 0) familyDueTodayTotal += amount;
+        if (diffDays <= 30) agingBuckets.current += amount;
+        else if (diffDays <= 60) agingBuckets.days30To60 += amount;
+        else if (diffDays <= 90) agingBuckets.days60To90 += amount;
+        else agingBuckets.days90Plus += amount;
       }
-    });
+    }
+    const familyStudentCredit = (
+      await Promise.all(studentIds.map((id) => studentCreditTotal(this.prisma, schoolId, id)))
+    ).reduce((sum, value) => sum + value, 0);
 
     // Format invoices and payments summary
     const studentNameMap = new Map<string, string>();
@@ -498,6 +508,12 @@ export class FamilyIntelligenceService {
         totalBilled,
         totalPaid,
         totalOutstanding,
+        totalOutstandingLabelAr: 'إجمالي المستحق على الأبناء (كل السنوات، أرصدة موجبة فقط)',
+        overdueTotal: Math.round(familyOverdueTotal * 100) / 100,
+        overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+        dueTodayTotal: Math.round(familyDueTodayTotal * 100) / 100,
+        studentCreditTotal: familyStudentCredit,
+        studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
         totalSiblingDiscounts,
         totalWalletBalance,
         agingBuckets,
@@ -551,6 +567,9 @@ export class FamilyIntelligenceService {
         totalBilled: 0,
         totalPaid: 0,
         totalOutstanding: 0,
+        overdueTotal: 0,
+        dueTodayTotal: 0,
+        studentCreditTotal: 0,
         totalSiblingDiscounts: 0,
         totalWalletBalance: 0,
         agingBuckets: {

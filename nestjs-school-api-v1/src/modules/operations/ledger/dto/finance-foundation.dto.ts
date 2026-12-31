@@ -10,6 +10,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Max,
   Min,
   MinLength,
   ValidateNested,
@@ -106,6 +107,7 @@ export class ManualJournalLineDto {
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
+  @Max(999999999.99)
   amount!: number;
 
   @IsOptional()

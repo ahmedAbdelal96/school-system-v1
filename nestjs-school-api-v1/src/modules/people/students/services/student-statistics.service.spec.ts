@@ -14,7 +14,18 @@ describe('StudentStatisticsService', () => {
     schoolSettings: { findUnique: jest.fn() },
     feeInvoices: { aggregate: jest.fn() },
     studentWallets: { findFirst: jest.fn() },
-    $queryRawUnsafe: jest.fn(),
+    $queryRaw: jest.fn().mockResolvedValue([
+        {
+          total: 60, gross: 40, payments_count: 1, reversals: 0, reversals_count: 0,
+          overdue_total: 35, overdue_obligations: 1, overdue_invoices: 1, overdue_students: 1,
+          due_today_total: 0, obligations_total: 60,
+          under_30: 35, between_30_60: 0, over_60: 0, students_over_60: 0,
+          method: 'Cash', channel: 'cashier', count: 1, billed: 100, collected: 40,
+          month_start: new Date(), amount: 0, dueDate: new Date(),
+          invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date(),
+        },
+      ]),
+      $queryRawUnsafe: jest.fn(),
   } as any;
 
   const repositoryMock = {} as any;
@@ -45,6 +56,11 @@ describe('StudentStatisticsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prismaMock.$queryRaw.mockImplementation((sql: any) => Promise.resolve([
+      String(sql?.strings?.join(' ') ?? sql).includes('fee_student_credits')
+        ? { total: 0 }
+        : { total: 60, gross: 40, payments_count: 1, reversals: 0, reversals_count: 0, overdue_total: 35, overdue_obligations: 1, overdue_invoices: 1, overdue_students: 1, due_today_total: 0, obligations_total: 60, under_30: 35, between_30_60: 0, over_60: 0, students_over_60: 0, method: 'Cash', channel: 'cashier', count: 1, billed: 100, collected: 40, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() },
+    ]));
   });
 
   it('converts academic rank BigInt values into JSON-safe numbers', async () => {
@@ -92,7 +108,7 @@ describe('StudentStatisticsService', () => {
     prismaMock.feeInvoices.aggregate.mockResolvedValueOnce({ _sum: { totalAmount: 100, paidAmount: 40, balanceAmount: 60 } }).mockResolvedValueOnce({ _sum: { balanceAmount: 35 } });
     prismaMock.studentWallets.findFirst.mockResolvedValue({ balance: 5, _count: { walletTransactions: 2 } });
     const result = await (service as any).computeStudentFinancialStats('student-1', 'school-1');
-    expect(result).toEqual({ totalFees: 100, paidFees: 40, pendingFees: 60, overdueFees: 35, walletBalance: 5, totalTransactions: 2, currency: 'SAR' });
+    expect(result).toEqual({ totalFees: 100, paidFees: 40, pendingFees: 60, pendingFeesLabelAr: 'إجمالي المستحق على الطالب (كل السنوات)', overdueFees: 35, overdueLabelAr: 'المتأخرات المستحقة قبل اليوم', dueTodayFees: 0, studentCredit: 0, studentCreditLabelAr: 'رصيد الطالب الدائن لدى المدرسة', walletBalance: 5, totalTransactions: 2, currency: 'SAR' });
     expect(prismaMock.feeInvoices.aggregate).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ schoolId: 'school-1', studentId: 'student-1', isVoided: false }) }));
     expect(prismaMock.studentWallets.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { studentId: 'student-1', schoolId: 'school-1' } }));
   });

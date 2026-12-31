@@ -37,14 +37,18 @@
     "thisMonth": "This month",
     "thisYear": "This year",
     "to": "To",
-    "total": "Total"
+    "total": "Total",
+    "reverse": "Reverse",
+    "reversed": "Reversed with a reversal journal",
+    "reason": "Reason",
+    "reasonRequired": "Enter a clear reason (at least 3 characters)"
   },
   "expenses": {
     "addExpense": "Add expense",
     "allCategories": "All categories",
     "approve": "Approve",
     "approved": "Expense approved",
-    "approvedTotal": "Approved",
+    "approvedTotal": "Posted",
     "category": "Category",
     "count": "Expense count",
     "created": "Expense added",
@@ -53,7 +57,7 @@
     "emptyHint": "Press “Add expense” to record the first expense.",
     "emptyTitle": "No expenses in this period",
     "pendingTotal": "Awaiting approval",
-    "periodTotal": "Period total",
+    "periodTotal": "Posted total in period",
     "reject": "Reject",
     "rejected": "Expense rejected",
     "requiresApproval": "Requires approval before payment",
@@ -63,10 +67,17 @@
       "PENDING": "Awaiting approval",
       "PENDING_APPROVAL": "Awaiting approval",
       "RECORDED": "Recorded",
-      "REJECTED": "Rejected"
+      "REJECTED": "Rejected",
+      "POSTED": "Posted",
+      "REVERSED": "Reversed"
     },
     "subtitle": "Record school expenses, approve them, and track period totals.",
-    "title": "Expenses"
+    "title": "Expenses",
+    "postedTotal": "Posted expenses in period",
+    "reversedTotal": "Reversed",
+    "reverseExpense": "Reverse expense",
+    "reverseConfirmTitle": "Reverse a posted expense?",
+    "reverseConfirmMessage": "A documented reversal journal will be posted and history kept; the expense is not deleted."
   },
   "incomeStatement": {
     "byCategory": "By category",
@@ -83,8 +94,16 @@
     "sheetName": "Income Statement",
     "skippedMessage": "Skipped postings: {count}. The figures above include every operation, but the accounting ledger does not fully reflect them; review accounting settings before relying on this statement officially.",
     "skippedTitle": "Warning: some operations were not posted to the ledger",
-    "subtitle": "School revenue, expenses, payroll, purchases, and net profit for the period.",
-    "title": "Income Statement"
+    "subtitle": "Two separate bases that never mix: cash operating net and accrual ledger net for the period.",
+    "title": "Income Statement",
+    "cashBasis": "Cash operating net",
+    "cashBasisHint": "Collections and cafeteria minus paid expenses, payroll and supplier payments; reversals count in their own month.",
+    "accrualBasis": "Accrual ledger net",
+    "accrualBasisHint": "Ledger revenue minus ledger expenses on accrual (invoice, purchase receipt, payroll approval).",
+    "accrualRevenue": "Ledger revenue",
+    "accrualExpenses": "Ledger expenses",
+    "payrollPaid": "Payroll paid (cash)",
+    "supplierPayments": "Supplier payments (cash)"
   },
   "nav": {
     "financeExpenses": "Expenses",
@@ -134,7 +153,7 @@
     ],
     "netMonthly": "Monthly net",
     "netPay": "Net pay",
-    "payConfirmMessage": "Payment of this payroll run will be recorded and cannot be undone.",
+    "payConfirmMessage": "Payroll payment will be recorded; it can later be reversed with a documented journal if wrong.",
     "payConfirmTitle": "Pay payroll run?",
     "payRun": "Pay run",
     "role": "Role",
@@ -150,7 +169,8 @@
       "GENERATED": "Generated",
       "PAID": "Paid",
       "PENDING": "Awaiting approval",
-      "REJECTED": "Rejected"
+      "REJECTED": "Rejected",
+      "REVERSED": "Reversed"
     },
     "structureSaved": "Salary structure saved",
     "structuresEmptyHint": "Press “Set up employee salary” and pick an employee from the list.",
@@ -163,7 +183,18 @@
     "title": "Payroll",
     "totalNet": "Total net",
     "year": "Year",
-    "openRun": "Open run"
+    "openRun": "Open run",
+    "grossPay": "Gross pay",
+    "totalDeductions": "Total deductions",
+    "excessDeduction": "Excess deduction not withheld",
+    "excessDeductionHint": "Deductions exceed gross pay; the excess is shown here and was not turned into an employee liability automatically.",
+    "manuallyEdited": "Manually edited",
+    "reverseRun": "Reverse run",
+    "runReversed": "Payroll run reversed",
+    "reverseConfirmTitle": "Reverse payroll run?",
+    "reverseConfirmMessage": "Payment and accrual journals will be reversed with documented entries; history is kept.",
+    "regenerateConfirmTitle": "Regenerate over manual edits?",
+    "regenerateConfirmMessage": "The draft has manual edits; they will be preserved on regeneration, not erased. Confirm to continue."
   },
   "payslips": {
     "emptyHint": "Your payslips will appear here after a payroll run is approved.",
@@ -180,7 +211,7 @@
     "emptyTitle": "No purchases in this period",
     "paid": "Payment recorded",
     "pay": "Pay",
-    "periodTotal": "Purchases total",
+    "periodTotal": "Purchases total net of returns",
     "receive": "Receive",
     "received": "Receipt recorded",
     "statuses": {
@@ -189,13 +220,15 @@
       "ORDERED": "Ordered",
       "PAID": "Paid",
       "PENDING": "In progress",
-      "RECEIVED": "Received"
+      "RECEIVED": "Received",
+      "PARTIALLY_PAID": "Partially paid",
+      "RETURNED": "Returned"
     },
-    "subtitle": "School purchase orders: record, receive, and pay.",
+    "subtitle": "School purchases: order, receipt, supplier payable, partial/full payment and returns.",
     "supplier": "Supplier",
     "supplierPlaceholder": "Supplier name",
     "title": "Purchases",
-    "unpaidTotal": "Unpaid",
+    "unpaidTotal": "Supplier payable (received, unpaid)",
     "supplierSearch": "Search existing suppliers",
     "supplierQuickAdd": "Add a new supplier",
     "supplierNewName": "New supplier name",
@@ -210,6 +243,17 @@
     "removeItem": "Remove item",
     "grandTotal": "Purchase total (computed automatically)",
     "itemsRequired": "Add at least one item with quantity and price",
-    "supplierRequired": "Choose a supplier or add a new one"
+    "supplierRequired": "Choose a supplier or add a new one",
+    "orderedTotal": "Outstanding purchase orders (not received)",
+    "paidAmount": "Paid",
+    "outstandingAmount": "Outstanding",
+    "returnedAmount": "Returned",
+    "payAmount": "Supplier payment amount",
+    "returnPurchase": "Purchase return",
+    "returnAmount": "Return amount",
+    "cancelPurchase": "Cancel purchase",
+    "reversePurchase": "Reverse paid purchase",
+    "cancelled": "Purchase cancelled",
+    "returned": "Purchase return recorded"
   }
 }

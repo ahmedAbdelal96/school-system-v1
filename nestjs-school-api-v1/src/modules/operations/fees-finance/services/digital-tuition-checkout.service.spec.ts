@@ -111,6 +111,7 @@ describe('DigitalTuitionCheckoutService', () => {
       schoolSettings: { findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }) },
       feeInvoices: { findMany: jest.fn() },
       feePaymentIntents: {
+        findMany: jest.fn().mockResolvedValue([]),
         findUnique: jest.fn(),
         findFirst: jest.fn().mockResolvedValue(null),
         update: jest.fn().mockResolvedValue({}),

@@ -151,10 +151,25 @@ describe('FeesFinanceService generation preview', () => {
         ]),
       },
       feeAdjustments: { findMany: jest.fn(async () => []) },
-      feePaymentReversals: { findMany: jest.fn(async () => [{ amount: 50 }]) },
+      feePaymentReversals: {
+        findMany: jest.fn(async () => [
+          { amount: 50, reversedBy: 'user-1', payment: { receivedByUserId: 'user-1' } },
+        ]),
+      },
+      financeExpense: { findMany: jest.fn(async () => []) },
+      $queryRaw: jest
+        .fn()
+        .mockResolvedValueOnce([
+          { gross: 800, payments_count: 2, reversals: 50, reversals_count: 1 },
+        ])
+        .mockResolvedValueOnce([
+          { method: 'Cash', channel: 'cashier', count: 1, gross: 500, reversals: 50 },
+          { method: 'Card', channel: 'cashier', count: 1, gross: 300, reversals: 0 },
+        ]),
     });
     const summary = await service.buildDayCloseSummary('school-1', new Date(), 'user-1');
     expect(summary.expectedCashTotal).toBe(450);
     expect(summary.paymentsTotal).toBe(800);
+    expect(summary.netMovement).toBe(750);
   });
 });

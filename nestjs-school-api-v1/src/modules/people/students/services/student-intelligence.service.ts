@@ -15,6 +15,13 @@ import {
 } from '../dto/student-statistics.dto';
 import { resolveSchoolCurrency } from '../../../../common/finance/school-currency';
 import { canViewStudentFinance } from '../utils/student-data-access';
+import {
+  FINANCE_DEFINITIONS,
+  outstandingTotal,
+  overdueSummary,
+  schoolWindowFor,
+  studentCreditTotal,
+} from '../../../../common/finance/finance-definitions';
 
 /**
  * ============================================================================
@@ -302,12 +309,13 @@ export class StudentIntelligenceService {
   private async computeFinancialHealth(studentId: string, schoolId: string) {
     const currency = await resolveSchoolCurrency(this.prisma, schoolId);
 
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+    const win = await schoolWindowFor(this.prisma, schoolId);
     const where = { studentId, schoolId, isVoided: false };
-    const [invoices, overdue, wallet] = await Promise.all([
-      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true, balanceAmount: true }, _count: { _all: true } }),
-      this.prisma.feeInvoices.aggregate({ where: { ...where, dueDate: { lt: today }, balanceAmount: { gt: 0 } }, _sum: { balanceAmount: true } }),
+    const [invoices, overdue, pending, credit, wallet] = await Promise.all([
+      this.prisma.feeInvoices.aggregate({ where, _sum: { totalAmount: true, paidAmount: true }, _count: { _all: true } }),
+      overdueSummary(this.prisma, { schoolId, studentId }, win.dateOnly),
+      outstandingTotal(this.prisma, { schoolId, studentId }),
+      studentCreditTotal(this.prisma, schoolId, studentId),
       this.prisma.studentWallets.findFirst({
         where: { studentId, schoolId },
         select: { balance: true },
@@ -316,8 +324,8 @@ export class StudentIntelligenceService {
 
     const totalFees = Number(invoices._sum.totalAmount ?? 0);
     const paidFees = Number(invoices._sum.paidAmount ?? 0);
-    const pendingFees = Number(invoices._sum.balanceAmount ?? 0);
-    const overdueFees = Number(overdue._sum.balanceAmount ?? 0);
+    const pendingFees = pending;
+    const overdueFees = overdue.overdueTotal;
     let status: 'CLEAR' | 'PENDING' | 'OVERDUE' | 'NO_INVOICES' = invoices._count._all === 0 ? 'NO_INVOICES' : 'CLEAR';
     if (overdueFees > 0) {
       status = 'OVERDUE';
@@ -329,7 +337,12 @@ export class StudentIntelligenceService {
       totalFees,
       paidFees,
       pendingFees,
+      pendingFeesLabelAr: FINANCE_DEFINITIONS.outstandingAllYears.labelAr,
       overdueFees,
+      overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+      dueTodayFees: overdue.dueTodayTotal,
+      studentCredit: credit,
+      studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
       walletBalance: wallet ? Number(wallet.balance || 0) : 0,
       currency,
       status,

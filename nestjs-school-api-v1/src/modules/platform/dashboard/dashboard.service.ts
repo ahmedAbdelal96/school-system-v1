@@ -15,6 +15,16 @@ import { AcademicContextService } from '../../academics/academic-years/services/
 import { pendingPlacementWhere } from '../../people/students/placement/pending-placement-where';
 import { attendanceRate } from './attendance-rate';
 import { financePercentage } from './finance-percentage';
+import {
+  FINANCE_DEFINITIONS,
+  collectedInPeriod,
+  obligationsSql,
+  outstandingTotal,
+  overdueAging,
+  overdueSummary,
+  schoolWindowFor,
+  studentCreditTotal,
+} from '../../../common/finance/finance-definitions';
 
 export interface OmniboxSearchResultItem {
   id: string;
@@ -547,98 +557,73 @@ export class DashboardService {
 
   private async computeFinancialIntelligence(schoolId: string) {
     const currency = await resolveSchoolCurrency(this.prisma, schoolId);
-
-    const now = new Date();
-    const [financeTotals, monthlyTrends] = await Promise.all([
-      this.prisma.$queryRawUnsafe<
-        Array<{
-          total_billed: string | number | null;
-          total_collected: string | number | null;
-          total_outstanding: string | number | null;
-          overdue_under_30: string | number | null;
-          overdue_30_to_60: string | number | null;
-          overdue_over_60: string | number | null;
-        }>
-      >(
-        `SELECT
-           COALESCE(SUM(inv."totalAmount"), 0)::numeric(14,2) AS total_billed,
-           COALESCE(SUM(inv."paidAmount"), 0)::numeric(14,2) AS total_collected,
-           COALESCE(SUM(inv."balanceAmount"), 0)::numeric(14,2) AS total_outstanding,
-           COALESCE(SUM(CASE 
-             WHEN inv."balanceAmount" > 0 AND inv."dueDate" < $2::timestamp 
-              AND (EXTRACT(EPOCH FROM ($2::timestamp - inv."dueDate")) / 86400) <= 30 
-             THEN inv."balanceAmount" ELSE 0 END), 0)::numeric(14,2) AS overdue_under_30,
-           COALESCE(SUM(CASE 
-             WHEN inv."balanceAmount" > 0 AND inv."dueDate" < $2::timestamp 
-              AND (EXTRACT(EPOCH FROM ($2::timestamp - inv."dueDate")) / 86400) > 30 
-              AND (EXTRACT(EPOCH FROM ($2::timestamp - inv."dueDate")) / 86400) <= 60 
-             THEN inv."balanceAmount" ELSE 0 END), 0)::numeric(14,2) AS overdue_30_to_60,
-           COALESCE(SUM(CASE 
-             WHEN inv."balanceAmount" > 0 AND inv."dueDate" < $2::timestamp 
-              AND (EXTRACT(EPOCH FROM ($2::timestamp - inv."dueDate")) / 86400) > 60 
-             THEN inv."balanceAmount" ELSE 0 END), 0)::numeric(14,2) AS overdue_over_60
-         FROM "fee_invoices" inv
-         WHERE inv."schoolId" = $1::uuid
-           AND inv."isVoided" = false`,
-        schoolId,
-        now,
-      ),
-      this.prisma.$queryRawUnsafe<
-        Array<{
-          month_name: string;
-          month_order: Date;
-          billed: string | number | null;
-          collected: string | number | null;
-        }>
-      >(
-        `SELECT
-           TO_CHAR(DATE_TRUNC('month', inv."createdAt"), 'Mon') AS month_name,
-           DATE_TRUNC('month', inv."createdAt") AS month_order,
-           COALESCE(SUM(inv."totalAmount"), 0)::numeric(14,2) AS billed,
-           COALESCE(SUM(inv."paidAmount"), 0)::numeric(14,2) AS collected
-         FROM "fee_invoices" inv
-         WHERE inv."schoolId" = $1::uuid
-           AND inv."isVoided" = false
-           AND inv."createdAt" >= (NOW() - INTERVAL '6 months')
-         GROUP BY DATE_TRUNC('month', inv."createdAt")
-         ORDER BY month_order ASC`,
-        schoolId,
-      ),
-    ]);
-
-    const totalBilled = Number(financeTotals[0]?.total_billed || 0);
-    const totalCollected = Number(financeTotals[0]?.total_collected || 0);
-    const outstandingBalance = Number(financeTotals[0]?.total_outstanding || 0);
-    const overdueUnder30 = Number(financeTotals[0]?.overdue_under_30 || 0);
-    const overdue30To60 = Number(financeTotals[0]?.overdue_30_to_60 || 0);
-    const overdueOver60 = Number(financeTotals[0]?.overdue_over_60 || 0);
-    const overdueFees = new Prisma.Decimal(financeTotals[0]?.overdue_under_30 || 0)
-      .plus(financeTotals[0]?.overdue_30_to_60 || 0)
-      .plus(financeTotals[0]?.overdue_over_60 || 0)
-      .toNumber();
-    const collectionRate = financePercentage(financeTotals[0]?.total_collected, financeTotals[0]?.total_billed);
-
-    const billedVsCollectedMonthly = (monthlyTrends || []).map((t) => ({
-      month: t.month_name,
+    const win = await schoolWindowFor(this.prisma, schoolId);
+    const epoch = new Date('2000-01-01T00:00:00.000Z');
+    const [billedAgg, collectedAll, outstanding, overdue, aging, credit, monthly] =
+      await Promise.all([
+        this.prisma.feeInvoices.aggregate({
+          where: { schoolId, isVoided: false },
+          _sum: { totalAmount: true },
+        }),
+        collectedInPeriod(this.prisma, schoolId, epoch, win.endUtc),
+        outstandingTotal(this.prisma, { schoolId }),
+        overdueSummary(this.prisma, { schoolId }, win.dateOnly),
+        overdueAging(this.prisma, { schoolId }, win.dateOnly),
+        studentCreditTotal(this.prisma, schoolId),
+        this.prisma.$queryRaw(Prisma.sql`
+          WITH months AS (
+            SELECT generate_series(
+              date_trunc('month', (${win.dateOnly}::date - INTERVAL '5 months')),
+              date_trunc('month', ${win.dateOnly}::date),
+              INTERVAL '1 month')::date AS month_start
+          )
+          SELECT m.month_start,
+            COALESCE((SELECT SUM(fi."totalAmount") FROM "fee_invoices" fi
+              WHERE fi."schoolId" = ${schoolId}::uuid AND fi."isVoided" = false
+                AND fi."issueDate" >= m.month_start
+                AND fi."issueDate" < (m.month_start + INTERVAL '1 month')), 0) AS billed,
+            COALESCE((SELECT SUM(p.amount) FROM "fee_payments" p
+              WHERE p."schoolId" = ${schoolId}::uuid
+                AND (p."paymentDate" AT TIME ZONE ${win.timeZone})::date >= m.month_start
+                AND (p."paymentDate" AT TIME ZONE ${win.timeZone})::date < (m.month_start + INTERVAL '1 month')), 0)
+            - COALESCE((SELECT SUM(r.amount) FROM "fee_payment_reversals" r
+              WHERE r."schoolId" = ${schoolId}::uuid
+                AND (r."createdAt" AT TIME ZONE ${win.timeZone})::date >= m.month_start
+                AND (r."createdAt" AT TIME ZONE ${win.timeZone})::date < (m.month_start + INTERVAL '1 month')), 0)
+              AS collected
+          FROM months m ORDER BY m.month_start ASC`),
+      ]);
+    const totalBilled = Number(billedAgg._sum.totalAmount || 0);
+    const totalCollected = collectedAll.net;
+    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const billedVsCollectedMonthly = (monthly as any[]).map((t) => ({
+      month: monthNames[new Date(t.month_start).getUTCMonth()],
       billed: Number(t.billed || 0),
       collected: Number(t.collected || 0),
       collectionRate: financePercentage(t.collected, t.billed),
     }));
-
     return {
       totalBilled,
+      totalBilledLabelAr: 'إجمالي المفوتر (كل الفواتير غير الملغاة بعد التسويات)',
       totalCollected,
-      outstandingBalance,
-      collectionRate,
-      overdueFees,
+      totalCollectedLabelAr: 'صافي التحصيل الكلي (الدفعات ناقص الإعكاسات بتاريخ العكس)',
+      outstandingBalance: outstanding,
+      outstandingLabelAr: 'إجمالي المستحق الحالي (أرصدة موجبة فقط)',
+      studentCreditTotal: credit,
+      studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
+      collectionRate: financePercentage(totalCollected, totalBilled),
+      overdueFees: overdue.overdueTotal,
+      overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+      dueTodayTotal: overdue.dueTodayTotal,
+      asOfDate: win.date,
+      timeZone: win.timeZone,
       currency,
       billedVsCollectedMonthly,
       overdueAging: {
-        under30Days: overdueUnder30,
-        between30And60Days: overdue30To60,
-        over60Days: overdueOver60,
+        under30Days: aging.under30Days,
+        between30And60Days: aging.between30And60Days,
+        over60Days: aging.over60Days,
       },
-      // Snapshot existence alone does not establish today's reconciliation status.
       dayCloseStatus: null,
     };
   }

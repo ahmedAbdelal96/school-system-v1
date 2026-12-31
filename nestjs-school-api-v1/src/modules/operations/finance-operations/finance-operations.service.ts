@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { createHash, randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma/prisma.service';
 import {
@@ -11,10 +13,19 @@ import {
   resolveSchoolCurrency,
 } from '../../../common/finance/school-currency';
 import { LedgerService } from '../ledger/ledger.service';
+import {
+  FINANCE_DEFINITIONS,
+  collectedInPeriod,
+  schoolWindowFor,
+  schoolWindowForDate,
+  resolveSchoolTimeZone,
+} from '../../../common/finance/finance-definitions';
 import { computeAbsenceDeduction } from '../admin-operations/admin-operations.calc';
 import {
   EXPENSE_CATEGORIES,
   expenseCategoryLabelAr,
+  expenseCategoryWarningAr,
+  computePayrollBreakdown,
   assertNonNegativeAmount,
   assertPositiveAmount,
   computeNetPay,
@@ -36,6 +47,8 @@ import {
   PatchPayrollItemDto,
   PayPayrollRunDto,
   PayPurchaseDto,
+  ReturnPurchaseDto,
+  ReverseFinanceDto,
   QueryExpensesDto,
   QueryIncomeStatementDto,
   QueryPurchasesDto,
@@ -68,7 +81,7 @@ type AccountBlueprint = {
   code: string;
   name: string;
   nameAr: string;
-  type: 'ASSET' | 'EXPENSE';
+  type: 'ASSET' | 'EXPENSE' | 'LIABILITY' | 'CLEARING';
   parentCode?: string;
 };
 
@@ -110,11 +123,20 @@ const ACCOUNT_BLUEPRINTS: Record<string, AccountBlueprint> = {
     type: 'EXPENSE',
     parentCode: '4000',
   },
+  '2000': { code: '2000', name: 'Liabilities', nameAr: 'الالتزامات', type: 'LIABILITY' },
+  '2250': { code: '2250', name: 'Supplier Payables', nameAr: 'مستحقات الموردين', type: 'LIABILITY', parentCode: '2000' },
+  '2260': { code: '2260', name: 'Payroll Payable', nameAr: 'رواتب مستحقة للموظفين', type: 'LIABILITY', parentCode: '2000' },
+  '2270': { code: '2270', name: 'Payroll Deductions Payable', nameAr: 'استقطاعات رواتب مستحقة', type: 'LIABILITY', parentCode: '2000' },
+  '5000': { code: '5000', name: 'Clearing', nameAr: 'التسويات', type: 'CLEARING' },
+  '5100': { code: '5100', name: 'POS Clearing', nameAr: 'تسوية نقاط البيع', type: 'CLEARING', parentCode: '5000' },
 };
 
 const EXPENSE_ACCOUNT_CODE = '4400';
 const PAYROLL_ACCOUNT_CODE = '4500';
 const PURCHASE_ACCOUNT_CODE = '4600';
+const SUPPLIER_PAYABLE_CODE = '2250';
+const PAYROLL_PAYABLE_CODE = '2260';
+const PAYROLL_DEDUCTIONS_CODE = '2270';
 
 type Tx = Prisma.TransactionClient;
 
@@ -215,7 +237,7 @@ export class FinanceOperationsService {
           name: blueprint.name,
           nameAr: blueprint.nameAr,
           type: blueprint.type,
-          normalBalance: 'DEBIT',
+          normalBalance: blueprint.type === 'LIABILITY' ? 'CREDIT' : 'DEBIT',
           parentAccountId: blueprint.parentCode
             ? (idByCode.get(blueprint.parentCode) ?? null)
             : null,
@@ -225,6 +247,77 @@ export class FinanceOperationsService {
       });
       idByCode.set(created.code, created.id);
     }
+  }
+
+  /** Mapped account code (type-checked in LedgerService), else fallback. */
+  private async mappedCode(tx: Tx, schoolId: string, key: string, fallback: string): Promise<string> {
+    return this.ledger.resolveMappedCode(tx, schoolId, key, fallback);
+  }
+
+  private async paymentCreditCode(tx: Tx, schoolId: string, paymentMethod: string): Promise<string> {
+    const method = normalizePaymentMethod(paymentMethod);
+    const fallback = paymentAccountCode(method);
+    const key = method === 'Cash' ? 'CASH' : method === 'BankTransfer' ? 'BANK' : 'CARD_CLEARING';
+    return this.mappedCode(tx, schoolId, key, fallback);
+  }
+
+  /** Generic balanced journal from mapped/fallback account codes. */
+  private async postJournal(
+    tx: Tx,
+    input: {
+      schoolId: string;
+      currency: string;
+      date: Date;
+      sourceType: string;
+      sourceId: string;
+      sourceEventType: string;
+      description: string;
+      createdBy?: string | null;
+      lines: Array<{ accountCode: string; direction: 'DEBIT' | 'CREDIT'; amount: Prisma.Decimal; memo?: string }>;
+    },
+  ): Promise<string> {
+    const lines = input.lines.filter((line) => line.amount.gt(0));
+    await this.ensureAccounts(tx, input.schoolId, lines.map((l) => l.accountCode));
+    const journal = await this.ledger.createJournal(
+      {
+        schoolId: input.schoolId,
+        journalDate: input.date,
+        sourceType: input.sourceType,
+        sourceId: input.sourceId,
+        sourceEventType: input.sourceEventType,
+        description: input.description,
+        currency: input.currency,
+        sourceIdempotencyKey: `ledger:${input.sourceType}:${input.sourceId}:${input.sourceEventType}`,
+        createdBy: input.createdBy ?? null,
+        lines: lines.map((line) => ({
+          accountCode: line.accountCode,
+          direction: line.direction,
+          amount: line.amount.toNumber(),
+          memo: line.memo ?? input.description,
+        })),
+      },
+      tx,
+    );
+    return journal.id;
+  }
+
+  private fingerprint(payload: unknown): string {
+    return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  }
+
+  /** Reasonable operation date: not future (school tz), not ancient. */
+  private async assertOperationDate(tx: Tx, schoolId: string, date: Date, label: string): Promise<void> {
+    const win = await schoolWindowFor(tx, schoolId);
+    if (date.getTime() > win.dateOnly.getTime()) {
+      throw new BadRequestException(`${label} في المستقبل بتوقيت المدرسة — سجّل العملية بتاريخ حدوثها`);
+    }
+    if (date.getTime() < win.dateOnly.getTime() - 10 * 366 * 86400000) {
+      throw new BadRequestException(`${label} أقدم من عشر سنوات — راجع التاريخ`);
+    }
+  }
+
+  private async schoolToday(tx: Tx, schoolId: string): Promise<Date> {
+    return (await schoolWindowFor(tx, schoolId)).dateOnly;
   }
 
   /** Post a balanced debit-expense / credit-cash-or-bank journal. */
@@ -244,8 +337,18 @@ export class FinanceOperationsService {
       createdBy?: string | null;
     },
   ): Promise<string> {
-    const creditCode = paymentAccountCode(normalizePaymentMethod(input.paymentMethod));
-    await this.ensureAccounts(tx, input.schoolId, [input.debitAccountCode, creditCode]);
+    const creditCode = await this.paymentCreditCode(tx, input.schoolId, input.paymentMethod);
+    const debitKey = input.debitAccountCode === EXPENSE_ACCOUNT_CODE
+      ? 'OPERATING_EXPENSE'
+      : input.debitAccountCode === PAYROLL_ACCOUNT_CODE
+        ? 'SALARIES_EXPENSE'
+        : input.debitAccountCode === PURCHASE_ACCOUNT_CODE
+          ? 'PURCHASES_EXPENSE'
+          : null;
+    const debitCode = debitKey
+      ? await this.mappedCode(tx, input.schoolId, debitKey, input.debitAccountCode)
+      : input.debitAccountCode;
+    await this.ensureAccounts(tx, input.schoolId, [debitCode, creditCode]);
     const journal = await this.ledger.createJournal(
       {
         schoolId: input.schoolId,
@@ -259,7 +362,7 @@ export class FinanceOperationsService {
         createdBy: input.createdBy ?? null,
         lines: [
           {
-            accountCode: input.debitAccountCode,
+            accountCode: debitCode,
             direction: 'DEBIT',
             amount: input.amount.toNumber(),
             memo: input.description,
@@ -306,6 +409,9 @@ export class FinanceOperationsService {
       attachmentUrl: string | null;
       requiresApproval: boolean;
       journalId: string | null;
+      reversedAt?: Date | null;
+      reversalReason?: string | null;
+      reversalJournalId?: string | null;
       createdBy: string | null;
       approvedBy: string | null;
       createdAt: Date;
@@ -325,6 +431,10 @@ export class FinanceOperationsService {
       attachmentUrl: expense.attachmentUrl,
       requiresApproval: expense.requiresApproval,
       journalId: expense.journalId,
+      reversedAt: expense.reversedAt?.toISOString() ?? null,
+      reversalReason: expense.reversalReason ?? null,
+      reversalJournalId: expense.reversalJournalId ?? null,
+      warningAr: expenseCategoryWarningAr(expense.category),
       createdByName: expense.createdBy ? (names.get(expense.createdBy)?.name ?? null) : null,
       approvedByName: expense.approvedBy ? (names.get(expense.approvedBy)?.name ?? null) : null,
       createdAt: expense.createdAt.toISOString(),
@@ -334,36 +444,59 @@ export class FinanceOperationsService {
   async listExpenses(schoolId: string, query: QueryExpensesDto) {
     const { from, to } = this.dateRange(query.from, query.to);
     const status = query.status?.trim().toUpperCase();
-    if (status && !['PENDING', 'POSTED', 'REJECTED'].includes(status)) {
+    if (status && !['PENDING', 'POSTED', 'REJECTED', 'REVERSED'].includes(status)) {
       throw new BadRequestException('حالة المصروف غير معروفة');
     }
-    const expenses = await this.prisma.financeExpense.findMany({
-      where: {
-        schoolId,
-        date: { gte: from, lte: to },
-        ...(query.category?.trim() ? { category: query.category.trim() } : {}),
-        ...(status ? { status: status as never } : {}),
-      },
-      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-      take: 1000,
-    });
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
+    const where = {
+      schoolId,
+      currency,
+      date: { gte: from, lte: to },
+      ...(query.category?.trim() ? { category: query.category.trim() } : {}),
+      ...(status ? { status: status as never } : {}),
+    };
+    const [expenses, grouped] = await Promise.all([
+      this.prisma.financeExpense.findMany({
+        where,
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        take: 1000,
+      }),
+      // Totals from an aggregate over the WHOLE filtered set, never
+      // from the capped 1000-row page.
+      this.prisma.financeExpense.groupBy({
+        by: ['status'],
+        where,
+        _sum: { amount: true },
+        _count: { _all: true },
+      }),
+    ]);
     const names = await this.userNames(
       schoolId,
       expenses.flatMap((expense) => [expense.createdBy, expense.approvedBy]),
     );
-    // Totals describe the filtered list, except rejected rows never count
-    // toward money spent unless the caller explicitly filters for them.
-    const counted =
-      status === 'REJECTED'
-        ? expenses
-        : expenses.filter((expense) => expense.status !== 'REJECTED');
-    const total = counted.reduce(
-      (sum, expense) => sum.plus(toDecimal(expense.amount)),
-      new Prisma.Decimal(0),
-    );
+    const byStatus = new Map(grouped.map((g) => [g.status, g]));
+    const sumOf = (st: string) => toDecimal(byStatus.get(st as never)?._sum.amount ?? 0);
+    const countOf = (st: string) => byStatus.get(st as never)?._count._all ?? 0;
+    const postedTotal = sumOf('POSTED');
     return {
+      currency,
       items: expenses.map((expense) => this.mapExpense(expense, names)),
-      totals: { count: counted.length, total: total.toNumber() },
+      totals: {
+        // «إجمالي المصروفات المرحّلة» — pending/rejected/reversed never
+        // inflate money spent. approvedTotal is the same posted number
+        // under its old name for older clients (there is no APPROVED
+        // expense status; approval posts the expense).
+        count: countOf('POSTED'),
+        total: postedTotal.toNumber(),
+        totalLabelAr: 'إجمالي المصروفات المرحّلة في الفترة',
+        postedTotal: postedTotal.toNumber(),
+        approvedTotal: postedTotal.toNumber(),
+        pendingTotal: sumOf('PENDING').toNumber(),
+        pendingCount: countOf('PENDING'),
+        rejectedTotal: sumOf('REJECTED').toNumber(),
+        reversedTotal: sumOf('REVERSED').toNumber(),
+        reversedCount: countOf('REVERSED'),
+      },
     };
   }
 
@@ -374,9 +507,24 @@ export class FinanceOperationsService {
     const date = parseDateOnly(dto.date, 'تاريخ المصروف');
     const paymentMethod = normalizePaymentMethod(dto.paymentMethod);
     const requiresApproval = dto.requiresApproval === true;
+    const idempotencyKey = dto.idempotencyKey?.trim() || null;
+    const requestHash = this.fingerprint({
+      category, amount: amount.toFixed(2), date: formatDateOnly(date), paymentMethod,
+      requiresApproval, description: dto.description?.trim() || null,
+    });
 
     const expense = await this.prisma.$transaction(async (tx) => {
       const currency = await resolveSchoolCurrency(tx, schoolId);
+      await this.assertOperationDate(tx, schoolId, date, 'تاريخ المصروف');
+      if (idempotencyKey) {
+        const existing = await tx.financeExpense.findFirst({ where: { schoolId, idempotencyKey } });
+        if (existing) {
+          if (existing.requestHash !== requestHash) {
+            throw new ConflictException('مفتاح عدم التكرار استُخدم لمصروف مختلف — حدّث الصفحة وحاول مجددًا');
+          }
+          return existing;
+        }
+      }
       const created = await tx.financeExpense.create({
         data: {
           schoolId,
@@ -389,6 +537,8 @@ export class FinanceOperationsService {
           description: dto.description?.trim() || null,
           attachmentUrl: dto.attachmentUrl?.trim() || null,
           requiresApproval,
+          idempotencyKey,
+          requestHash,
           createdBy: userId,
           approvedBy: requiresApproval ? null : userId,
           approvedAt: requiresApproval ? null : new Date(),
@@ -430,7 +580,10 @@ export class FinanceOperationsService {
       if (!existing) throw new NotFoundException('المصروف غير موجود');
       if (existing.status === 'POSTED') return existing; // safe retry
       if (existing.status !== 'PENDING') {
-        throw new ConflictException('لا يمكن اعتماد مصروف مرفوض');
+        throw new ConflictException('لا يمكن اعتماد مصروف مرفوض أو معكوس');
+      }
+      if (existing.createdBy && existing.createdBy === userId) {
+        throw new ForbiddenException('فصل المهام: منشئ المصروف لا يعتمده بنفسه — اطلب اعتماد مستخدم آخر');
       }
       const updated = await tx.financeExpense.updateMany({
         where: { id: expenseId, schoolId, status: 'PENDING' },
@@ -470,7 +623,7 @@ export class FinanceOperationsService {
       if (!existing) throw new NotFoundException('المصروف غير موجود');
       if (existing.status === 'REJECTED') return existing; // safe retry
       if (existing.status !== 'PENDING') {
-        throw new ConflictException('المصروف المرحّل لا يمكن رفضه');
+        throw new ConflictException('المصروف المرحّل لا يمكن رفضه — اعكسه بقيد عكسي بدلًا من ذلك');
       }
       const updated = await tx.financeExpense.updateMany({
         where: { id: expenseId, schoolId, status: 'PENDING' },
@@ -501,6 +654,44 @@ export class FinanceOperationsService {
       throw new ConflictException('تغيّرت حالة المصروف أثناء الحذف، حدّث الصفحة وحاول مجددًا');
     }
     return { id: expenseId, deleted: true };
+  }
+
+  /** Reverse a posted expense with a documented reversing journal. */
+  async reverseExpense(schoolId: string, userId: string, expenseId: string, dto: ReverseFinanceDto) {
+    const reason = dto.reason?.trim();
+    if (!reason || reason.length < 3) throw new BadRequestException('سبب عكس المصروف مطلوب');
+    const expense = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.financeExpense.findFirst({ where: { id: expenseId, schoolId } });
+      if (!existing) throw new NotFoundException('المصروف غير موجود');
+      if (existing.status === 'REVERSED') return existing; // safe retry
+      if (existing.status !== 'POSTED') {
+        throw new ConflictException('لا يُعكس إلا مصروف مرحّل — المعلّق يُرفض أو يُحذف');
+      }
+      if (!existing.journalId) {
+        throw new ConflictException('المصروف المرحّل بلا قيد محاسبي — راجع المحاسبة قبل العكس');
+      }
+      const updated = await tx.financeExpense.updateMany({
+        where: { id: expenseId, schoolId, status: 'POSTED' },
+        data: { status: 'REVERSED', reversedAt: new Date(), reversedBy: userId, reversalReason: reason },
+      });
+      if (updated.count !== 1) {
+        throw new ConflictException('تغيّرت حالة المصروف أثناء العكس، حدّث الصفحة وحاول مجددًا');
+      }
+      const reversal = await this.ledger.reverseJournal(existing.journalId, reason, userId, tx, {
+        sourceType: 'FinanceExpense',
+        sourceId: existing.id,
+        sourceEventType: 'REVERSED',
+        sourceIdempotencyKey: `ledger:FinanceExpense:${existing.id}:REVERSED`,
+        description: `عكس مصروف ${existing.category}: ${reason}`,
+      });
+      await tx.financeExpense.updateMany({
+        where: { id: expenseId, schoolId },
+        data: { reversalJournalId: reversal.id },
+      });
+      return tx.financeExpense.findFirstOrThrow({ where: { id: expenseId, schoolId } });
+    });
+    const names = await this.userNames(schoolId, [expense.createdBy, expense.approvedBy]);
+    return this.mapExpense(expense, names);
   }
 
   async listExpenseCategories(schoolId: string) {
@@ -571,6 +762,11 @@ export class FinanceOperationsService {
         allowances,
         deductions,
       }).toNumber(),
+      excessDeduction: computePayrollBreakdown({
+        baseSalary: structure.baseSalary,
+        allowances,
+        deductions,
+      }).excessDeduction.toNumber(),
       currency: structure.currency,
       isActive: structure.isActive,
     };
@@ -645,7 +841,11 @@ export class FinanceOperationsService {
       allowances: Prisma.JsonValue;
       deductions: Prisma.JsonValue;
       absenceDeduction: Prisma.Decimal;
+      grossPay?: Prisma.Decimal;
+      totalDeductions?: Prisma.Decimal;
+      excessDeduction?: Prisma.Decimal;
       netPay: Prisma.Decimal;
+      manuallyEdited?: boolean;
       note: string | null;
     },
     names: Map<string, { name: string; role: string | null }>,
@@ -658,7 +858,11 @@ export class FinanceOperationsService {
       allowances: normalizeMoneyLines(item.allowances, 'البدلات'),
       deductions: normalizeMoneyLines(item.deductions, 'الخصومات'),
       absenceDeduction: toDecimal(item.absenceDeduction).toNumber(),
+      grossPay: toDecimal(item.grossPay ?? 0).toNumber(),
+      totalDeductions: toDecimal(item.totalDeductions ?? 0).toNumber(),
+      excessDeduction: toDecimal(item.excessDeduction ?? 0).toNumber(),
       netPay: toDecimal(item.netPay).toNumber(),
+      manuallyEdited: Boolean(item.manuallyEdited),
       note: item.note,
     };
   }
@@ -675,6 +879,12 @@ export class FinanceOperationsService {
       paymentMethod: string | null;
       paidDate: Date | null;
       journalId: string | null;
+      accrualJournalId?: string | null;
+      grossTotal?: Prisma.Decimal;
+      deductionsTotal?: Prisma.Decimal;
+      excessDeductionTotal?: Prisma.Decimal;
+      reversedAt?: Date | null;
+      reversalReason?: string | null;
       items: Array<Parameters<FinanceOperationsService['mapPayrollItem']>[0]>;
     },
   ) {
@@ -693,6 +903,12 @@ export class FinanceOperationsService {
       paidDate: formatDateOnly(run.paidDate),
       paidAt: formatDateOnly(run.paidDate),
       journalId: run.journalId,
+      accrualJournalId: run.accrualJournalId ?? null,
+      grossTotal: toDecimal(run.grossTotal ?? 0).toNumber(),
+      deductionsTotal: toDecimal(run.deductionsTotal ?? 0).toNumber(),
+      excessDeductionTotal: toDecimal(run.excessDeductionTotal ?? 0).toNumber(),
+      reversedAt: run.reversedAt?.toISOString() ?? null,
+      reversalReason: run.reversalReason ?? null,
       items: run.items.map((item) => this.mapPayrollItem(item, names)),
     };
   }
@@ -708,6 +924,7 @@ export class FinanceOperationsService {
 
   async generatePayrollRun(schoolId: string, userId: string, dto: GeneratePayrollRunDto) {
     const run = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`payroll:${schoolId}:${dto.year}-${dto.month}`}, 0))`;
       const structures = await tx.salaryStructure.findMany({
         where: { schoolId, isActive: true },
         orderBy: { createdAt: 'asc' },
@@ -727,10 +944,19 @@ export class FinanceOperationsService {
 
       const existing = await tx.payrollRun.findFirst({
         where: { schoolId, year: dto.year, month: dto.month },
+        include: { items: true },
       });
       if (existing && existing.status !== 'DRAFT') {
         throw new ConflictException(
           `مسير رواتب ${dto.month}/${dto.year} معتمد بالفعل ولا يمكن إعادة توليده`,
+        );
+      }
+      const manualItems = new Map(
+        (existing?.items ?? []).filter((i) => i.manuallyEdited).map((i) => [i.employeeUserId, i]),
+      );
+      if (manualItems.size > 0 && dto.confirmRegenerate !== true) {
+        throw new ConflictException(
+          `في المسودة ${manualItems.size} تعديل يدوي — إعادة التوليد ستحفظها، أكّد إعادة التوليد للمتابعة`,
         );
       }
 
@@ -755,8 +981,13 @@ export class FinanceOperationsService {
         absenceByEmployee.set(row.employeeUserId, c);
       }
       const itemData = structures.map((structure) => {
-        const allowances = normalizeMoneyLines(structure.allowances, 'البدلات');
-        const deductions = normalizeMoneyLines(structure.deductions, 'الخصومات');
+        const manual = manualItems.get(structure.employeeUserId);
+        const allowances = manual
+          ? normalizeMoneyLines(manual.allowances, 'البدلات')
+          : normalizeMoneyLines(structure.allowances, 'البدلات');
+        const deductions = manual
+          ? normalizeMoneyLines(manual.deductions, 'الخصومات')
+          : normalizeMoneyLines(structure.deductions, 'الخصومات');
         const counts = absenceByEmployee.get(structure.employeeUserId) ?? { absent: 0, late: 0 };
         const absenceDeduction = computeAbsenceDeduction({
           baseSalary: structure.baseSalary,
@@ -766,6 +997,12 @@ export class FinanceOperationsService {
           absenceRate: policy?.absenceDeductionRate ?? 1,
           lateRate: policy?.lateDeductionRate ?? 0,
         });
+        const breakdown = computePayrollBreakdown({
+          baseSalary: structure.baseSalary,
+          allowances,
+          deductions,
+          absenceDeduction,
+        });
         return {
           schoolId,
           employeeUserId: structure.employeeUserId,
@@ -773,23 +1010,26 @@ export class FinanceOperationsService {
           allowances: allowances as unknown as Prisma.InputJsonValue,
           deductions: deductions as unknown as Prisma.InputJsonValue,
           absenceDeduction,
-          netPay: computeNetPay({
-            baseSalary: structure.baseSalary,
-            allowances,
-            deductions,
-            absenceDeduction,
-          }),
+          grossPay: breakdown.grossPay,
+          totalDeductions: breakdown.totalDeductions,
+          excessDeduction: breakdown.excessDeduction,
+          netPay: breakdown.netPay,
+          manuallyEdited: Boolean(manual),
+          note: manual?.note ?? null,
         };
       });
       const totalNet = itemData.reduce((sum, item) => sum.plus(item.netPay), new Prisma.Decimal(0));
+      const grossTotal = itemData.reduce((sum, item) => sum.plus(item.grossPay), new Prisma.Decimal(0));
+      const deductionsTotal = itemData.reduce((sum, item) => sum.plus(item.totalDeductions), new Prisma.Decimal(0));
+      const excessDeductionTotal = itemData.reduce((sum, item) => sum.plus(item.excessDeduction), new Prisma.Decimal(0));
 
       let runId: string;
       if (existing) {
         // Regenerating a draft replaces it in place (same run id).
         await tx.payrollRunItem.deleteMany({ where: { runId: existing.id, schoolId } });
         await tx.payrollRun.updateMany({
-          where: { id: existing.id, schoolId },
-          data: { currency, totalNet },
+          where: { id: existing.id, schoolId, status: 'DRAFT' },
+          data: { currency, totalNet, grossTotal, deductionsTotal, excessDeductionTotal },
         });
         runId = existing.id;
       } else {
@@ -801,6 +1041,9 @@ export class FinanceOperationsService {
             status: 'DRAFT',
             currency,
             totalNet,
+            grossTotal,
+            deductionsTotal,
+            excessDeductionTotal,
             createdBy: userId,
           },
         });
@@ -824,6 +1067,7 @@ export class FinanceOperationsService {
     dto: PatchPayrollItemDto,
   ) {
     const run = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "payroll_runs" WHERE "_id" = ${runId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
       const existingRun = await tx.payrollRun.findFirst({
         where: { id: runId, schoolId },
         select: { id: true, status: true },
@@ -845,7 +1089,7 @@ export class FinanceOperationsService {
         dto.deductions !== undefined
           ? normalizeMoneyLines(dto.deductions, 'الخصومات')
           : normalizeMoneyLines(item.deductions, 'الخصومات');
-      const netPay = computeNetPay({
+      const breakdown = computePayrollBreakdown({
         baseSalary: item.baseSalary,
         allowances,
         deductions,
@@ -856,21 +1100,28 @@ export class FinanceOperationsService {
         data: {
           allowances: allowances as unknown as Prisma.InputJsonValue,
           deductions: deductions as unknown as Prisma.InputJsonValue,
-          netPay,
+          grossPay: breakdown.grossPay,
+          totalDeductions: breakdown.totalDeductions,
+          excessDeduction: breakdown.excessDeduction,
+          netPay: breakdown.netPay,
+          manuallyEdited: true,
           ...(dto.note !== undefined ? { note: dto.note.trim() || null } : {}),
         },
       });
       const items = await tx.payrollRunItem.findMany({
         where: { runId, schoolId },
-        select: { netPay: true },
+        select: { netPay: true, grossPay: true, totalDeductions: true, excessDeduction: true },
       });
-      const totalNet = items.reduce(
-        (sum, row) => sum.plus(toDecimal(row.netPay)),
-        new Prisma.Decimal(0),
-      );
+      const sum = (key: 'netPay' | 'grossPay' | 'totalDeductions' | 'excessDeduction') =>
+        items.reduce((acc, row) => acc.plus(toDecimal(row[key])), new Prisma.Decimal(0));
       await tx.payrollRun.updateMany({
-        where: { id: runId, schoolId },
-        data: { totalNet },
+        where: { id: runId, schoolId, status: 'DRAFT' },
+        data: {
+          totalNet: sum('netPay'),
+          grossTotal: sum('grossPay'),
+          deductionsTotal: sum('totalDeductions'),
+          excessDeductionTotal: sum('excessDeduction'),
+        },
       });
       return tx.payrollRun.findFirstOrThrow({
         where: { id: runId, schoolId },
@@ -882,18 +1133,68 @@ export class FinanceOperationsService {
 
   async approvePayrollRun(schoolId: string, userId: string, runId: string) {
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "payroll_runs" WHERE "_id" = ${runId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
       const existing = await tx.payrollRun.findFirst({
         where: { id: runId, schoolId },
-        select: { id: true, status: true },
+        include: { items: true },
       });
       if (!existing) throw new NotFoundException('مسير الرواتب غير موجود');
       if (existing.status === 'APPROVED' || existing.status === 'PAID') return; // safe retry
+      if (existing.status !== 'DRAFT') throw new ConflictException('المسير المعكوس لا يُعتمد');
+      // Recompute totals from items so legacy drafts accrue correctly.
+      const breakdowns = existing.items.map((item) =>
+        computePayrollBreakdown({
+          baseSalary: item.baseSalary,
+          allowances: normalizeMoneyLines(item.allowances, 'البدلات'),
+          deductions: normalizeMoneyLines(item.deductions, 'الخصومات'),
+          absenceDeduction: item.absenceDeduction,
+        }),
+      );
+      const grossTotal = breakdowns.reduce((a, b) => a.plus(b.grossPay), new Prisma.Decimal(0));
+      const totalNet = breakdowns.reduce((a, b) => a.plus(b.netPay), new Prisma.Decimal(0));
+      const deductionsTotal = breakdowns.reduce((a, b) => a.plus(b.totalDeductions), new Prisma.Decimal(0));
+      const excessTotal = breakdowns.reduce((a, b) => a.plus(b.excessDeduction), new Prisma.Decimal(0));
+      const withheld = grossTotal.minus(totalNet); // actually withheld; excess is not owed
       const updated = await tx.payrollRun.updateMany({
         where: { id: runId, schoolId, status: 'DRAFT' },
-        data: { status: 'APPROVED', approvedBy: userId, approvedAt: new Date() },
+        data: {
+          status: 'APPROVED', approvedBy: userId, approvedAt: new Date(),
+          grossTotal, totalNet, deductionsTotal, excessDeductionTotal: excessTotal,
+        },
       });
       if (updated.count !== 1) {
         throw new ConflictException('تغيّرت حالة المسير أثناء الاعتماد، حدّث الصفحة وحاول مجددًا');
+      }
+      if (grossTotal.gt(0)) {
+        // Accrual at approval (month-end): salary expense is gross,
+        // net is payable to employees, withheld deductions are payable.
+        const monthEnd = new Date(Date.UTC(existing.year, existing.month, 0));
+        const today = await this.schoolToday(tx, schoolId);
+        const accrualDate = monthEnd.getTime() > today.getTime() ? today : monthEnd;
+        const [salaryCode, payableCode, deductionsCode] = await Promise.all([
+          this.mappedCode(tx, schoolId, 'SALARIES_EXPENSE', PAYROLL_ACCOUNT_CODE),
+          this.mappedCode(tx, schoolId, 'PAYROLL_PAYABLE', PAYROLL_PAYABLE_CODE),
+          this.mappedCode(tx, schoolId, 'PAYROLL_DEDUCTIONS_PAYABLE', PAYROLL_DEDUCTIONS_CODE),
+        ]);
+        const accrualJournalId = await this.postJournal(tx, {
+          schoolId,
+          currency: existing.currency,
+          date: accrualDate,
+          sourceType: 'PayrollRun',
+          sourceId: existing.id,
+          sourceEventType: 'APPROVED',
+          description: `استحقاق رواتب ${existing.month}/${existing.year}`,
+          createdBy: userId,
+          lines: [
+            { accountCode: salaryCode, direction: 'DEBIT', amount: grossTotal },
+            { accountCode: payableCode, direction: 'CREDIT', amount: totalNet },
+            { accountCode: deductionsCode, direction: 'CREDIT', amount: withheld },
+          ],
+        });
+        await tx.payrollRun.updateMany({
+          where: { id: runId, schoolId },
+          data: { accrualJournalId },
+        });
       }
     });
     return this.mapPayrollRun(schoolId, await this.getRunOrThrow(schoolId, runId));
@@ -901,14 +1202,16 @@ export class FinanceOperationsService {
 
   async payPayrollRun(schoolId: string, userId: string, runId: string, dto: PayPayrollRunDto) {
     const paymentMethod = normalizePaymentMethod(dto.paymentMethod, 'BankTransfer');
-    const paidDate = dto.date ? parseDateOnly(dto.date, 'تاريخ الصرف') : todayDateOnly();
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "payroll_runs" WHERE "_id" = ${runId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
       const existing = await tx.payrollRun.findFirst({ where: { id: runId, schoolId } });
       if (!existing) throw new NotFoundException('مسير الرواتب غير موجود');
       if (existing.status === 'PAID') return; // safe retry, journal already posted
       if (existing.status !== 'APPROVED') {
         throw new ConflictException('اعتمد المسير أولًا قبل الصرف');
       }
+      const paidDate = dto.date ? parseDateOnly(dto.date, 'تاريخ الصرف') : await this.schoolToday(tx, schoolId);
+      await this.assertOperationDate(tx, schoolId, paidDate, 'تاريخ صرف الرواتب');
       const updated = await tx.payrollRun.updateMany({
         where: { id: runId, schoolId, status: 'APPROVED' },
         data: { status: 'PAID', paymentMethod, paidDate },
@@ -918,26 +1221,90 @@ export class FinanceOperationsService {
       }
       const totalNet = toDecimal(existing.totalNet);
       if (totalNet.gt(0)) {
-        const journalId = await this.postMoneyOutJournal(tx, {
-          schoolId,
-          currency: existing.currency,
-          debitAccountCode: PAYROLL_ACCOUNT_CODE,
-          paymentMethod,
-          amount: totalNet,
-          date: paidDate,
-          sourceType: 'PayrollRun',
-          sourceId: existing.id,
-          sourceEventType: 'PAID',
-          description: `صرف رواتب ${existing.month}/${existing.year}`,
-          createdBy: userId,
-        });
+        let journalId: string;
+        if (existing.accrualJournalId) {
+          // Settle the payable recognised at approval.
+          const payableCode = await this.mappedCode(tx, schoolId, 'PAYROLL_PAYABLE', PAYROLL_PAYABLE_CODE);
+          const creditCode = await this.paymentCreditCode(tx, schoolId, paymentMethod);
+          journalId = await this.postJournal(tx, {
+            schoolId,
+            currency: existing.currency,
+            date: paidDate,
+            sourceType: 'PayrollRun',
+            sourceId: existing.id,
+            sourceEventType: 'PAID',
+            description: `صرف رواتب ${existing.month}/${existing.year}`,
+            createdBy: userId,
+            lines: [
+              { accountCode: payableCode, direction: 'DEBIT', amount: totalNet },
+              { accountCode: creditCode, direction: 'CREDIT', amount: totalNet },
+            ],
+          });
+        } else {
+          // Legacy run approved before accrual existed: expense at payment.
+          journalId = await this.postMoneyOutJournal(tx, {
+            schoolId,
+            currency: existing.currency,
+            debitAccountCode: PAYROLL_ACCOUNT_CODE,
+            paymentMethod,
+            amount: totalNet,
+            date: paidDate,
+            sourceType: 'PayrollRun',
+            sourceId: existing.id,
+            sourceEventType: 'PAID',
+            description: `صرف رواتب ${existing.month}/${existing.year}`,
+            createdBy: userId,
+          });
+        }
         await tx.payrollRun.updateMany({
           where: { id: runId, schoolId },
           data: { journalId },
         });
       }
-      // A zero-total run moves no money, so there is nothing to post;
-      // the income statement only flags unposted runs with totalNet > 0.
+    });
+    return this.mapPayrollRun(schoolId, await this.getRunOrThrow(schoolId, runId));
+  }
+
+  /** Reverse an approved/paid payroll run (payment + accrual journals). */
+  async reversePayrollRun(schoolId: string, userId: string, runId: string, dto: ReverseFinanceDto) {
+    const reason = dto.reason?.trim();
+    if (!reason || reason.length < 3) throw new BadRequestException('سبب عكس مسير الرواتب مطلوب');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "payroll_runs" WHERE "_id" = ${runId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
+      const existing = await tx.payrollRun.findFirst({ where: { id: runId, schoolId } });
+      if (!existing) throw new NotFoundException('مسير الرواتب غير موجود');
+      if (existing.status === 'REVERSED') return; // safe retry
+      if (existing.status === 'DRAFT') {
+        throw new ConflictException('المسودة لا تُعكس — أعد توليدها أو عدّلها');
+      }
+      const updated = await tx.payrollRun.updateMany({
+        where: { id: runId, schoolId, status: { in: ['APPROVED', 'PAID'] } },
+        data: { status: 'REVERSED', reversedAt: new Date(), reversedBy: userId, reversalReason: reason },
+      });
+      if (updated.count !== 1) {
+        throw new ConflictException('تغيّرت حالة المسير أثناء العكس، حدّث الصفحة وحاول مجددًا');
+      }
+      let lastReversalId: string | null = null;
+      if (existing.journalId) {
+        const reversal = await this.ledger.reverseJournal(existing.journalId, reason, userId, tx, {
+          sourceType: 'PayrollRun', sourceId: existing.id, sourceEventType: 'PAYMENT_REVERSED',
+          sourceIdempotencyKey: `ledger:PayrollRun:${existing.id}:PAYMENT_REVERSED`,
+          description: `عكس صرف رواتب ${existing.month}/${existing.year}: ${reason}`,
+        });
+        lastReversalId = reversal.id;
+      }
+      if (existing.accrualJournalId) {
+        const reversal = await this.ledger.reverseJournal(existing.accrualJournalId, reason, userId, tx, {
+          sourceType: 'PayrollRun', sourceId: existing.id, sourceEventType: 'ACCRUAL_REVERSED',
+          sourceIdempotencyKey: `ledger:PayrollRun:${existing.id}:ACCRUAL_REVERSED`,
+          description: `عكس استحقاق رواتب ${existing.month}/${existing.year}: ${reason}`,
+        });
+        lastReversalId = reversal.id;
+      }
+      await tx.payrollRun.updateMany({
+        where: { id: runId, schoolId },
+        data: { reversalJournalId: lastReversalId },
+      });
     });
     return this.mapPayrollRun(schoolId, await this.getRunOrThrow(schoolId, runId));
   }
@@ -961,6 +1328,8 @@ export class FinanceOperationsService {
         paidDate: formatDateOnly(run.paidDate),
         paidAt: formatDateOnly(run.paidDate),
         journalId: run.journalId,
+        grossTotal: toDecimal(run.grossTotal).toNumber(),
+        excessDeductionTotal: toDecimal(run.excessDeductionTotal).toNumber(),
         itemCount: run._count.items,
       })),
     };
@@ -1033,6 +1402,12 @@ export class FinanceOperationsService {
       paymentMethod: string | null;
       paidDate: Date | null;
       journalId: string | null;
+      accrualJournalId?: string | null;
+      paidAmount?: Prisma.Decimal;
+      returnedAmount?: Prisma.Decimal;
+      receivedAt?: Date | null;
+      cancelledAt?: Date | null;
+      cancelReason?: string | null;
       createdBy: string | null;
       createdAt: Date;
     },
@@ -1058,6 +1433,16 @@ export class FinanceOperationsService {
       paidDate: formatDateOnly(purchase.paidDate),
       paidAt: formatDateOnly(purchase.paidDate),
       journalId: purchase.journalId,
+      accrualJournalId: purchase.accrualJournalId ?? null,
+      paidAmount: toDecimal(purchase.paidAmount ?? 0).toNumber(),
+      returnedAmount: toDecimal(purchase.returnedAmount ?? 0).toNumber(),
+      netAmount: toDecimal(purchase.amount).minus(toDecimal(purchase.returnedAmount ?? 0)).toNumber(),
+      outstandingAmount: ['RECEIVED', 'PARTIALLY_PAID'].includes(purchase.status)
+        ? toDecimal(purchase.amount).minus(toDecimal(purchase.returnedAmount ?? 0)).minus(toDecimal(purchase.paidAmount ?? 0)).toNumber()
+        : 0,
+      receivedAt: purchase.receivedAt?.toISOString() ?? null,
+      cancelledAt: purchase.cancelledAt?.toISOString() ?? null,
+      cancelReason: purchase.cancelReason ?? null,
       createdByName: purchase.createdBy ? (names.get(purchase.createdBy)?.name ?? null) : null,
       createdAt: purchase.createdAt.toISOString(),
     };
@@ -1065,32 +1450,59 @@ export class FinanceOperationsService {
 
   async listPurchases(schoolId: string, query: QueryPurchasesDto) {
     const status = query.status?.trim().toUpperCase();
-    if (status && !['ORDERED', 'RECEIVED', 'PAID'].includes(status)) {
+    if (status && !['ORDERED', 'RECEIVED', 'PARTIALLY_PAID', 'PAID', 'CANCELLED', 'RETURNED'].includes(status)) {
       throw new BadRequestException('حالة المشتريات غير معروفة');
     }
     const hasRange = Boolean(query.from || query.to);
     const range = hasRange ? this.dateRange(query.from, query.to) : null;
-    const purchases = await this.prisma.financePurchase.findMany({
-      where: {
-        schoolId,
-        ...(range ? { date: { gte: range.from, lte: range.to } } : {}),
-        ...(status ? { status: status as never } : {}),
-      },
-      orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
-      take: 1000,
-      include: { items: { orderBy: { createdAt: 'asc' } } },
-    });
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
+    const where = {
+      schoolId,
+      currency,
+      ...(range ? { date: { gte: range.from, lte: range.to } } : {}),
+      ...(status ? { status: status as never } : {}),
+    };
+    const [purchases, grouped] = await Promise.all([
+      this.prisma.financePurchase.findMany({
+        where,
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+        take: 1000,
+        include: { items: { orderBy: { createdAt: 'asc' } } },
+      }),
+      this.prisma.financePurchase.groupBy({
+        by: ['status'],
+        where,
+        _sum: { amount: true, paidAmount: true, returnedAmount: true },
+        _count: { _all: true },
+      }),
+    ]);
     const names = await this.userNames(
       schoolId,
       purchases.map((purchase) => purchase.createdBy),
     );
-    const total = purchases.reduce(
-      (sum, purchase) => sum.plus(toDecimal(purchase.amount)),
+    const byStatus = new Map(grouped.map((g) => [g.status, g]));
+    const sum = (st: string, key: 'amount' | 'paidAmount' | 'returnedAmount') =>
+      toDecimal(byStatus.get(st as never)?._sum[key] ?? 0);
+    const outstanding = ['RECEIVED', 'PARTIALLY_PAID'].reduce(
+      (acc, st) => acc.plus(sum(st, 'amount')).minus(sum(st, 'returnedAmount')).minus(sum(st, 'paidAmount')),
       new Prisma.Decimal(0),
     );
+    const orderedTotal = sum('ORDERED', 'amount');
+    const totalAll = grouped
+      .filter((g) => g.status !== 'CANCELLED')
+      .reduce((acc, g) => acc.plus(toDecimal(g._sum.amount ?? 0)).minus(toDecimal(g._sum.returnedAmount ?? 0)), new Prisma.Decimal(0));
     return {
+      currency,
       items: purchases.map((purchase) => this.mapPurchase(purchase, names)),
-      totals: { count: purchases.length, total: total.toNumber() },
+      totals: {
+        count: grouped.reduce((acc, g) => acc + g._count._all, 0),
+        total: totalAll.toNumber(),
+        totalLabelAr: 'إجمالي المشتريات صافي المرتجع (دون الملغاة)',
+        outstandingTotal: outstanding.toNumber(),
+        outstandingLabelAr: FINANCE_DEFINITIONS.supplierPayable.labelAr,
+        orderedTotal: orderedTotal.toNumber(),
+        orderedLabelAr: FINANCE_DEFINITIONS.outstandingPurchaseOrders.labelAr,
+      },
     };
   }
 
@@ -1112,23 +1524,35 @@ export class FinanceOperationsService {
       },
       orderBy: { name: 'asc' },
       take: 30,
-      include: {
-        purchases: {
-          where: { schoolId },
-          select: { amount: true, status: true },
-        },
-      },
+      select: { id: true, name: true, phone: true },
     });
+    if (suppliers.length === 0) return { items: [] };
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
+    const rows = await this.prisma.$queryRaw<Array<{
+      supplierId: string; purchasesCount: bigint; unpaidTotal: string; orderedTotal: string;
+    }>>(Prisma.sql`
+      SELECT "supplierId",
+             COUNT(*)::bigint AS "purchasesCount",
+             COALESCE(SUM("amount" - "returnedAmount" - "paidAmount")
+               FILTER (WHERE "status" IN ('RECEIVED', 'PARTIALLY_PAID')), 0) AS "unpaidTotal",
+             COALESCE(SUM("amount") FILTER (WHERE "status" = 'ORDERED'), 0) AS "orderedTotal"
+      FROM "finance_purchases"
+      WHERE "schoolId" = ${schoolId}::uuid AND "currency" = ${currency}
+        AND "supplierId" IN (${Prisma.join(suppliers.map((x) => Prisma.sql`${x.id}::uuid`))})
+      GROUP BY "supplierId"`);
+    const byId = new Map(rows.map((r) => [r.supplierId, r]));
     return {
+      currency,
       items: suppliers.map((supplier) => ({
         id: supplier.id,
         name: supplier.name,
         phone: supplier.phone,
-        purchasesCount: supplier.purchases.length,
-        unpaidTotal: supplier.purchases
-          .filter((purchase) => purchase.status !== 'PAID')
-          .reduce((sum, purchase) => sum.plus(toDecimal(purchase.amount)), new Prisma.Decimal(0))
-          .toNumber(),
+        purchasesCount: Number(byId.get(supplier.id)?.purchasesCount ?? 0),
+        // مستحق = مستلم غير مدفوع فقط؛ الطلبات القائمة رقم منفصل باسمه.
+        unpaidTotal: toDecimal(byId.get(supplier.id)?.unpaidTotal ?? 0).toNumber(),
+        unpaidLabelAr: FINANCE_DEFINITIONS.supplierPayable.labelAr,
+        orderedTotal: toDecimal(byId.get(supplier.id)?.orderedTotal ?? 0).toNumber(),
+        orderedLabelAr: FINANCE_DEFINITIONS.outstandingPurchaseOrders.labelAr,
       })),
     };
   }
@@ -1206,34 +1630,113 @@ export class FinanceOperationsService {
     return { id: supplier.id, name: supplier.name };
   }
 
+  /** Accrual journal on receipt: Dr purchases / Cr supplier payable. */
+  private async postPurchaseAccrual(
+    tx: Tx, schoolId: string, userId: string,
+    purchase: { id: string; supplierName: string; amount: Prisma.Decimal; currency: string; description: string | null },
+    date: Date,
+  ): Promise<string> {
+    const [purchaseCode, payableCode] = await Promise.all([
+      this.mappedCode(tx, schoolId, 'PURCHASES_EXPENSE', PURCHASE_ACCOUNT_CODE),
+      this.mappedCode(tx, schoolId, 'SUPPLIER_PAYABLE', SUPPLIER_PAYABLE_CODE),
+    ]);
+    return this.postJournal(tx, {
+      schoolId,
+      currency: purchase.currency,
+      date,
+      sourceType: 'FinancePurchase',
+      sourceId: purchase.id,
+      sourceEventType: 'RECEIVED',
+      description: `استلام مشتريات من ${purchase.supplierName}${purchase.description ? `: ${purchase.description}` : ''}`,
+      createdBy: userId,
+      lines: [
+        { accountCode: purchaseCode, direction: 'DEBIT', amount: toDecimal(purchase.amount) },
+        { accountCode: payableCode, direction: 'CREDIT', amount: toDecimal(purchase.amount) },
+      ],
+    });
+  }
+
+  private async recordPurchasePayment(
+    tx: Tx, schoolId: string, userId: string,
+    purchase: { id: string; supplierName: string; currency: string },
+    amount: Prisma.Decimal, paymentMethod: string, paidDate: Date,
+    idempotencyKey: string | null, requestHash: string,
+  ): Promise<string> {
+    const payment = await tx.financePurchasePayment.create({
+      data: {
+        schoolId, purchaseId: purchase.id, amount, currency: purchase.currency,
+        paymentMethod, paidDate, idempotencyKey, requestHash, createdBy: userId,
+      },
+    });
+    const [payableCode, creditCode] = await Promise.all([
+      this.mappedCode(tx, schoolId, 'SUPPLIER_PAYABLE', SUPPLIER_PAYABLE_CODE),
+      this.paymentCreditCode(tx, schoolId, paymentMethod),
+    ]);
+    const journalId = await this.postJournal(tx, {
+      schoolId,
+      currency: purchase.currency,
+      date: paidDate,
+      sourceType: 'FinancePurchasePayment',
+      sourceId: payment.id,
+      sourceEventType: 'PAID',
+      description: `دفع للمورد ${purchase.supplierName}`,
+      createdBy: userId,
+      lines: [
+        { accountCode: payableCode, direction: 'DEBIT', amount },
+        { accountCode: creditCode, direction: 'CREDIT', amount },
+      ],
+    });
+    await tx.financePurchasePayment.updateMany({
+      where: { id: payment.id, schoolId },
+      data: { journalId },
+    });
+    return journalId;
+  }
+
   async createPurchase(schoolId: string, userId: string, dto: CreatePurchaseDto) {
     if (!dto.supplierId && !(dto.supplierName ?? '').trim()) {
       throw new BadRequestException('اختر موردًا أو اكتب اسم مورد جديد');
     }
-    // With line items the server computes the total; a client-sent
-    // amount is never trusted over quantity x unit price.
     const lines = dto.items?.length ? normalizePurchaseItems(dto.items) : null;
     const amount = lines ? lines.total : assertPositiveAmount(dto.amount ?? 0, 'مبلغ المشتريات');
     const date = parseDateOnly(dto.date, 'تاريخ المشتريات');
     const status = (dto.status?.trim().toUpperCase() || 'ORDERED') as
-      | 'ORDERED'
-      | 'RECEIVED'
-      | 'PAID';
+      | 'ORDERED' | 'RECEIVED' | 'PAID';
     if (!['ORDERED', 'RECEIVED', 'PAID'].includes(status)) {
       throw new BadRequestException('حالة المشتريات غير معروفة');
     }
     const paymentMethod =
       status === 'PAID' || dto.paymentMethod ? normalizePaymentMethod(dto.paymentMethod) : null;
+    const idempotencyKey = dto.idempotencyKey?.trim() || null;
+    const requestHash = this.fingerprint({
+      supplierId: dto.supplierId ?? null,
+      supplierName: (dto.supplierName ?? '').trim().toLowerCase(),
+      amount: amount.toFixed(2), date: formatDateOnly(date), status, paymentMethod,
+      items: lines?.items.map((i) => [i.name, i.quantity.toString(), i.unitPrice.toString()]) ?? null,
+      description: dto.description?.trim() || null,
+    });
 
     const purchase = await this.prisma.$transaction(async (tx) => {
       const currency = await resolveSchoolCurrency(tx, schoolId);
+      await this.assertOperationDate(tx, schoolId, date, 'تاريخ المشتريات');
+      if (idempotencyKey) {
+        const existing = await tx.financePurchase.findFirst({
+          where: { schoolId, idempotencyKey },
+          include: { items: { orderBy: { createdAt: 'asc' } } },
+        });
+        if (existing) {
+          if (existing.requestHash !== requestHash) {
+            throw new ConflictException('مفتاح عدم التكرار استُخدم لعملية شراء مختلفة — حدّث الصفحة وحاول مجددًا');
+          }
+          return existing;
+        }
+      }
       const supplier = await this.resolvePurchaseSupplier(tx, schoolId, userId, dto);
-      const supplierName = supplier.name;
       const created = await tx.financePurchase.create({
         data: {
           schoolId,
           supplierId: supplier.id,
-          supplierName,
+          supplierName: supplier.name,
           amount,
           currency,
           date,
@@ -1242,6 +1745,9 @@ export class FinanceOperationsService {
           paymentMethod,
           receivedAt: status === 'ORDERED' ? null : new Date(),
           paidDate: status === 'PAID' ? date : null,
+          paidAmount: status === 'PAID' ? amount : new Prisma.Decimal(0),
+          idempotencyKey,
+          requestHash,
           createdBy: userId,
           ...(lines
             ? {
@@ -1259,26 +1765,19 @@ export class FinanceOperationsService {
         },
         include: { items: { orderBy: { createdAt: 'asc' } } },
       });
-      if (status === 'PAID') {
-        // A paid purchase posts exactly one journal here; it is never
-        // also copied into expenses, so the income statement cannot
-        // double-count it.
-        const journalId = await this.postMoneyOutJournal(tx, {
-          schoolId,
-          currency,
-          debitAccountCode: PURCHASE_ACCOUNT_CODE,
-          paymentMethod: paymentMethod as string,
-          amount,
-          date,
-          sourceType: 'FinancePurchase',
-          sourceId: created.id,
-          sourceEventType: 'PAID',
-          description: `مشتريات من ${supplierName}${created.description ? `: ${created.description}` : ''}`,
-          createdBy: userId,
-        });
+      if (status !== 'ORDERED') {
+        const accrualJournalId = await this.postPurchaseAccrual(tx, schoolId, userId, created, date);
+        let journalId: string | null = null;
+        if (status === 'PAID') {
+          journalId = await this.recordPurchasePayment(
+            tx, schoolId, userId, created, amount, paymentMethod as string, date,
+            idempotencyKey ? `purchase-pay:${idempotencyKey}` : null,
+            this.fingerprint({ purchaseId: created.id, amount: amount.toFixed(2), paymentMethod }),
+          );
+        }
         await tx.financePurchase.updateMany({
           where: { id: created.id, schoolId },
-          data: { journalId },
+          data: { accrualJournalId, ...(journalId ? { journalId } : {}) },
         });
         return tx.financePurchase.findFirstOrThrow({
           where: { id: created.id, schoolId },
@@ -1291,13 +1790,19 @@ export class FinanceOperationsService {
     return this.mapPurchase(purchase, names);
   }
 
-  async receivePurchase(schoolId: string, purchaseId: string) {
+  async receivePurchase(schoolId: string, purchaseId: string, userId?: string) {
     const purchase = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "finance_purchases" WHERE "_id" = ${purchaseId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
       const existing = await tx.financePurchase.findFirst({
         where: { id: purchaseId, schoolId },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
       });
       if (!existing) throw new NotFoundException('عملية الشراء غير موجودة');
-      if (existing.status !== 'ORDERED') return existing; // safe retry
+      if (['RECEIVED', 'PARTIALLY_PAID', 'PAID'].includes(existing.status)) return existing;
+      if (existing.status !== 'ORDERED') {
+        throw new ConflictException('عملية الشراء الملغاة أو المرتجعة لا تُستلم');
+      }
+      const today = await this.schoolToday(tx, schoolId);
       const updated = await tx.financePurchase.updateMany({
         where: { id: purchaseId, schoolId, status: 'ORDERED' },
         data: { status: 'RECEIVED', receivedAt: new Date() },
@@ -1305,6 +1810,13 @@ export class FinanceOperationsService {
       if (updated.count !== 1) {
         throw new ConflictException('تغيّرت حالة الشراء أثناء الاستلام، حدّث الصفحة وحاول مجددًا');
       }
+      const accrualJournalId = await this.postPurchaseAccrual(
+        tx, schoolId, userId ?? existing.createdBy ?? '', existing, today,
+      );
+      await tx.financePurchase.updateMany({
+        where: { id: purchaseId, schoolId },
+        data: { accrualJournalId },
+      });
       return tx.financePurchase.findFirstOrThrow({
         where: { id: purchaseId, schoolId },
         include: { items: { orderBy: { createdAt: 'asc' } } },
@@ -1316,48 +1828,215 @@ export class FinanceOperationsService {
 
   async payPurchase(schoolId: string, userId: string, purchaseId: string, dto: PayPurchaseDto) {
     const purchase = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "finance_purchases" WHERE "_id" = ${purchaseId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
       const existing = await tx.financePurchase.findFirst({
         where: { id: purchaseId, schoolId },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
       });
       if (!existing) throw new NotFoundException('عملية الشراء غير موجودة');
-      if (existing.status === 'PAID') return existing; // safe retry
       const paymentMethod = normalizePaymentMethod(dto.paymentMethod ?? existing.paymentMethod);
-      const paidDate = dto.date ? parseDateOnly(dto.date, 'تاريخ الدفع') : todayDateOnly();
-      const updated = await tx.financePurchase.updateMany({
-        where: { id: purchaseId, schoolId, status: { in: ['ORDERED', 'RECEIVED'] } },
-        data: {
-          status: 'PAID',
-          paymentMethod,
-          paidDate,
-          receivedAt: existing.receivedAt ?? new Date(),
-        },
+      const paidDate = dto.date ? parseDateOnly(dto.date, 'تاريخ الدفع') : await this.schoolToday(tx, schoolId);
+      await this.assertOperationDate(tx, schoolId, paidDate, 'تاريخ دفع المورد');
+      const outstanding = toDecimal(existing.amount)
+        .minus(toDecimal(existing.returnedAmount))
+        .minus(toDecimal(existing.paidAmount));
+      const amount = dto.amount !== undefined
+        ? assertPositiveAmount(dto.amount, 'مبلغ الدفع للمورد')
+        : outstanding;
+      const idempotencyKey = dto.idempotencyKey?.trim() || null;
+      const requestHash = this.fingerprint({
+        purchaseId, amount: amount.toFixed(2), paymentMethod, paidDate: formatDateOnly(paidDate),
       });
-      if (updated.count !== 1) {
-        throw new ConflictException('تغيّرت حالة الشراء أثناء الدفع، حدّث الصفحة وحاول مجددًا');
+      if (idempotencyKey) {
+        const prior = await tx.financePurchasePayment.findFirst({ where: { schoolId, idempotencyKey } });
+        if (prior) {
+          if (prior.requestHash !== requestHash || prior.purchaseId !== purchaseId) {
+            throw new ConflictException('مفتاح عدم التكرار استُخدم لدفعة مختلفة — حدّث الصفحة وحاول مجددًا');
+          }
+          return existing; // safe retry of the same partial payment
+        }
       }
-      const journalId = await this.postMoneyOutJournal(tx, {
-        schoolId,
-        currency: existing.currency,
-        debitAccountCode: PURCHASE_ACCOUNT_CODE,
-        paymentMethod,
-        amount: toDecimal(existing.amount),
-        date: paidDate,
-        sourceType: 'FinancePurchase',
-        sourceId: existing.id,
-        sourceEventType: 'PAID',
-        description: `مشتريات من ${existing.supplierName}${existing.description ? `: ${existing.description}` : ''}`,
-        createdBy: userId,
-      });
+      if (existing.status === 'ORDERED') {
+        throw new ConflictException('لا يُدفع لطلب غير مستلم — استلم المشتريات أولًا حتى لا يُختم استلام وهمي');
+      }
+      if (!['RECEIVED', 'PARTIALLY_PAID'].includes(existing.status)) {
+        throw new ConflictException(
+          existing.status === 'PAID' ? 'عملية الشراء مدفوعة بالكامل' : 'عملية الشراء ملغاة أو مرتجعة ولا تُدفع',
+        );
+      }
+      if (amount.gt(outstanding)) {
+        throw new BadRequestException(`مبلغ الدفع أكبر من المستحق للمورد (${outstanding.toFixed(2)})`);
+      }
+      const journalId = await this.recordPurchasePayment(
+        tx, schoolId, userId, existing, amount, paymentMethod, paidDate, idempotencyKey, requestHash,
+      );
+      const newPaid = toDecimal(existing.paidAmount).plus(amount);
+      const fullyPaid = newPaid.gte(toDecimal(existing.amount).minus(toDecimal(existing.returnedAmount)));
       await tx.financePurchase.updateMany({
         where: { id: purchaseId, schoolId },
-        data: { journalId },
+        data: {
+          status: fullyPaid ? 'PAID' : 'PARTIALLY_PAID',
+          paymentMethod,
+          paidAmount: newPaid,
+          paidDate: fullyPaid ? paidDate : existing.paidDate,
+          journalId,
+        },
       });
       return tx.financePurchase.findFirstOrThrow({
         where: { id: purchaseId, schoolId },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
       });
     });
     const names = await this.userNames(schoolId, [purchase.createdBy]);
     return this.mapPurchase(purchase, names);
+  }
+
+  /** Cancel before receipt (no journal) or after receipt unpaid (reverse accrual). */
+  async cancelPurchase(schoolId: string, userId: string, purchaseId: string, dto: ReverseFinanceDto) {
+    const reason = dto.reason?.trim();
+    if (!reason || reason.length < 3) throw new BadRequestException('سبب إلغاء المشتريات مطلوب');
+    const purchase = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "finance_purchases" WHERE "_id" = ${purchaseId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
+      const existing = await tx.financePurchase.findFirst({
+        where: { id: purchaseId, schoolId },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
+      });
+      if (!existing) throw new NotFoundException('عملية الشراء غير موجودة');
+      if (existing.status === 'CANCELLED') return existing;
+      if (!['ORDERED', 'RECEIVED'].includes(existing.status) || toDecimal(existing.paidAmount).gt(0)) {
+        throw new ConflictException('المشتريات المدفوعة أو المدفوعة جزئيًا لا تُلغى — استخدم مرتجع المشتريات');
+      }
+      await tx.financePurchase.updateMany({
+        where: { id: purchaseId, schoolId, status: existing.status },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledBy: userId, cancelReason: reason },
+      });
+      if (existing.accrualJournalId) {
+        await this.ledger.reverseJournal(existing.accrualJournalId, reason, userId, tx, {
+          sourceType: 'FinancePurchase', sourceId: existing.id, sourceEventType: 'CANCELLED',
+          sourceIdempotencyKey: `ledger:FinancePurchase:${existing.id}:CANCELLED`,
+          description: `إلغاء مشتريات من ${existing.supplierName}: ${reason}`,
+        });
+      }
+      return tx.financePurchase.findFirstOrThrow({
+        where: { id: purchaseId, schoolId },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
+      });
+    });
+    const names = await this.userNames(schoolId, [purchase.createdBy]);
+    return this.mapPurchase(purchase, names);
+  }
+
+  /** Return (full/partial) after receipt, paid or not. */
+  async returnPurchase(schoolId: string, userId: string, purchaseId: string, dto: ReturnPurchaseDto) {
+    const reason = dto.reason?.trim();
+    if (!reason || reason.length < 3) throw new BadRequestException('سبب مرتجع المشتريات مطلوب');
+    const purchase = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "_id" FROM "finance_purchases" WHERE "_id" = ${purchaseId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
+      const existing = await tx.financePurchase.findFirst({
+        where: { id: purchaseId, schoolId },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
+      });
+      if (!existing) throw new NotFoundException('عملية الشراء غير موجودة');
+      if (existing.status === 'ORDERED') {
+        throw new ConflictException('الطلب غير المستلم يُلغى ولا يُرتجع');
+      }
+      if (existing.status === 'CANCELLED' || existing.status === 'RETURNED') {
+        throw new ConflictException('عملية الشراء ملغاة أو مرتجعة بالكامل');
+      }
+      const returnable = toDecimal(existing.amount).minus(toDecimal(existing.returnedAmount));
+      const amount = dto.amount !== undefined
+        ? assertPositiveAmount(dto.amount, 'مبلغ المرتجع')
+        : returnable;
+      const returnDate = dto.date ? parseDateOnly(dto.date, 'تاريخ المرتجع') : await this.schoolToday(tx, schoolId);
+      await this.assertOperationDate(tx, schoolId, returnDate, 'تاريخ مرتجع المشتريات');
+      const paymentMethod = normalizePaymentMethod(dto.paymentMethod ?? existing.paymentMethod);
+      const idempotencyKey = dto.idempotencyKey?.trim() || null;
+      const requestHash = this.fingerprint({
+        purchaseId, amount: amount.toFixed(2), reason, returnDate: formatDateOnly(returnDate),
+      });
+      if (idempotencyKey) {
+        const prior = await tx.financePurchaseReturn.findFirst({ where: { schoolId, idempotencyKey } });
+        if (prior) {
+          if (prior.requestHash !== requestHash || prior.purchaseId !== purchaseId) {
+            throw new ConflictException('مفتاح عدم التكرار استُخدم لمرتجع مختلف — حدّث الصفحة وحاول مجددًا');
+          }
+          return existing;
+        }
+      }
+      if (amount.gt(returnable)) {
+        throw new BadRequestException(`مبلغ المرتجع أكبر من القابل للإرجاع (${returnable.toFixed(2)})`);
+      }
+      const outstanding = returnable.minus(toDecimal(existing.paidAmount));
+      const payablePart = Prisma.Decimal.min(amount, Prisma.Decimal.max(outstanding, 0));
+      const cashPart = amount.minus(payablePart);
+      const record = await tx.financePurchaseReturn.create({
+        data: {
+          schoolId, purchaseId, amount, payablePart, cashPart,
+          currency: existing.currency, paymentMethod, returnDate, reason,
+          idempotencyKey, requestHash, createdBy: userId,
+        },
+      });
+      const [purchaseCode, payableCode, cashCode] = await Promise.all([
+        this.mappedCode(tx, schoolId, 'PURCHASES_EXPENSE', PURCHASE_ACCOUNT_CODE),
+        this.mappedCode(tx, schoolId, 'SUPPLIER_PAYABLE', SUPPLIER_PAYABLE_CODE),
+        this.paymentCreditCode(tx, schoolId, paymentMethod),
+      ]);
+      const journalId = await this.postJournal(tx, {
+        schoolId,
+        currency: existing.currency,
+        date: returnDate,
+        sourceType: 'FinancePurchaseReturn',
+        sourceId: record.id,
+        sourceEventType: 'RETURNED',
+        description: `مرتجع مشتريات من ${existing.supplierName}: ${reason}`,
+        createdBy: userId,
+        lines: [
+          { accountCode: payableCode, direction: 'DEBIT', amount: payablePart },
+          { accountCode: cashCode, direction: 'DEBIT', amount: cashPart },
+          { accountCode: purchaseCode, direction: 'CREDIT', amount },
+        ],
+      });
+      await tx.financePurchaseReturn.updateMany({
+        where: { id: record.id, schoolId },
+        data: { journalId },
+      });
+      const newReturned = toDecimal(existing.returnedAmount).plus(amount);
+      const netAmount = toDecimal(existing.amount).minus(newReturned);
+      const status = newReturned.gte(toDecimal(existing.amount))
+        ? 'RETURNED'
+        : toDecimal(existing.paidAmount).gte(netAmount)
+          ? 'PAID'
+          : toDecimal(existing.paidAmount).gt(0)
+            ? 'PARTIALLY_PAID'
+            : 'RECEIVED';
+      await tx.financePurchase.updateMany({
+        where: { id: purchaseId, schoolId },
+        data: { returnedAmount: newReturned, status },
+      });
+      return tx.financePurchase.findFirstOrThrow({
+        where: { id: purchaseId, schoolId },
+        include: { items: { orderBy: { createdAt: 'asc' } } },
+      });
+    });
+    const names = await this.userNames(schoolId, [purchase.createdBy]);
+    return this.mapPurchase(purchase, names);
+  }
+
+  /** Reverse a paid purchase = return everything left, documented. */
+  async reversePurchase(schoolId: string, userId: string, purchaseId: string, dto: ReverseFinanceDto) {
+    const existing = await this.prisma.financePurchase.findFirst({
+      where: { id: purchaseId, schoolId },
+      select: { status: true, returnedAmount: true, paidAmount: true },
+    });
+    if (!existing) throw new NotFoundException('عملية الشراء غير موجودة');
+    if (existing.status === 'ORDERED' || existing.status === 'RECEIVED') {
+      return this.cancelPurchase(schoolId, userId, purchaseId, dto);
+    }
+    return this.returnPurchase(schoolId, userId, purchaseId, {
+      reason: dto.reason,
+      date: dto.date,
+      idempotencyKey: `reverse:${purchaseId}:${existing.returnedAmount}:${existing.paidAmount}`,
+    });
   }
 
   // ------------------------------------------------------------------
@@ -1365,166 +2044,179 @@ export class FinanceOperationsService {
   // ------------------------------------------------------------------
 
   /**
-   * Honest income statement from operational facts (not only from the
-   * ledger, which legacy BillingOnly paths may have skipped):
-   *  - revenue: fee payments net of reversals + completed (paid)
-   *    cafeteria orders (wallet top-ups are a liability, not revenue);
-   *  - expenses: POSTED expenses by category;
-   *  - payroll: PAID runs by paid date;
-   *  - purchases: PAID purchases by paid date (never duplicated into
-   *    expenses, so no double count);
-   *  - netProfit = revenue - expenses - payroll - purchases.
+   * Income statement with TWO explicitly named bases (never mixed):
+   *  - cashBasis «صافي نقدي تشغيلي»: fee collections net of reversals
+   *    (reversal in its own period) + cafeteria paid minus refunds in
+   *    their own period − posted expenses (+ reversals in period)
+   *    − payroll paid (+ reversals) − supplier payments (+ cash returns).
+   *  - accrualBasis «صافي استحقاقي دفتري»: ledger revenue − ledger
+   *    expense accounts in the period (tuition net of VAT at issue,
+   *    cafeteria at sale, payroll gross at approval, purchases at
+   *    receipt, discounts, operating expenses).
+   * Legacy top-level fields mirror the cash basis and carry its label.
    * Anything that should have a journal but does not is listed under
    * ledger.skippedPostings instead of disappearing.
    */
   async incomeStatement(schoolId: string, query: QueryIncomeStatementDto) {
     const { from, to } = this.dateRange(query.from, query.to);
-    const toExclusive = new Date(to.getTime() + 24 * 60 * 60 * 1000);
     const currency = await resolveSchoolCurrency(this.prisma, schoolId);
+    const timeZone = await resolveSchoolTimeZone(this.prisma, schoolId);
+    const fromWin = schoolWindowForDate(formatDateOnly(from)!, timeZone);
+    const toWin = schoolWindowForDate(formatDateOnly(to)!, timeZone);
+    const fromUtc = fromWin.startUtc;
+    const toExclusiveUtc = toWin.endUtc;
 
-    const [feePayments, cafeteriaOrders, expenses, payrollRuns, purchases, postedJournals] =
-      await Promise.all([
-        this.prisma.feePayments.findMany({
-          where: { schoolId, paymentDate: { gte: from, lt: toExclusive } },
-          select: { id: true, amount: true, reversedAmount: true },
-        }),
-        // Cafeteria revenue = Completed orders (Completed is set only
-        // after wallet payment). paidAt/refundedAt exist in the Prisma
-        // schema but no migration ever added them, so querying them
-        // would break on a database built from migrations; status and
-        // createdAt exist in both.
-        this.prisma.cafeteriaOrders.findMany({
-          where: {
-            schoolId,
-            status: 'Completed',
-            createdAt: { gte: from, lt: toExclusive },
-          },
-          select: { totalPrice: true },
-        }),
-        this.prisma.financeExpense.findMany({
-          where: { schoolId, status: 'POSTED', date: { gte: from, lte: to } },
-          select: { id: true, category: true, amount: true, journalId: true },
-        }),
-        this.prisma.payrollRun.findMany({
-          where: { schoolId, status: 'PAID', paidDate: { gte: from, lte: to } },
-          select: { id: true, totalNet: true, journalId: true },
-        }),
-        this.prisma.financePurchase.findMany({
-          where: { schoolId, status: 'PAID', paidDate: { gte: from, lte: to } },
-          select: { id: true, amount: true, journalId: true },
-        }),
-        this.prisma.ledgerJournal.count({
-          where: {
-            schoolId,
-            status: 'POSTED',
-            journalDate: { gte: from, lte: to },
-          },
-        }),
-      ]);
+    const [
+      collected, cafeteriaPaid, cafeteriaRefunded, expenses, expenseReversals,
+      payrollPaid, payrollReversals, purchasePayments, purchaseCashReturns,
+      postedJournals, ledgerRows,
+    ] = await Promise.all([
+      collectedInPeriod(this.prisma, schoolId, fromUtc, toExclusiveUtc, { currency }),
+      this.prisma.cafeteriaOrders.aggregate({
+        where: { schoolId, status: { in: ['Completed', 'Refunded'] }, paidAt: { gte: fromUtc, lt: toExclusiveUtc } },
+        _sum: { totalPrice: true },
+      }),
+      this.prisma.cafeteriaOrders.aggregate({
+        where: { schoolId, status: 'Refunded', refundedAt: { gte: fromUtc, lt: toExclusiveUtc } },
+        _sum: { totalPrice: true },
+      }),
+      this.prisma.financeExpense.findMany({
+        where: { schoolId, currency, status: { in: ['POSTED', 'REVERSED'] }, date: { gte: from, lte: to } },
+        select: { id: true, category: true, amount: true, journalId: true },
+      }),
+      this.prisma.financeExpense.aggregate({
+        where: { schoolId, currency, status: 'REVERSED', reversedAt: { gte: fromUtc, lt: toExclusiveUtc } },
+        _sum: { amount: true },
+      }),
+      this.prisma.payrollRun.findMany({
+        where: { schoolId, currency, status: { in: ['PAID', 'REVERSED'] }, paidDate: { gte: from, lte: to } },
+        select: { id: true, totalNet: true, journalId: true },
+      }),
+      this.prisma.payrollRun.aggregate({
+        where: {
+          schoolId, currency, status: 'REVERSED',
+          reversedAt: { gte: fromUtc, lt: toExclusiveUtc },
+          journalId: { not: null },
+        },
+        _sum: { totalNet: true },
+      }),
+      this.prisma.financePurchasePayment.aggregate({
+        where: { schoolId, currency, paidDate: { gte: from, lte: to } },
+        _sum: { amount: true },
+      }),
+      this.prisma.financePurchaseReturn.aggregate({
+        where: { schoolId, currency, returnDate: { gte: from, lte: to } },
+        _sum: { cashPart: true },
+      }),
+      this.prisma.ledgerJournal.count({
+        where: { schoolId, currency, status: 'POSTED', journalDate: { gte: from, lte: to } },
+      }),
+      this.prisma.ledgerPosting.groupBy({
+        by: ['accountId', 'direction'],
+        where: {
+          schoolId, currency,
+          journal: { status: { in: ['POSTED', 'REVERSED'] }, journalDate: { gte: from, lte: to } },
+        },
+        _sum: { amount: true },
+      }),
+    ]);
 
-    const feesRevenue = feePayments.reduce(
-      (sum, payment) =>
-        sum.plus(toDecimal(payment.amount)).minus(toDecimal(payment.reversedAmount ?? 0)),
-      new Prisma.Decimal(0),
-    );
-    const cafeteriaRevenue = cafeteriaOrders.reduce(
-      (sum, order) => sum.plus(toDecimal(order.totalPrice ?? 0)),
-      new Prisma.Decimal(0),
-    );
+    const feesRevenue = toDecimal(collected.net);
+    const cafeteriaRevenue = toDecimal(cafeteriaPaid._sum.totalPrice ?? 0)
+      .minus(toDecimal(cafeteriaRefunded._sum.totalPrice ?? 0));
     const revenueTotal = feesRevenue.plus(cafeteriaRevenue);
 
     const expensesByCategory: Record<string, number> = {};
-    let expensesTotal = new Prisma.Decimal(0);
+    let expensesPosted = new Prisma.Decimal(0);
     for (const expense of expenses) {
       const amount = toDecimal(expense.amount);
-      expensesTotal = expensesTotal.plus(amount);
+      expensesPosted = expensesPosted.plus(amount);
       expensesByCategory[expense.category] = toDecimal(expensesByCategory[expense.category] ?? 0)
-        .plus(amount)
-        .toNumber();
+        .plus(amount).toNumber();
     }
+    const expensesTotal = expensesPosted.minus(toDecimal(expenseReversals._sum.amount ?? 0));
+    const payrollTotal = payrollPaid
+      .reduce((sum, run) => sum.plus(toDecimal(run.totalNet)), new Prisma.Decimal(0))
+      .minus(toDecimal(payrollReversals._sum.totalNet ?? 0));
+    const purchasesTotal = toDecimal(purchasePayments._sum.amount ?? 0)
+      .minus(toDecimal(purchaseCashReturns._sum.cashPart ?? 0));
+    const cashNet = revenueTotal.minus(expensesTotal).minus(payrollTotal).minus(purchasesTotal);
 
-    const payrollTotal = payrollRuns.reduce(
-      (sum, run) => sum.plus(toDecimal(run.totalNet)),
-      new Prisma.Decimal(0),
-    );
-    const purchasesTotal = purchases.reduce(
-      (sum, purchase) => sum.plus(toDecimal(purchase.amount)),
-      new Prisma.Decimal(0),
-    );
+    // Accrual basis straight from ledger postings in the period.
+    const accountIds = [...new Set(ledgerRows.map((r) => r.accountId))];
+    const accounts = accountIds.length
+      ? await this.prisma.ledgerAccount.findMany({
+          where: { schoolId, id: { in: accountIds } },
+          select: { id: true, code: true, nameAr: true, name: true, type: true },
+        })
+      : [];
+    const accountById = new Map(accounts.map((a) => [a.id, a]));
+    let accrualRevenue = new Prisma.Decimal(0);
+    let accrualExpenses = new Prisma.Decimal(0);
+    const accrualByAccount = new Map<string, Prisma.Decimal>();
+    for (const row of ledgerRows) {
+      const account = accountById.get(row.accountId);
+      if (!account) continue;
+      const amount = toDecimal(row._sum.amount ?? 0);
+      if (account.type === 'REVENUE') {
+        const signed = row.direction === 'CREDIT' ? amount : amount.negated();
+        accrualRevenue = accrualRevenue.plus(signed);
+        accrualByAccount.set(account.code, (accrualByAccount.get(account.code) ?? new Prisma.Decimal(0)).plus(signed));
+      } else if (account.type === 'EXPENSE') {
+        const signed = row.direction === 'DEBIT' ? amount : amount.negated();
+        accrualExpenses = accrualExpenses.plus(signed);
+        accrualByAccount.set(account.code, (accrualByAccount.get(account.code) ?? new Prisma.Decimal(0)).plus(signed));
+      }
+    }
+    const accrualNet = accrualRevenue.minus(accrualExpenses);
 
-    const skippedPostings: Array<{
-      sourceType: string;
-      sourceId: string;
-      reason: string;
-    }> = [];
+    const skippedPostings: Array<{ sourceType: string; sourceId: string; reason: string }> = [];
     const unpostedReason = 'عملية مالية بلا قيد محاسبي مرحّل';
     for (const expense of expenses) {
-      if (!expense.journalId) {
-        skippedPostings.push({
-          sourceType: 'FinanceExpense',
-          sourceId: expense.id,
-          reason: unpostedReason,
-        });
-      }
+      if (!expense.journalId) skippedPostings.push({ sourceType: 'FinanceExpense', sourceId: expense.id, reason: unpostedReason });
     }
-    for (const run of payrollRuns) {
+    for (const run of payrollPaid) {
       if (!run.journalId && toDecimal(run.totalNet).gt(0)) {
-        skippedPostings.push({
-          sourceType: 'PayrollRun',
-          sourceId: run.id,
-          reason: unpostedReason,
-        });
-      }
-    }
-    for (const purchase of purchases) {
-      if (!purchase.journalId) {
-        skippedPostings.push({
-          sourceType: 'FinancePurchase',
-          sourceId: purchase.id,
-          reason: unpostedReason,
-        });
-      }
-    }
-    // Surface the legacy silent skip too: fee payments in the period with
-    // no FeePayment journal (BillingOnly mode / missing mapping).
-    if (feePayments.length > 0) {
-      const journals = await this.prisma.ledgerJournal.findMany({
-        where: {
-          schoolId,
-          sourceType: 'FeePayment',
-          sourceId: { in: feePayments.map((payment) => payment.id) },
-        },
-        select: { sourceId: true },
-      });
-      const journaled = new Set(journals.map((journal) => journal.sourceId));
-      for (const payment of feePayments) {
-        if (!journaled.has(payment.id)) {
-          skippedPostings.push({
-            sourceType: 'FeePayment',
-            sourceId: payment.id,
-            reason: 'دفعة رسوم بلا قيد محاسبي (وضع الفوترة فقط أو حساب غير مربوط)',
-          });
-        }
+        skippedPostings.push({ sourceType: 'PayrollRun', sourceId: run.id, reason: unpostedReason });
       }
     }
 
-    const netProfit = revenueTotal.minus(expensesTotal).minus(payrollTotal).minus(purchasesTotal);
+    const cashBasis = {
+      basis: 'CASH_OPERATING' as const,
+      labelAr: FINANCE_DEFINITIONS.cashOperatingNet.labelAr,
+      revenue: {
+        total: revenueTotal.toNumber(),
+        byCategory: { fees: feesRevenue.toNumber(), cafeteria: cafeteriaRevenue.toNumber() },
+      },
+      expenses: { total: expensesTotal.toNumber(), byCategory: expensesByCategory },
+      payroll: { total: payrollTotal.toNumber(), labelAr: 'رواتب مصروفة في الفترة (أساس نقدي)' },
+      purchases: { total: purchasesTotal.toNumber(), labelAr: 'مدفوعات موردين في الفترة صافي المرتجع النقدي (أساس نقدي)' },
+      net: cashNet.toNumber(),
+    };
+    const accrualBasis = {
+      basis: 'ACCRUAL_LEDGER' as const,
+      labelAr: FINANCE_DEFINITIONS.accrualLedgerNet.labelAr,
+      revenue: { total: accrualRevenue.toNumber() },
+      expenses: { total: accrualExpenses.toNumber() },
+      byAccountCode: Object.fromEntries(
+        [...accrualByAccount.entries()].map(([code, v]) => [code, v.toNumber()]),
+      ),
+      net: accrualNet.toNumber(),
+    };
 
     return {
       from: formatDateOnly(from),
       to: formatDateOnly(to),
       currency,
-      revenue: {
-        total: revenueTotal.toNumber(),
-        byCategory: {
-          fees: feesRevenue.toNumber(),
-          cafeteria: cafeteriaRevenue.toNumber(),
-        },
-      },
-      expenses: { total: expensesTotal.toNumber(), byCategory: expensesByCategory },
-      payroll: { total: payrollTotal.toNumber() },
-      purchases: { total: purchasesTotal.toNumber() },
-      netProfit: netProfit.toNumber(),
+      cashBasis,
+      accrualBasis,
+      // Legacy fields = cash basis, explicitly labelled as such.
+      revenue: cashBasis.revenue,
+      expenses: cashBasis.expenses,
+      payroll: cashBasis.payroll,
+      purchases: cashBasis.purchases,
+      netProfit: cashNet.toNumber(),
+      netProfitLabelAr: FINANCE_DEFINITIONS.cashOperatingNet.labelAr,
       ledger: {
         postedJournals,
         skippedPostings: skippedPostings.slice(0, 200),
@@ -1533,4 +2225,5 @@ export class FinanceOperationsService {
       },
     };
   }
+
 }

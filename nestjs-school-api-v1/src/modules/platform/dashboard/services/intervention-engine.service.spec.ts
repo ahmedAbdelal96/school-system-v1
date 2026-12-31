@@ -16,6 +16,10 @@ describe('InterventionEngineService', () => {
 
   beforeEach(async () => {
     prisma = {
+      schoolSettings: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Africa/Cairo' }) },
+      $queryRaw: jest.fn().mockResolvedValue([
+        { invoiceId: 'inv-1', studentId: 'st-1', overdue_amount: 5000, earliest_due: new Date(Date.now() - 70 * 86400000) },
+      ]),
       feeInvoices: {
         findMany: jest.fn().mockResolvedValue([
           {

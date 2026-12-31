@@ -20,8 +20,9 @@ export class MoneyLineDto {
   @Length(1, 120)
   label!: string;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(999999999.99)
   amount!: number;
 }
 
@@ -30,8 +31,9 @@ export class CreateExpenseDto {
   @Length(1, 80)
   category!: string;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(999999999.99)
   amount!: number;
 
   @IsString()
@@ -57,6 +59,23 @@ export class CreateExpenseDto {
   @IsOptional()
   @IsBoolean()
   requiresApproval?: boolean;
+
+  @ApiPropertyOptional({ description: 'Double-click / retry guard' })
+  @IsOptional()
+  @IsString()
+  @Length(8, 120)
+  idempotencyKey?: string;
+}
+
+export class ReverseFinanceDto {
+  @IsString()
+  @Length(3, 1000)
+  reason!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  date?: string;
 }
 
 export class QueryExpensesDto {
@@ -82,8 +101,9 @@ export class QueryExpensesDto {
 }
 
 export class UpsertSalaryStructureDto {
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(999999999.99)
   baseSalary!: number;
 
   @IsOptional()
@@ -120,6 +140,11 @@ export class GeneratePayrollRunDto {
   @Min(1)
   @Max(12)
   month!: number;
+
+  @ApiPropertyOptional({ description: 'Required to regenerate over manual edits (they are preserved)' })
+  @IsOptional()
+  @IsBoolean()
+  confirmRegenerate?: boolean;
 }
 
 export class PatchPayrollItemDto {
@@ -160,12 +185,14 @@ export class PurchaseItemDto {
   @Length(1, 255)
   name!: string;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
+  @Max(999999999)
   quantity!: number;
 
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 4 })
   @Min(0)
+  @Max(999999999.99)
   unitPrice!: number;
 }
 
@@ -205,8 +232,9 @@ export class CreatePurchaseDto {
     description: 'Ignored when items are sent: the server computes the total',
   })
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(999999999.99)
   amount?: number;
 
   @ApiPropertyOptional({ type: [PurchaseItemDto] })
@@ -236,9 +264,22 @@ export class CreatePurchaseDto {
   @IsString()
   @Length(1, 30)
   paymentMethod?: string;
+
+  @ApiPropertyOptional({ description: 'Double-click / retry guard' })
+  @IsOptional()
+  @IsString()
+  @Length(8, 120)
+  idempotencyKey?: string;
 }
 
 export class PayPurchaseDto {
+  @ApiPropertyOptional({ description: 'Partial payment amount; omitted = pay the rest' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(999999999.99)
+  amount?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -249,6 +290,42 @@ export class PayPurchaseDto {
   @IsOptional()
   @IsString()
   date?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(8, 120)
+  idempotencyKey?: string;
+}
+
+export class ReturnPurchaseDto {
+  @ApiPropertyOptional({ description: 'Returned amount; omitted = return everything left' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(999999999.99)
+  amount?: number;
+
+  @IsString()
+  @Length(3, 1000)
+  reason!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(1, 30)
+  paymentMethod?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  date?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(8, 120)
+  idempotencyKey?: string;
 }
 
 export class QueryPurchasesDto {

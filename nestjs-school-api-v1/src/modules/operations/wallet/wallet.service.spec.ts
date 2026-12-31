@@ -22,6 +22,7 @@ describe('WalletService', () => {
         findMany: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       schoolSettings: {
         findUnique: jest.fn().mockResolvedValue({ currency: 'EGP' }),
@@ -41,6 +42,8 @@ describe('WalletService', () => {
     const ledgerMock = {
       createJournal: jest.fn(),
       reverseJournal: jest.fn(),
+      resolveMappedCode: jest.fn(async (_db: unknown, _school: string, _key: string, fallback: string) => fallback),
+      ensureBlueprintAccounts: jest.fn(async () => undefined),
     } as any;
     const service = new WalletService(prismaMock, ledgerMock);
     return { service, prismaMock, ledgerMock };
@@ -221,9 +224,9 @@ describe('WalletService', () => {
     expect(tx.transactionType).toBe(TransactionType.Credit);
     expect(prismaMock.studentWallets.update).toHaveBeenCalled();
     expect(prismaMock.walletTransactions.create).toHaveBeenCalledTimes(1);
-    expect(prismaMock.walletTransactions.update).toHaveBeenCalledWith(
+    expect(prismaMock.walletTransactions.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'tx-1' },
+        where: { id: 'tx-1', schoolId: 'school-1' },
         data: expect.objectContaining({ ledgerJournalId: 'journal-1' }),
       }),
     );
@@ -259,9 +262,9 @@ describe('WalletService', () => {
     expect(tx.transactionType).toBe(TransactionType.Debit);
     expect(prismaMock.studentWallets.updateMany).toHaveBeenCalled();
     expect(ledgerMock.createJournal).toHaveBeenCalledTimes(1);
-    expect(prismaMock.walletTransactions.update).toHaveBeenCalledWith(
+    expect(prismaMock.walletTransactions.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'tx-1' },
+        where: { id: 'tx-1', schoolId: 'school-1' },
         data: expect.objectContaining({ ledgerJournalId: 'journal-2' }),
       }),
     );

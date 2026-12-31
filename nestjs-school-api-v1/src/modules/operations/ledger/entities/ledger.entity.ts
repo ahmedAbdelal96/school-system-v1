@@ -338,6 +338,12 @@ export class LedgerReconciliationBucketEntity {
   ledgerTotal!: number;
 
   @ApiProperty()
+  difference!: number;
+
+  @ApiProperty()
+  matched!: boolean;
+
+  @ApiProperty()
   missingJournalCount!: number;
 
   @ApiProperty()
@@ -368,6 +374,9 @@ export class LedgerReconciliationSummaryEntity {
 
   @ApiProperty()
   duplicateConflictingJournalCount!: number;
+
+  @ApiProperty()
+  matched!: boolean;
 }
 
 export class LedgerBackfillDryRunDetailEntity {
@@ -494,6 +503,9 @@ export class LedgerBackfillApplyResponseEntity {
 }
 
 export class LedgerTrialBalanceResponseEntity {
+  @ApiPropertyOptional({ nullable: true })
+  currency?: string | null;
+
   @ApiPropertyOptional({ nullable: true })
   dateFrom?: string | null;
 

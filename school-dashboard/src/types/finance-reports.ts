@@ -30,11 +30,27 @@ export interface FinanceReportMetadata {
 
 export interface FinanceOverviewSummary {
   totalInvoiced: number;
+  totalInvoicedLabelAr?: string;
   totalCollectedGross: number;
+  totalReversed?: number;
   totalCollectedNet: number;
+  totalCollectedNetLabelAr?: string;
   outstandingBalance: number;
+  outstandingLabelAr?: string;
+  overdueTotal?: number;
+  overdueLabelAr?: string;
+  overdueInvoices?: number;
+  overdueStudents?: number;
+  dueTodayTotal?: number;
+  dueTodayLabelAr?: string;
+  studentCreditTotal?: number;
+  studentCreditLabelAr?: string;
+  asOfDate?: string;
+  timeZone?: string;
   collectionRate: number;
+  collectionRateLabelAr?: string;
   overdueRate: number;
+  overdueRateLabelAr?: string;
 }
 
 export interface FinanceOverviewResponse {
@@ -76,6 +92,8 @@ export interface FinanceOverdueSnapshotRow {
   dueDate: string;
   status: string;
   balanceAmount: number;
+  overdueAmount?: number;
+  overdueLabelAr?: string;
   daysOverdue: number;
 }
 
@@ -123,6 +141,8 @@ export interface FinanceOverdueFollowUpRow {
   daysOverdue: number;
   ageBucket: FinanceAgingBucket;
   severity: FinanceSeverity;
+  overdueAmount?: number;
+  overdueLabelAr?: string;
   balanceAmount: number;
 }
 

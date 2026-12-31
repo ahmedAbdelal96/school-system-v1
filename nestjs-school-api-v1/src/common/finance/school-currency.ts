@@ -70,27 +70,44 @@ export async function resolveSchoolCurrency(
 }
 
 /**
- * Currency activation is derived from committed financial records. This keeps
- * the lock state from becoming a second piece of mutable financial state.
+ * Currency activation is derived from committed financial records —
+ * including PENDING operations (payment/top-up intents, ordered
+ * purchases, draft payroll, pending expenses/orders). Changing the
+ * currency while any of these exist would silently reinterpret their
+ * amounts and strand them in the old currency, so they lock it too.
  */
 export async function isSchoolFinanciallyActivated(
   client: CurrencyClient,
   schoolId: string,
 ): Promise<boolean> {
   const db = client as any;
-  const count = async (delegate: any) =>
-    delegate?.count ? delegate.count({ where: { schoolId } }) : 0;
+  const count = async (delegate: any, where: Record<string, unknown> = { schoolId }) =>
+    delegate?.count ? delegate.count({ where }) : 0;
 
-  const [invoiceCount, paymentCount, walletTransactionCount, journalCount] = await Promise.all([
+  const counts = await Promise.all([
     count(db.feeInvoices),
     count(db.feePayments),
+    count(db.feePaymentIntents),
+    count(db.feeAdjustments),
+    count(db.feeStudentCredits),
+    count(db.feeStructures),
+    count(db.studentFees),
     count(db.walletTransactions),
+    count(db.walletTopUpIntents),
+    count(db.studentWallets, { schoolId, balance: { not: 0 } }),
     count(db.ledgerJournal),
+    count(db.financeExpense),
+    count(db.financePurchase),
+    count(db.financePurchasePayment),
+    count(db.financePurchaseReturn),
+    count(db.payrollRun),
+    count(db.salaryStructure),
+    count(db.cafeteriaOrders),
+    count(db.cafeteriaItems),
+    count(db.onlinePayments),
   ]);
 
-  return [invoiceCount, paymentCount, walletTransactionCount, journalCount].some(
-    (value) => Number(value) > 0,
-  );
+  return counts.some((value) => Number(value) > 0);
 }
 
 export async function assertSchoolCurrencyChangeAllowed(

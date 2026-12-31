@@ -26,13 +26,22 @@ export type Expense = {
   requiresApproval?: boolean;
   currency?: string;
   createdAt?: string;
+  reversedAt?: string | null;
+  reversalReason?: string | null;
+  warningAr?: string | null;
 };
 
 export type ExpenseTotals = {
   total?: MoneyValue;
   grandTotal?: MoneyValue;
+  postedTotal?: MoneyValue;
+  totalLabelAr?: string;
   pendingTotal?: MoneyValue;
+  pendingCount?: number;
   approvedTotal?: MoneyValue;
+  rejectedTotal?: MoneyValue;
+  reversedTotal?: MoneyValue;
+  reversedCount?: number;
   count?: number;
   byCategory?: CategoryTotal[] | Record<string, MoneyValue>;
 };
@@ -50,6 +59,7 @@ export type CreateExpensePayload = {
   paymentMethod: string;
   description?: string;
   requiresApproval?: boolean;
+  idempotencyKey?: string;
 };
 
 export type SalaryLine = {
@@ -66,6 +76,7 @@ export type SalaryStructure = {
   allowances: SalaryLine[];
   deductions: SalaryLine[];
   netMonthly: MoneyValue;
+  excessDeduction?: MoneyValue;
   currency: string;
   isActive: boolean;
 };
@@ -92,7 +103,12 @@ export type PayrollRunItem = {
   allowances: MoneyValue | SalaryLine[];
   deductions: MoneyValue | SalaryLine[];
   absenceDeduction: MoneyValue;
+  grossPay?: MoneyValue;
+  totalDeductions?: MoneyValue;
+  excessDeduction?: MoneyValue;
   netPay: MoneyValue;
+  manuallyEdited?: boolean;
+  note?: string | null;
 };
 
 export type PayrollRun = {
@@ -101,8 +117,14 @@ export type PayrollRun = {
   month: number;
   status: string;
   totalNet: MoneyValue;
+  grossTotal?: MoneyValue;
+  deductionsTotal?: MoneyValue;
+  excessDeductionTotal?: MoneyValue;
+  itemCount?: number;
   currency?: string;
   items?: PayrollRunItem[];
+  reversedAt?: string | null;
+  reversalReason?: string | null;
   createdAt?: string;
   approvedAt?: string | null;
   paidAt?: string | null;
@@ -130,6 +152,9 @@ export type Supplier = {
   phone?: string | null;
   purchasesCount?: number;
   unpaidTotal?: number;
+  unpaidLabelAr?: string;
+  orderedTotal?: number;
+  orderedLabelAr?: string;
 };
 
 export type Purchase = {
@@ -146,11 +171,26 @@ export type Purchase = {
   receivedAt?: string | null;
   paidAt?: string | null;
   createdAt?: string;
+  paidAmount?: MoneyValue;
+  returnedAmount?: MoneyValue;
+  netAmount?: MoneyValue;
+  outstandingAmount?: MoneyValue;
+  cancelledAt?: string | null;
+  cancelReason?: string | null;
 };
 
 export type PurchasesResponse = {
   items: Purchase[];
-  totals?: { total?: MoneyValue; unpaidTotal?: MoneyValue; count?: number };
+  totals?: {
+    total?: MoneyValue;
+    totalLabelAr?: string;
+    unpaidTotal?: MoneyValue;
+    outstandingTotal?: MoneyValue;
+    outstandingLabelAr?: string;
+    orderedTotal?: MoneyValue;
+    orderedLabelAr?: string;
+    count?: number;
+  };
   currency?: string;
 };
 
@@ -163,6 +203,7 @@ export type CreatePurchasePayload = {
   description?: string;
   status?: string;
   paymentMethod?: string;
+  idempotencyKey?: string;
 };
 
 export type CategoryTotal = {
@@ -174,6 +215,17 @@ export type CategoryTotal = {
   amount?: MoneyValue;
 };
 
+export type IncomeStatementBasis = {
+  basis: 'CASH_OPERATING' | 'ACCRUAL_LEDGER';
+  labelAr: string;
+  revenue: { total: MoneyValue; byCategory?: CategoryTotal[] | Record<string, MoneyValue> };
+  expenses: { total: MoneyValue; byCategory?: CategoryTotal[] | Record<string, MoneyValue> };
+  payroll?: { total: MoneyValue; labelAr?: string };
+  purchases?: { total: MoneyValue; labelAr?: string };
+  byAccountCode?: Record<string, MoneyValue>;
+  net: MoneyValue;
+};
+
 export type IncomeStatement = {
   from?: string;
   to?: string;
@@ -183,6 +235,9 @@ export type IncomeStatement = {
   payroll: { total: MoneyValue };
   purchases: { total: MoneyValue };
   netProfit: MoneyValue;
+  netProfitLabelAr?: string;
+  cashBasis?: IncomeStatementBasis;
+  accrualBasis?: IncomeStatementBasis;
   ledger: {
     postedJournals: number;
     skippedPostings: { sourceType: string; sourceId: string; reason: string }[];

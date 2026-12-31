@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { LedgerService } from './ledger.service';
 
 describe('LedgerService journal writer', () => {
@@ -170,8 +171,8 @@ describe('LedgerService journal writer', () => {
     expect(prismaMock.ledgerPosting.createMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: [
-          expect.objectContaining({ lineNo: 1, direction: 'DEBIT', amount: 100, accountId: 'acc-1' }),
-          expect.objectContaining({ lineNo: 2, direction: 'CREDIT', amount: 100, accountId: 'acc-2' }),
+          expect.objectContaining({ lineNo: 1, direction: 'DEBIT', amount: new Prisma.Decimal(100), accountId: 'acc-1' }),
+          expect.objectContaining({ lineNo: 2, direction: 'CREDIT', amount: new Prisma.Decimal(100), accountId: 'acc-2' }),
         ],
       }),
     );
@@ -393,7 +394,7 @@ describe('LedgerService journal writer', () => {
           totalDebit: '100.00',
           totalCredit: '100.00',
           sourceIdempotencyKey: 'idem-1',
-          requestHash: 'hash-1',
+          requestHash: null,
           reversalOfJournalId: null,
           auditMeta: null,
           createdBy: 'user-1',
@@ -406,12 +407,29 @@ describe('LedgerService journal writer', () => {
       return null;
     });
 
+    prismaMock.ledgerAccount.findFirst.mockImplementation(({ where }: any) => ({
+      id: where.code === '1100' ? 'acc-1' : 'acc-2',
+      schoolId: 'school-1',
+      code: where.code,
+      name: 'Account',
+      nameAr: null,
+      type: 'ASSET',
+      normalBalance: 'DEBIT',
+      parentAccountId: null,
+      isActive: true,
+    }));
+    prismaMock.ledgerPosting.findMany.mockResolvedValue([
+      { accountId: 'acc-1', direction: 'DEBIT', amount: '100.00', studentId: null, invoiceId: null, walletId: null, cafeteriaOrderId: null },
+      { accountId: 'acc-2', direction: 'CREDIT', amount: '100.00', studentId: null, invoiceId: null, walletId: null, cafeteriaOrderId: null },
+    ]);
+
     const journal = await service.createJournal({
       schoolId: 'school-1',
       journalDate: new Date('2026-04-28T00:00:00.000Z'),
       sourceType: 'FEE',
       sourceId: 'source-1',
       sourceEventType: 'PAYMENT',
+      currency: 'EGP',
       lines: [
         { accountCode: '1100', direction: 'DEBIT', amount: 100 },
         { accountCode: '1200', direction: 'CREDIT', amount: 100 },
@@ -611,8 +629,8 @@ describe('LedgerService journal writer', () => {
     expect(prismaMock.ledgerPosting.createMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: [
-          expect.objectContaining({ direction: 'CREDIT', amount: 100 }),
-          expect.objectContaining({ direction: 'DEBIT', amount: 100 }),
+          expect.objectContaining({ direction: 'CREDIT', amount: new Prisma.Decimal(100) }),
+          expect.objectContaining({ direction: 'DEBIT', amount: new Prisma.Decimal(100) }),
         ],
       }),
     );

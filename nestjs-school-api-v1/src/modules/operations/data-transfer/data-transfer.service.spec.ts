@@ -12,6 +12,8 @@ function mockPrisma() {
     teachers: { findMany: jest.fn().mockResolvedValue([]) },
     classAttendance: { findMany: jest.fn().mockResolvedValue([]) },
     feeInvoices: { findMany: jest.fn().mockResolvedValue([]) },
+    schoolSettings: { findUnique: jest.fn().mockResolvedValue({ timezone: 'Africa/Cairo' }) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     grades: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn(async (fn: any) => fn({})),
   } as any;
@@ -78,7 +80,7 @@ describe('DataTransferService', () => {
     await service.exportData('fees', SCHOOL, { overdueOnly: true });
     const feeWhere = prisma.feeInvoices.findMany.mock.calls[0][0].where;
     expect(feeWhere.schoolId).toBe(SCHOOL);
-    expect(feeWhere.balanceAmount).toEqual({ gt: 0 });
+    expect(feeWhere.id).toEqual({ in: [] });
     await service.exportData('grades', SCHOOL);
     expect(prisma.grades.findMany.mock.calls[0][0].where.schoolId).toBe(SCHOOL);
     await service.exportData('attendance', SCHOOL);

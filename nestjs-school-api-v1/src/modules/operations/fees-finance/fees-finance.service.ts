@@ -23,6 +23,19 @@ import {
 import { AppLoggerService } from '../../../logger/logger.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { originalInvoiceAmount } from './finance-invoice-amount';
+import {
+  FINANCE_DEFINITIONS,
+  collectedInPeriod,
+  obligationsSql,
+  outstandingTotal,
+  overdueSummary,
+  reportCurrency,
+  resolveSchoolTimeZone,
+  schoolDayWindow,
+  schoolWindowFor,
+  schoolWindowForDate,
+  studentCreditTotal,
+} from '../../../common/finance/finance-definitions';
 import { FeeStructureScopeDto } from './dto';
 import type {
   CloseDayDto,
@@ -107,6 +120,438 @@ export class FeesFinanceService {
   ) {
     this.logger.setContext(FeesFinanceService.name);
   }
+
+  // =======================================================================
+  // Shared finance helpers (one definition per number — see
+  // common/finance/finance-definitions.ts)
+  // =======================================================================
+
+  /** Lock an invoice row inside a transaction (school-scoped). */
+  async lockInvoiceRow(tx: any, invoiceId: string, schoolId: string) {
+    if (typeof tx.$queryRaw === 'function') {
+      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${invoiceId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
+    }
+  }
+
+  /**
+   * Distribute an adjustment over the invoice installments so the invoice
+   * balance and the installment balances can never contradict each other.
+   * Credit reduces the earliest-due unpaid installments first (overdue
+   * drops first); debit increases the latest unpaid installment, or opens
+   * a new collectible installment when everything was already paid.
+   * Returns how much was applied to installments.
+   */
+  async distributeAdjustmentToInstallments(
+    tx: any,
+    invoice: any,
+    type: 'Credit' | 'Debit',
+    amount: number,
+    effectiveDate: Date,
+    schoolId: string,
+  ): Promise<number> {
+    const installments = await tx.feeInstallments.findMany({
+      where: { schoolId, invoiceId: invoice.id },
+      orderBy: [{ dueDate: 'asc' }, { sequenceNo: 'asc' }],
+    });
+    if (!installments.length) {
+      // No-installment invoice: the invoice balance itself is the
+      // obligation. A debit on a fully-paid no-installment invoice opens
+      // one collectible installment so it can actually be collected.
+      if (type === 'Debit' && this.decimalToNumber(invoice.balanceAmount) <= 0) {
+        const due = effectiveDate > invoice.dueDate ? effectiveDate : invoice.dueDate;
+        await tx.feeInstallments.create({
+          data: {
+            schoolId,
+            invoiceId: invoice.id,
+            sequenceNo: 1,
+            amount: this.toDecimal(amount),
+            paidAmount: this.toDecimal(0),
+            balance: this.toDecimal(amount),
+            dueDate: this.startOfDay(due),
+            status: FeeInstallmentStatus.Open,
+          },
+        });
+        return amount;
+      }
+      return 0;
+    }
+    if (type === 'Credit') {
+      let remaining = this.toMoney(amount);
+      let applied = 0;
+      for (const inst of installments) {
+        if (remaining <= 0) break;
+        const balance = this.decimalToNumber(inst.balance);
+        if (balance <= 0) continue;
+        const reduceBy = Math.min(balance, remaining);
+        const nextBalance = this.toMoney(balance - reduceBy);
+        const paid = this.decimalToNumber(inst.paidAmount);
+        await tx.feeInstallments.update({
+          where: { id: inst.id },
+          data: {
+            amount: this.toDecimal(this.toMoney(paid + nextBalance)),
+            balance: this.toDecimal(nextBalance),
+            status: this.determineInstallmentStatus(
+              nextBalance,
+              paid,
+              inst.dueDate,
+              this.startOfDay(new Date()),
+            ),
+          },
+        });
+        applied = this.toMoney(applied + reduceBy);
+        remaining = this.toMoney(remaining - reduceBy);
+      }
+      return applied;
+    }
+    // Debit
+    const unpaid = installments.filter((i: any) => this.decimalToNumber(i.balance) > 0);
+    if (unpaid.length) {
+      const target = unpaid[unpaid.length - 1];
+      const nextBalance = this.toMoney(this.decimalToNumber(target.balance) + amount);
+      const paid = this.decimalToNumber(target.paidAmount);
+      await tx.feeInstallments.update({
+        where: { id: target.id },
+        data: {
+          amount: this.toDecimal(this.toMoney(paid + nextBalance)),
+          balance: this.toDecimal(nextBalance),
+          status: this.determineInstallmentStatus(
+            nextBalance,
+            paid,
+            target.dueDate,
+            this.startOfDay(new Date()),
+          ),
+        },
+      });
+      return amount;
+    }
+    const maxSequence = installments.reduce(
+      (max: number, i: any) => Math.max(max, i.sequenceNo || 0),
+      0,
+    );
+    const due = effectiveDate > new Date() ? effectiveDate : this.startOfDay(new Date());
+    await tx.feeInstallments.create({
+      data: {
+        schoolId,
+        invoiceId: invoice.id,
+        sequenceNo: maxSequence + 1,
+        amount: this.toDecimal(amount),
+        paidAmount: this.toDecimal(0),
+        balance: this.toDecimal(amount),
+        dueDate: this.startOfDay(due),
+        status: FeeInstallmentStatus.Open,
+      },
+    });
+    return amount;
+  }
+
+  /**
+   * Record a visible student credit (رصيد دائن) with its ledger journal.
+   * Idempotent by sourceKey: replaying the same source never doubles it.
+   * debitMappingKey/debitFallback name the account the money came from.
+   */
+  async createStudentCredit(
+    tx: any,
+    input: {
+      schoolId: string;
+      studentId: string;
+      amount: number;
+      currency: string;
+      sourceType: string;
+      sourceId?: string | null;
+      sourceKey: string;
+      reason: string;
+      user?: any;
+      debitMappingKey: string;
+      debitFallbackCode: string;
+      auditMeta?: Record<string, unknown>;
+    },
+  ) {
+    const amount = this.toMoney(input.amount);
+    if (amount <= 0) return null;
+    const existing = await tx.feeStudentCredits.findFirst({
+      where: { schoolId: input.schoolId, sourceKey: input.sourceKey },
+    });
+    if (existing) return existing;
+    const credit = await tx.feeStudentCredits.create({
+      data: {
+        schoolId: input.schoolId,
+        studentId: input.studentId,
+        amount: this.toDecimal(amount),
+        remainingAmount: this.toDecimal(amount),
+        currency: input.currency,
+        status: 'OPEN',
+        sourceType: input.sourceType,
+        sourceId: input.sourceId ?? null,
+        sourceKey: input.sourceKey,
+        reason: input.reason,
+        createdBy: input.user?.id ?? null,
+        auditMeta: {
+          action: 'STUDENT_CREDIT_CREATED',
+          sourceType: input.sourceType,
+          at: new Date().toISOString(),
+          byUserId: input.user?.id ?? null,
+          ...(input.auditMeta || {}),
+        },
+      },
+    });
+    const debitCode = await this.resolveMappedLedgerCode(
+      tx,
+      input.schoolId,
+      input.debitMappingKey,
+      input.debitFallbackCode,
+      `Student credit source account mapping is missing for credit ${credit.id}`,
+    );
+    const creditCode = await this.resolveMappedLedgerCode(
+      tx,
+      input.schoolId,
+      'STUDENT_CREDIT',
+      '2150',
+      `Student credit liability mapping is missing for credit ${credit.id}`,
+    );
+    await this.ensureLedgerAccounts(tx, input.schoolId, [debitCode, creditCode]);
+    try {
+      await this.ledgerService.createJournal(
+        {
+          schoolId: input.schoolId,
+          journalDate: new Date(),
+          sourceType: 'FeeStudentCredit',
+          sourceId: credit.id,
+          sourceEventType: 'CREATED',
+          description: `رصيد دائن للطالب: ${input.reason}`,
+          sourceIdempotencyKey: `ledger:fee-student-credit-created:${credit.id}`,
+          createdBy: input.user?.id ?? null,
+          lines: [
+            {
+              accountCode: debitCode,
+              direction: 'DEBIT',
+              amount,
+              studentId: input.studentId,
+              memo: input.reason,
+            },
+            {
+              accountCode: creditCode,
+              direction: 'CREDIT',
+              amount,
+              studentId: input.studentId,
+              memo: input.reason,
+            },
+          ],
+        },
+        tx,
+      );
+    } catch (error) {
+      await this.handleLedgerFailure(tx, input.schoolId, 'فشل ترحيل قيد الرصيد الدائن للطالب', error);
+    }
+    return credit;
+  }
+
+  /** Snapshot the invoice state right after a payment, for reprints. */
+  async snapshotPaymentReceipt(tx: any, paymentId: string, invoiceId: string, schoolId: string) {
+    const invoice = await tx.feeInvoices.findFirst({
+      where: { id: invoiceId, schoolId },
+      select: { totalAmount: true, paidAmount: true, balanceAmount: true },
+    });
+    if (!invoice) return;
+    await tx.feePayments.updateMany({
+      where: { id: paymentId, schoolId },
+      data: {
+        invoiceTotalAfterAmount: invoice.totalAmount,
+        invoicePaidAfterAmount: invoice.paidAmount,
+        invoiceBalanceAfterAmount: invoice.balanceAmount,
+      },
+    });
+  }
+
+  /**
+   * Void an invoice (activity cancellation / consent rejection): reverse
+   * its ledger journals and turn any net paid amount into a visible
+   * student credit / documented refund balance. Unpaid balance simply
+   * disappears with the void; it is never left collectible.
+   */
+  async voidInvoiceWithStudentCredit(
+    tx: any,
+    input: {
+      invoiceId: string;
+      schoolId: string;
+      user?: any;
+      reason: string;
+      sourceType: string;
+    },
+  ) {
+    await this.lockInvoiceRow(tx, input.invoiceId, input.schoolId);
+    const invoice = await tx.feeInvoices.findFirst({
+      where: { id: input.invoiceId, schoolId: input.schoolId },
+    });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    if (invoice.isVoided) return { invoice, studentCredit: null, alreadyVoided: true };
+    const netPaid = this.toMoney(
+      this.decimalToNumber(invoice.paidAmount),
+    );
+    const updated = await tx.feeInvoices.update({
+      where: { id: invoice.id },
+      data: {
+        isVoided: true,
+        isClosed: true,
+        isLocked: true,
+        voidedAt: new Date(),
+        voidedBy: input.user?.id ?? null,
+        voidReason: input.reason,
+      },
+    });
+    await this.tryReverseInvoiceLedgerJournal(tx, {
+      invoice: updated,
+      user: input.user,
+      schoolId: input.schoolId,
+      sourceEventType: 'CANCELLED',
+      reason: input.reason,
+    });
+    let studentCredit: any = null;
+    if (netPaid > 0) {
+      const currency =
+        invoice.currency || (await resolveSchoolCurrency(tx, input.schoolId));
+      studentCredit = await this.createStudentCredit(tx, {
+        schoolId: input.schoolId,
+        studentId: invoice.studentId,
+        amount: netPaid,
+        currency,
+        sourceType: input.sourceType,
+        sourceId: invoice.id,
+        sourceKey: `${input.sourceType.toLowerCase()}:${invoice.id}`,
+        reason: input.reason,
+        user: input.user,
+        // After reversing the invoice journal the receivable carries a
+        // credit balance equal to what was paid; move it to the student
+        // credit liability so it is visible and refundable.
+        debitMappingKey: 'STUDENT_RECEIVABLE',
+        debitFallbackCode: '1400',
+        auditMeta: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber },
+      });
+    }
+    return { invoice: updated, studentCredit, alreadyVoided: false };
+  }
+
+  /** Public wrapper so activity/opening flows post the same invoice journal. */
+  async postInvoiceCreatedJournal(
+    tx: any,
+    input: {
+      invoice: any;
+      user?: any;
+      schoolId: string;
+      revenueMappingKey?: string;
+      revenueFallbackCode?: string;
+    },
+  ) {
+    return this.tryCreateInvoiceLedgerJournal(tx, {
+      invoice: input.invoice,
+      structure: {},
+      user: input.user,
+      schoolId: input.schoolId,
+      revenueMappingKey: input.revenueMappingKey,
+      revenueFallbackCode: input.revenueFallbackCode,
+    });
+  }
+  /** Academic year for a student at a reference date (placement first). */
+  async resolveStudentAcademicYearId(tx: any, schoolId: string, studentId: string, ref: Date) {
+    const placement = await tx.studentAcademicYears.findFirst({
+      where: {
+        schoolId,
+        studentId,
+        academicYearId: { not: null },
+        academicYears: { startDate: { lte: ref }, endDate: { gte: ref }, deletedAt: null },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { academicYearId: true },
+    });
+    if (placement?.academicYearId) return placement.academicYearId;
+    const year = await tx.academicYears.findFirst({
+      where: { schoolId, startDate: { lte: ref }, endDate: { gte: ref }, deletedAt: null },
+      orderBy: { startDate: 'desc' },
+      select: { id: true },
+    });
+    if (year) return year.id;
+    const latestPlacement = await tx.studentAcademicYears.findFirst({
+      where: { schoolId, studentId, academicYearId: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      select: { academicYearId: true },
+    });
+    return latestPlacement?.academicYearId ?? null;
+  }
+
+  /**
+   * Activity fee invoice: journal-backed, carries academicYearId so it
+   * appears in the student file, and a voided invoice is never revived —
+   * re-registration issues a new versioned invoice.
+   */
+  async ensureActivityFeeInvoice(tx: any, schoolId: string, activity: any, studentId: string) {
+    if (Number(activity.feeAmount) <= 0) return null;
+    const baseKey = `activity:${activity.id}:${studentId}`;
+    if (typeof tx.$queryRaw === 'function') {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`activity-invoice:${schoolId}:${baseKey}`}))`;
+    }
+    const priors = await tx.feeInvoices.findMany({
+      where: { schoolId, generationKey: { startsWith: baseKey } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const active = priors.find((row: any) => !row.isVoided);
+    if (active) return active.id;
+    const version = priors.length + 1;
+    const generationKey = version === 1 ? baseKey : `${baseKey}:v${version}`;
+    const currency = await resolveSchoolCurrency(tx, schoolId);
+    const win = await schoolWindowFor(tx, schoolId);
+    const issue = win.dateOnly;
+    const start = activity.startDate
+      ? new Date(`${new Date(activity.startDate).toISOString().slice(0, 10)}T00:00:00.000Z`)
+      : null;
+    const due = start ?? new Date(issue.getTime() + 14 * 864e5);
+    const dueDate = due < issue ? issue : due;
+    const academicYearId = await this.resolveStudentAcademicYearId(
+      tx,
+      schoolId,
+      studentId,
+      start ?? issue,
+    );
+    const fee = Number(activity.feeAmount);
+    const invoice = await tx.feeInvoices.create({
+      data: {
+        schoolId,
+        studentId,
+        academicYearId,
+        generationKey,
+        currency,
+        invoiceNumber:
+          `ACT-${activity.id.slice(0, 8)}-${studentId.slice(0, 8)}${version > 1 ? `-V${version}` : ''}`.toUpperCase(),
+        title: `رسوم نشاط: ${activity.nameAr || activity.name}`,
+        totalAmount: activity.feeAmount,
+        balanceAmount: activity.feeAmount,
+        issueDate: issue,
+        dueDate,
+        financialIdentitySnapshot: {
+          grossAmount: fee,
+          source: 'activity',
+          activityId: activity.id,
+          version,
+        },
+      },
+    });
+    await tx.feeInstallments.create({
+      data: {
+        schoolId,
+        invoiceId: invoice.id,
+        sequenceNo: 1,
+        amount: activity.feeAmount,
+        balance: activity.feeAmount,
+        dueDate,
+      },
+    });
+    await this.postInvoiceCreatedJournal(tx, {
+      invoice,
+      schoolId,
+      revenueMappingKey: 'ACTIVITY_REVENUE',
+      revenueFallbackCode: '3300',
+    });
+    return invoice.id;
+  }
+
   async createStructure(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     const scope = await this.validateStructureScope(dto, scopedSchoolId);
@@ -360,6 +805,62 @@ export class FeesFinanceService {
   }
   async generateInvoices(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
+    // Idempotency registry: same key + same payload replays safely, same
+    // key + different payload is a conflict. The claim row is written
+    // before generation so concurrent retries serialize on it.
+    let generationRequest: any = null;
+    if (dto.idempotencyKey) {
+      const requestHash = this.hashText(
+        JSON.stringify({
+          structureId: dto.structureId ?? null,
+          academicYearId: dto.academicYearId ?? null,
+          paymentOptionId: dto.paymentOptionId ?? null,
+          termIds: [...(dto.termIds || []), ...(dto.termId ? [dto.termId] : [])].sort(),
+          gradeLevelId: dto.gradeLevelId ?? null,
+          classId: dto.classId ?? null,
+          studentIds: [...(dto.studentIds || [])].sort(),
+          issueDate: dto.issueDate ?? null,
+          dueDate: dto.dueDate ?? null,
+          applySiblingDiscounts: dto.applySiblingDiscounts !== false,
+        }),
+      );
+      generationRequest = await this.prisma.$transaction(async (tx) => {
+        if (typeof tx.$executeRaw === 'function') {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fee-generation-idem:${scopedSchoolId}:${dto.idempotencyKey}`}, 0))`;
+        }
+        const existing = await tx.feeInvoiceGenerationRequests.findFirst({
+          where: { schoolId: scopedSchoolId, idempotencyKey: dto.idempotencyKey },
+        });
+        if (existing) {
+          if (existing.requestHash !== requestHash) {
+            throw new ConflictException(
+              'مفتاح عدم التكرار مستخدم لطلب توليد مختلف؛ لم تُولّد فواتير جديدة',
+            );
+          }
+          return existing;
+        }
+        return tx.feeInvoiceGenerationRequests.create({
+          data: {
+            schoolId: scopedSchoolId,
+            idempotencyKey: dto.idempotencyKey,
+            requestHash,
+            createdBy: user?.id ?? null,
+          },
+        });
+      });
+      if (generationRequest?.result) {
+        return { ...(generationRequest.result as any), idempotentReplay: true };
+      }
+    }
+    const finishGeneration = async (result: any) => {
+      if (generationRequest?.id) {
+        await this.prisma.feeInvoiceGenerationRequests.update({
+          where: { id: generationRequest.id },
+          data: { result },
+        });
+      }
+      return result;
+    };
     const selectedStructure = dto.structureId
       ? await this.prisma.feeStructures.findFirst({
           where: { id: dto.structureId, schoolId: scopedSchoolId, isActive: true },
@@ -821,6 +1322,9 @@ export class FeesFinanceService {
                       siblingStudentIds: siblingEval.siblingStudentIds,
                       grossAmount: siblingEval.grossAmount,
                       discountAmount: siblingEval.discountAmount,
+                      appliedToInvoiceAmount: discountAmount,
+                      appliedToInstallmentsAmount: discountAmount,
+                      excessCreditAmount: 0,
                       netAmount: siblingEval.netAmount,
                       appliedAt: new Date().toISOString(),
                       byUserId: user?.id || null,
@@ -835,8 +1339,8 @@ export class FeesFinanceService {
                 });
                 // The original gross is snapshotted and journaled above; the
                 // invoice projection must reflect the separate discount event.
-                await tx.feeInvoices.update({
-                  where: { id: invoice.id },
+                await tx.feeInvoices.updateMany({
+                  where: { id: invoice.id, schoolId: scopedSchoolId },
                   data: { totalAmount: this.toDecimal(netBalance) },
                 });
               }
@@ -872,7 +1376,7 @@ export class FeesFinanceService {
           requestedCompatibilityByKey,
         );
         if (persistedRows.length === expectedCount) {
-          return { generated: created, existing, structureId: structure.id };
+          return finishGeneration({ generated: created, existing, structureId: structure.id });
         }
         if (attempt === MAX_INVOICE_GENERATION_ATTEMPTS - 1) {
           throw new ConflictException(
@@ -889,7 +1393,7 @@ export class FeesFinanceService {
           requestedCompatibilityByKey,
         );
         if (persistedRows.length === expectedCount) {
-          return { generated: 0, existing: expectedCount, structureId: structure.id };
+          return finishGeneration({ generated: 0, existing: expectedCount, structureId: structure.id });
         }
         if (attempt === MAX_INVOICE_GENERATION_ATTEMPTS - 1) {
           throw new ConflictException(
@@ -1110,16 +1614,25 @@ export class FeesFinanceService {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
+    const win = await schoolWindowFor(this.prisma, scopedSchoolId);
+    await this.assertDateNotClosed(win.dateOnly, scopedSchoolId, null, user?.id);
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${id}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
+      await this.lockInvoiceRow(tx, id, scopedSchoolId);
       const invoice = await tx.feeInvoices.findFirst({ where: { id, schoolId: scopedSchoolId } });
       if (!invoice) throw new NotFoundException('Invoice not found');
-      this.ensureInvoiceWritable(invoice);
+      if (invoice.isVoided || invoice.isLocked) {
+        throw new BadRequestException('لا يمكن إعفاء فاتورة ملغاة أو مقفلة');
+      }
       const waiveAmount = this.toMoney(dto.amount);
+      if (!(waiveAmount > 0)) throw new BadRequestException('مبلغ الإعفاء يجب أن يكون أكبر من صفر');
       const invoiceBalance = this.decimalToNumber(invoice.balanceAmount);
       if (waiveAmount > invoiceBalance) {
-        throw new BadRequestException('Waive amount cannot exceed invoice outstanding balance');
+        throw new BadRequestException('مبلغ الإعفاء أكبر من رصيد الفاتورة المستحق');
       }
+      const effectiveDate = win.dateOnly;
+      const appliedToInstallments = await this.distributeAdjustmentToInstallments(
+        tx, invoice, 'Credit', waiveAmount, effectiveDate, scopedSchoolId,
+      );
       const adjustment = await tx.feeAdjustments.create({
         data: {
           schoolId: scopedSchoolId,
@@ -1129,7 +1642,7 @@ export class FeesFinanceService {
           amount: this.toDecimal(waiveAmount),
           currency,
           reason: dto.reason,
-          effectiveDate: this.startOfDay(new Date()),
+          effectiveDate,
           createdBy: user?.id,
           auditMeta: {
             action: 'INVOICE_WAIVE',
@@ -1137,6 +1650,9 @@ export class FeesFinanceService {
             byUserId: user?.id || null,
             roles: this.toRoleList(user),
             at: new Date().toISOString(),
+            appliedToInvoiceAmount: waiveAmount,
+            appliedToInstallmentsAmount: appliedToInstallments,
+            excessCreditAmount: 0,
           },
         },
       });
@@ -1147,7 +1663,7 @@ export class FeesFinanceService {
         schoolId: scopedSchoolId,
       });
       await this.recomputeInvoiceState(tx, id, scopedSchoolId);
-      return { ...adjustment, currency };
+      return { ...adjustment, currency, appliedToInstallmentsAmount: appliedToInstallments };
     });
   }
   async regenerateInstallments(dto, user, schoolId) {
@@ -1346,24 +1862,63 @@ export class FeesFinanceService {
   async postPayment(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
-    await this.assertDateNotClosed(this.startOfDay(new Date()), scopedSchoolId);
-    const existing = await this.prisma.feePayments.findFirst({
-      where: { schoolId: scopedSchoolId, idempotencyKey: dto.idempotencyKey },
-    });
-    if (existing) return { ...existing, currency };
-    await this.ensureNoDuplicatePayment(scopedSchoolId, dto, user);
+    const win = await schoolWindowFor(this.prisma, scopedSchoolId);
+    const amount = this.toMoney(dto.amount);
+    if (!(amount > 0)) throw new BadRequestException('مبلغ الدفعة يجب أن يكون أكبر من صفر');
+    const normalizedAllocations = dto.allocations?.length
+      ? this.normalizeAllocations(dto.allocations)
+      : [];
+    const requestHash = this.hashText(
+      JSON.stringify({
+        invoiceId: dto.invoiceId,
+        studentId: dto.studentId,
+        amount,
+        method: dto.method,
+        referenceNo: dto.referenceNo?.trim() || null,
+        allocations: normalizedAllocations
+          .map((a) => `${a.installmentId}:${a.amount}`)
+          .sort(),
+      }),
+    );
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${dto.invoiceId}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
+      // Serialize retries of the same idempotency key, then the invoice.
+      if (typeof tx.$executeRaw === 'function') {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fee-payment-idem:${scopedSchoolId}:${dto.idempotencyKey}`}, 0))`;
+      }
+      const existing = await tx.feePayments.findFirst({
+        where: { schoolId: scopedSchoolId, idempotencyKey: dto.idempotencyKey },
+      });
+      if (existing) {
+        const meta =
+          existing.auditMeta && typeof existing.auditMeta === 'object'
+            ? (existing.auditMeta as any)
+            : {};
+        const samePayload = meta.requestHash
+          ? meta.requestHash === requestHash
+          : existing.invoiceId === dto.invoiceId &&
+            existing.studentId === dto.studentId &&
+            this.decimalToNumber(existing.amount) === amount &&
+            existing.method === dto.method &&
+            (existing.referenceNo || null) === (dto.referenceNo?.trim() || null);
+        if (!samePayload) {
+          throw new ConflictException(
+            'مفتاح عدم التكرار مستخدم لدفعة مختلفة؛ لم تُسجل دفعة جديدة',
+          );
+        }
+        return { ...existing, currency: existing.currency || currency, idempotentReplay: true };
+      }
+      await this.assertDateNotClosed(win.dateOnly, scopedSchoolId, tx, user?.id);
+      await this.lockInvoiceRow(tx, dto.invoiceId, scopedSchoolId);
       const invoice = await tx.feeInvoices.findFirst({
         where: { id: dto.invoiceId, studentId: dto.studentId, schoolId: scopedSchoolId },
       });
       if (!invoice) throw new NotFoundException('Invoice not found for selected student');
       this.ensureInvoiceWritable(invoice);
-      const paymentAmount = this.toMoney(dto.amount);
       const currentBalance = this.decimalToNumber(invoice.balanceAmount);
-      if (paymentAmount > currentBalance) {
-        throw new BadRequestException('Payment amount exceeds invoice outstanding balance');
+      if (amount > currentBalance) {
+        throw new BadRequestException('مبلغ الدفعة أكبر من رصيد الفاتورة المستحق');
       }
+      await this.ensureNoDuplicatePayment(scopedSchoolId, dto, user, tx);
       const receiptNumber = await this.generateReceiptNumber(tx, scopedSchoolId);
       const payment = await tx.feePayments.create({
         data: {
@@ -1372,10 +1927,10 @@ export class FeesFinanceService {
           studentId: dto.studentId,
           paymentDate: new Date(),
           receiptNumber,
-          amount: this.toDecimal(paymentAmount),
+          amount: this.toDecimal(amount),
           currency,
           method: dto.method,
-          referenceNo: dto.referenceNo,
+          referenceNo: dto.referenceNo?.trim() || null,
           note: dto.note,
           idempotencyKey: dto.idempotencyKey,
           receivedByUserId: user?.id,
@@ -1385,6 +1940,7 @@ export class FeesFinanceService {
             roles: this.toRoleList(user),
             referenceNo: dto.referenceNo || null,
             idempotencyKey: dto.idempotencyKey,
+            requestHash,
             note: dto.note || null,
             postedAt: new Date().toISOString(),
           },
@@ -1401,12 +1957,14 @@ export class FeesFinanceService {
         tx,
         invoice.id,
         payment.id,
-        paymentAmount,
-        dto.allocations || [],
+        amount,
+        normalizedAllocations,
         scopedSchoolId,
       );
       await this.recomputeInvoiceState(tx, invoice.id, scopedSchoolId);
-      return { ...payment, currency };
+      await this.snapshotPaymentReceipt(tx, payment.id, invoice.id, scopedSchoolId);
+      const saved = await tx.feePayments.findFirst({ where: { id: payment.id } });
+      return { ...(saved || payment), currency };
     });
   }
   async getReceipt(paymentId, user, schoolId) {
@@ -1414,11 +1972,12 @@ export class FeesFinanceService {
     const payment = await this.prisma.feePayments.findFirst({
       where: { id: paymentId, schoolId: scopedSchoolId },
       include: {
-        invoice: true,
+        invoice: { include: { adjustments: true } },
         allocations: {
           include: { installment: true },
           orderBy: { installment: { sequenceNo: 'asc' } },
         },
+        reversals: { orderBy: { createdAt: 'asc' } },
       },
     });
     if (!payment) throw new NotFoundException('الإيصال غير موجود');
@@ -1431,6 +1990,68 @@ export class FeesFinanceService {
       }),
     ]);
     const identity = identityMap.get(payment.studentId);
+    const amount = this.decimalToNumber(payment.amount);
+    const reversedAmount = this.decimalToNumber(payment.reversedAmount);
+    const netAmount = this.toMoney(amount - reversedAmount);
+    const reversalStatus =
+      reversedAmount <= 0
+        ? 'NONE'
+        : netAmount <= 0
+          ? 'FULLY_REVERSED'
+          : 'PARTIALLY_REVERSED';
+    const reversalStatusAr =
+      reversalStatus === 'FULLY_REVERSED'
+        ? 'معكوسة بالكامل — هذا الإيصال لم يعد ساريًا'
+        : reversalStatus === 'PARTIALLY_REVERSED'
+          ? `معكوسة جزئيًا بمبلغ ${reversedAmount.toFixed(2)} — الصافي الساري ${netAmount.toFixed(2)}`
+          : 'سارية';
+    // Balance right after this payment: the stored snapshot. Legacy
+    // payments without a snapshot are reconstructed from events recorded
+    // up to the payment, never from today's balance.
+    let balanceAfter = payment.invoiceBalanceAfterAmount;
+    let paidAfter = payment.invoicePaidAfterAmount;
+    let totalAfter = payment.invoiceTotalAfterAmount;
+    let snapshotSource = 'snapshot';
+    if (balanceAfter === null || balanceAfter === undefined) {
+      snapshotSource = 'reconstructed';
+      const [priorPayments, priorReversals] = await Promise.all([
+        this.prisma.feePayments.findMany({
+          where: {
+            schoolId: scopedSchoolId,
+            invoiceId: payment.invoiceId,
+            createdAt: { lte: payment.createdAt },
+          },
+          select: { id: true, amount: true, createdAt: true },
+        }),
+        this.prisma.feePaymentReversals.findMany({
+          where: {
+            schoolId: scopedSchoolId,
+            invoiceId: payment.invoiceId,
+            createdAt: { lte: payment.createdAt },
+          },
+          select: { amount: true },
+        }),
+      ]);
+      const gross = originalInvoiceAmount(payment.invoice);
+      const adjustmentsUntil = (payment.invoice.adjustments || []).filter(
+        (a: any) => new Date(a.createdAt).getTime() <= new Date(payment.createdAt).getTime(),
+      );
+      const applied = (a: any) => {
+        const meta = a.auditMeta && typeof a.auditMeta === 'object' ? a.auditMeta : null;
+        return typeof meta?.appliedToInvoiceAmount === 'number'
+          ? meta.appliedToInvoiceAmount
+          : this.decimalToNumber(a.amount);
+      };
+      const total = gross
+        .plus(adjustmentsUntil.filter((a: any) => a.type === 'Debit').reduce((sum: any, a: any) => sum.plus(a.amount), new Prisma.Decimal(0)))
+        .minus(adjustmentsUntil.filter((a: any) => a.type === 'Credit').reduce((sum: any, a: any) => sum.plus(applied(a)), new Prisma.Decimal(0)));
+      const paid = priorPayments
+        .reduce((sum: any, row: any) => sum.plus(row.amount), new Prisma.Decimal(0))
+        .minus(priorReversals.reduce((sum: any, row: any) => sum.plus(row.amount), new Prisma.Decimal(0)));
+      totalAfter = total;
+      paidAfter = paid;
+      balanceAfter = total.minus(paid).lt(0) ? new Prisma.Decimal(0) : total.minus(paid);
+    }
     return {
       schoolName: school?.nameAr || school?.name || null,
       schoolNameEn: school?.name || null,
@@ -1440,9 +2061,15 @@ export class FeesFinanceService {
       studentCode: identity?.studentCode || null,
       studentNameAr: identity?.studentNameAr || null,
       invoiceTitle: payment.invoice.title,
-      invoiceTotalAmount: this.decimalToNumber(payment.invoice.totalAmount),
-      invoicePaidAmount: this.decimalToNumber(payment.invoice.paidAmount),
-      invoiceBalanceAfter: this.decimalToNumber(payment.invoice.balanceAmount),
+      // وقت الدفع (snapshot) — these never change on reprint.
+      invoiceTotalAmount: this.decimalToNumber(totalAfter),
+      invoicePaidAmount: this.decimalToNumber(paidAfter),
+      invoiceBalanceAfter: this.decimalToNumber(balanceAfter),
+      balanceAfterLabelAr: 'الرصيد المتبقي بعد هذه الدفعة وقت تسجيلها',
+      snapshotSource,
+      // الرصيد الحالي باسم مختلف صريح، لا يختلط بلقطة الإيصال.
+      invoiceBalanceNow: this.decimalToNumber(payment.invoice.balanceAmount),
+      invoiceBalanceNowLabelAr: 'رصيد الفاتورة الحالي اليوم (قد يختلف عن وقت الدفع)',
       paymentId: payment.id,
       receiptNumber: payment.receiptNumber,
       schoolId: payment.schoolId,
@@ -1451,8 +2078,18 @@ export class FeesFinanceService {
       studentId: payment.studentId,
       studentName: studentNameMap.get(payment.studentId) || 'Unknown Student',
       paymentDate: payment.paymentDate.toISOString(),
-      amount: this.decimalToNumber(payment.amount),
-      currency: await resolveSchoolCurrency(this.prisma, scopedSchoolId),
+      amount,
+      reversedAmount,
+      netAmount,
+      reversalStatus,
+      reversalStatusAr,
+      reversals: (payment.reversals || []).map((r: any) => ({
+        id: r.id,
+        amount: this.decimalToNumber(r.amount),
+        reason: r.reason,
+        reversedAt: r.createdAt.toISOString(),
+      })),
+      currency: payment.currency || (await resolveSchoolCurrency(this.prisma, scopedSchoolId)),
       method: payment.method,
       referenceNo: payment.referenceNo,
       note: payment.note,
@@ -1460,6 +2097,7 @@ export class FeesFinanceService {
         installmentId: item.installmentId,
         sequenceNo: item.installment.sequenceNo,
         amount: this.decimalToNumber(item.amount),
+        currency: item.currency || payment.currency || null,
       })),
       auditMeta: payment.auditMeta,
     };
@@ -1480,6 +2118,8 @@ export class FeesFinanceService {
       };
       user: any;
       schoolId: string;
+      revenueMappingKey?: string;
+      revenueFallbackCode?: string;
     },
   ): Promise<void> {
     const receivableCode = await this.resolveMappedLedgerCode(
@@ -1492,11 +2132,19 @@ export class FeesFinanceService {
     const revenueCode = await this.resolveMappedLedgerCode(
       tx,
       context.schoolId,
-      'TUITION_REVENUE',
-      '3100',
-      `Tuition revenue mapping is missing for fee invoice ${context.invoice.invoiceNumber}`,
+      context.revenueMappingKey || 'TUITION_REVENUE',
+      context.revenueFallbackCode || '3100',
+      `Revenue mapping is missing for fee invoice ${context.invoice.invoiceNumber}`,
     );
-    const requiredCodes = [receivableCode, revenueCode];
+    const grossAmount = this.decimalToNumber(context.invoice.totalAmount);
+    const vatSplit = await this.ledgerService.invoiceVatSplit(
+      tx, context.schoolId, context.invoice.studentId, new Prisma.Decimal(grossAmount),
+    );
+    const vatCode = vatSplit.vatAmount > 0
+      ? await this.resolveMappedLedgerCode(tx, context.schoolId, 'VAT_PAYABLE', '2200',
+          `VAT payable mapping is missing for fee invoice ${context.invoice.invoiceNumber}`)
+      : null;
+    const requiredCodes = vatCode ? [receivableCode, revenueCode, vatCode] : [receivableCode, revenueCode];
     await this.ensureLedgerAccounts(tx, context.schoolId, requiredCodes);
     const accounts = await tx.ledgerAccount.findMany({
       where: {
@@ -1546,13 +2194,26 @@ export class FeesFinanceService {
             {
               accountCode: revenueCode,
               direction: 'CREDIT',
-              amount: this.decimalToNumber(context.invoice.totalAmount),
+              // Revenue is net of VAT; the tax part is a liability.
+              amount: vatSplit.subtotal,
               studentId: context.invoice.studentId,
               invoiceId: context.invoice.id ?? null,
               termId: context.invoice.termId ?? null,
               classId: context.structure.classId ?? null,
-              memo: `Invoice ${context.invoice.invoiceNumber}`,
+              memo: `Invoice ${context.invoice.invoiceNumber} (إيراد صافي من الضريبة)`,
             },
+            ...(vatCode
+              ? [{
+                  accountCode: vatCode,
+                  direction: 'CREDIT' as const,
+                  amount: vatSplit.vatAmount,
+                  studentId: context.invoice.studentId,
+                  invoiceId: context.invoice.id ?? null,
+                  termId: context.invoice.termId ?? null,
+                  classId: context.structure.classId ?? null,
+                  memo: `Invoice ${context.invoice.invoiceNumber} (ضريبة قيمة مضافة مستحقة)`,
+                }]
+              : []),
           ],
         },
         tx,
@@ -1748,7 +2409,15 @@ export class FeesFinanceService {
           '3100',
           `Tuition revenue mapping is missing for fee adjustment ${context.adjustment.id}`,
         );
-    const requiredCodes = isCredit ? [offsetCode, receivableCode] : [receivableCode, offsetCode];
+    const adjustmentGross = this.decimalToNumber(context.adjustment.amount);
+    const vatSplit = await this.ledgerService.invoiceVatSplit(
+      tx, context.schoolId, context.adjustment.studentId, new Prisma.Decimal(adjustmentGross),
+    );
+    const vatCode = vatSplit.vatAmount > 0
+      ? await this.resolveMappedLedgerCode(tx, context.schoolId, 'VAT_PAYABLE', '2200',
+          `VAT payable mapping is missing for fee adjustment ${context.adjustment.id}`)
+      : null;
+    const requiredCodes = [...(isCredit ? [offsetCode, receivableCode] : [receivableCode, offsetCode]), ...(vatCode ? [vatCode] : [])];
     await this.ensureLedgerAccounts(tx, context.schoolId, requiredCodes);
     const accounts = await tx.ledgerAccount.findMany({
       where: {
@@ -1796,7 +2465,7 @@ export class FeesFinanceService {
                 {
                   accountCode: offsetCode,
                   direction: 'DEBIT',
-                  amount: this.decimalToNumber(context.adjustment.amount),
+                  amount: vatSplit.subtotal,
                   studentId: context.adjustment.studentId,
                   invoiceId: context.adjustment.invoiceId,
                   adjustmentId: context.adjustment.id,
@@ -1804,10 +2473,23 @@ export class FeesFinanceService {
                   classId,
                   memo: context.adjustment.reason,
                 },
+                ...(vatCode
+                  ? [{
+                      accountCode: vatCode,
+                      direction: 'DEBIT' as const,
+                      amount: vatSplit.vatAmount,
+                      studentId: context.adjustment.studentId,
+                      invoiceId: context.adjustment.invoiceId,
+                      adjustmentId: context.adjustment.id,
+                      termId: context.invoice.termId ?? null,
+                      classId,
+                      memo: context.adjustment.reason,
+                    }]
+                  : []),
                 {
                   accountCode: receivableCode,
                   direction: 'CREDIT',
-                  amount: this.decimalToNumber(context.adjustment.amount),
+                  amount: adjustmentGross,
                   studentId: context.adjustment.studentId,
                   invoiceId: context.adjustment.invoiceId,
                   adjustmentId: context.adjustment.id,
@@ -1831,7 +2513,7 @@ export class FeesFinanceService {
                 {
                   accountCode: offsetCode,
                   direction: 'CREDIT',
-                  amount: this.decimalToNumber(context.adjustment.amount),
+                  amount: vatSplit.subtotal,
                   studentId: context.adjustment.studentId,
                   invoiceId: context.adjustment.invoiceId,
                   adjustmentId: context.adjustment.id,
@@ -1839,6 +2521,19 @@ export class FeesFinanceService {
                   classId,
                   memo: context.adjustment.reason,
                 },
+                ...(vatCode
+                  ? [{
+                      accountCode: vatCode,
+                      direction: 'CREDIT' as const,
+                      amount: vatSplit.vatAmount,
+                      studentId: context.adjustment.studentId,
+                      invoiceId: context.adjustment.invoiceId,
+                      adjustmentId: context.adjustment.id,
+                      termId: context.invoice.termId ?? null,
+                      classId,
+                      memo: context.adjustment.reason,
+                    }]
+                  : []),
               ],
         },
         tx,
@@ -1998,7 +2693,11 @@ export class FeesFinanceService {
           remainingPaymentAmount: Number(metadata.remainingPaymentAmount),
         };
       }
-      await this.assertDateNotClosed(this.startOfDay(payment.paymentDate), scopedSchoolId, tx);
+      // The reversal is today's cash movement: the close check uses the
+      // reversal date, not the original payment date.
+      const win = await schoolWindowFor(tx, scopedSchoolId);
+      await this.assertDateNotClosed(win.dateOnly, scopedSchoolId, tx, user?.id);
+      await this.lockInvoiceRow(tx, payment.invoiceId, scopedSchoolId);
       if (payment.invoice.isVoided) {
         throw new BadRequestException('Voided invoice payment cannot be reversed');
       }
@@ -2175,16 +2874,18 @@ export class FeesFinanceService {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
+    const win = await schoolWindowFor(this.prisma, scopedSchoolId);
     return this.prisma.$transaction(async (tx) => {
+      if (typeof tx.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT "_id" FROM "fee_payments" WHERE "_id" = ${paymentId}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
+      }
       const payment = await tx.feePayments.findFirst({
         where: { id: paymentId, schoolId: scopedSchoolId },
-        include: {
-          invoice: true,
-          allocations: true,
-        },
+        include: { invoice: true, allocations: true },
       });
       if (!payment) throw new NotFoundException('Payment not found');
-      await this.assertDateNotClosed(this.startOfDay(payment.paymentDate), scopedSchoolId, tx);
+      await this.assertDateNotClosed(win.dateOnly, scopedSchoolId, tx, user?.id);
+      await this.lockInvoiceRow(tx, payment.invoiceId, scopedSchoolId);
       if (payment.invoice.isVoided) {
         throw new BadRequestException('Voided invoice payment cannot be reallocated');
       }
@@ -2200,28 +2901,50 @@ export class FeesFinanceService {
       const expectedTotal = this.toMoney(this.decimalToNumber(payment.amount));
       const requestedTotal = this.toMoney(normalized.reduce((sum, item) => sum + item.amount, 0));
       if (requestedTotal !== expectedTotal) {
-        throw new BadRequestException('Allocation total must exactly match active payment amount');
+        throw new BadRequestException('مجموع التخصيصات يجب أن يساوي مبلغ الدفعة تمامًا');
       }
       const installments = await tx.feeInstallments.findMany({
         where: { schoolId: scopedSchoolId, invoiceId: payment.invoiceId },
+        orderBy: [{ dueDate: 'asc' }, { sequenceNo: 'asc' }],
       });
-      const currentMap = new Map<string, number>(
-        payment.allocations.map((item) => [item.installmentId, this.decimalToNumber(item.amount)]),
-      );
+      const installmentIds = new Set(installments.map((i: any) => i.id));
+      // Every requested installment must belong to THIS payment's invoice
+      // in THIS school; a foreign installment would corrupt two balances.
+      const foreign = normalized.filter((item) => !installmentIds.has(item.installmentId));
+      if (foreign.length) {
+        throw new BadRequestException(
+          'أحد الأقساط المختارة لا ينتمي لفاتورة هذه الدفعة في هذه المدرسة؛ لم يتغير أي رصيد',
+        );
+      }
+      const currentMap = new Map<string, number>();
+      for (const item of payment.allocations) {
+        currentMap.set(
+          item.installmentId,
+          this.toMoney((currentMap.get(item.installmentId) || 0) + this.decimalToNumber(item.amount)),
+        );
+      }
       const requestedMap = new Map<string, number>(
         normalized.map((item) => [item.installmentId, this.toMoney(item.amount)]),
       );
-      for (const installment of installments) {
+      // Validate every resulting installment state before writing any.
+      const updates = installments.map((installment: any) => {
         const currentAlloc = currentMap.get(installment.id) || 0;
         const requestedAlloc = requestedMap.get(installment.id) || 0;
         const currentPaid = this.decimalToNumber(installment.paidAmount);
         const nextPaid = this.toMoney(currentPaid - currentAlloc + requestedAlloc);
-        if (nextPaid < 0 || nextPaid > this.decimalToNumber(installment.amount)) {
+        const installmentAmount = this.decimalToNumber(installment.amount);
+        if (nextPaid < 0 || nextPaid > installmentAmount) {
           throw new BadRequestException(
-            'Invalid reallocation would produce invalid installment paid amount',
+            'إعادة التخصيص تتجاوز قيمة أحد الأقساط؛ لم يتغير أي رصيد',
           );
         }
-        const nextBalance = this.toMoney(this.decimalToNumber(installment.amount) - nextPaid);
+        return {
+          installment,
+          nextPaid,
+          nextBalance: this.toMoney(installmentAmount - nextPaid),
+        };
+      });
+      for (const { installment, nextPaid, nextBalance } of updates) {
         await tx.feeInstallments.update({
           where: { id: installment.id },
           data: {
@@ -2231,7 +2954,7 @@ export class FeesFinanceService {
               nextBalance,
               nextPaid,
               installment.dueDate,
-              this.startOfDay(new Date()),
+              win.dateOnly,
             ),
           },
         });
@@ -2244,6 +2967,7 @@ export class FeesFinanceService {
             paymentId: payment.id,
             installmentId: allocation.installmentId,
             amount: this.toDecimal(allocation.amount),
+            currency: payment.currency || currency,
           },
         });
       }
@@ -2263,37 +2987,61 @@ export class FeesFinanceService {
       return {
         paymentId: payment.id,
         invoiceId: payment.invoiceId,
-        currency,
+        currency: payment.currency || currency,
         allocations: normalized,
       };
     });
   }
   async createAdjustment(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
+    this.requireControlRole(user);
     const currency = await resolveSchoolCurrency(this.prisma, scopedSchoolId);
-    await this.assertDateNotClosed(
-      dto.effectiveDate
-        ? this.startOfDay(new Date(dto.effectiveDate))
-        : this.startOfDay(new Date()),
-      scopedSchoolId,
-    );
+    const win = await schoolWindowFor(this.prisma, scopedSchoolId);
+    const effectiveDate = dto.effectiveDate
+      ? this.startOfDay(new Date(dto.effectiveDate))
+      : win.dateOnly;
+    await this.assertDateNotClosed(effectiveDate, scopedSchoolId, null, user?.id);
+    const amount = this.toMoney(dto.amount);
+    if (!(amount > 0)) throw new BadRequestException('مبلغ التسوية يجب أن يكون أكبر من صفر');
+    if (dto.type !== 'Credit' && dto.type !== 'Debit') {
+      throw new BadRequestException('نوع التسوية غير معروف');
+    }
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "_id" FROM "fee_invoices" WHERE "_id" = ${dto.invoiceId}::uuid AND "schoolId" = ${scopedSchoolId}::uuid FOR UPDATE`;
-      const invoice = await tx.feeInvoices.findFirst({ where: { id: dto.invoiceId, studentId: dto.studentId, schoolId: scopedSchoolId } });
+      await this.lockInvoiceRow(tx, dto.invoiceId, scopedSchoolId);
+      const invoice = await tx.feeInvoices.findFirst({
+        where: { id: dto.invoiceId, studentId: dto.studentId, schoolId: scopedSchoolId },
+      });
       if (!invoice) throw new NotFoundException('Invoice not found for selected student');
-      this.ensureInvoiceWritable(invoice);
+      if (invoice.isVoided || invoice.isLocked) {
+        throw new BadRequestException('لا يمكن تسوية فاتورة ملغاة أو مقفلة');
+      }
+      // A debit adjustment on a fully-paid invoice is legitimate and must
+      // become collectible; a credit is capped at the outstanding balance
+      // and any excess becomes a visible student credit, never a silent
+      // negative invoice balance.
+      const balanceBefore = Math.max(0, this.decimalToNumber(invoice.balanceAmount));
+      const appliedToInvoice =
+        dto.type === 'Credit' ? Math.min(amount, balanceBefore) : amount;
+      const excessCredit =
+        dto.type === 'Credit' ? this.toMoney(amount - appliedToInvoice) : 0;
+      const appliedToInstallments = await this.distributeAdjustmentToInstallments(
+        tx,
+        invoice,
+        dto.type,
+        appliedToInvoice,
+        effectiveDate,
+        scopedSchoolId,
+      );
       const adjustment = await tx.feeAdjustments.create({
         data: {
           schoolId: scopedSchoolId,
           invoiceId: dto.invoiceId,
           studentId: dto.studentId,
           type: dto.type,
-          amount: this.toDecimal(dto.amount),
+          amount: this.toDecimal(amount),
           currency,
           reason: dto.reason,
-          effectiveDate: dto.effectiveDate
-            ? new Date(dto.effectiveDate)
-            : this.startOfDay(new Date()),
+          effectiveDate,
           createdBy: user?.id,
           auditMeta: {
             action: 'ADJUSTMENT_CREATED',
@@ -2302,6 +3050,9 @@ export class FeesFinanceService {
             type: dto.type,
             reason: dto.reason,
             createdAt: new Date().toISOString(),
+            appliedToInvoiceAmount: appliedToInvoice,
+            appliedToInstallmentsAmount: appliedToInstallments,
+            excessCreditAmount: excessCredit,
           },
         },
       });
@@ -2311,8 +3062,37 @@ export class FeesFinanceService {
         user,
         schoolId: scopedSchoolId,
       });
+      let studentCredit: any = null;
+      if (excessCredit > 0) {
+        studentCredit = await this.createStudentCredit(tx, {
+          schoolId: scopedSchoolId,
+          studentId: dto.studentId,
+          amount: excessCredit,
+          currency,
+          sourceType: 'ADJUSTMENT_EXCESS',
+          sourceId: adjustment.id,
+          sourceKey: `adjustment-excess:${adjustment.id}`,
+          reason: `فائض تسوية دائنة عن رصيد الفاتورة ${invoice.invoiceNumber}: ${dto.reason}`,
+          user,
+          debitMappingKey: 'STUDENT_RECEIVABLE',
+          debitFallbackCode: '1400',
+          auditMeta: { invoiceId: invoice.id, adjustmentId: adjustment.id },
+        });
+      }
       await this.recomputeInvoiceState(tx, invoice.id, scopedSchoolId);
-      return { ...adjustment, currency };
+      const updated = await tx.feeInvoices.findFirst({
+        where: { id: invoice.id, schoolId: scopedSchoolId },
+        select: { balanceAmount: true, totalAmount: true, paidAmount: true },
+      });
+      return {
+        ...adjustment,
+        currency,
+        appliedToInvoiceAmount: appliedToInvoice,
+        appliedToInstallmentsAmount: appliedToInstallments,
+        excessCreditAmount: excessCredit,
+        studentCreditId: studentCredit?.id ?? null,
+        invoiceBalanceAfter: updated ? this.decimalToNumber(updated.balanceAmount) : null,
+      };
     });
   }
   async recalculateOverdue(dto, user, schoolId) {
@@ -2320,7 +3100,7 @@ export class FeesFinanceService {
     this.requireControlRole(user);
     const referenceDate = dto.referenceDate
       ? this.startOfDay(new Date(dto.referenceDate))
-      : this.startOfDay(new Date());
+      : (await schoolWindowFor(this.prisma, scopedSchoolId)).dateOnly;
     return this.prisma.$transaction(async (tx) => {
       const installments = await tx.feeInstallments.findMany({
         where: { schoolId: scopedSchoolId },
@@ -2380,118 +3160,157 @@ export class FeesFinanceService {
     const page = query.page || 1;
     const limit = query.limit || 20;
     const minDays = query.daysOverdueMin || 1;
-    const thresholdDate = this.addDays(this.startOfDay(new Date()), -minDays);
-    const where = {
-      schoolId: scopedSchoolId,
-      isVoided: false,
-      balanceAmount: { gt: this.toDecimal(0) },
-      dueDate: { lt: thresholdDate },
-    };
-    const [total, invoices] = await Promise.all([
-      this.prisma.feeInvoices.count({ where }),
-      this.prisma.feeInvoices.findMany({
-        where,
-        orderBy: [{ dueDate: 'asc' }, { createdAt: 'asc' }],
-        skip: (page - 1) * limit,
-        take: limit,
-      }),
-    ]);
-    const invoiceStudentIds = invoices.map((item) => item.studentId);
+    const win = await schoolWindowFor(this.prisma, scopedSchoolId);
+    // Overdue = obligations due before school-today (shared definition),
+    // grouped per invoice; the amount reminded is the overdue part only,
+    // never the whole invoice balance including future installments.
+    const threshold = new Date(win.dateOnly.getTime() - (minDays - 1) * 86400000);
+    const rows = await this.prisma.$queryRaw(
+      Prisma.sql`
+        SELECT o."invoiceId", o."studentId", SUM(o.amount) AS overdue_amount,
+               MIN(o."dueDate") AS earliest_due, COUNT(*)::int AS obligations
+        FROM (${obligationsSql({ schoolId: scopedSchoolId })}) o
+        WHERE o."dueDate" < ${threshold}::date
+        GROUP BY o."invoiceId", o."studentId"
+        ORDER BY earliest_due ASC, overdue_amount DESC`,
+    );
+    const total = rows.length;
+    const paged = rows.slice((page - 1) * limit, (page - 1) * limit + limit);
+    const invoiceIds = paged.map((r: any) => r.invoiceId);
+    const invoices = invoiceIds.length
+      ? await this.prisma.feeInvoices.findMany({
+          where: { id: { in: invoiceIds }, schoolId: scopedSchoolId },
+          select: { id: true, invoiceNumber: true, balanceAmount: true, status: true },
+        })
+      : [];
+    const invoiceMap = new Map<string, any>(invoices.map((i: any) => [i.id, i]));
+    const studentIds = paged.map((r: any) => r.studentId);
     const [studentNameMap, studentIdentityMap] = await Promise.all([
-      this.getStudentNameMap(invoiceStudentIds, scopedSchoolId),
-      this.getStudentIdentityMap(invoiceStudentIds, scopedSchoolId),
+      this.getStudentNameMap(studentIds, scopedSchoolId),
+      this.getStudentIdentityMap(studentIds, scopedSchoolId),
     ]);
-    const data = invoices.map((item) => ({
-      invoiceId: item.id,
-      invoiceNumber: item.invoiceNumber,
-      studentId: item.studentId,
-      studentName: studentNameMap.get(item.studentId) || 'Unknown Student',
-      ...studentIdentityMap.get(item.studentId),
-      dueDate: item.dueDate.toISOString().slice(0, 10),
-      balanceAmount: this.decimalToNumber(item.balanceAmount),
-      daysOverdue: this.calculateDaysOverdue(item.dueDate),
-      status: item.status,
-    }));
+    const data = paged.map((row: any) => {
+      const invoice = invoiceMap.get(row.invoiceId);
+      const earliestDue = new Date(row.earliest_due);
+      return {
+        invoiceId: row.invoiceId,
+        invoiceNumber: invoice?.invoiceNumber ?? null,
+        studentId: row.studentId,
+        studentName: studentNameMap.get(row.studentId) || 'Unknown Student',
+        ...studentIdentityMap.get(row.studentId),
+        dueDate: earliestDue.toISOString().slice(0, 10),
+        // المبلغ المذكَّر به هو المتأخر فقط
+        overdueAmount: this.decimalToNumber(row.overdue_amount),
+        overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+        balanceAmount: invoice ? this.decimalToNumber(invoice.balanceAmount) : null,
+        balanceLabelAr: 'إجمالي رصيد الفاتورة (يشمل أقساطًا قادمة)',
+        daysOverdue: Math.max(
+          0,
+          Math.floor((win.dateOnly.getTime() - this.startOfDay(earliestDue).getTime()) / 86400000),
+        ),
+        status: invoice?.status ?? null,
+      };
+    });
     return {
       page,
       limit,
       total,
       totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+      asOfDate: win.date,
+      timeZone: win.timeZone,
       data,
     };
   }
   async getDayCloseSummary(query, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
-    const date = this.startOfDay(new Date(query.date));
-    return this.buildDayCloseSummary(scopedSchoolId, date, query.cashierUserId);
+    return this.buildDayCloseSummary(scopedSchoolId, query.date, query.cashierUserId);
   }
   async closeDay(dto, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
-    const date = this.startOfDay(new Date(dto.date));
-    const summary = await this.buildDayCloseSummary(scopedSchoolId, date, dto.cashierUserId);
-    const snapshot = await this.prisma.feeDayCloseSnapshots.upsert({
-      where: {
-        schoolId_closeDate: {
+    const timeZone = await resolveSchoolTimeZone(this.prisma, scopedSchoolId);
+    const win = schoolWindowForDate(String(dto.date).slice(0, 10), timeZone);
+    const cashierKey = dto.cashierUserId || '';
+    return this.prisma.$transaction(async (tx) => {
+      if (typeof tx.$executeRaw === 'function') {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fee-day-close:${scopedSchoolId}:${win.date}:${cashierKey}`}, 0))`;
+      }
+      const existing = await tx.feeDayCloseSnapshots.findFirst({
+        where: { schoolId: scopedSchoolId, closeDate: win.dateOnly, cashierKey },
+      });
+      if (existing) {
+        // Never overwrite another close snapshot silently.
+        throw new ConflictException(
+          dto.cashierUserId
+            ? 'هذا الكاشير أغلق يومه بالفعل؛ الإغلاق السابق محفوظ ولا يُستبدل'
+            : 'اليوم مغلق على مستوى المدرسة بالفعل؛ الإغلاق السابق محفوظ ولا يُستبدل',
+        );
+      }
+      if (dto.cashierUserId) {
+        const schoolWide = await tx.feeDayCloseSnapshots.findFirst({
+          where: { schoolId: scopedSchoolId, closeDate: win.dateOnly, cashierKey: '' },
+        });
+        if (schoolWide) {
+          throw new ConflictException('اليوم مغلق على مستوى المدرسة، لا يمكن إغلاق كاشير بعده');
+        }
+      }
+      const summary = await this.buildDayCloseSummary(
+        scopedSchoolId,
+        win.date,
+        dto.cashierUserId,
+      );
+      const snapshot = await tx.feeDayCloseSnapshots.create({
+        data: {
           schoolId: scopedSchoolId,
-          closeDate: date,
+          closeDate: win.dateOnly,
+          cashierUserId: dto.cashierUserId || null,
+          cashierKey,
+          currency: summary.currency ?? null,
+          closedBy: user?.id || null,
+          paymentsCount: summary.paymentsCount,
+          paymentsTotal: this.toDecimal(summary.paymentsTotal),
+          reversalsCount: summary.reversalsCount,
+          reversalsTotal: this.toDecimal(summary.reversalsTotal),
+          adjustmentsCount: summary.adjustmentsCount,
+          netMovement: this.toDecimal(summary.netMovement),
+          meta: {
+            byMethod: summary.byMethod,
+            expectedCashTotal: summary.expectedCashTotal,
+            cashCollectedTotal: summary.cashCollectedTotal,
+            cashReversalsTotal: summary.cashReversalsTotal,
+            cashExpensesTotal: summary.cashExpensesTotal,
+            nonCashAdjustmentsNet: summary.nonCashAdjustmentsNet,
+            timeZone,
+            closedAt: new Date().toISOString(),
+          },
         },
-      },
-      update: {
-        cashierUserId: dto.cashierUserId || null,
-        closedBy: user?.id || null,
-        paymentsCount: summary.paymentsCount,
-        paymentsTotal: this.toDecimal(summary.paymentsTotal),
-        reversalsCount: summary.reversalsCount,
-        reversalsTotal: this.toDecimal(summary.reversalsTotal),
-        adjustmentsCount: summary.adjustmentsCount,
-        netMovement: this.toDecimal(summary.netMovement),
-        meta: {
-          byMethod: summary.byMethod,
-          closedAt: new Date().toISOString(),
-        },
-      },
-      create: {
-        schoolId: scopedSchoolId,
-        closeDate: date,
-        cashierUserId: dto.cashierUserId || null,
-        closedBy: user?.id || null,
-        paymentsCount: summary.paymentsCount,
-        paymentsTotal: this.toDecimal(summary.paymentsTotal),
-        reversalsCount: summary.reversalsCount,
-        reversalsTotal: this.toDecimal(summary.reversalsTotal),
-        adjustmentsCount: summary.adjustmentsCount,
-        netMovement: this.toDecimal(summary.netMovement),
-        meta: {
-          byMethod: summary.byMethod,
-          closedAt: new Date().toISOString(),
-        },
-      },
+      });
+      return {
+        closeDate: win.date,
+        snapshotId: snapshot.id,
+        ...summary,
+      };
     });
-    return {
-      closeDate: date.toISOString().slice(0, 10),
-      snapshotId: snapshot.id,
-      ...summary,
-    };
   }
   async getExceptions(query, user, schoolId) {
     const scopedSchoolId = this.resolveSchoolScope(user, schoolId);
     this.requireControlRole(user);
     const page = query.page || 1;
     const limit = query.limit || 20;
-    const today = this.startOfDay(new Date());
-    const [overdueInvoices, lockedWithBalance, recentReversals, payments] = await Promise.all([
-      this.prisma.feeInvoices.findMany({
-        where: {
-          schoolId: scopedSchoolId,
-          isVoided: false,
-          balanceAmount: { gt: this.toDecimal(0) },
-          dueDate: { lt: today },
-        },
-        orderBy: [{ dueDate: 'asc' }],
-        take: 100,
-      }),
+    const win = await schoolWindowFor(this.prisma, scopedSchoolId);
+    const today = win.dateOnly;
+    const [overdueRows, lockedWithBalance, recentReversals, payments] = await Promise.all([
+      this.prisma.$queryRaw(
+        Prisma.sql`
+          SELECT o."invoiceId", o."studentId", SUM(o.amount) AS overdue_amount,
+                 MIN(o."dueDate") AS earliest_due
+          FROM (${obligationsSql({ schoolId: scopedSchoolId })}) o
+          WHERE o."dueDate" < ${today}::date
+          GROUP BY o."invoiceId", o."studentId"
+          ORDER BY earliest_due ASC
+          LIMIT 100`,
+      ),
       this.prisma.feeInvoices.findMany({
         where: {
           schoolId: scopedSchoolId,
@@ -2527,18 +3346,18 @@ export class FeesFinanceService {
       return this.toMoney(allocated) !== this.toMoney(activeAmount);
     });
     const rows = [
-      ...overdueInvoices.map((item) => ({
+      ...overdueRows.map((item: any) => ({
         type: 'OVERDUE_BALANCE',
         severity: 'High',
-        referenceId: item.id,
-        invoiceId: item.id,
+        referenceId: item.invoiceId,
+        invoiceId: item.invoiceId,
         studentId: item.studentId,
-        createdAt: item.dueDate.toISOString(),
-        message: `Invoice ${item.invoiceNumber} overdue with outstanding balance`,
+        createdAt: new Date(item.earliest_due).toISOString(),
+        message: 'متأخرات مستحقة قبل اليوم على هذه الفاتورة',
         meta: {
-          invoiceNumber: item.invoiceNumber,
-          dueDate: item.dueDate.toISOString().slice(0, 10),
-          balance: this.decimalToNumber(item.balanceAmount),
+          dueDate: new Date(item.earliest_due).toISOString().slice(0, 10),
+          overdueAmount: this.decimalToNumber(item.overdue_amount),
+          overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
         },
       })),
       ...lockedWithBalance.map((item) => ({
@@ -2758,21 +3577,70 @@ export class FeesFinanceService {
         }
       }
       for (const a of invoice.adjustments) {
-        const amount = new Prisma.Decimal(a.amount);
-        invoicedTotal = a.type === 'Credit' ? invoicedTotal.minus(amount) : invoicedTotal.plus(amount);
-        entries.push({
-          id: `adj-${a.id}`,
-          date: a.effectiveDate,
-          entryType: 'ADJUSTMENT',
-          direction: a.type === 'Credit' ? 'CREDIT' : 'DEBIT',
-          amount,
-          balanceAfter: 0,
-          reference: a.type,
-          note: a.reason,
-        });
+        const meta =
+          a.auditMeta && typeof a.auditMeta === 'object' ? (a.auditMeta as any) : null;
+        const applied =
+          a.type === 'Credit' && typeof meta?.appliedToInvoiceAmount === 'number'
+            ? new Prisma.Decimal(meta.appliedToInvoiceAmount)
+            : new Prisma.Decimal(a.amount);
+        const excess =
+          a.type === 'Credit' && typeof meta?.excessCreditAmount === 'number'
+            ? new Prisma.Decimal(meta.excessCreditAmount)
+            : new Prisma.Decimal(0);
+        invoicedTotal =
+          a.type === 'Credit' ? invoicedTotal.minus(applied) : invoicedTotal.plus(applied);
+        if (applied.gt(0)) {
+          entries.push({
+            id: `adj-${a.id}`,
+            date: a.effectiveDate,
+            entryType: 'ADJUSTMENT',
+            direction: a.type === 'Credit' ? 'CREDIT' : 'DEBIT',
+            amount: applied,
+            balanceAfter: 0,
+            reference: a.type,
+            note: a.reason,
+          });
+        }
+        if (excess.gt(0)) {
+          entries.push({
+            id: `credit-${a.id}`,
+            date: a.effectiveDate,
+            entryType: 'STUDENT_CREDIT' as any,
+            direction: 'CREDIT',
+            amount: excess,
+            balanceAfter: 0,
+            reference: 'رصيد دائن للطالب',
+            note: `فائض تسوية دائنة حُفظ رصيدًا دائنًا ظاهرًا: ${a.reason}`,
+          });
+        }
       }
     }
-    const order = { INVOICE: 0, ADJUSTMENT: 1, PAYMENT: 2, REVERSAL: 3 };
+    // Standalone student credits (paid activity cancelled, unapplied
+    // gateway payment) appear in the statement; adjustment excess already
+    // appeared above and is not double-counted.
+    const standaloneCredits = this.prisma.feeStudentCredits?.findMany
+      ? await this.prisma.feeStudentCredits.findMany({
+          where: {
+            schoolId: scopedSchoolId,
+            studentId,
+            sourceType: { not: 'ADJUSTMENT_EXCESS' },
+          },
+          orderBy: { createdAt: 'asc' },
+        })
+      : [];
+    for (const credit of standaloneCredits) {
+      entries.push({
+        id: `scredit-${credit.id}`,
+        date: credit.createdAt,
+        entryType: 'STUDENT_CREDIT' as any,
+        direction: 'CREDIT',
+        amount: new Prisma.Decimal(credit.amount),
+        balanceAfter: 0,
+        reference: 'رصيد دائن للطالب',
+        note: credit.reason,
+      });
+    }
+    const order = { INVOICE: 0, ADJUSTMENT: 1, PAYMENT: 2, REVERSAL: 3, STUDENT_CREDIT: 4 };
     entries.sort((a, b) => a.date.getTime() - b.date.getTime() || order[a.entryType] - order[b.entryType] || a.id.localeCompare(b.id));
     for (const entry of entries) {
       runningBalance = entry.direction === 'DEBIT' ? runningBalance.plus(entry.amount) : runningBalance.minus(entry.amount);
@@ -2787,14 +3655,48 @@ export class FeesFinanceService {
       amount: entry.amount.toNumber(),
       date: entry.date.toISOString(),
     }));
+    const win = await schoolWindowFor(this.prisma, scopedSchoolId);
+    const [outstanding, creditTotal, overdue] = await Promise.all([
+      outstandingTotal(this.prisma, {
+        schoolId: scopedSchoolId,
+        studentId,
+        academicYearId: query.academicYearId || undefined,
+      }),
+      studentCreditTotal(this.prisma, scopedSchoolId, studentId),
+      overdueSummary(
+        this.prisma,
+        {
+          schoolId: scopedSchoolId,
+          studentId,
+          academicYearId: query.academicYearId || undefined,
+        },
+        win.dateOnly,
+      ),
+    ]);
     return {
       page,
       limit,
       total,
       totalPages: total === 0 ? 0 : Math.ceil(total / limit),
+      scopeLabelAr: query.academicYearId
+        ? 'كشف الطالب (سنة دراسية محددة)'
+        : FINANCE_DEFINITIONS.outstandingAllYears.labelAr,
+      academicYearId: query.academicYearId || null,
+      // صافي الكشف = المستحق ناقص الرصيد الدائن، باسم صريح مختلف
       balance: runningBalance.toNumber(),
+      balanceLabelAr: 'صافي كشف الطالب (المستحق ناقص الرصيد الدائن)',
+      outstandingAmount: outstanding,
+      outstandingLabelAr: query.academicYearId
+        ? 'المستحق على الطالب (السنة المحددة)'
+        : FINANCE_DEFINITIONS.outstandingAllYears.labelAr,
+      studentCreditAmount: creditTotal,
+      studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
+      overdueAmount: overdue.overdueTotal,
+      overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+      dueTodayAmount: overdue.dueTodayTotal,
       totalInvoiced: invoicedTotal.toNumber(),
       totalPaid: paidTotal.toNumber(),
+      definitions: FINANCE_DEFINITIONS,
       data,
     };
   }
@@ -2809,94 +3711,111 @@ export class FeesFinanceService {
         },
       },
     });
-    const today = this.startOfDay(new Date());
+    const win = await schoolWindowFor(this.prisma, schoolId);
     const children = await Promise.all(
       links
         .filter((link) => Boolean(link.studentId && link.students))
         .map(async (link) => {
           const studentId = link.studentId as string;
-          const [invoiceAgg, overdueCount, invoicesCount] = await Promise.all([
-            this.prisma.feeInvoices.aggregate({
-              where: { schoolId, studentId, isVoided: false },
-              _sum: { balanceAmount: true, paidAmount: true, totalAmount: true },
-            }),
-            this.prisma.feeInvoices.count({
-              where: {
-                schoolId,
-                studentId,
-                isVoided: false,
-                dueDate: { lt: today },
-                balanceAmount: { gt: this.toDecimal(0) },
-              },
-            }),
-            this.prisma.feeInvoices.count({
-              where: { schoolId, studentId, isVoided: false },
-            }),
-          ]);
+          const [invoiceAgg, overdue, outstanding, credit, invoicesCount] =
+            await Promise.all([
+              this.prisma.feeInvoices.aggregate({
+                where: { schoolId, studentId, isVoided: false },
+                _sum: { paidAmount: true, totalAmount: true },
+              }),
+              overdueSummary(this.prisma, { schoolId, studentId }, win.dateOnly),
+              outstandingTotal(this.prisma, { schoolId, studentId }),
+              studentCreditTotal(this.prisma, schoolId, studentId),
+              this.prisma.feeInvoices.count({
+                where: { schoolId, studentId, isVoided: false },
+              }),
+            ]);
           return {
             studentId,
             studentName: link.students?.users?.fullName || 'Unknown Student',
             studentNameAr: link.students?.users?.nameAr || null,
             studentCode: link.students?.studentCode || null,
             invoicesCount,
-            overdueCount,
+            overdueCount: overdue.overdueInvoices,
+            overdueAmount: overdue.overdueTotal,
+            overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+            dueTodayAmount: overdue.dueTodayTotal,
             totalAmount: this.decimalToNumber(invoiceAgg._sum.totalAmount || 0),
             paidAmount: this.decimalToNumber(invoiceAgg._sum.paidAmount || 0),
-            balanceAmount: this.decimalToNumber(invoiceAgg._sum.balanceAmount || 0),
+            // إجمالي المستحق (كل السنوات) — لا يُخصم منه الرصيد الدائن
+            balanceAmount: outstanding,
+            balanceScopeLabelAr: FINANCE_DEFINITIONS.outstandingAllYears.labelAr,
+            studentCreditAmount: credit,
+            studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
           };
         }),
     );
     return {
       totalChildren: children.length,
+      asOfDate: win.date,
+      timeZone: win.timeZone,
       children,
     };
   }
   async getAudienceFinanceSummary(studentId: string, schoolId: string) {
     await this.assertStudentInSchool(studentId, schoolId);
-    const today = this.startOfDay(new Date());
-    const [invoiceAgg, overdueCount, openCount, installmentsAgg] = await Promise.all([
-      this.prisma.feeInvoices.aggregate({
-        where: { schoolId, studentId, isVoided: false },
-        _sum: { totalAmount: true, paidAmount: true, balanceAmount: true },
-        _count: { _all: true },
-      }),
-      this.prisma.feeInvoices.count({
-        where: {
-          schoolId,
-          studentId,
-          isVoided: false,
-          dueDate: { lt: today },
-          balanceAmount: { gt: this.toDecimal(0) },
-        },
-      }),
-      this.prisma.feeInvoices.count({
-        where: {
-          schoolId,
-          studentId,
-          isVoided: false,
-          status: {
-            in: [FeeInvoiceStatus.Open, FeeInvoiceStatus.Partial, FeeInvoiceStatus.Overdue],
+    const win = await schoolWindowFor(this.prisma, schoolId);
+    const [invoiceAgg, overdue, openCount, installmentsAgg, outstanding, credit, nextRows] =
+      await Promise.all([
+        this.prisma.feeInvoices.aggregate({
+          where: { schoolId, studentId, isVoided: false },
+          _sum: { totalAmount: true, paidAmount: true },
+          _count: { _all: true },
+        }),
+        overdueSummary(this.prisma, { schoolId, studentId }, win.dateOnly),
+        this.prisma.feeInvoices.count({
+          where: {
+            schoolId,
+            studentId,
+            isVoided: false,
+            balanceAmount: { gt: 0 },
           },
-        },
-      }),
-      this.prisma.feeInstallments.aggregate({
-        where: {
-          schoolId,
-          invoice: { studentId, isVoided: false },
-        },
-        _sum: { balance: true },
-        _count: { _all: true },
-      }),
-    ]);
+        }),
+        this.prisma.feeInstallments.aggregate({
+          where: { schoolId, invoice: { studentId, isVoided: false } },
+          _sum: { balance: true },
+          _count: { _all: true },
+        }),
+        outstandingTotal(this.prisma, { schoolId, studentId }),
+        studentCreditTotal(this.prisma, schoolId, studentId),
+        this.prisma.$queryRaw(
+          Prisma.sql`
+            SELECT amount, "dueDate" FROM (${obligationsSql({ schoolId, studentId })}) o
+            WHERE o."dueDate" >= ${win.dateOnly}::date
+            ORDER BY o."dueDate" ASC, o.amount ASC LIMIT 1`,
+        ),
+      ]);
+    const next = (nextRows as any[])[0];
     return {
+      asOfDate: win.date,
+      timeZone: win.timeZone,
+      scopeLabelAr: FINANCE_DEFINITIONS.outstandingAllYears.labelAr,
       invoicesCount: invoiceAgg._count._all,
       openInvoicesCount: openCount,
-      overdueInvoicesCount: overdueCount,
+      overdueInvoicesCount: overdue.overdueInvoices,
+      overdueAmount: overdue.overdueTotal,
+      overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+      dueTodayAmount: overdue.dueTodayTotal,
+      dueTodayLabelAr: FINANCE_DEFINITIONS.dueToday.labelAr,
       installmentsCount: installmentsAgg._count._all,
       totalAmount: this.decimalToNumber(invoiceAgg._sum.totalAmount || 0),
       paidAmount: this.decimalToNumber(invoiceAgg._sum.paidAmount || 0),
-      balanceAmount: this.decimalToNumber(invoiceAgg._sum.balanceAmount || 0),
+      balanceAmount: outstanding,
+      studentCreditAmount: credit,
+      studentCreditLabelAr: FINANCE_DEFINITIONS.studentCredit.labelAr,
       installmentsBalanceAmount: this.decimalToNumber(installmentsAgg._sum.balance || 0),
+      nextInstallment: next
+        ? {
+            amount: this.decimalToNumber(next.amount),
+            dueDate: new Date(next.dueDate).toISOString().slice(0, 10),
+            labelAr: FINANCE_DEFINITIONS.nextInstallment.labelAr,
+          }
+        : null,
     };
   }
   async listAudienceInvoices(
@@ -2905,6 +3824,7 @@ export class FeesFinanceService {
     schoolId: string,
   ) {
     await this.assertStudentInSchool(studentId, schoolId);
+    const win = await schoolWindowFor(this.prisma, schoolId);
     const page = query.page || 1;
     const limit = query.limit || 20;
     const sortOrder = query.sortOrder === 'asc' ? 'asc' : 'desc';
@@ -2954,12 +3874,13 @@ export class FeesFinanceService {
         totalAmount: this.decimalToNumber(row.totalAmount),
         paidAmount: this.decimalToNumber(row.paidAmount),
         balanceAmount: this.decimalToNumber(row.balanceAmount),
-        overdue: row.dueDate < new Date() && this.decimalToNumber(row.balanceAmount) > 0,
+        overdue: this.isOverdueDate(row.dueDate, win.dateOnly) && this.decimalToNumber(row.balanceAmount) > 0,
       })),
     };
   }
   async getAudienceInvoiceDetails(studentId: string, invoiceId: string, schoolId: string) {
     await this.assertStudentInSchool(studentId, schoolId);
+    const win = await schoolWindowFor(this.prisma, schoolId);
     const invoice = await this.prisma.feeInvoices.findFirst({
       where: { id: invoiceId, schoolId, studentId, isVoided: false },
       include: {
@@ -2993,7 +3914,7 @@ export class FeesFinanceService {
         amount: this.decimalToNumber(item.amount),
         paidAmount: this.decimalToNumber(item.paidAmount),
         balance: this.decimalToNumber(item.balance),
-        overdue: item.dueDate < new Date() && this.decimalToNumber(item.balance) > 0,
+        overdue: this.isOverdueDate(item.dueDate, win.dateOnly) && this.decimalToNumber(item.balance) > 0,
       })),
     };
   }
@@ -3003,6 +3924,7 @@ export class FeesFinanceService {
     schoolId: string,
   ) {
     await this.assertStudentInSchool(studentId, schoolId);
+    const win = await schoolWindowFor(this.prisma, schoolId);
     const page = query.page || 1;
     const limit = query.limit || 20;
     const sortOrder = query.sortOrder === 'asc' ? 'asc' : 'desc';
@@ -3044,7 +3966,7 @@ export class FeesFinanceService {
         amount: this.decimalToNumber(row.amount),
         paidAmount: this.decimalToNumber(row.paidAmount),
         balance: this.decimalToNumber(row.balance),
-        overdue: row.dueDate < new Date() && this.decimalToNumber(row.balance) > 0,
+        overdue: this.isOverdueDate(row.dueDate, win.dateOnly) && this.decimalToNumber(row.balance) > 0,
       })),
     };
   }
@@ -3190,7 +4112,7 @@ export class FeesFinanceService {
     dto: CreateAudiencePaymentIntentDto,
   ) {
     await this.assertStudentInSchool(studentId, schoolId);
-    await this.assertDateNotClosed(this.startOfDay(new Date()), schoolId);
+    await this.assertDateNotClosed((await schoolWindowFor(this.prisma, schoolId)).dateOnly, schoolId);
     const normalized = this.normalizeAudienceIntentInput(dto);
     const allocation = await this.buildAudienceAllocationPlan(
       schoolId,
@@ -3267,254 +4189,227 @@ export class FeesFinanceService {
     schoolId: string,
     studentId: string,
     requestedByUserId: string,
-    dto: ConfirmAudiencePaymentIntentDto,
+    dto: ConfirmAudiencePaymentIntentDto & { gatewayVerified?: boolean },
   ) {
     const confirmIdempotencyKey = dto.idempotencyKey.trim();
     if (!confirmIdempotencyKey) {
       throw new BadRequestException('Confirm idempotency key is required');
     }
-    const existingByConfirmKey = await this.prisma.feePaymentIntents.findFirst({
-      where: { schoolId, confirmIdempotencyKey },
-    });
-    if (existingByConfirmKey) {
-      if (existingByConfirmKey.id !== intentId) {
-        throw new ConflictException('Confirm idempotency key already used for another intent');
-      }
-      if (existingByConfirmKey.status === FeePaymentIntentStatus.CONFIRMED) {
-        return this.toAudiencePaymentIntentReadModel(existingByConfirmKey);
-      }
-    }
     const now = new Date();
+    const currency = await resolveSchoolCurrency(this.prisma, schoolId);
     const result = await this.prisma.$transaction(async (tx) => {
+      // Serialize concurrent confirmations of the same intent (webhook
+      // retries racing each other must settle exactly once).
+      if (typeof tx.$queryRaw === 'function') {
+        await tx.$queryRaw`SELECT "_id" FROM "fee_payment_intents" WHERE "_id" = ${intentId}::uuid AND "schoolId" = ${schoolId}::uuid FOR UPDATE`;
+      }
       const intent = await tx.feePaymentIntents.findFirst({
         where: { id: intentId, schoolId, studentId },
       });
       if (!intent) {
         throw new NotFoundException('Payment intent not found');
       }
-      if (intent.status === FeePaymentIntentStatus.CONFIRMED) {
+      if (
+        intent.status === FeePaymentIntentStatus.CONFIRMED ||
+        intent.status === FeePaymentIntentStatus.UNAPPLIED
+      ) {
         return intent;
       }
-      if (intent.status !== FeePaymentIntentStatus.PENDING) {
-        throw new BadRequestException('Only pending payment intents can be confirmed');
-      }
-      if (intent.expiresAt && intent.expiresAt.getTime() <= now.getTime()) {
-        return tx.feePaymentIntents.update({
-          where: { id: intent.id },
-          data: { status: FeePaymentIntentStatus.EXPIRED },
-        });
-      }
-      if (intent.confirmIdempotencyKey && intent.confirmIdempotencyKey !== confirmIdempotencyKey) {
+      if (
+        intent.confirmIdempotencyKey &&
+        intent.confirmIdempotencyKey !== confirmIdempotencyKey &&
+        intent.status !== FeePaymentIntentStatus.PENDING
+      ) {
         throw new ConflictException(
           'Payment intent already confirmed with different idempotency key',
         );
       }
-      await this.assertDateNotClosed(this.startOfDay(now), schoolId, tx);
+      const expired =
+        intent.expiresAt && new Date(intent.expiresAt).getTime() <= now.getTime();
+      if (expired && !dto.gatewayVerified) {
+        return tx.feePaymentIntents.update({
+          where: { id: intent.id },
+          data: {
+            status: FeePaymentIntentStatus.EXPIRED,
+            failedReason: intent.failedReason || 'انتهى رابط الدفع قبل التأكيد',
+          },
+        });
+      }
+      if (
+        intent.status !== FeePaymentIntentStatus.PENDING &&
+        intent.status !== FeePaymentIntentStatus.EXPIRED &&
+        intent.status !== FeePaymentIntentStatus.FAILED
+      ) {
+        throw new BadRequestException('Only pending payment intents can be confirmed');
+      }
+      // A gateway-verified payment that arrived after expiry (or after a
+      // failure mark) is real money: settle what still can be settled and
+      // hold the rest as a visible student credit. It never vanishes.
+      const win = await schoolWindowFor(tx, schoolId, now);
+      await this.assertDateNotClosed(win.dateOnly, schoolId, tx, null);
       const allocationPlan = this.parseAllocationPlan(intent.allocationPlan);
       if (!allocationPlan.length) {
         throw new BadRequestException('Payment intent allocation plan is invalid');
       }
+      const invoiceIds = Array.from(
+        new Set(
+          allocationPlan
+            .map((item) => item.invoiceId || intent.invoiceId)
+            .filter(Boolean),
+        ),
+      ).sort();
+      for (const invoiceId of invoiceIds) {
+        await this.lockInvoiceRow(tx, invoiceId, schoolId);
+      }
+      const invoices = await tx.feeInvoices.findMany({
+        where: { schoolId, studentId, id: { in: invoiceIds } },
+        include: { installments: { orderBy: [{ dueDate: 'asc' }, { sequenceNo: 'asc' }] } },
+      });
+      const invoiceMap = new Map(invoices.map((item: any) => [item.id, item]));
+      const intentAmount = this.toMoney(this.decimalToNumber(intent.amount));
+      let remaining = intentAmount;
       const paymentIds: string[] = [];
-      if (allocationPlan.some((item) => Boolean(item.invoiceId))) {
-        const invoiceIds = Array.from(
-          new Set(allocationPlan.map((item) => item.invoiceId).filter(Boolean)),
-        );
-        const invoices: any[] = await tx.feeInvoices.findMany({
-          where: { schoolId, studentId, id: { in: invoiceIds }, isVoided: false },
-          include: { installments: { orderBy: { sequenceNo: 'asc' } } },
-        });
-        if (invoices.length !== invoiceIds.length) {
-          throw new BadRequestException(
-            'Some invoices from payment intent are no longer available',
-          );
-        }
-        const invoiceMap = new Map(invoices.map((item) => [item.id, item]));
-        let planTotal = 0;
-        for (const item of allocationPlan) {
-          if (!item.invoiceId) {
-            throw new BadRequestException('Payment intent allocation plan is invalid');
-          }
-          const invoice: any = invoiceMap.get(item.invoiceId);
-          if (!invoice) {
-            throw new BadRequestException('Invalid invoice allocation in payment intent');
-          }
-          this.ensureInvoiceWritable(invoice);
-          const invoiceBalance = this.decimalToNumber(invoice.balanceAmount);
-          if (item.amount <= 0 || item.amount > invoiceBalance) {
-            throw new BadRequestException(
-              'Payment intent can no longer be confirmed because invoice balances changed',
-            );
-          }
-          planTotal += item.amount;
-        }
-        const intentAmount = this.decimalToNumber(intent.amount);
-        if (this.toMoney(planTotal) !== this.toMoney(intentAmount)) {
-          throw new BadRequestException(
-            'Payment intent amount no longer matches selected invoices',
-          );
-        }
-        for (const item of allocationPlan) {
-          const invoice = invoiceMap.get(item.invoiceId as string);
-          const paymentIdempotencyKey = `aud-${this.hashText(
-            `${schoolId}:${intent.id}:${confirmIdempotencyKey}:${invoice.id}`,
-          ).slice(0, 40)}`;
-          let payment = await tx.feePayments.findFirst({
-            where: { schoolId, idempotencyKey: paymentIdempotencyKey },
-          });
-          if (!payment) {
-            const receiptNumber = await this.generateReceiptNumber(tx, schoolId);
-            payment = await tx.feePayments.create({
-              data: {
-                schoolId,
-                invoiceId: invoice.id,
-                studentId,
-                paymentDate: now,
-                receiptNumber,
-                amount: this.toDecimal(this.toMoney(item.amount)),
-                method: intent.method,
-                channel: (intent as any).channel ?? null,
-                note: dto.note || intent.note,
-                idempotencyKey: paymentIdempotencyKey,
-                referenceNo: dto.providerReference || intent.providerReference,
-                receivedByUserId: requestedByUserId,
-                auditMeta: {
-                  action: 'AUDIENCE_PAYMENT_CONFIRMED',
-                  intentId: intent.id,
-                  byUserId: requestedByUserId,
-                  confirmIdempotencyKey,
-                  providerReference: dto.providerReference || null,
-                  confirmedAt: now.toISOString(),
-                  invoiceId: invoice.id,
-                },
-              },
-            });
-            await this.tryCreatePaymentLedgerJournal(tx, {
-              payment,
-              invoice,
-              user: { id: requestedByUserId },
-              schoolId,
-              sourceEventType: 'CONFIRMED',
-            });
-            await this.recomputeInvoiceState(tx, invoice.id, schoolId);
-          }
-          paymentIds.push(payment.id);
-        }
-        const updatedIntent = await tx.feePaymentIntents.update({
-          where: { id: intent.id },
-          data: {
-            status: FeePaymentIntentStatus.CONFIRMED,
-            confirmIdempotencyKey,
-            confirmedPaymentId: paymentIds[0] || null,
-            confirmedPaymentIds: Array.from(new Set(paymentIds)),
-            confirmedAt: now,
-            providerReference: dto.providerReference || intent.providerReference,
-            note: dto.note || intent.note,
-            failedReason: null,
-          },
-        });
-        return updatedIntent;
-      }
-      const invoice = await tx.feeInvoices.findFirst({
-        where: { id: intent.invoiceId, schoolId, studentId, isVoided: false },
-      });
-      if (!invoice) {
-        throw new NotFoundException('Invoice not found');
-      }
-      this.ensureInvoiceWritable(invoice);
-      const installments = await tx.feeInstallments.findMany({
-        where: {
-          schoolId,
-          invoiceId: invoice.id,
-          id: { in: allocationPlan.map((item) => item.installmentId) },
-        },
-      });
-      if (installments.length !== allocationPlan.length) {
-        throw new BadRequestException(
-          'Some installments from payment intent are no longer available',
-        );
-      }
-      const installmentMap = new Map(installments.map((item) => [item.id, item]));
-      let planTotal = 0;
+      // Group plan by invoice, preserving installment-level targeting.
+      const byInvoice = new Map<string, typeof allocationPlan>();
       for (const item of allocationPlan) {
-        const installment: any = installmentMap.get(item.installmentId);
-        if (!installment) {
-          throw new BadRequestException('Invalid installment allocation in payment intent');
-        }
-        const installmentBalance = this.decimalToNumber(installment.balance);
-        if (item.amount <= 0 || item.amount > installmentBalance) {
-          throw new BadRequestException(
-            'Payment intent can no longer be confirmed because installment balances changed',
-          );
-        }
-        planTotal += item.amount;
+        const invoiceId = item.invoiceId || intent.invoiceId;
+        byInvoice.set(invoiceId, [...(byInvoice.get(invoiceId) || []), item]);
       }
-      const invoiceBalance = this.decimalToNumber(invoice.balanceAmount);
-      if (planTotal > invoiceBalance) {
-        throw new BadRequestException(
-          'Payment intent amount exceeds current invoice outstanding balance',
-        );
-      }
-      const paymentIdempotencyKey = `aud-${this.hashText(
-        `${schoolId}:${intent.id}:${confirmIdempotencyKey}`,
-      ).slice(0, 40)}`;
-      const existingPayment = await tx.feePayments.findFirst({
-        where: { schoolId, idempotencyKey: paymentIdempotencyKey },
-      });
-      let payment = existingPayment;
-      if (!payment) {
-        const receiptNumber = await this.generateReceiptNumber(tx, schoolId);
-        payment = await tx.feePayments.create({
-          data: {
-            schoolId,
-            invoiceId: invoice.id,
-            studentId,
-            paymentDate: now,
-            receiptNumber,
-            amount: this.toDecimal(this.toMoney(planTotal)),
-            method: intent.method,
-            channel: (intent as any).channel ?? null,
-            note: dto.note || intent.note,
-            idempotencyKey: paymentIdempotencyKey,
-            referenceNo: dto.providerReference || intent.providerReference,
-            receivedByUserId: requestedByUserId,
-            auditMeta: {
-              action: 'AUDIENCE_PAYMENT_CONFIRMED',
-              intentId: intent.id,
-              byUserId: requestedByUserId,
-              confirmIdempotencyKey,
-              providerReference: dto.providerReference || null,
-              confirmedAt: now.toISOString(),
-            },
-          },
+      for (const [invoiceId, items] of byInvoice.entries()) {
+        if (remaining <= 0) break;
+        const invoice: any = invoiceMap.get(invoiceId);
+        const planned = this.toMoney(items.reduce((sum, i) => sum + i.amount, 0));
+        if (!invoice || invoice.isVoided || invoice.isLocked) continue;
+        const balance = Math.max(0, this.decimalToNumber(invoice.balanceAmount));
+        let applicable = Math.min(planned, balance, remaining);
+        if (applicable <= 0) continue;
+        // Installment-targeted items cap at each installment's balance;
+        // any shortfall inside this invoice falls back to auto-allocation
+        // over its other unpaid installments.
+        const targeted = items.filter((i) => i.installmentId);
+        let allocations: Array<{ installmentId: string; amount: number }> = [];
+        if (targeted.length && invoice.installments.length) {
+          let left = applicable;
+          for (const item of targeted) {
+            if (left <= 0) break;
+            const inst = invoice.installments.find((i: any) => i.id === item.installmentId);
+            if (!inst) continue;
+            const take = Math.min(item.amount, this.decimalToNumber(inst.balance), left);
+            if (take > 0) {
+              allocations.push({ installmentId: inst.id, amount: this.toMoney(take) });
+              left = this.toMoney(left - take);
+            }
+          }
+          if (left > 0) {
+            const targetedIds = new Set(allocations.map((a) => a.installmentId));
+            const rest = invoice.installments.filter(
+              (i: any) => !targetedIds.has(i.id) && this.decimalToNumber(i.balance) > 0,
+            );
+            try {
+              allocations = [...allocations, ...this.autoAllocate(rest, left)];
+            } catch {
+              applicable = this.toMoney(applicable - left);
+            }
+          }
+        }
+        applicable = this.toMoney(applicable);
+        if (applicable <= 0) continue;
+        const paymentIdempotencyKey = `aud-${this.hashText(
+          `${schoolId}:${intent.id}:${invoice.id}`,
+        ).slice(0, 40)}`;
+        let payment = await tx.feePayments.findFirst({
+          where: { schoolId, idempotencyKey: paymentIdempotencyKey },
         });
-        await this.applyPaymentAllocations(
-          tx,
-          invoice.id,
-          payment.id,
-          this.toMoney(planTotal),
-          allocationPlan,
-          schoolId,
-        );
+        if (!payment) {
+          const receiptNumber = await this.generateReceiptNumber(tx, schoolId);
+          payment = await tx.feePayments.create({
+            data: {
+              schoolId,
+              invoiceId: invoice.id,
+              studentId,
+              paymentDate: now,
+              receiptNumber,
+              amount: this.toDecimal(applicable),
+              currency: invoice.currency || currency,
+              method: intent.method,
+              channel: (intent as any).channel ?? null,
+              note: dto.note || intent.note,
+              idempotencyKey: paymentIdempotencyKey,
+              referenceNo: dto.providerReference || intent.providerReference,
+              receivedByUserId:
+                requestedByUserId && requestedByUserId !== 'system-webhook'
+                  ? requestedByUserId
+                  : null,
+              auditMeta: {
+                action: 'AUDIENCE_PAYMENT_CONFIRMED',
+                intentId: intent.id,
+                byUserId: requestedByUserId,
+                confirmIdempotencyKey,
+                providerReference: dto.providerReference || null,
+                confirmedAt: now.toISOString(),
+                invoiceId: invoice.id,
+                gatewayVerified: Boolean(dto.gatewayVerified),
+                settledAfterExpiry: Boolean(expired),
+              },
+            },
+          });
+          await this.tryCreatePaymentLedgerJournal(tx, {
+            payment,
+            invoice,
+            user: { id: requestedByUserId },
+            schoolId,
+            sourceEventType: 'CONFIRMED',
+          });
+          await this.applyPaymentAllocations(
+            tx,
+            invoice.id,
+            payment.id,
+            applicable,
+            allocations,
+            schoolId,
+          );
+          await this.recomputeInvoiceState(tx, invoice.id, schoolId);
+          await this.snapshotPaymentReceipt(tx, payment.id, invoice.id, schoolId);
+        }
+        paymentIds.push(payment.id);
+        remaining = this.toMoney(remaining - applicable);
       }
-      await this.tryCreatePaymentLedgerJournal(tx, {
-        payment,
-        invoice,
-        user: { id: requestedByUserId },
-        schoolId,
-        sourceEventType: 'CONFIRMED',
-      });
-      await this.recomputeInvoiceState(tx, invoice.id, schoolId);
+      let studentCredit: any = null;
+      if (remaining > 0) {
+        studentCredit = await this.createStudentCredit(tx, {
+          schoolId,
+          studentId,
+          amount: remaining,
+          currency,
+          sourceType: 'GATEWAY_UNAPPLIED',
+          sourceId: intent.id,
+          sourceKey: `gateway-unapplied:${intent.id}`,
+          reason:
+            'دفعة إلكترونية مؤكدة من البوابة لم يمكن تطبيقها كاملة على الفواتير المقصودة (مسددة أو ملغاة أو مقفلة)، فحُفظت رصيدًا دائنًا ظاهرًا للطالب',
+          user: { id: requestedByUserId },
+          debitMappingKey: 'PAYMENT_CLEARING',
+          debitFallbackCode: '1300',
+          auditMeta: { intentId: intent.id, providerReference: dto.providerReference || null },
+        });
+      }
+      const appliedAmount = this.toMoney(intentAmount - remaining);
       return tx.feePaymentIntents.update({
         where: { id: intent.id },
         data: {
-          status: FeePaymentIntentStatus.CONFIRMED,
+          status:
+            appliedAmount > 0
+              ? FeePaymentIntentStatus.CONFIRMED
+              : FeePaymentIntentStatus.UNAPPLIED,
           confirmIdempotencyKey,
-          confirmedPaymentId: payment.id,
-          confirmedPaymentIds: [payment.id],
+          confirmedPaymentId: paymentIds[0] || null,
+          confirmedPaymentIds: Array.from(new Set(paymentIds)),
           confirmedAt: now,
           providerReference: dto.providerReference || intent.providerReference,
           note: dto.note || intent.note,
-          failedReason: null,
+          failedReason:
+            remaining > 0
+              ? `UNAPPLIED_CREDIT:${remaining.toFixed(2)}:${studentCredit?.id ?? ''}`
+              : null,
         },
       });
     });
@@ -3568,85 +4463,87 @@ export class FeesFinanceService {
           isVoided: false,
           id: { in: selectedInvoiceIds },
         },
-        orderBy: [{ issueDate: 'asc' }, { createdAt: 'asc' }],
+        orderBy: [{ dueDate: 'asc' }, { issueDate: 'asc' }, { createdAt: 'asc' }],
       });
       if (invoices.length !== selectedInvoiceIds.length) {
         throw new NotFoundException('Invoice not found for selected student');
       }
       invoices.forEach((invoice) => this.ensureInvoiceWritable(invoice));
       const totalPayable = this.toMoney(
-        invoices.reduce((sum, item) => sum + this.decimalToNumber(item.balanceAmount), 0),
+        invoices.reduce(
+          (sum, item) => sum + Math.max(0, this.decimalToNumber(item.balanceAmount)),
+          0,
+        ),
       );
-      if (this.toMoney(amount) !== totalPayable) {
-        throw new BadRequestException('Payment amount must match selected invoice balances');
+      if (amount > totalPayable) {
+        throw new BadRequestException('مبلغ السداد أكبر من إجمالي المستحق على الفواتير المختارة');
+      }
+      // Partial payment is supported: allocate in due-date order.
+      const plan: Array<{ invoiceId: string; amount: number }> = [];
+      let remaining = this.toMoney(amount);
+      for (const invoice of invoices) {
+        if (remaining <= 0) break;
+        const balance = Math.max(0, this.decimalToNumber(invoice.balanceAmount));
+        const take = Math.min(balance, remaining);
+        if (take <= 0) continue;
+        plan.push({ invoiceId: invoice.id, amount: this.toMoney(take) });
+        remaining = this.toMoney(remaining - take);
+      }
+      if (remaining > 0 || !plan.length) {
+        throw new BadRequestException('لا يوجد رصيد قابل للسداد على الفواتير المختارة');
       }
       return {
-        invoiceId: invoices[0].id,
-        invoiceIds: invoices.map((item) => item.id),
+        invoiceId: plan[0].invoiceId,
+        invoiceIds: plan.map((item) => item.invoiceId),
         installmentIds: [],
-        plan: invoices.map((invoice) => ({
-          invoiceId: invoice.id,
-          amount: this.toMoney(this.decimalToNumber(invoice.balanceAmount)),
-        })),
+        plan,
       };
     }
-    const invoice: any = await this.prisma.feeInvoices.findFirst({
+    // Installment-targeted: resolve each installment's own invoice.
+    const installments = await this.prisma.feeInstallments.findMany({
       where: {
         schoolId,
-        studentId,
-        isVoided: false,
-      },
-      orderBy: [{ issueDate: 'asc' }, { createdAt: 'asc' }],
-    });
-    if (!invoice) {
-      throw new NotFoundException('Invoice not found for selected student');
-    }
-    this.ensureInvoiceWritable(invoice);
-    let installments = await this.prisma.feeInstallments.findMany({
-      where: {
-        schoolId,
-        invoiceId: invoice.id,
         ...(installmentIds.length ? { id: { in: installmentIds } } : {}),
+        invoice: { studentId, isVoided: false },
       },
+      include: { invoice: true },
       orderBy: [{ dueDate: 'asc' }, { sequenceNo: 'asc' }],
     });
-    if (!installments.length) {
-      throw new BadRequestException('No payable installments found for selected target');
+    if (installmentIds.length && installments.length !== installmentIds.length) {
+      throw new NotFoundException('أحد الأقساط المختارة غير موجود لهذا الطالب في هذه المدرسة');
     }
-    const payableStatuses = new Set([
-      FeeInstallmentStatus.Open,
-      FeeInstallmentStatus.Partial,
-      FeeInstallmentStatus.Overdue,
-    ]);
-    installments = installments.filter(
-      (item) => payableStatuses.has(item.status) && this.decimalToNumber(item.balance) > 0,
+    const payable = installments.filter(
+      (item: any) => this.decimalToNumber(item.balance) > 0 && !item.invoice.isLocked,
     );
-    if (!installments.length) {
-      throw new BadRequestException('Selected target has no payable installments');
+    if (!payable.length) {
+      throw new BadRequestException('لا توجد أقساط قابلة للسداد في الاختيار');
     }
     const totalPayable = this.toMoney(
-      installments.reduce((sum, item) => sum + this.decimalToNumber(item.balance), 0),
+      payable.reduce((sum: number, item: any) => sum + this.decimalToNumber(item.balance), 0),
     );
     if (amount > totalPayable) {
-      throw new BadRequestException('Payment amount exceeds payable balance for selected target');
+      throw new BadRequestException('مبلغ السداد أكبر من رصيد الأقساط المختارة');
     }
-    const plan: Array<{ installmentId: string; amount: number }> = [];
-    let remaining = amount;
-    for (const installment of installments) {
+    const plan: Array<{ invoiceId: string; installmentId: string; amount: number }> = [];
+    let remaining = this.toMoney(amount);
+    for (const installment of payable) {
       if (remaining <= 0) break;
-      const balance = this.decimalToNumber(installment.balance);
-      const allocated = this.toMoney(Math.min(balance, remaining));
-      if (allocated <= 0) continue;
-      plan.push({ installmentId: installment.id, amount: allocated });
-      remaining = this.toMoney(remaining - allocated);
+      const take = Math.min(this.decimalToNumber(installment.balance), remaining);
+      if (take <= 0) continue;
+      plan.push({
+        invoiceId: installment.invoiceId,
+        installmentId: installment.id,
+        amount: this.toMoney(take),
+      });
+      remaining = this.toMoney(remaining - take);
     }
     if (remaining > 0) {
-      throw new BadRequestException('Unable to allocate payment amount to selected installments');
+      throw new BadRequestException('تعذر تخصيص مبلغ السداد على الأقساط المختارة');
     }
     return {
-      invoiceId: invoice.id,
-      invoiceIds: [invoice.id],
-      installmentIds: installments.map((item) => item.id),
+      invoiceId: plan[0].invoiceId,
+      invoiceIds: Array.from(new Set(plan.map((item) => item.invoiceId))),
+      installmentIds: plan.map((item) => item.installmentId),
       plan,
     };
   }
@@ -3690,6 +4587,20 @@ export class FeesFinanceService {
       confirmedAt: intent.confirmedAt ? intent.confirmedAt.toISOString() : null,
       expiresAt: intent.expiresAt ? intent.expiresAt.toISOString() : null,
       failedReason: intent.failedReason || null,
+      unappliedCreditAmount: (() => {
+        const match = /^UNAPPLIED_CREDIT:([0-9.]+):/.exec(intent.failedReason || '');
+        return match ? Number(match[1]) : 0;
+      })(),
+      statusLabelAr:
+        intent.status === 'UNAPPLIED'
+          ? 'دفعة مؤكدة محفوظة رصيدًا دائنًا للطالب — لم تُطبق على فاتورة'
+          : intent.status === 'CONFIRMED'
+            ? 'مسددة ومطبقة على الفواتير'
+            : intent.status === 'EXPIRED'
+              ? 'انتهى رابط الدفع'
+              : intent.status === 'FAILED'
+                ? 'فشلت عملية الدفع'
+                : 'بانتظار إتمام الدفع',
       createdAt: intent.createdAt ? intent.createdAt.toISOString() : null,
       updatedAt: intent.updatedAt ? intent.updatedAt.toISOString() : null,
     };
@@ -3707,89 +4618,136 @@ export class FeesFinanceService {
     return createHash('sha256').update(value).digest('hex');
   }
   async buildDayCloseSummary(schoolId, date, cashierUserId) {
-    const from = this.startOfDay(date);
-    const to = this.endOfDay(date);
-    const paymentWhere = {
-      schoolId,
-      paymentDate: { gte: from, lte: to },
-      ...(cashierUserId ? { receivedByUserId: cashierUserId } : {}),
-    };
-    const adjustmentWhere = {
-      schoolId,
-      effectiveDate: { gte: from, lte: to },
-    };
-    const reversalWhere = {
-      schoolId,
-      createdAt: { gte: from, lte: to },
-    };
-    const [payments, byMethod, adjustments, reversals] = await Promise.all([
-      this.prisma.feePayments.findMany({ where: paymentWhere }),
-      this.prisma.feePayments.groupBy({
-        by: ['method'],
-        where: paymentWhere,
-        _sum: { amount: true, reversedAmount: true },
-        _count: { _all: true },
-      }),
-      this.prisma.feeAdjustments.findMany({ where: adjustmentWhere }),
-      this.prisma.feePaymentReversals.findMany({ where: reversalWhere }),
-    ]);
-    const totalPayments = payments.reduce(
-      (sum, item) => sum + this.decimalToNumber(item.amount),
-      0,
-    );
-    const totalReversals = reversals.reduce(
-      (sum, item) => sum + this.decimalToNumber(item.amount),
-      0,
-    );
-    const creditAdjustments = adjustments
-      .filter((item) => item.type === 'Credit')
-      .reduce((sum, item) => sum + this.decimalToNumber(item.amount), 0);
-    const debitAdjustments = adjustments
-      .filter((item) => item.type === 'Debit')
-      .reduce((sum, item) => sum + this.decimalToNumber(item.amount), 0);
-    const netMovement = this.toMoney(
-      totalPayments - totalReversals + debitAdjustments - creditAdjustments,
-    );
-    const byMethodRows = byMethod.map((row) => ({
-      method: row.method,
-      count: row._count._all,
-      total: this.toMoney(this.decimalToNumber(row._sum.amount || 0)),
-      reversedTotal: this.toMoney(this.decimalToNumber(row._sum.reversedAmount || 0)),
-    }));
-    const cashRow = byMethodRows.find((row) => row.method === 'Cash');
-    // What the drawer should hold for this cashier/day: cash received
-    // minus cash payments already reversed. Card/online never touch it.
-    const expectedCashTotal = this.toMoney(
-      Math.max(0, (cashRow?.total || 0) - (cashRow?.reversedTotal || 0)),
-    );
-    return {
-      date: from.toISOString().slice(0, 10),
-      cashierUserId: cashierUserId || null,
-      paymentsCount: payments.length,
-      paymentsTotal: this.toMoney(totalPayments),
-      reversalsCount: reversals.length,
-      reversalsTotal: this.toMoney(totalReversals),
-      adjustmentsCount: adjustments.length,
-      creditAdjustmentsTotal: this.toMoney(creditAdjustments),
-      debitAdjustmentsTotal: this.toMoney(debitAdjustments),
-      netMovement,
-      expectedCashTotal,
-      byMethod: byMethodRows,
-    };
-  }
-  async assertDateNotClosed(date, schoolId, tx = null) {
-    const prisma = tx || this.prisma;
-    const closeDate = this.startOfDay(date);
-    const snapshot = await prisma.feeDayCloseSnapshots.findFirst({
+    const timeZone = await resolveSchoolTimeZone(this.prisma, schoolId);
+    const dateStr =
+      typeof date === 'string' ? date.slice(0, 10) : this.dateOnly(date);
+    const win = schoolWindowForDate(dateStr, timeZone);
+    const from = win.startUtc;
+    const to = win.endUtc;
+    const currency = await reportCurrency(this.prisma, schoolId);
+    const collected = await collectedInPeriod(this.prisma, schoolId, from, to, {
+      cashierUserId: cashierUserId || undefined,
+      currency,
+    });
+    // Cash out of the drawer today: cash reversals that happened today
+    // (including reversals of earlier payments) + posted cash expenses.
+    const cashReversals = await this.prisma.feePaymentReversals.findMany({
       where: {
         schoolId,
-        closeDate,
+        ...(currency ? { currency } : {}),
+        createdAt: { gte: from, lt: to },
+        payment: { method: 'Cash' },
       },
-      select: { id: true },
+      include: { payment: { select: { receivedByUserId: true } } },
     });
-    if (snapshot) {
+    const cashReversalRows = cashierUserId
+      ? cashReversals.filter(
+          (r: any) => (r.reversedBy || r.payment?.receivedByUserId) === cashierUserId,
+        )
+      : cashReversals;
+    const cashReversalsTotal = this.toMoney(
+      cashReversalRows.reduce((sum: number, r: any) => sum + this.decimalToNumber(r.amount), 0),
+    );
+    let cashExpensesTotal = 0;
+    let cashExpensesCount = 0;
+    if (this.prisma.financeExpense?.findMany) {
+      const expenses = await this.prisma.financeExpense.findMany({
+        where: {
+          schoolId,
+          ...(currency ? { currency } : {}),
+          status: 'POSTED',
+          date: win.dateOnly,
+          paymentMethod: { in: ['Cash', 'cash', 'CASH'] },
+          ...(cashierUserId ? { createdBy: cashierUserId } : {}),
+        },
+        select: { amount: true },
+      });
+      cashExpensesCount = expenses.length;
+      cashExpensesTotal = this.toMoney(
+        expenses.reduce((sum: number, e: any) => sum + this.decimalToNumber(e.amount), 0),
+      );
+    }
+    const adjustments = await this.prisma.feeAdjustments.findMany({
+      where: { schoolId, ...(currency ? { currency } : {}), effectiveDate: win.dateOnly },
+    });
+    const creditAdjustments = this.toMoney(
+      adjustments
+        .filter((a: any) => a.type === 'Credit')
+        .reduce((sum: number, a: any) => sum + this.decimalToNumber(a.amount), 0),
+    );
+    const debitAdjustments = this.toMoney(
+      adjustments
+        .filter((a: any) => a.type === 'Debit')
+        .reduce((sum: number, a: any) => sum + this.decimalToNumber(a.amount), 0),
+    );
+    const cashCollected = this.toMoney(
+      collected.byMethod
+        .filter((r) => r.method === 'Cash')
+        .reduce((sum, r) => sum + r.gross, 0),
+    );
+    // What the drawer should hold from today's movement (before opening
+    // float): cash in - cash reversals out - cash expenses out. It may be
+    // negative when a reversal/expense exceeds today's cash receipts;
+    // clamping it to zero would hide a real shortage.
+    const expectedCashTotal = this.toMoney(
+      cashCollected - cashReversalsTotal - cashExpensesTotal,
+    );
+    return {
+      date: win.date,
+      timeZone,
+      currency,
+      cashierUserId: cashierUserId || null,
+      scopeLabelAr: cashierUserId ? 'إغلاق كاشير واحد' : 'إغلاق المدرسة كلها',
+      paymentsCount: collected.paymentsCount,
+      paymentsTotal: collected.gross,
+      paymentsTotalLabelAr: FINANCE_DEFINITIONS.grossCollectedPeriod.labelAr,
+      reversalsCount: collected.reversalsCount,
+      reversalsTotal: collected.reversals,
+      reversalsTotalLabelAr: FINANCE_DEFINITIONS.reversalsPeriod.labelAr,
+      adjustmentsCount: adjustments.length,
+      creditAdjustmentsTotal: creditAdjustments,
+      debitAdjustmentsTotal: debitAdjustments,
+      // Non-cash adjustments never enter net movement.
+      nonCashAdjustmentsNet: this.toMoney(debitAdjustments - creditAdjustments),
+      netMovement: collected.net,
+      netMovementLabelAr: FINANCE_DEFINITIONS.netCollectedPeriod.labelAr,
+      cashCollectedTotal: cashCollected,
+      cashReversalsTotal,
+      cashExpensesTotal,
+      cashExpensesCount,
+      cashOutTotal: this.toMoney(cashReversalsTotal + cashExpensesTotal),
+      expectedCashTotal,
+      expectedCashLabelAr:
+        'النقدي المتوقع في الدرج من حركة اليوم (نقدي داخل − عكس نقدي اليوم − مصروفات نقدية)، قبل رصيد أول اليوم',
+      byMethod: collected.byMethod.map((r) => ({
+        method: r.method,
+        channel: r.channel,
+        count: r.count,
+        total: r.gross,
+        reversedTotal: r.reversals,
+        netTotal: r.net,
+      })),
+    };
+  }
+  async assertDateNotClosed(date, schoolId, tx = null, cashierUserId = null) {
+    const prisma = tx || this.prisma;
+    const closeDate = this.startOfDay(date);
+    const snapshots = await prisma.feeDayCloseSnapshots.findMany({
+      where: { schoolId, closeDate },
+      select: { id: true, cashierUserId: true, cashierKey: true },
+    });
+    const schoolWide = snapshots.some(
+      (row: any) => !row.cashierUserId && !(row.cashierKey || ''),
+    );
+    const ownClose = cashierUserId
+      ? snapshots.some(
+          (row: any) =>
+            row.cashierUserId === cashierUserId || row.cashierKey === cashierUserId,
+        )
+      : false;
+    if (schoolWide || ownClose) {
       throw new BadRequestException(
-        `Operations are locked after day-close for ${closeDate.toISOString().slice(0, 10)}`,
+        `اليوم ${closeDate.toISOString().slice(0, 10)} مغلق${ownClose && !schoolWide ? ' لهذا الكاشير' : ''} ولا يقبل عمليات جديدة`,
       );
     }
   }
@@ -3818,37 +4776,45 @@ export class FeesFinanceService {
       where: { id: paymentId, schoolId },
       select: { currency: true },
     });
+    const invoice = await tx.feeInvoices.findFirst({
+      where: { id: invoiceId, schoolId },
+      select: { currency: true },
+    });
+    const currency =
+      payment?.currency || invoice?.currency || (await resolveSchoolCurrency(tx, schoolId));
     const installments = await tx.feeInstallments.findMany({
       where: { schoolId, invoiceId },
-      orderBy: { sequenceNo: 'asc' },
+      orderBy: [{ dueDate: 'asc' }, { sequenceNo: 'asc' }],
     });
     if (!installments.length) {
       if (allocations.length) {
-        throw new BadRequestException('Invoice has no installments');
+        throw new BadRequestException('هذه الفاتورة بلا أقساط، لا يمكن تخصيص الدفعة لقسط');
       }
       return;
     }
+    // Duplicate rows for the same installment are summed BEFORE the cap
+    // check, so two rows of 600 can never slip past a 1000 balance.
     const normalizedAllocations = allocations.length
-      ? allocations.map((a) => ({
-          installmentId: a.installmentId,
-          amount: this.toMoney(a.amount),
-        }))
+      ? this.normalizeAllocations(allocations)
       : this.autoAllocate(installments, paymentAmount);
     const totalAllocated = normalizedAllocations.reduce((sum, item) => sum + item.amount, 0);
     if (Number(totalAllocated.toFixed(2)) !== Number(paymentAmount.toFixed(2))) {
-      throw new BadRequestException('Allocated amount must exactly match payment amount');
+      throw new BadRequestException('مجموع التخصيصات يجب أن يساوي مبلغ الدفعة تمامًا');
     }
+    const win = await schoolWindowFor(tx, schoolId);
     for (const allocation of normalizedAllocations) {
       const installment = installments.find((i) => i.id === allocation.installmentId);
       if (!installment) {
-        throw new BadRequestException('Invalid installment allocation');
+        throw new BadRequestException(
+          'أحد الأقساط المختارة لا ينتمي لهذه الفاتورة في هذه المدرسة',
+        );
       }
       const remaining = this.decimalToNumber(installment.balance);
       if (allocation.amount > remaining) {
-        throw new BadRequestException('Allocation exceeds installment outstanding balance');
+        throw new BadRequestException('التخصيص أكبر من رصيد القسط المستحق');
       }
-      const nextPaid = this.decimalToNumber(installment.paidAmount) + allocation.amount;
-      const nextBalance = remaining - allocation.amount;
+      const nextPaid = this.toMoney(this.decimalToNumber(installment.paidAmount) + allocation.amount);
+      const nextBalance = this.toMoney(remaining - allocation.amount);
       await tx.feeInstallments.update({
         where: { id: installment.id },
         data: {
@@ -3858,7 +4824,7 @@ export class FeesFinanceService {
             nextBalance,
             nextPaid,
             installment.dueDate,
-            this.startOfDay(new Date()),
+            win.dateOnly,
           ),
         },
       });
@@ -3868,7 +4834,7 @@ export class FeesFinanceService {
           paymentId,
           installmentId: installment.id,
           amount: this.toDecimal(allocation.amount),
-          currency: payment?.currency ?? null,
+          currency,
         },
       });
     }
@@ -3907,9 +4873,19 @@ export class FeesFinanceService {
       (sum, item) => sum.plus(new Prisma.Decimal(item.amount ?? 0).minus(item.reversedAmount ?? 0)),
       new Prisma.Decimal(0),
     );
+    // Only the part of a credit adjustment that was applied to this
+    // invoice reduces its total; any excess lives as a visible student
+    // credit and must not drive the invoice balance negative.
+    const appliedAmount = (a: any) => {
+      const meta = a.auditMeta && typeof a.auditMeta === 'object' ? a.auditMeta : null;
+      const applied = meta?.appliedToInvoiceAmount;
+      return typeof applied === 'number' && Number.isFinite(applied)
+        ? new Prisma.Decimal(applied)
+        : new Prisma.Decimal(a.amount);
+    };
     const credits = adjustments
       .filter((a) => a.type === 'Credit')
-      .reduce((sum, item) => sum.plus(item.amount), new Prisma.Decimal(0));
+      .reduce((sum, item) => sum.plus(appliedAmount(item)), new Prisma.Decimal(0));
     const debits = adjustments
       .filter((a) => a.type === 'Debit')
       .reduce((sum, item) => sum.plus(item.amount), new Prisma.Decimal(0));
@@ -3918,30 +4894,32 @@ export class FeesFinanceService {
       ? snapshot.grossAmount
       : undefined;
     const snapshotGross = typeof gross === 'string' || typeof gross === 'number' ? Number(gross) : NaN;
-    // The installment schedule can already include the sibling discount, and
-    // totalAmount is updated after adjustments. Generated invoices therefore
-    // need their immutable original gross, not either mutable projection.
     const baseTotal = Number.isFinite(snapshotGross) && snapshotGross >= 0
       ? snapshotGross
-      : installments.length ? installmentsTotal : invoice.totalAmount;
+      : installments.length
+        ? installmentsTotal.minus(debits).plus(credits)
+        : new Prisma.Decimal(invoice.totalAmount).plus(credits).minus(debits);
     const total = new Prisma.Decimal(baseTotal).plus(debits).minus(credits);
-    const balance = total.minus(paid);
+    const rawBalance = total.minus(paid);
+    const balance = rawBalance.lt(0) ? new Prisma.Decimal(0) : rawBalance;
+    const win = await schoolWindowFor(tx, schoolId);
     const status = this.determineInvoiceStatus(
       balance.toNumber(),
       paid.toNumber(),
       invoice.dueDate,
-      this.startOfDay(new Date()),
+      win.dateOnly,
     );
     await tx.feeInvoices.update({
       where: { id: invoiceId },
       data: {
-        totalAmount: total,
+        totalAmount: total.lt(paid) ? paid : total,
         paidAmount: paid,
         balanceAmount: balance,
         status,
         isClosed: status === FeeInvoiceStatus.Paid || invoice.isVoided,
       },
     });
+    return { totalAmount: total, paidAmount: paid, balanceAmount: balance, status };
   }
   async getStudentIdentityMap(studentIds, schoolId) {
     if (!studentIds.length) return new Map();
@@ -4201,21 +5179,35 @@ export class FeesFinanceService {
     }
     return FeeInvoiceStatus.Open;
   }
-  async ensureNoDuplicatePayment(schoolId, dto, user) {
-    const recentWindowStart = new Date(Date.now() - 2 * 60 * 1000);
-    if (dto.referenceNo) {
-      const byReference = await this.prisma.feePayments.findFirst({
-        where: {
-          schoolId,
-          invoiceId: dto.invoiceId,
-          referenceNo: dto.referenceNo,
-        },
+  /** Overdue = due date strictly before school-today (due today is not overdue). */
+  isOverdueDate(dueDate: Date, schoolTodayOnly?: Date) {
+    const today = schoolTodayOnly || this.startOfDay(new Date());
+    return this.startOfDay(new Date(dueDate)).getTime() < today.getTime();
+  }
+  async ensureNoDuplicatePayment(schoolId, dto, user, tx = null) {
+    const db = tx || this.prisma;
+    const referenceNo = dto.referenceNo?.trim() || null;
+    if (referenceNo) {
+      const byReference = await db.feePayments.findFirst({
+        where: { schoolId, invoiceId: dto.invoiceId, referenceNo },
       });
-      if (byReference) {
-        throw new BadRequestException('Duplicate payment reference is not allowed');
+      // A fully reversed payment frees its reference for a legitimate
+      // re-collection; an active one blocks a true duplicate.
+      if (
+        byReference &&
+        this.decimalToNumber(byReference.amount) >
+          this.decimalToNumber(byReference.reversedAmount)
+      ) {
+        throw new BadRequestException(
+          'يوجد تحصيل سابق بنفس المرجع على هذه الفاتورة ولم يُعكس',
+        );
       }
+      // A different reference is a different legitimate payment: the
+      // signature guard below must not block it.
+      return;
     }
-    const bySignature = await this.prisma.feePayments.findFirst({
+    const recentWindowStart = new Date(Date.now() - 2 * 60 * 1000);
+    const candidates = await db.feePayments.findMany({
       where: {
         schoolId,
         invoiceId: dto.invoiceId,
@@ -4226,8 +5218,14 @@ export class FeesFinanceService {
         paymentDate: { gte: recentWindowStart },
       },
     });
-    if (bySignature) {
-      throw new BadRequestException('Potential duplicate payment detected in recent window');
+    const active = candidates.find(
+      (c: any) =>
+        this.decimalToNumber(c.amount) > this.decimalToNumber(c.reversedAmount),
+    );
+    if (active) {
+      throw new BadRequestException(
+        'يبدو أن هذه الدفعة سُجلت قبل لحظات بنفس المبلغ والطريقة؛ راجع الإيصال السابق أو أضف مرجعًا مختلفًا إن كانت دفعة جديدة',
+      );
     }
   }
   private buildGenerationKey(input: {
@@ -4446,7 +5444,10 @@ export class FeesFinanceService {
         'Invoice generation key is not part of the requested obligation set',
       );
     }
-    const persistedAmount = this.decimalToNumber(invoice.totalAmount);
+    // Compare against the ORIGINAL gross before sibling discount and any
+    // later adjustments: totalAmount is a mutable projection, so a
+    // discounted/waived invoice must still regenerate as "existing".
+    const persistedAmount = this.decimalToNumber(originalInvoiceAmount(invoice as any));
     if (
       invoice.generationKey !== expected.generationKey ||
       invoice.studentId !== expected.studentId ||
@@ -4527,11 +5528,52 @@ export class FeesFinanceService {
           dueDate: String(row.dueDate),
         }))
       : [];
+    // Installment amounts legitimately change after adjustments are
+    // distributed over them (and a debit on a paid invoice may add one),
+    // so amounts are checked in aggregate against the snapshot schedule
+    // plus/minus applied adjustments, while the original schedule shape
+    // (count and due dates) must still match the request.
+    const adjustments = invoice.adjustments || [];
+    const appliedOf = (a: any) => {
+      const meta = a.auditMeta && typeof a.auditMeta === 'object' ? a.auditMeta : null;
+      return typeof meta?.appliedToInvoiceAmount === 'number'
+        ? meta.appliedToInvoiceAmount
+        : this.decimalToNumber(a.amount);
+    };
+    const nonSiblingCredits = adjustments
+      .filter((a: any) => a.type === 'Credit' && !a.reason.startsWith('SIBLING_DISCOUNT'))
+      .reduce((sum: number, a: any) => sum + appliedOf(a), 0);
+    const debitTotal = adjustments
+      .filter((a: any) => a.type === 'Debit')
+      .reduce((sum: number, a: any) => sum + this.decimalToNumber(a.amount), 0);
+    const snapshotScheduleTotal = snapshotInstallments.reduce(
+      (sum: number, row: any) => sum + Number(row.amount),
+      0,
+    );
+    const persistedScheduleTotal = persistedInstallments.reduce(
+      (sum: number, row: any) => sum + Number(row.amount),
+      0,
+    );
+    const expectedScheduleTotal = this.toMoney(
+      snapshotScheduleTotal - nonSiblingCredits + debitTotal,
+    );
+    const originalShapeMatches =
+      persistedInstallments.length >= snapshotInstallments.length &&
+      snapshotInstallments.every(
+        (row: any, index: number) =>
+          persistedInstallments[index]?.dueDate === row.dueDate ||
+          // A debit installment appended after the original schedule, or
+          // a regenerated schedule, may shift later due dates; the count
+          // and aggregate checks above still guard the obligation.
+          adjustments.length > 0,
+      );
     if (
-      JSON.stringify(persistedInstallments) !== JSON.stringify(snapshotInstallments) ||
       snapshotInstallments.length !== context.expectedInstallmentCount ||
       JSON.stringify(snapshotInstallments.map((row: any) => row.dueDate)) !==
-        JSON.stringify(context.expectedInstallmentDueDates)
+        JSON.stringify(context.expectedInstallmentDueDates) ||
+      !originalShapeMatches ||
+      (snapshotInstallments.length > 0 &&
+        this.toMoney(persistedScheduleTotal) !== expectedScheduleTotal)
     ) {
       throw new ConflictException(
         'An existing invoice conflicts with the requested installment schedule',
@@ -4745,19 +5787,21 @@ export class FeesFinanceService {
     );
   }
   async generateReceiptNumber(tx, schoolId) {
-    const prefix = `RCPT-${this.formatDateCompact(new Date())}`;
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const countToday = await tx.feePayments.count({
-        where: { schoolId, receiptNumber: { startsWith: `${prefix}-` } },
-      });
-      const candidate = `${prefix}-${String(countToday + attempt + 1).padStart(6, '0')}`;
-      const exists = await tx.feePayments.findFirst({
-        where: { schoolId, receiptNumber: candidate },
-        select: { id: true },
-      });
-      if (!exists) return candidate;
+    const win = await schoolWindowFor(tx, schoolId);
+    const prefix = `RCPT-${win.date.replace(/-/g, '')}`;
+    if (typeof tx.$executeRaw === 'function') {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`fee-receipt-number:${schoolId}:${prefix}`}, 0))`;
     }
-    return `${prefix}-${Date.now()}`;
+    const existing = await tx.feePayments.findMany({
+      where: { schoolId, receiptNumber: { startsWith: `${prefix}-` } },
+      select: { receiptNumber: true },
+    });
+    let maxSuffix = 0;
+    for (const row of existing) {
+      const suffix = Number(String(row.receiptNumber).slice(prefix.length + 1));
+      if (Number.isFinite(suffix) && suffix > maxSuffix) maxSuffix = suffix;
+    }
+    return `${prefix}-${String(maxSuffix + 1).padStart(6, '0')}`;
   }
   formatDateCompact(date) {
     const year = date.getUTCFullYear();

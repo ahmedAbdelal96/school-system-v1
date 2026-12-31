@@ -80,6 +80,10 @@ const STATUS_STYLES: Record<string, string> = {
   RECORDED: 'bg-surface-tertiary text-text-secondary',
   REJECTED: 'bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400',
   CANCELLED: 'bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400',
+  POSTED: 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-400',
+  PARTIALLY_PAID: 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-warning-400',
+  RETURNED: 'bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400',
+  REVERSED: 'bg-error-50 text-error-700 dark:bg-error-500/15 dark:text-error-400',
 };
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {

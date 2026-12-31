@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma/prisma.service';
+import { Prisma } from '@prisma/client';
+import { obligationsSql } from '../../../common/finance/finance-definitions';
 import { TenantContextService } from '../../../common/tenant/tenant-context.service';
 import { NotificationPolicyService } from '../notifications/services/notification-policy.service';
 import {
@@ -182,25 +184,31 @@ export class ScheduledRemindersService {
         { stage: 'before', dueDate: addDays(dateStr, effective.feeDaysBefore) },
         { stage: 'after', dueDate: addDays(dateStr, -effective.feeDaysAfter) },
       ];
-      const invoices = await this.prisma.feeInvoices.findMany({
-        where: {
-          schoolId,
-          isVoided: false,
-          isClosed: false,
-          balanceAmount: { gt: 0 },
-          status: { in: ['Open', 'Partial', 'Overdue'] },
-          dueDate: { in: stages.map((s) => dbDate(s.dueDate)) },
-        },
-        select: {
-          id: true,
-          studentId: true,
-          invoiceNumber: true,
-          balanceAmount: true,
-          currency: true,
-          dueDate: true,
-        },
-        take: 2000,
-      });
+      // Remind on the obligation actually due on the stage date (the
+      // installment balance), never the whole invoice balance.
+      const stageDates = stages.map((stage) => stage.dueDate);
+      const obligationRows: any[] = await this.prisma.$queryRaw(Prisma.sql`
+        SELECT o."invoiceId", o."studentId", o."dueDate", SUM(o.amount) AS amount
+        FROM (${obligationsSql({ schoolId })}) o
+        JOIN "fee_invoices" fi ON fi."_id" = o."invoiceId" AND fi."isClosed" = false
+        WHERE o."dueDate" IN (${Prisma.join(stageDates.map((d) => Prisma.sql`${dbDate(d)}::date`))})
+        GROUP BY o."invoiceId", o."studentId", o."dueDate"
+        LIMIT 2000`);
+      const invoiceRows = obligationRows.length
+        ? await this.prisma.feeInvoices.findMany({
+            where: { id: { in: obligationRows.map((r) => r.invoiceId) }, schoolId },
+            select: { id: true, invoiceNumber: true, currency: true },
+          })
+        : [];
+      const invoiceById = new Map(invoiceRows.map((i: any) => [i.id, i]));
+      const invoices = obligationRows.map((row) => ({
+        id: row.invoiceId,
+        studentId: row.studentId,
+        invoiceNumber: invoiceById.get(row.invoiceId)?.invoiceNumber ?? '',
+        currency: invoiceById.get(row.invoiceId)?.currency ?? null,
+        balanceAmount: row.amount,
+        dueDate: new Date(row.dueDate),
+      }));
       if (!invoices.length) return summary;
       const [school, parentsByStudent, studentNames] = await Promise.all([
         this.prisma.schools.findUnique({ where: { id: schoolId }, select: { nameAr: true, name: true } }),

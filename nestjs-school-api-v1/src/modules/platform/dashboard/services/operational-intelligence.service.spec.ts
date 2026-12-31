@@ -46,6 +46,8 @@ describe('OperationalIntelligenceService', () => {
         count: jest.fn().mockResolvedValue(0),
         aggregate: jest.fn().mockResolvedValue({ _sum: { totalAmount: null } }),
       },
+      feeInvoices: { aggregate: jest.fn().mockResolvedValue({ _sum: { totalAmount: 10000, balanceAmount: 8000 } }) },
+      $queryRaw: jest.fn().mockResolvedValue([{ total: 8000, gross: 2000, payments_count: 1, reversals: 0, reversals_count: 0, overdue_total: 8000, overdue_obligations: 1, overdue_invoices: 1, overdue_students: 1, due_today_total: 0, obligations_total: 8000, under_30: 0, between_30_60: 0, over_60: 8000, students_over_60: 1, method: 'Cash', channel: 'cashier', count: 1, billed: 10000, collected: 2000, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() }]),
       $queryRawUnsafe: jest.fn().mockImplementation((query: string) => {
         if (query.includes('"grades"')) {
           return Promise.resolve([
@@ -196,6 +198,8 @@ describe('OperationalIntelligenceService', () => {
     });
 
     it('reports missing attendance and invoicing data without invented percentages', async () => {
+      prisma.$queryRaw.mockResolvedValue([{ total: 0, gross: 0, payments_count: 0, reversals: 0, reversals_count: 0, overdue_total: 0, overdue_obligations: 0, overdue_invoices: 0, overdue_students: 0, due_today_total: 0, obligations_total: 0, under_30: 0, between_30_60: 0, over_60: 0, students_over_60: 0, method: 'Cash', channel: 'cashier', count: 0, billed: 0, collected: 0, month_start: new Date(), amount: 0, dueDate: new Date(), invoiceId: 'inv-1', studentId: 'student-1', overdue_amount: 0, earliest_due: new Date() }]);
+      prisma.feeInvoices.aggregate.mockResolvedValue({ _sum: { totalAmount: 0, balanceAmount: 0 } });
       prisma.$queryRawUnsafe.mockImplementation((query: string) => {
         if (query.includes('"attendance"')) {
           return Promise.resolve([

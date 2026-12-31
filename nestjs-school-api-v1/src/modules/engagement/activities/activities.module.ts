@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../../database/prisma/prisma.module';
 import { LoggerModule } from '../../../logger/logger.module';
 import { CountersModule } from '../../platform/counters/counters.module';
+import { FeesFinanceModule } from '../../operations/fees-finance/fees-finance.module';
 
 // Controller
 import { ActivitiesController } from './activities.controller';
@@ -41,7 +42,7 @@ const services = [
 ];
 
 @Module({
-  imports: [PrismaModule, LoggerModule, CountersModule],
+  imports: [PrismaModule, LoggerModule, CountersModule, FeesFinanceModule],
   controllers: [ActivitiesController],
   providers: [...repositories, ...services],
   exports: [...services],

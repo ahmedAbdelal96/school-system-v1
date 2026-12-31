@@ -238,11 +238,13 @@
       "overdue": "Overdue amounts",
       "overdueCount": "{count} overdue invoices",
       "dueThisWeek": "Due this week",
-      "monthExpenses": "Expenses this month",
-      "monthPayroll": "Payroll this month",
-      "monthNet": "Net this month",
+      "monthExpenses": "Posted expenses this month (cash)",
+      "monthPayroll": "Payroll paid this month (cash)",
+      "monthNet": "Cash operating net this month",
       "topOverdue": "Largest overdue amounts",
-      "dueOn": "Due {date}"
+      "dueOn": "Due {date}",
+      "monthCafeteria": "Cafeteria this month net of refunds",
+      "monthPurchases": "Supplier payments this month"
     },
     "timetable": {
       "complete": "{complete} of {total} sections with a complete timetable",

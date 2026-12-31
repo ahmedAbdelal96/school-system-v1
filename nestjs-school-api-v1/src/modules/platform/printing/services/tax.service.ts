@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../database/prisma/prisma.service';
 import { UpdateTaxSettingsDto } from '../dto/tax.dto';
+import { originalInvoiceAmount } from '../../../operations/fees-finance/finance-invoice-amount';
 import { PrintingActor, requirePrintAdmin } from './printing-actor';
 import {
   TaxCountry,
@@ -141,6 +143,7 @@ export class TaxService {
     const invoice = await this.prisma.feeInvoices.findFirst({
       where: { id: invoiceId, schoolId },
       include: {
+        adjustments: { select: { type: true, amount: true } },
         students: {
           select: {
             id: true,
@@ -162,6 +165,14 @@ export class TaxService {
       );
     }
 
+    // Immutable snapshot: the first tax-invoice print freezes seller,
+    // buyer, nationality treatment, rate and amounts. Later adjustments,
+    // tax-setting changes or nationality edits never change a reprint.
+    const existingSnapshot = (invoice as any).taxSnapshot as Record<string, any> | null;
+    if (existingSnapshot && existingSnapshot.schemaVersion === 1) {
+      return this.renderTaxSnapshot(settings, existingSnapshot);
+    }
+
     const structure = invoice.structureId
       ? await this.prisma.feeStructures.findFirst({
           where: { id: invoice.structureId, schoolId },
@@ -175,24 +186,71 @@ export class TaxService {
     const nationalitySource = detected === null ? 'default' : 'student';
     const treatment: TaxTreatment = isSaudi ? settings.saudiTreatment : settings.nonSaudiTreatment;
 
-    const total = round2(Number(invoice.totalAmount));
+    // Gross original amount, not today's adjusted totalAmount.
+    const total = round2(originalInvoiceAmount(invoice as any).toNumber());
     const split = splitVatInclusive(total, treatment, settings.vatRate);
     const labelAr = structure?.titleAr?.trim() || structure?.title?.trim() || invoice.title;
-    const issuedAt = new Date(invoice.createdAt).toISOString();
+    // Issuance is the invoice issue date, never the print/creation time.
+    const issuedAt = new Date(invoice.issueDate).toISOString();
     const sellerNameAr = school.nameAr?.trim() || school.name;
     const buyerNameAr =
       invoice.students.users?.nameAr?.trim() || invoice.students.users?.fullName || '';
     const currency = invoice.currency?.trim() || school.currency;
 
+    const snapshot = {
+      schemaVersion: 1,
+      invoiceNumber: invoice.invoiceNumber,
+      issuedAt,
+      seller: { nameAr: sellerNameAr, vatNumber: settings.vatNumber || null, address: school.address ?? '' },
+      buyer: { nameAr: buyerNameAr, nationality, isSaudi, nationalitySource },
+      labelAr,
+      subtotal: split.subtotal,
+      vatRate: split.vatRate,
+      vatTotal: split.vatAmount,
+      total: split.total,
+      currency,
+      country: settings.country,
+      taxTreatment: treatment,
+      frozenAt: new Date().toISOString(),
+    };
+    await this.prisma.feeInvoices.updateMany({
+      where: { id: invoice.id, schoolId, taxSnapshot: { equals: Prisma.DbNull } },
+      data: { taxSnapshot: snapshot as never },
+    }).catch(async () => {
+      // Json null filter shape differs across Prisma versions; fall back
+      // to a plain update only when still absent.
+      const fresh = await this.prisma.feeInvoices.findFirst({
+        where: { id: invoice.id, schoolId }, select: { taxSnapshot: true } as never,
+      }) as any;
+      if (!fresh?.taxSnapshot) {
+        await this.prisma.feeInvoices.updateMany({
+          where: { id: invoice.id, schoolId },
+          data: { taxSnapshot: snapshot as never },
+        });
+      }
+    });
+    return this.renderTaxSnapshot(settings, snapshot);
+  }
+
+  private async renderTaxSnapshot(settings: TaxSettingsShape, snap: Record<string, any>) {
+    const issuedAt = String(snap.issuedAt);
+    const sellerNameAr = String(snap.seller?.nameAr ?? '');
+    const vatNumber = snap.seller?.vatNumber ?? null;
+    const buyerNameAr = String(snap.buyer?.nameAr ?? '');
+    const nationality = snap.buyer?.nationality ?? null;
+    const isSaudi = Boolean(snap.buyer?.isSaudi);
+    const nationalitySource = String(snap.buyer?.nationalitySource ?? 'student');
+    const treatment = snap.taxTreatment as TaxTreatment;
+    const country = (snap.country ?? settings.country) as TaxCountry;
     let qr: string | null = null;
-    if (settings.country === 'SA') {
+    if (country === 'SA') {
       try {
         qr = zatcaQrBase64({
           sellerName: sellerNameAr,
-          vatNumber: settings.vatNumber,
+          vatNumber: vatNumber ?? '',
           timestampIso: issuedAt,
-          total: split.total,
-          vatTotal: split.vatAmount,
+          total: Number(snap.total),
+          vatTotal: Number(snap.vatTotal),
         });
       } catch (error) {
         throw new BadRequestException(
@@ -200,25 +258,17 @@ export class TaxService {
         );
       }
     }
-
-    const lines = [
-      {
-        labelAr,
-        amount: split.subtotal,
-        vatRate: split.vatRate,
-        vatAmount: split.vatAmount,
-        total: split.total,
-      },
-    ];
-
+    const lines = [{
+      labelAr: String(snap.labelAr ?? ''),
+      amount: Number(snap.subtotal),
+      vatRate: Number(snap.vatRate),
+      vatAmount: Number(snap.vatTotal),
+      total: Number(snap.total),
+    }];
     return {
-      invoiceNumber: invoice.invoiceNumber,
+      invoiceNumber: String(snap.invoiceNumber),
       issuedAt,
-      seller: {
-        nameAr: sellerNameAr,
-        vatNumber: settings.vatNumber || null,
-        address: school.address ?? '',
-      },
+      seller: { nameAr: sellerNameAr, vatNumber, address: String(snap.seller?.address ?? '') },
       buyer: {
         nameAr: buyerNameAr,
         nationality,
@@ -228,33 +278,31 @@ export class TaxService {
         ...(nationalitySource === 'default'
           ? {
               nationalityNoteAr:
-                settings.country === 'SA'
+                country === 'SA'
                   ? 'جنسية الطالب غير مسجلة — عومل افتراضيًا كسعودي، سجّل الجنسية في ملف الطالب لتصحيح المعاملة الضريبية'
                   : 'جنسية الطالب غير مسجلة — عومل افتراضيًا كغير سعودي، سجّل الجنسية في ملف الطالب لتصحيح المعاملة الضريبية',
             }
           : {}),
       },
       lines,
-      subtotal: split.subtotal,
-      vatTotal: split.vatAmount,
-      total: split.total,
-      currency,
+      subtotal: Number(snap.subtotal),
+      vatTotal: Number(snap.vatTotal),
+      total: Number(snap.total),
+      currency: String(snap.currency),
       taxTreatment: treatment,
       taxTreatmentLabelAr: treatmentLabelAr(treatment),
       zatcaQrBase64: qr,
-      // Scannable PNG of the same TLV payload; null (with the TLV text
-      // above still present) if image rendering ever fails.
       zatcaQrPngDataUrl: await zatcaQrPngDataUrl(qr),
       eta: this.etaDocument(settings, {
-        invoiceNumber: invoice.invoiceNumber,
+        invoiceNumber: String(snap.invoiceNumber),
         issuedAt,
         buyerNameAr,
         nationality,
         lines,
-        subtotal: split.subtotal,
-        vatTotal: split.vatAmount,
-        total: split.total,
-        currency,
+        subtotal: Number(snap.subtotal),
+        vatTotal: Number(snap.vatTotal),
+        total: Number(snap.total),
+        currency: String(snap.currency),
       }),
     };
   }

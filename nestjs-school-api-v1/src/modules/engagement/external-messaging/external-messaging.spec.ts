@@ -135,6 +135,7 @@ describe('ScheduledRemindersService', () => {
     const prisma = {
       attendance: { findMany: jest.fn().mockResolvedValue([{ id: 'att-1', studentId: 'stu-1' }]) },
       feeInvoices: { findMany: jest.fn().mockResolvedValue([]) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
       schools: { findUnique: jest.fn().mockResolvedValue({ nameAr: 'مدرسة النور', name: 'Alnoor' }) },
       parentStudents: {
         findMany: jest.fn().mockResolvedValue([{ studentId: 'stu-1', parentId: 'parent-1' }]),
@@ -208,24 +209,17 @@ describe('ScheduledRemindersService', () => {
 
   it('fee reminder targets before/after due dates with balance and dedupe stage', async () => {
     const { service, prisma, outbox } = makeService();
+    prisma.$queryRaw.mockResolvedValue([
+      { invoiceId: 'inv-1', studentId: 'stu-1', amount: '1500.00', dueDate: new Date('2027-01-02T00:00:00.000Z') },
+    ]);
     prisma.feeInvoices.findMany.mockResolvedValue([
-      {
-        id: 'inv-1',
-        studentId: 'stu-1',
-        invoiceNumber: 'INV-1',
-        balanceAmount: '1500.00',
-        currency: 'SAR',
-        dueDate: new Date('2027-01-02T00:00:00.000Z'),
-      },
+      { id: 'inv-1', invoiceNumber: 'INV-1', currency: 'SAR' },
     ]);
     const summary = await service.runFeeReminders('school-a', '2026-12-30', settings as any);
     expect(summary.enqueued).toBe(1);
     const where = prisma.feeInvoices.findMany.mock.calls[0][0].where;
     expect(where.schoolId).toBe('school-a');
-    expect(where.dueDate.in.map((d: Date) => d.toISOString().slice(0, 10))).toEqual([
-      '2027-01-02',
-      '2026-12-29',
-    ]);
+    expect(where.id).toEqual({ in: ['inv-1'] });
     expect(outbox.enqueue).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'fee-reminder',

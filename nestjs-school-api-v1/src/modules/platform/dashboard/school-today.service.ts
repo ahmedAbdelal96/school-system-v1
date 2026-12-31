@@ -4,6 +4,13 @@ import { PrismaService } from '../../../database/prisma/prisma.service';
 import { AuthUserContext } from '../auth/interface/auth-user-context.interface';
 import { AcademicContextService } from '../../academics/academic-years/services/academic-context.service';
 import { pendingPlacementWhere } from '../../people/students/placement/pending-placement-where';
+import {
+  FINANCE_DEFINITIONS,
+  collectedInPeriod,
+  obligationsSql,
+  overdueSummary,
+  reportCurrency,
+} from '../../../common/finance/finance-definitions';
 
 /**
  * ============================================================================
@@ -53,10 +60,19 @@ export interface SchoolTodayResponse {
     monthCollected: number;
     overdueTotal: number;
     overdueCount: number;
+    overdueLabelAr?: string;
+    dueTodayTotal?: number;
+    dueTodayLabelAr?: string;
+    collectedLabelAr?: string;
     dueThisWeek: number;
     monthExpenses: number;
+    monthExpensesLabelAr?: string;
     monthPayroll: number;
+    monthPayrollLabelAr?: string;
+    monthCafeteria: number;
+    monthPurchases: number;
     monthNet: number;
+    monthNetLabelAr?: string;
     topOverdue: Array<{ studentId: string; name: string; amount: number; dueDate: string }>;
   } | null;
   timetable: {
@@ -438,81 +454,138 @@ export class SchoolTodayService {
     schoolId: string,
     win: DayWindow,
   ): Promise<NonNullable<SchoolTodayResponse['finance']>> {
-    const obligations = Prisma.sql`
-      SELECT fi."studentId" AS "studentId", inst."balance" AS amount, inst."dueDate" AS "dueDate"
-      FROM "fee_installments" inst
-      JOIN "fee_invoices" fi ON fi."_id" = inst."invoiceId"
-      WHERE inst."schoolId" = ${schoolId}::uuid AND inst."balance" > 0 AND fi."isVoided" = false
-      UNION ALL
-      SELECT fi."studentId", fi."balanceAmount", fi."dueDate"
-      FROM "fee_invoices" fi
-      WHERE fi."schoolId" = ${schoolId}::uuid AND fi."isVoided" = false AND fi."balanceAmount" > 0
-        AND NOT EXISTS (SELECT 1 FROM "fee_installments" i2 WHERE i2."invoiceId" = fi."_id")`;
+    const currency = await reportCurrency(this.prisma, schoolId);
+    const obligations = obligationsSql({ schoolId, currency });
+    const monthDateRange = { gte: win.monthStartOnly, lt: win.monthEndOnly };
+    const monthTsRange = { gte: win.monthStartUtc, lt: win.monthEndUtc };
+    const [
+      todayPeriod, monthPeriod, overdue, dueWeek, expenses, expenseReversals,
+      payroll, payrollReversals, cafeteriaPaid, cafeteriaRefunded,
+      purchasePayments, purchaseCashReturns, topOverdue,
+    ] = await Promise.all([
+        collectedInPeriod(this.prisma, schoolId, win.startUtc, win.endUtc, { currency }),
+        collectedInPeriod(this.prisma, schoolId, win.monthStartUtc, win.monthEndUtc, { currency }),
+        overdueSummary(this.prisma, { schoolId, currency }, win.dateOnly),
+        this.prisma.$queryRaw<Array<{ total: string | null }>>(Prisma.sql`
+          SELECT COALESCE(SUM(amount), 0) AS total
+          FROM (${obligations}) o
+          WHERE o."dueDate" >= ${win.dateOnly}::date
+            AND o."dueDate" < (${win.dateOnly}::date + INTERVAL '7 days')`),
+        this.prisma.financeExpense.aggregate({
+          where: {
+            schoolId,
+            ...(currency ? { currency } : {}),
+            status: { in: ['POSTED', 'REVERSED'] },
+            date: monthDateRange,
+          },
+          _sum: { amount: true },
+        }),
+        this.prisma.financeExpense.aggregate({
+          where: {
+            schoolId,
+            ...(currency ? { currency } : {}),
+            status: 'REVERSED',
+            reversedAt: monthTsRange,
+          },
+          _sum: { amount: true },
+        }),
+        // Cash basis, same as the income statement: payroll counts when
+        // paid (paidDate), not when approved for the payroll month.
+        this.prisma.payrollRun.aggregate({
+          where: {
+            schoolId,
+            ...(currency ? { currency } : {}),
+            status: { in: ['PAID', 'REVERSED'] },
+            paidDate: monthDateRange,
+          },
+          _sum: { totalNet: true },
+        }),
+        this.prisma.payrollRun.aggregate({
+          where: {
+            schoolId,
+            ...(currency ? { currency } : {}),
+            status: 'REVERSED',
+            reversedAt: monthTsRange,
+            journalId: { not: null },
+          },
+          _sum: { totalNet: true },
+        }),
+        this.prisma.cafeteriaOrders.aggregate({
+          where: { schoolId, status: { in: ['Completed', 'Refunded'] }, paidAt: monthTsRange },
+          _sum: { totalPrice: true },
+        }),
+        this.prisma.cafeteriaOrders.aggregate({
+          where: { schoolId, status: 'Refunded', refundedAt: monthTsRange },
+          _sum: { totalPrice: true },
+        }),
+        this.prisma.financePurchasePayment.aggregate({
+          where: { schoolId, ...(currency ? { currency } : {}), paidDate: monthDateRange },
+          _sum: { amount: true },
+        }),
+        this.prisma.financePurchaseReturn.aggregate({
+          where: { schoolId, ...(currency ? { currency } : {}), returnDate: monthDateRange },
+          _sum: { cashPart: true },
+        }),
+        this.prisma.$queryRaw<
+          Array<{ studentId: string; nameAr: string | null; fullName: string; amount: string; dueDate: Date }>
+        >(Prisma.sql`
+          SELECT o."studentId" AS "studentId", u."nameAr" AS "nameAr", u."fullName" AS "fullName",
+                 SUM(o.amount) AS amount, MIN(o."dueDate") AS "dueDate"
+          FROM (${obligations}) o
+          JOIN "students" s ON s."_id" = o."studentId"
+          JOIN "users" u ON u."_id" = s."userId"
+          WHERE o."dueDate" < ${win.dateOnly}::date
+          GROUP BY o."studentId", u."nameAr", u."fullName"
+          ORDER BY amount DESC
+          LIMIT 5`),
+      ]);
 
-    const [collected, overdue, dueWeek, expenses, payroll, topOverdue] = await Promise.all([
-      this.prisma.$queryRaw<Array<{ today: string | null; month: string | null }>>(Prisma.sql`
-        SELECT
-          COALESCE(SUM(CASE WHEN p."paymentDate" >= ${win.startUtc} AND p."paymentDate" < ${win.endUtc}
-            THEN p."amount" - p."reversedAmount" ELSE 0 END), 0) AS today,
-          COALESCE(SUM(CASE WHEN p."paymentDate" >= ${win.monthStartUtc} AND p."paymentDate" < ${win.monthEndUtc}
-            THEN p."amount" - p."reversedAmount" ELSE 0 END), 0) AS month
-        FROM "fee_payments" p
-        JOIN "fee_invoices" fi ON fi."_id" = p."invoiceId" AND fi."isVoided" = false
-        WHERE p."schoolId" = ${schoolId}::uuid`),
-      this.prisma.$queryRaw<Array<{ total: string | null; students: bigint }>>(Prisma.sql`
-        SELECT COALESCE(SUM(amount), 0) AS total, COUNT(DISTINCT "studentId")::bigint AS students
-        FROM (${obligations}) o WHERE o."dueDate" < ${win.dateOnly}::date`),
-      this.prisma.$queryRaw<Array<{ total: string | null }>>(Prisma.sql`
-        SELECT COALESCE(SUM(amount), 0) AS total
-        FROM (${obligations}) o
-        WHERE o."dueDate" >= ${win.dateOnly}::date
-          AND o."dueDate" < (${win.dateOnly}::date + INTERVAL '7 days')`),
-      this.prisma.financeExpense.aggregate({
-        where: {
-          schoolId,
-          status: 'POSTED',
-          date: { gte: win.monthStartOnly, lt: win.monthEndOnly },
-        },
-        _sum: { amount: true },
-      }),
-      this.prisma.payrollRun.aggregate({
-        where: { schoolId, year: win.year, month: win.month, status: { in: ['APPROVED', 'PAID'] } },
-        _sum: { totalNet: true },
-      }),
-      this.prisma.$queryRaw<
-        Array<{
-          studentId: string;
-          nameAr: string | null;
-          fullName: string;
-          amount: string;
-          dueDate: Date;
-        }>
-      >(Prisma.sql`
-        SELECT o."studentId" AS "studentId", u."nameAr" AS "nameAr", u."fullName" AS "fullName",
-               SUM(o.amount) AS amount, MIN(o."dueDate") AS "dueDate"
-        FROM (${obligations}) o
-        JOIN "students" s ON s."_id" = o."studentId"
-        JOIN "users" u ON u."_id" = s."userId"
-        WHERE o."dueDate" < ${win.dateOnly}::date
-        GROUP BY o."studentId", u."nameAr", u."fullName"
-        ORDER BY amount DESC
-        LIMIT 5`),
-    ]);
-
-    const todayCollected = money(collected[0]?.today);
-    const monthCollected = money(collected[0]?.month);
-    const monthExpenses = money(expenses._sum.amount);
-    const monthPayroll = money(payroll._sum.totalNet);
+    const todayCollected = todayPeriod.net;
+    const monthCollected = monthPeriod.net;
+    const monthExpenses = money(
+      new Prisma.Decimal(expenses._sum.amount ?? 0).minus(expenseReversals._sum.amount ?? 0),
+    );
+    const monthPayroll = money(
+      new Prisma.Decimal(payroll._sum.totalNet ?? 0).minus(payrollReversals._sum.totalNet ?? 0),
+    );
+    const monthCafeteria = money(
+      new Prisma.Decimal(cafeteriaPaid._sum.totalPrice ?? 0).minus(
+        cafeteriaRefunded._sum.totalPrice ?? 0,
+      ),
+    );
+    const monthPurchases = money(
+      new Prisma.Decimal(purchasePayments._sum.amount ?? 0).minus(
+        purchaseCashReturns._sum.cashPart ?? 0,
+      ),
+    );
+    // «صافي نقدي تشغيلي» — identical definition to the income
+    // statement cash basis; reversals/refunds count in their own month.
+    const monthNet = money(
+      new Prisma.Decimal(monthCollected)
+        .plus(monthCafeteria)
+        .minus(monthExpenses)
+        .minus(monthPayroll)
+        .minus(monthPurchases),
+    );
 
     return {
       todayCollected,
       monthCollected,
-      overdueTotal: money(overdue[0]?.total),
-      overdueCount: num(overdue[0]?.students),
+      overdueTotal: overdue.overdueTotal,
+      overdueCount: overdue.overdueStudents,
+      overdueLabelAr: FINANCE_DEFINITIONS.overdue.labelAr,
+      dueTodayTotal: overdue.dueTodayTotal,
+      dueTodayLabelAr: FINANCE_DEFINITIONS.dueToday.labelAr,
+      collectedLabelAr: FINANCE_DEFINITIONS.netCollectedPeriod.labelAr,
       dueThisWeek: money(dueWeek[0]?.total),
       monthExpenses,
+      monthExpensesLabelAr: 'مصروفات مرحّلة في الشهر صافي العكس (أساس نقدي)',
       monthPayroll,
-      monthNet: money(monthCollected - monthExpenses - monthPayroll),
+      monthPayrollLabelAr: 'رواتب مصروفة في الشهر (أساس نقدي)',
+      monthCafeteria,
+      monthPurchases,
+      monthNet,
+      monthNetLabelAr: FINANCE_DEFINITIONS.cashOperatingNet.labelAr,
       topOverdue: topOverdue.map((row) => ({
         studentId: row.studentId,
         name: displayName(row.nameAr, row.fullName),
